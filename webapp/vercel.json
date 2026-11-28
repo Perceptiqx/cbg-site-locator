@@ -33,6 +33,9 @@
     },
     "api/config.js": {
       "maxDuration": 10
+    },
+    "api/routes.js": {
+      "maxDuration": 20
     }
   },
   "headers": [

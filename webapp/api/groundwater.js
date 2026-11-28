@@ -1,3 +1,4 @@
+import {upstream,withRequestBudget} from './_lib/upstream.js';
 // Groundwater near a point: depth to water at monitoring wells from every public source we can read,
 // cleaned the same way, plus the CGWB category of the mandal.
 //   CGWB stations           India-WRIS Ground Water Level dataset (manual and telemetric, often months old)
@@ -16,12 +17,12 @@ const API = 'https://indiawris.gov.in/Dataset/Ground%20Water%20Level';
 const PAGE = 5000, MAX_PAGES = 5, WINDOW_DAYS = 240;
 const day = d => d.toISOString().slice(0, 10);
 const DEADLINE_MS = 40000; // the function may run 60 s: answer with whatever has arrived by then
-const deadline = (p, label) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${label} timed out`)), DEADLINE_MS))]);
+const deadline = (p,label) => {let timer;return Promise.race([p,new Promise((_,no)=>{timer=setTimeout(()=>no(new Error(`${label} timed out`)),DEADLINE_MS);})]).finally(()=>clearTimeout(timer));};
 const CA = [...tls.rootCertificates, WRIS_CA];
 
 function postJSON(url, ms = 20000) {
-  return new Promise((resolve, reject) => {
-    const req = https.request(url, { method: 'POST', ca: CA, timeout: ms, headers: { accept: 'application/json', 'user-agent': UA, 'content-length': 0 } }, res => {
+  return upstream(signal=>new Promise((resolve, reject) => {
+    const req = https.request(url, { method: 'POST', signal, ca: CA, timeout: ms, headers: { accept: 'application/json', 'user-agent': UA, 'content-length': 0 } }, res => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', c => { body += c; });
@@ -33,7 +34,7 @@ function postJSON(url, ms = 20000) {
     req.on('timeout', () => req.destroy(new Error('India-WRIS timed out')));
     req.on('error', reject);
     req.end();
-  });
+  }));
 }
 
 async function wrisRows(state, district, start, end) {
@@ -70,22 +71,22 @@ function wrisStations(results) {
   return [...stations.values()];
 }
 
-export async function GET(request) {
+async function groundwater(request) {
   const pt = pointFrom(request.url);
   if (!pt) return fail('lat and lon are required');
   const r = Math.min(80, Math.max(5, +new URL(request.url).searchParams.get('r') || 50));
-  const near = DISTRICTS.map(d => ({ ...d, d: km(pt, [d.lon, d.lat]) })).filter(d => d.d < r + 80).sort((a, b) => a.d - b.d).slice(0, 7);
+  const near = DISTRICTS.map(d => ({ ...d, d: km(pt, [d.lon, d.lat]) })).filter(d => d.d < r + 80).sort((a, b) => a.d - b.d).slice(0, 3);
   const end = new Date(), start = new Date(end - WINDOW_DAYS * 864e5);
 
   // Both portals file stations under current or older district names, so query every variant once.
   const names = [...new Map(near.flatMap(d => [d.name, ...(d.alias || [])].map(n => [`${d.state}|${n}`, [d.state, n]]))).values()];
   const res = NWDP_RES.map(x => ({ ...x, districts: [...new Set(names.filter(([st]) => st === x.state).map(([, n]) => n.toUpperCase()))] })).filter(x => x.districts.length);
   const wantAP = near.some(d => d.state === 'Andhra Pradesh');
-  const [wris, nwdp, apw, category] = await Promise.all([
-    Promise.allSettled(names.map(([st, n]) => deadline(wrisRows(st, n, day(start), day(end)), 'India-WRIS'))),
-    Promise.allSettled(res.map(x => deadline(nwdpStations(x, x.districts), 'NWDP'))),
-    wantAP ? deadline(apwrimsStations(), 'APWRIMS').then(v => ({ status: 'fulfilled', value: v }), e => ({ status: 'rejected', reason: e })) : { status: 'fulfilled', value: [] },
-    deadline(gwCategory(pt), 'CGWB category').catch(() => null),
+  const [nwdp,apw,category,wris]=await Promise.all([
+    Promise.allSettled(res.map(x=>deadline(nwdpStations(x,x.districts),'NWDP'))),
+    wantAP?deadline(apwrimsStations(),'APWRIMS').then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason})):{status:'fulfilled',value:[]},
+    withRequestBudget(()=>gwCategory(pt),10000).catch(()=>null),
+    Promise.allSettled(names.map(([st,n])=>deadline(wrisRows(st,n,day(start),day(end)),'India-WRIS'))),
   ]);
   const errors = [
     ...names.flatMap(([, n], i) => (wris[i].status === 'rejected' ? [`India-WRIS ${n}: ${wris[i].reason.message}`] : [])),
@@ -130,3 +131,5 @@ export async function GET(request) {
     radius_km: r, errors, category, stations,
   }, { cache: errors.length ? 1800 : 21600 });
 }
+
+export const GET=request=>withRequestBudget(()=>groundwater(request),39000);

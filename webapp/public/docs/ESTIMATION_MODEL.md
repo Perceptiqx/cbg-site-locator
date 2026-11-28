@@ -1,3 +1,74 @@
+# Procurement and sales model 4.0 — 29 November 2026
+
+This update supersedes the 3.0 land/feedstock rules below. Figures are calculated automatically; a missing quote is an evidence qualification, not an unfilled engineering requirement.
+
+## Land-source repair and vintage
+
+The primary path is the same-origin `/api/landcover` endpoint. It queries the latest available Esri/Impact Observatory Sentinel-2 annual imagery year, then explicitly filters every histogram to that year. The previous API labelled the latest year without constraining the mosaic, and the UI depended on a separate browser SAS/raster path. The current service was checked on 29 November 2026: imagery year 2025, all 10/15/20/25/50 km rings returned around Dendukuru. Recheck provider status on refresh; do not claim imagery is real-time.
+
+Class-bin centres are decoded from actual histogram bounds. Areas use Mercator pixel ground scale and are checked against circle area and classified coverage. Rangeland is mapped once as grass/range, not separately added as shrub. Water, woodland, built area and wetlands are excluded from candidate agricultural classes. This does not establish private ownership, permitted land use, an irrigation right or willingness to lease. Protected/public grazing land may remain inside a coarse class and requires cadastral/site checks.
+
+When the annual service fails, the independent fallback reads unsigned public ESA WorldCover 2021 S3 COGs, with one range request at a time. No browser SAS token/STAC request is required. Each provider keeps its actual vintage. Last-good statistics are retained where available. Source diagnostics are exposed separately; unobserved land uses conservative priors, never a 100% feedstock score.
+
+## Spatial procurement model
+
+Each annulus is divided into four **representative catchment zones**. These are statistical sampling areas, not cadastral polygons, land offers or individual farmers. Class areas are apportioned across sectors because aggregate histograms do not locate each crop field; the app states this limitation. Each zone samples government groundwater observations at its own location. The plant mandal extraction category is not copied to the entire agricultural radius. Up to eight nearby wells and their dates/distances remain in the groundwater model; lack of nearby observations lowers suitability.
+
+Water suitability uses summer groundwater depth, proximity/quality of observations, peak irrigation deficit, soil-pH suitability and a small mapped-canal lead. Canal proximity contributes at most five percentage points and never proves command area or allocation. The model estimates peak and annual irrigation, pumping head and cost. Gross convertible land is reduced for competing crops and plausible irrigation reliability. Default competition/switching factors: low 1, medium 0.75, high 0.5, unknown 0.65. These are explicit screening judgements, not observed farmer willingness.
+
+Potential irrigable acres = class-based switching area × competition factor × (0.25 + 0.65 × water suitability). Yield = regional irrigated yield scenario × (0.65 + 0.35 × zone water suitability), unless a user yield override is supplied. Supply is reduced by reserve/competition before procurement allocation. Loss increases required purchases as before. Available land is not assumed to be free of other buyers or under contract.
+
+Costs are computed for each zone, and demand is allocated to lower delivered-cost potential supply first. A deficit is reported explicitly with an outside-radius price allowance at 1.3 × max(₹1,800/t, highest in-radius cost). This is a budgeting stress allowance, not an asserted outside supplier or available quantity. The interface shows supported capacity and a 65% yield/supply downside scenario, which is a sensitivity assumption. The suggested radius is the smallest meeting modelled demand within 5% of the lowest modelled delivered cost.
+
+## Growing, procurement and sales costs
+
+Prefilled **planning allowances**, not local achieved prices, unless replaced by a quote or validated source:
+
+| Input | Base assumption |
+| --- | --- |
+| Annual agricultural lease | ₹25,000/acre |
+| Annualised establishment | ₹7,500/acre |
+| Manure/fertiliser | ₹18,000/acre/year |
+| Cultivation labour | ₹12,000/acre/year |
+| Repairs/other cultivation | ₹6,000/acre/year |
+| Harvest/chopping | ₹300/t |
+| Loading/handling | ₹100/t |
+| Storage | ₹100/t/month, one month |
+| Farmer margin | 15% on growing and harvest cost |
+| Biomass truck | ₹50/vehicle-km, 10 t usable payload |
+| Buyer/farmer payment | 45 / 7 days |
+| Seasonal working stock | 30 days |
+| Sales quality/settlement allowance | 3% of gross realisation |
+| Credit-loss allowance | 1% of net realisation |
+
+Irrigation pumping cost per m³ = max(₹0.5, 0.002725 × (summer depth + 20 m) / 0.55 pump efficiency × electricity rate) + ₹0.35 maintenance allowance. It is not a measured bore energy bill or a claim that agricultural power is available/subsidised. Irrigation volume derives from monthly reference ET minus 70% effective rain and application efficiency. Annual rainfall alone cannot eliminate dry-month demand.
+
+Farm-gate economic price = ((lease + establishment + fertiliser + labour + other + irrigation)/yield + harvest) × (1 + farmer margin) + loading + storage. Two-way haul = 2 × route km × vehicle-km cost / usable payload. Quoted farm-gate prices override growing-cost reconstruction and are not added a second time. A source-specific manual transport quote takes precedence over the generic vehicle rate. The selected annual Napier budget, including any explicit shortage allowance, feeds the full economics calculation; farmland lease is not also charged as plant-land capital.
+
+A single cached OSRM table request computes representative farm-access and nearest-CNG driving distances. These are road routes for the routing profile, not a heavy-vehicle access or bridge-load survey. Failed/unmatched routes use a labelled 1.35 × straight-line allowance. Public OSRM is best-effort; production service capacity may require an approved host or self-hosting.
+
+Net gas realisation deducts the sales allowance. Working-capital interest includes the buyer/farmer cash gap plus seasonal inventory days at the scenario interest rate. Credit allowance and financing are separate cost rows. Negative base margin changes the decision to a procurement/sales imbalance; a negative downside margin flags sensitivity. A numerical proximity score cannot override those economic warnings. Scheme price, subsidies, buyer acceptance and volume commitments remain unconfirmed unless recorded; GA residual contributes zero points.
+
+## Feedstock scoring scrutiny
+
+Napier subfactors: land/supply coverage 25%, spatial irrigation 25%, delivered-cost affordability 20%, logistics 15%, seasonality 10%, evidence 5%. Coverage uses a diminishing-return curve, not an immediate perfect score once 1.5× acres exists. Affordability compares delivered fresh-feed cost with a 22%–50% gross-gas-revenue feedstock budget range, converted using the input feed-to-gas ratio/loss. These budget shares are model judgements, not industry guarantees. Water and supply bottlenecks multiply the composite result. Evidence ceiling: unobserved land 50%, observed satellite cover without verified farmer agreements 80%, verified scenario with parcel records at most 95%.
+
+The overall feedstock component weights Napier and other feedstocks by gas contribution. Each non-Napier feedstock keeps its own supply coverage. A surplus of Napier does not cancel a dung/POME/residue shortfall. Overall offtake/feedstock weights remain equal at 35% each, plant water 20%, power 10%. Estimated land or cost uncertainty remains visible in confidence and planning bands.
+
+## Source registry and ownership records
+
+`/data/source_catalog.json` lists 17 government, research and private sources with access mode and actual integration status. Live statistics do not imply a live owner-record API. Bhu Bharati's land-detail search requires administrative/survey selection and CAPTCHA; newer farmer services describe Aadhaar authentication. AP MeeBhoomi/BhuNaksha require the relevant record identifiers. Bhuvan has layer-specific access/reuse terms. API Setu requires organisation/publisher access. Surepass advertises a commercial Telangana land-record API but needs a vendor agreement/credentials and coverage/schema confirmation; it is catalogued, not falsely described as connected.
+
+Authorised GeoJSON parcel exports can attach survey/subdivision, owner name, recorded extent/type, source URL and record date. Polygon area can be estimated when a recorded acreage is absent and is labelled as geometry-derived. Aadhaar, passport/passbook numbers and farmer phone numbers are not imported. Ownership names remain in the user's local scenario, are not sent to AI and are not added to a public database. No owners or survey boundaries are inferred from satellite crop cover. Automatic legal-owner retrieval remains blocked on appropriate publisher/vendor access and cannot be promised from coordinates alone.
+
+## Concurrency and validation
+
+At most two live site jobs run in a browser session. Pending jobs are cancelled for closed selections; research joins the same queue. Server upstream fetches use a shared two-slot limiter per serverless instance, not a claim of a globally distributed limit. Groundwater direct HTTPS requests use that limiter too, with a total request budget; primary telemetry is scheduled before WRIS district fallbacks. OSM batches requested context into one query raced across two mirrors. Land histograms are requested sequentially, cached and deduplicated; fallback raster range reads are serial. Routes use a single cached matrix. Browser/source caches and late-result guards remain active.
+
+Tests cover inflation resistance, higher leases, aquifer depth across the catchment, route costs, missing mixed-feedstock supply, outside-radius deficits, cash-cycle effects, parcel provenance/privacy, histogram units/vintage, source fallback metadata and strict request concurrency. Local spatial cross-validation still does not measure bore-drilling success or future-season supply reliability.
+
+---
+
 # Automatic screening model 3.0 — 29 November 2026
 
 This is a site-shortlisting model, not a surveyed DPR or a drilling-success forecast. The interface starts with a complete, low-confidence planning scenario and replaces assumptions as usable live data arrives. API failure does not turn assumed values into observations. Historic datasets remain historic after refresh.

@@ -1,4 +1,5 @@
 // Shared helpers for the /api functions (Vercel Web-standard handlers, also served by the Vite dev plugin).
+import {upstream,requestSignal} from './upstream.js';
 export const UA = 'cbg-siting-atlas/1.0 (Harivi Agro CBG siting research)';
 
 export function json(data, { status = 200, cache = 0 } = {}) {
@@ -17,8 +18,8 @@ export async function fetchT(url, opts = {}, ms = 20000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try {
-    const signal = opts.signal ? AbortSignal.any([ctl.signal, opts.signal]) : ctl.signal;
-    return await fetch(url, { ...opts, signal, headers: { 'user-agent': UA, ...(opts.headers || {}) } });
+    const signal = AbortSignal.any([ctl.signal,opts.signal,requestSignal()].filter(Boolean));
+    return await upstream(()=>fetch(url, { ...opts, signal, headers: { 'user-agent': UA, ...(opts.headers || {}) } }),signal);
   } finally { clearTimeout(t); }
 }
 

@@ -15,6 +15,9 @@ import { osmAround, kvLabel } from './live/osm.js';
 import { rainfall, soil } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
 import {estimateSite,groundwaterEstimate} from './estimation.js';
+import {parseFarmRecords} from './land-records.js';
+import {procurementHTML,landSourcesHTML} from './procurement-ui.js';
+import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS } from './sitescore.js';
@@ -59,10 +62,11 @@ export function mountFeasibility(el, pt, opts = {}) {
   const controller=new AbortController(), signal=controller.signal;
   const farmResults={},farmQueries=new Set();
   let renderTimer, aiTimer;
+  let routeKey='';
   let estimates, mapFingerprint='', autoKey='';
   const history=[];
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
-  const live = { land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
+  const live = { routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
   el._dispose=()=>{controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
@@ -95,7 +99,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${opts.offtakeHTML ? sec('offtake', 'Gas offtake and injection', partBadge('offtake'), opts.offtakeHTML) : ''}
       ${sec('feed', 'Napier feedstock and land', partBadge('feedstock'), feedHTML(N))}
       ${sec('mix', 'Feedstock mix, supply and seasonality', '', automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
-      ${sec('farms','Napier farm parcels','',farmsHTML(I,farmResults))}
+      ${sec('farms','Optional survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
       ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
       ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
       ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). 11/33 kV suitability depends on local supply rules, feeder capacity and DISCOM sanction. Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
@@ -105,12 +109,13 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and show sensitivities; quotes are optional overrides.'))}
       ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, automaticSection(moneyHTML(N),'Revenue and operating assumptions are prefilled.'))}
       <p class="hint">${methodText}</p>`;
-    const snapshot={estimation:{version:estimates.version,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range},version:3,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched},gaps:D.gaps};
+    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range},version:3,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched},gaps:D.gaps};
     setDraft(pt,I,snapshot);
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
     updateMap();
     scheduleAI();
+    if(live.place||live.err.place)scheduleRoutes();
   };
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
@@ -239,7 +244,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     return {analysis:opts.analysis||{},tpd:I.tpd,needAcres:N.acres,napierAble25:estimates.potentialAcres,estimates,
       gw:nearestGW(live.gw),gwCat:live.gw?.category||null,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
       villageKm:Number.isFinite(habitation)?habitation:null,setbackKm:I.setbackKm,
-      deliveryCostKg:deliveryCost,priceKg:N.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),
+      economics:economics(I),deliveryCostKg:deliveryCost,priceKg:economics(I).priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),
       offtakeCoverage:I.acceptedTpd>0?I.acceptedTpd/I.tpd:null};
   }
 
@@ -248,23 +253,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function landHTML(N) {
-    if (live.err.land) return `<p class="muted">Land cover unavailable: ${esc(live.err.land)}</p>`;
-    if (!live.land) return spin('Reading satellite land cover (ESA WorldCover 10 m)…');
-    const S = live.land, r = I.radius, b = S.byRadius[r] || {};
-    const total = Object.values(b).reduce((a, x) => a + x, 0) || 1;
-    const order = [40, 30, 20, 60, 10, 50, 80, 90, 95];
-    const rows = RADII.map(R => {
-      const c = candidate(S, R, I.conv), cov = c / N.acres;
-      return { R, c, cov, crop: toAcres(S.byRadius[R]?.[40] || 0) };
-    });
-    const firstOk = rows.find(x => x.cov >= 1);
-    return `
-      <div class="stack">${order.filter(c => b[c]).map(c => `<i title="${WC_CLASSES[c][0]} ${n0(b[c] / total * 100)}%" style="width:${b[c] / total * 100}%;background:${WC_CLASSES[c][1]}"></i>`).join('')}</div>
-      <table class="fields compact">${order.filter(c => b[c]).map(c => `<tr><th><span class="dot" style="background:${WC_CLASSES[c][1]}"></span>${WC_CLASSES[c][0]}</th><td>${n0(toAcres(b[c]))} acres <small>${n0(b[c] / total * 100)}%</small></td></tr>`).join('')}</table>
-      <table class="cmp mini"><thead><tr><th>Radius</th><th>Cropland, acres</th><th>Napier-able land</th><th>Covers need</th></tr></thead><tbody>
-      ${rows.map(x => `<tr class="${x.R === r ? 'sel' : ''}"><th>${x.R} km</th><td>${n0(x.crop)}</td><td>${n0(x.c)}</td><td class="${x.cov >= 1 ? 'best' : ''}">${n1(x.cov)}×</td></tr>`).join('')}</tbody></table>
-      <p>${firstOk ? `Enough Napier-able land within <b>${firstOk.R} km</b> for ${n0(N.acres)} acres (at the conversion rates in Assumptions).` : `Not enough Napier-able land even at 50 km at current assumptions. Lower the Napier share or raise the convertible %.`}</p>
-      <p class="hint">${esc(S.source)}, read at ~${S.resM} m. “Napier-able” is an estimate of land that could be leased or contract-farmed, not land that is free today. Check ownership on Bhu Bharati (TG) or Meebhoomi (AP).</p>`;
+    let status=live.land?`<p class="hint">Observed land source: ${esc(live.land.source)} · imagery ${esc(live.land.year||'2021')} · ${live.land.stale?'cached last-good data':'source checked'} ${esc(live.land.checked_at||'this session')}. Class statistics identify cover, not legal parcel boundaries.</p>`:`<p class="hint">${live.err.land?'Land observations could not be refreshed; the catchment calculation below uses conservative, labelled priors.':'Loading annual land statistics; a conservative catchment estimate is already calculated.'}</p>`;
+    if(live.err.land||live.land?.providerFailures?.length)status+=`<details><summary>Land-source diagnostics and retry</summary><p>${esc(live.err.land||(live.land.providerFailures||[]).join('; '))}</p><button class="chip" data-retry-land>Retry land sources</button></details>`;
+    return status+procurementHTML(estimates,I);
   }
 
   function setbackHTML() {
@@ -278,7 +269,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       if (res) out.push(`<p class="hint">Nearest mapped residential area: ${fmtKm(res.d)}.</p>`);
     } else if (live.err.osm) out.push(`<p class="muted">OpenStreetMap busy (${esc(live.err.osm)}). <button class="link" data-retry-osm>Retry</button></p>`);
     else out.push(spin('Checking villages and settlements (OpenStreetMap)…'));
-    if (live.land) {
+    if (live.land && Number.isFinite(live.land.near1500Builtup)) {
       const bu = toAcres(live.land.near1500Builtup);
       out.push(`<p>${badge(bu < 10 ? true : bu < 40 ? null : false, bu < 10 ? 'Low' : bu < 40 ? 'Some' : 'High')} Built-up land within 1.5 km (satellite): <b>${n0(bu)} acres</b>.</p>`);
     }
@@ -443,22 +434,24 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.dataset.grp) { const g = b.dataset.grp; view.groups.has(g) ? view.groups.delete(g) : view.groups.add(g); render(); }
     else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}
     else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
+    else if (b.hasAttribute('data-retry-land')) {delete live.err.land;done('land',siteJob(()=>landStats(pt,{radii:RADII,signal,force:true}),signal));render();}
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(); }
-    else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); }); }
+    else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
   };
 
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v; render(); }).catch(e => { if(!isActive())return;live.err[k] = e.message || String(e); render(); });
   // One bounded server query reports partial failures; retry is user-controlled.
-  const loadOsm = () => osmAround(pt,{signal}).then(v=>{if(!isActive())return;live.osm=v;delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
+  const loadOsm = () => siteJob(()=>osmAround(pt,{signal}),signal).then(v=>{if(!isActive())return;live.osm=v;delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
   function exportReport(){
     const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity is informational only.'};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
-  el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const j=JSON.parse(await file.text());const fs=j.type==='FeatureCollection'?j.features:[j];const parcels=fs.map(f=>{const g=f.geometry,p=f.properties||{};let c;if(g?.type==='Point')c=g.coordinates;else if(g?.type==='Polygon'){const ring=g.coordinates[0];c=ring.reduce((s,c)=>[s[0]+c[0]/ring.length,s[1]+c[1]/ring.length],[0,0]);}else return null;return {name:p.name||'Farm parcel',lat:+c[1],lon:+c[0],acres:+p.acres||0,irrigableAcres:+p.irrigableAcres||0,geometry:g};}).filter(Boolean);I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});
+  el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const parcels=parseFarmRecords(JSON.parse(await file.text()));I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});
   document.addEventListener('research-provider-changed',render);
   document.addEventListener('research-unlocked',render);
   function estimateFarms(){
+    if(!live.gw&&!live.err.gw)return;
     for(const p of I.farmParcels){
       const key=`${p.lon},${p.lat}`;if(farmQueries.has(key))continue;farmQueries.add(key);
       const apply=(g,label)=>{if(!isActive())return;const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index<0)return;
@@ -469,30 +462,37 @@ export function mountFeasibility(el, pt, opts = {}) {
         current.waterEstimate={...G,scope:label};farmResults[index]=`${label}: estimated level ${G.depth} m (${G.low}–${G.high}), ${G.n} wells. Irrigable area and 100 L/min discharge are untested planning scenarios.`;
       };
       apply({stations:(live.gw?.stations||[]).filter(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)).map(s=>({...s,d:km([+p.lon,+p.lat],[s.lon,s.lat])}))},'Regional fallback at farm coordinates');
-      load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{apply(g,'Farm-coordinate monitoring estimate');if(isActive())render();}).catch(e=>{if(isActive()){const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index>=0)farmResults[index]+=` Lookup unavailable: ${e.message}`;render();}});
+      if((live.gw?.stations||[]).filter(s=>s.latest&&!s.qc&&Number.isFinite(s.lon)&&Number.isFinite(s.lat)&&km([+p.lon,+p.lat],[s.lon,s.lat])<20).length>=3)continue;
+      siteJob(()=>load('groundwater',[+p.lon,+p.lat],{signal}),signal).then(g=>{apply(g,'Farm-coordinate monitoring estimate');if(isActive())render();}).catch(e=>{if(isActive()){const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index>=0)farmResults[index]+=` Lookup unavailable: ${e.message}`;render();}});
     }
+  }
+  function scheduleRoutes(){
+    if(!estimates||signal.aborted)return;
+    const gas=opts.analysis?.cng?.f?.geometry?.coordinates;
+    const destinations=[...(gas?[{id:'gas-cng',at:gas}]:[]),...estimates.procurement.zones.map(z=>({id:z.id,at:z.at}))].slice(0,24);
+    const key=JSON.stringify(destinations);if(key===routeKey)return;routeKey=key;
+    siteJob(async()=>{const r=await fetch('api/routes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:pt,destinations}),signal});const d=await r.json();if(!r.ok)throw new Error(d.error||'Route matrix unavailable');return d;},signal).then(d=>{if(isActive()&&routeKey===key){live.routes=d;render();}}).catch(e=>{if(isActive()){live.err.routes=e.message;render();}});
   }
   function scheduleAI(){
     const key=String(I.tpd)+':'+store.get('researchProvider','openai');
     if(!researchReady()||!live.place||autoKey===key||researchCached(pt,I.tpd)||isRunning(pt,I.tpd))return;
-    clearTimeout(aiTimer);aiTimer=setTimeout(()=>{if(!isActive())return;autoKey=key;runResearch(pt,I.tpd,live.place,context(),(e='')=>{aiErr=e;if(isActive())render();});},1500);
+    clearTimeout(aiTimer);aiTimer=setTimeout(()=>{if(!isActive())return;autoKey=key;runResearch(pt,I.tpd,live.place,context(),(e='')=>{aiErr=e;if(isActive())render();},signal);},1500);
   }
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
   render();
-  done('land', landStats(pt, { radii: RADII,signal }));
-  loadOsm();
-  done('rain', rainfall(pt,{signal}));
-  done('soil', soil(pt,{signal}));
-  done('gw', load('groundwater', pt,{signal}));
-  // The GA from the nearest station can be wrong near district and state borders: once the district is known, use it.
-  load('place', pt,{signal}).then(p => {
+  done('land',siteJob(()=>landStats(pt,{radii:RADII,signal}),signal));
+  siteJob(()=>load('place',pt,{signal}),signal).then(p => {
     if(!isActive())return;
     live.place = p;
     const g = opts.reanalyse && gaFromPlace(p, pt);
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     render();
   }).catch(e => { if(isActive()){live.err.place = e.message || String(e); render();} });
+  done('gw',siteJob(()=>load('groundwater',pt,{signal}),signal));
+  done('rain',siteJob(()=>rainfall(pt,{signal}),signal));
+  loadOsm();
+  done('soil',siteJob(()=>soil(pt,{signal}),signal));
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

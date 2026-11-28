@@ -18,7 +18,7 @@ export function siteScore(I) {
   const parts = {}, gates = [], caps = [], E = I.evidence || {};
   if (I.analysis?.score != null) parts.offtake = { v: I.analysis.score / 100, short: 'Network access; buyer unconfirmed', note: 'Proximity screening only. GA residual capacity is display-only.' };
   if (I.offtakeCoverage != null) parts.offtake = { v: Math.min(1, Math.max(0, I.offtakeCoverage)), short: `${Math.round(I.offtakeCoverage * 100)}% matched to buyer`, note: 'Entered accepted quantity; written buyer evidence required.' };
-  if(parts.offtake && I.deliveryCostKg != null && I.priceKg > 0){parts.offtake.v=0.6*parts.offtake.v+0.4*lin(I.deliveryCostKg/I.priceKg,0,0.25);parts.offtake.note+=' Delivery cost relative to gas realisation contributes 40% when a quote is entered.';}
+  if(parts.offtake && I.deliveryCostKg != null && I.priceKg > 0){parts.offtake.v=0.6*parts.offtake.v+0.4*lin(I.deliveryCostKg/I.priceKg,0,0.25);parts.offtake.note+=' Delivery cost relative to gas realisation contributes 40% when an estimate or quote is available.';}
   if (I.needAcres === 0 && I.feedCoverage != null) parts.feedstock = { v: Math.min(1, I.feedCoverage), short: 'Selected feedstock supply coverage', note: 'Supply must be confirmed by source and month.' };
   else if (I.napierAble25 != null && I.needAcres > 0) {
     const ratio = I.napierAble25 / I.needAcres, potential = Math.min(1, ratio / 1.5);
@@ -36,7 +36,8 @@ export function siteScore(I) {
     const E=I.estimates;
     if(!I.evidence?.water)parts.water={v:E.water.value,low:E.water.low,high:E.water.high,short:`Regional water suitability; ${E.groundwater.n} wells`,note:`65% extraction-category suitability + 35% summer-depth suitability. ${E.groundwater.method}. Bore count does not establish supply.`};
     if(!I.powerConfirmed)parts.power={v:E.power.value,low:E.power.low,high:E.power.high,short:E.power.lead?`${E.power.lead.name} ${E.power.lead.d.toFixed(1)} km`:'Unverified connection scenario',note:'Mapped 11/33 kV access: 85% × (1 − route km / 15). Industry lead capped at 40%; unmapped prior 22%. Multiplied by a connection-capital burden factor (0.7–1). No capacity is assumed.'};
-    if(parts.feedstock){const ratio=I.needAcres>0?E.landLow/I.needAcres:0;parts.feedstock.low=Math.min(parts.feedstock.v,Math.min(1,ratio/1.5));parts.feedstock.high=Math.max(parts.feedstock.v,Math.min(1,E.landHigh/Math.max(1,I.needAcres)/1.5));}
+    if(E.procurement&&E.feedstock){const P=E.procurement.selected;parts.feedstock={v:E.feedstock.value,low:E.feedstock.low,high:E.feedstock.high,short:`₹${Math.round(P.deliveredPerT)}/t; ${P.coverage.toFixed(1)}× screened supply`,note:'Land 25%, farm irrigation 25%, delivered-cost affordability 20%, haul logistics 15%, seasonality 10%, evidence 5%; water/supply bottlenecks and evidence ceilings apply. Crop area alone never earns 100. Non-Napier gas shares are weighted by their own supply coverage; Napier surplus cannot cancel another feedstock shortage.'};}
+    else if(parts.feedstock){const ratio=I.needAcres>0?E.landLow/I.needAcres:0;parts.feedstock.low=Math.min(parts.feedstock.v,Math.min(1,ratio/1.5));parts.feedstock.high=Math.max(parts.feedstock.v,Math.min(1,E.landHigh/Math.max(1,I.needAcres)/1.5));}
   }
   if (I.villageKm != null) gates.push({ ok: I.villageKm >= (I.setbackKm ?? 1.5), text: `Mapped habitation ${I.villageKm.toFixed(2)} km; setback ${I.setbackKm ?? 1.5} km. Verify boundaries.` });
   else gates.push({ ok: null, text: 'Habitation / setback verification pending.' });
@@ -58,11 +59,16 @@ export function decide(S, I, extra = {}) {
   if (!E.setback) gaps.push('habitation boundary unverified');
   for (const [k, label] of [['title', 'land title'], ['flood', 'flood and drainage'], ['protected', 'forest / protected land']]) if (E[k] !== 'pass') gaps.push(`${label} check pending`);
   if(I.gw?.age_days>120)gaps.push('regional groundwater reading over 120 days old');
+  const market=I.economics;
+  if(market?.downsideMargin<0)gaps.push('downside procurement/sales margin is negative');
+  if(I.estimates?.procurement?.selected.shortfallT>1)gaps.push('screened feedstock shortfall inside selected radius');
   const failed = S.gates.filter(g => g.ok === false);
   let title = 'Verification pending', tone = 'amber', summary = 'Complete essential checks before treating this site as feasible.';
   if (failed.length) { title = 'Constraint to resolve'; tone = 'red'; summary = failed.map(g => g.text).join(' '); }
   else if (S.score == null) { title = 'Assessment incomplete'; tone = 'grey'; summary = 'Results arrive independently. Missing data stays unknown.'; }
   else if (!gaps.length) { title = S.score >= 70 ? 'Candidate for detailed DPR' : 'Compare alternatives'; tone = S.score >= 70 ? 'green' : 'amber'; summary = 'Entered checks confirmed; economics and engineering still need review.'; }
+  else if (I.estimates && market?.marginKg<0) {title='Procurement and sales do not balance';tone='red';summary='Estimated net realisation is below full delivered cost. Compare catchments, plant size, feedstock mix and delivery route.';}
+  else if (I.estimates && market?.downsideMargin<0) {title='Margin sensitive to downside';tone='amber';summary='Base assumptions cover costs, but the price/feedstock/power stress case loses money. Review the procurement and sales balance.';}
   else if (I.estimates) {title=S.score>=70?'Promising screening candidate':S.score>=45?'Compare and investigate':'Weak screening candidate';tone=S.score>=70?'lime':'amber';summary='Automatic planning estimate; live evidence updates the score. Commercial and field verification remain separate.';}
   const verify = [
     { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },

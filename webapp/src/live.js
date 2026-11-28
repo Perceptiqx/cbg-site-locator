@@ -111,7 +111,7 @@ export const setResearchPass = async value => {
 };
 export function clearLiveCache(){mem.clear();refreshEpoch=Date.now();try{for(const k of Object.keys(localStorage))if(k.startsWith('cbg-atlas:live:')&&!k.includes('research:'))localStorage.removeItem(k);}catch{/* Browser storage can be unavailable. */}}
 
-export async function research(pt, tpd, place, context) {
+export async function research(pt, tpd, place, context, {signal}={}) {
   let pass = sessionPass;
   if (!pass && !unlocked) {
     pass = prompt('Passcode for the AI research agent (ask the site owner):');
@@ -121,7 +121,7 @@ export async function research(pt, tpd, place, context) {
   try {
     if(pass&&!unlocked)await setResearchPass(pass);
     const d = await getJSON(`${API}research`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-research-passcode': pass },
+      method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-research-passcode': pass },
       body: JSON.stringify({ lat: pt[1], lon: pt[0], tpd, place, context,provider:store.get('researchProvider','openai') }),
     });
     unlocked=true;

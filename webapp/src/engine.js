@@ -1,7 +1,9 @@
+import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
 export const DEFAULTS = {
+  ...FARM_DEFAULTS,
   tpd: 15, napierShare: 100, napierRatio: 22, napierYield: 100, days: 330, loss: 12, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: 1.5, priceMmbtu: 2110, energyMmbtuKg: 0.05237,
   ownPlantId:'', plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
@@ -20,7 +22,7 @@ export const DEFAULTS = {
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
   competingSupplyPct: 0, storageCostTMonth: 0,
 };
-const BOUNDS = {tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100]};
+const BOUNDS = {farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,180],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100]};
 export function normaliseInputs(raw = {}) {
   const I = {...DEFAULTS, ...raw};
   for (const [k,v] of Object.entries(DEFAULTS)) if (typeof v === 'number') {
@@ -71,7 +73,8 @@ export function supplyPlan(raw) {
     const price=quote.price==null?f.price_inr_per_t:Math.max(0,+quote.price||0), haul=Math.max(0,+quote.haul||0), km=Math.max(0,+quote.km||0);
     const gross=+I.supply[f.id]?.annualT||0, available=gross*(1-I.competingSupplyPct/100)/I.safetyFactor;
     const own=f.id==='napier'?I.ownFarmSharePct/100:0;
-    const cost=purchaseT*(price+haul*km)*(1-own)+(f.id==='napier'?N.acres*own*I.farmCostAcreYr:0);
+    const derivedCost=purchaseT*(price+haul*km)*(1-own)+(f.id==='napier'?N.acres*own*I.farmCostAcreYr:0);
+    const cost=f.id==='napier'&&I.planningEstimate&&own===0&&Number.isFinite(I.procurementSummary?.annualNapierCost)?I.procurementSummary.annualNapierCost:derivedCost;
     if(gross<=0)issues.push(`${f.name}: free supply not entered.`);
     if(gross>0&&available<purchaseT)issues.push(`${f.name}: annual supply below requirement after reserve/competition.`);
     const months=Array.isArray(I.supply[f.id]?.months)?I.supply[f.id].months:f.months_available;
@@ -106,7 +109,10 @@ export function economics(raw) {
   const plantCapital=(I.plantCapexCr+I.landCapexCr)*1e7;
   const powerCapital=(I.connectionKm*I.lineLakhKm+I.powerFixedLakh)*1e5;
   const fixedFarming=N.acres*I.ownFarmSharePct/100*I.farmCostAcreYr;
-  const costs={feedstock:((F.annualCost-fixedFarming)*(I.utilisationPct/100)+fixedFarming)/kg,power:I.kwhPerKg*I.tariff+N.kva*I.demandChargeKvaMonth*12/kg,
+  const netPriceKg=N.priceKg*(1-I.salesDeductionPct/100),financeDays=Math.max(0,I.buyerPaymentDays-I.farmerPaymentDays)+I.seasonalBufferDays;
+  const financeCostKg=I.planningEstimate?(F.annualCost/kg)*financeDays/365*I.interestPct/100:0;
+  const creditCostKg=I.planningEstimate?netPriceKg*I.creditLossPct/100:0;
+  const costs={procurementFinance:financeCostKg,creditAllowance:creditCostKg,feedstock:((F.annualCost-fixedFarming)*(I.utilisationPct/100)+fixedFarming)/kg,power:I.kwhPerKg*I.tariff+N.kva*I.demandChargeKvaMonth*12/kg,
     delivery:D.selected,water:(N.waterM3Day*I.days*I.waterPriceM3+I.waterCapexLakh*1e5*factor)/kg,
     labour:I.labourLakhYr*1e5/kg,maintenance:I.maintenanceLakhYr*1e5/kg,other:I.otherOpexLakhYr*1e5/kg,
     capital:(plantCapital+powerCapital)*factor/kg};
@@ -116,17 +122,17 @@ export function economics(raw) {
   if(D.selected==null)gaps.push('delivery quote');if(!I.plantCapexCr)gaps.push('EPC capital');if(!I.powerFixedLakh&&!I.lineLakhKm)gaps.push('power connection quote');
   if(!I.waterPriceM3&&!I.waterCapexLakh)gaps.push('water cost');if(I.ownFarmSharePct>0&&!I.farmCostAcreYr)gaps.push('own farming cost');if(!I.labourLakhYr)gaps.push('labour');if(!I.maintenanceLakhYr)gaps.push('maintenance');
   const complete=!gaps.length, cashCost=known-costs.capital;
-  const annualCash=kg*(N.priceKg+netManure-cashCost);
+  const annualCash=kg*(netPriceKg+netManure-cashCost);
   const debt=plantCapital*I.debtSharePct/100, debtService=debt*crf(I.interestPct/100,I.loanYears);
-  const downsideMargin=N.priceKg*0.9+netManure-(known+costs.feedstock*0.2+costs.power*0.2);
+  const downsideMargin=netPriceKg*0.9+netManure-(known+costs.feedstock*0.2+costs.power*0.2);
   const capitalAnnual=(plantCapital+powerCapital)*factor;
-  const operatingMargin=N.priceKg+netManure-cashCost;
+  const operatingMargin=netPriceKg+netManure-cashCost;
   const estimated=I.planningEstimate===true,displayable=complete||estimated;
-  return {costs,partialCost:known,costKg:displayable?known:null,marginKg:displayable?N.priceKg+netManure-known:null,estimated,complete,gaps,annualCash,debtService,
+  return {costs,partialCost:known,costKg:displayable?known:null,marginKg:displayable?netPriceKg+netManure-known:null,estimated,complete,gaps,annualCash,debtService,
     dscr:displayable&&debtService>0?annualCash/debtService:null,downsideMargin:displayable?downsideMargin:null,
     breakEvenUtilPct:displayable&&operatingMargin>0?100*capitalAnnual/(I.tpd*1000*I.days*operatingMargin):null,
     upfrontCr:(plantCapital+powerCapital+I.waterCapexLakh*1e5+(I.deliveryMode==='cascade'?0:D.pipelineCapital)+I.workingCapitalCr*1e7)/1e7,
-    subsidyBridgeCr:Math.min(I.grantsCr,(plantCapital/1e7)),priceKg:N.priceKg};
+    subsidyBridgeCr:Math.min(I.grantsCr,(plantCapital/1e7)),priceKg:netPriceKg,grossPriceKg:N.priceKg,financeDays,financeCostKg,creditCostKg,procurement:I.procurementSummary};
 }
 // Monthly least-cost allocation from entered free supply. This is an indicative allocation, not a digester recipe.
 export function suggestMix(raw) {

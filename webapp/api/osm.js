@@ -89,7 +89,10 @@ export async function GET(request) {
   const want = new URL(request.url).searchParams.get('parts')?.split(',');
   const parts = Object.entries(queries(pt)).filter(([k]) => !want || want.includes(k));
   if (!parts.length) return fail('unknown parts');
-  const results = await Promise.allSettled(parts.map(([, q]) => overpass(q)));
+  // One batched query, raced across two mirrors: at most two external requests.
+  const combined='[out:json][timeout:22];'+parts.map(([,q])=>q.replace(/^\[out:json\]\[timeout:22\];/,'')).join('');
+  let shared;try{shared={status:'fulfilled',value:await overpass(combined)};}catch(e){shared={status:'rejected',reason:e};}
+  const results=parts.map(()=>shared);
   const status = Object.fromEntries(parts.map(([k], i) => [k, results[i].status === 'fulfilled' ? { ok: true, ms: results[i].value.ms, mirror: results[i].value.mirror } : { ok: false, error: results[i].reason.message }]));
   if (!results.some(r => r.status === 'fulfilled')) return fail(`Overpass unavailable: ${status[parts[0][0]].error}`, 502);
   const els = results.flatMap(r => (r.status === 'fulfilled' ? r.value.data.elements || [] : []));

@@ -22,7 +22,7 @@ test('a late place response cannot repaint a closed selection',async()=>{
  setup();let resolvePlace;
  globalThis.fetch=async url=>{if(String(url).includes('/api/place?'))return new Promise(resolve=>{resolvePlace=resolve;});throw new Error('Fixture offline');};
  let paints=0,html='';const e={isConnected:true,get innerHTML(){return html;},set innerHTML(v){html=v;paints++;},addEventListener(){},querySelector(){return null;}};
- ui.mountFeasibility(e,[80.5,17.5],{analysis:{score:90}});e._dispose();const count=paints;
+ ui.mountFeasibility(e,[80.5,17.5],{analysis:{score:90}});await new Promise(resolve=>setTimeout(resolve,15));assert.equal(typeof resolvePlace,'function');e._dispose();const count=paints;
  resolvePlace(Response.json({district:'Khammam',state:'Telangana'}));await new Promise(resolve=>setTimeout(resolve,5));assert.equal(paints,count);
 });
 test('saved scenarios retain their own inputs without leaking to another site',()=>{

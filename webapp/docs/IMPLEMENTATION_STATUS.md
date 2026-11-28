@@ -2,6 +2,12 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Procurement, land-source and sales update — 29 November 2026
+
+Version 4.0 supersedes the previous acreage-only Napier scoring and browser SAS/raster primary path. The same-origin land API pins latest available annual imagery and computes sequential, validated radius histograms; unsigned ESA/AWS is an independent fallback. Representative annular zones assess spatial groundwater, pumping/irrigation, competing crops, lease/growing/harvest/storage, farmer margin and road haul. Zones are not survey parcels. The source catalog exposes 17 actual integration/access statuses; ownership records require official/authorised exports or licensed access, never inferred farmer details.
+
+Feedstock scrutiny now uses six factors with water/supply bottlenecks and evidence ceilings. Costs update full economics and sales/cash-cycle risk, not just a nearby-station score. Mixed feedstocks keep independent supply coverage. Source errors and optional quote verification are explained without implying empty calculation fields. Missing individual parcels do not prevent automatic catchment calculation. At most two browser live jobs and two upstream operations per serverless instance run at once; land raster fallback is serial. New endpoints: `/api/routes` for one cached driving matrix; `/data/source_catalog.json` for source capabilities and restrictions. See published model documentation for formulas and numerical assumptions.
+
 ## Automatic estimation update — 29 November 2026
 
 The latest user instruction supersedes the manual-entry behaviour described below. See `public/docs/ESTIMATION_MODEL.md` and `src/estimation.js` for formulas, explicit numerical priors, applicability and limits. A pin immediately shows water/power/irrigation/cost estimates, source coverage, a complete screening score and planning bands. Live monitoring/climate/OSM/land evidence replaces priors; engineering forms are optional advanced overrides. Local weighted-neighbour groundwater regression reports spatial held-out error where possible. Bore discharge, productivity, power capacity and quotes are never invented as observations. A demand-sized bore count does not self-confirm water availability. Farm parcels start coordinate-specific groundwater requests automatically.

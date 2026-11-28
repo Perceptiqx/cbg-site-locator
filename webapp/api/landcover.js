@@ -1,57 +1,47 @@
-// Land cover around a point from the Esri / Impact Observatory Sentinel-2 10 m annual land cover (latest year).
-// GET /api/landcover?lat=..&lon=..
-import { json, fail, fetchJSON, pointFrom, circleRing } from './_lib/util.js';
-
-const SVC = 'https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer';
-export const CLASSES = { 1: 'Water', 2: 'Trees', 4: 'Flooded vegetation', 5: 'Crops', 7: 'Built area', 8: 'Bare ground', 9: 'Snow/ice', 10: 'Clouds', 11: 'Rangeland' };
-const RADII = [{ r: 5, px: 20 }, { r: 25, px: 50 }, { r: 50, px: 100 }]; // pixel size in Web Mercator metres
-
-async function histogram(pt, r, px) {
-  const body = new URLSearchParams({
-    geometry: JSON.stringify({ rings: [circleRing(pt, r)], spatialReference: { wkid: 4326 } }),
-    geometryType: 'esriGeometryPolygon',
-    pixelSize: JSON.stringify({ x: px, y: px, spatialReference: { wkid: 3857 } }),
-    f: 'json',
-  });
-  const d = await fetchJSON(`${SVC}/computeHistograms`, { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded' } }, 30000);
-  const counts = d.histograms?.[0]?.counts;
-  if (!counts) throw new Error(d.error?.message || 'No histogram returned');
-  // Mercator pixels shrink on the ground by cos(lat).
-  const haPerPx = (px * Math.cos((pt[1] * Math.PI) / 180)) ** 2 / 10000;
-  const classes = {};
-  counts.forEach((n, v) => { if (n && CLASSES[v]) classes[CLASSES[v]] = Math.round(n * haPerPx); });
-  const total = Object.values(classes).reduce((a, b) => a + b, 0);
-  return { radius_km: r, total_ha: total, ha: classes };
+// Same-origin, dated annual statistics. No browser SAS token or cross-origin TIFF needed.
+import {json,fail,fetchJSON,pointFrom,circleRing} from './_lib/util.js';
+import {withRequestBudget} from './_lib/upstream.js';
+const SVC='https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer';
+export const CLASSES={1:'Water',2:'Trees',4:'Flooded vegetation',5:'Crops',7:'Built area',8:'Bare ground',9:'Snow/ice',10:'Clouds',11:'Rangeland'};
+// Rangeland includes shrub/grass together; do not count it twice.
+const CROSSWALK={1:80,2:10,4:90,5:40,7:50,8:60,9:70,11:30};
+const RADII=[1.5,10,15,20,25,50],cache=new Map(),inflight=new Map();let yearCache;
+export function histogramAreas(hist,pt,px,r){
+ const h=hist?.histograms?.[0],counts=h?.counts;if(!Array.isArray(counts)||!counts.every(x=>Number.isFinite(x)&&x>=0))throw new Error(hist?.error?.message||'No valid class histogram');
+ const width=(h.max-h.min)/counts.length;
+ if(!(width>0)||width>1.01)throw new Error('Unexpected land-cover histogram bins');
+ const km2PerPx=(px*Math.cos(pt[1]*Math.PI/180))**2/1e6,areas={};let known=0,all=0;
+ counts.forEach((count,i)=>{const code=Math.round(h.min+(i+.5)*width);all+=count;if(CROSSWALK[code]){areas[CROSSWALK[code]]=(areas[CROSSWALK[code]]||0)+count*km2PerPx;known+=count;}});
+ const mapped=Object.values(areas).reduce((s,v)=>s+v,0),expected=Math.PI*r*r;
+ if(!all||mapped<expected*.55||mapped>expected*1.35||known/all<.8)throw new Error('Incomplete or inconsistent land-cover coverage');
+ return areas;
 }
-
-async function pointClass(pt) {
-  const q = new URLSearchParams({
-    geometry: JSON.stringify({ x: pt[0], y: pt[1], spatialReference: { wkid: 4326 } }),
-    geometryType: 'esriGeometryPoint', returnGeometry: 'false', returnCatalogItems: 'false', f: 'json',
-  });
-  const d = await fetchJSON(`${SVC}/identify?${q}`, {}, 15000);
-  const v = parseInt(d.value, 10);
-  return CLASSES[v] || null;
+async function year(){
+ if(yearCache&&Date.now()-yearCache.t<864e5)return yearCache.year;
+ const q=new URLSearchParams({where:'1=1',outFields:'Year',orderByFields:'Year DESC',resultRecordCount:'1',returnGeometry:'false',f:'json'});
+ const j=await fetchJSON(SVC+'/query?'+q,{},7000),value=+j.features?.[0]?.attributes?.Year;
+ if(!Number.isInteger(value)||value<2017||value>new Date().getFullYear())throw new Error('Annual imagery vintage not available');
+ yearCache={year:value,t:Date.now()};return value;
 }
-
-async function latestYear() {
-  const q = new URLSearchParams({ where: '1=1', outFields: 'Year', orderByFields: 'Year DESC', resultRecordCount: '1', returnGeometry: 'false', f: 'json' });
-  const d = await fetchJSON(`${SVC}/query?${q}`, {}, 15000);
-  return d.features?.[0]?.attributes?.Year ?? null;
+async function build(pt){
+ const vintage=await year(),byRadius={},failures=[];let near1500Builtup=null;
+ for(const r of RADII){
+  const px=r<=1.5?30:r<=25?120:200;
+  try{
+   const body=new URLSearchParams({geometry:JSON.stringify({rings:[circleRing(pt,r)],spatialReference:{wkid:4326}}),geometryType:'esriGeometryPolygon',pixelSize:JSON.stringify({x:px,y:px,spatialReference:{wkid:3857}}),mosaicRule:JSON.stringify({where:`Year = ${vintage}`}),f:'json'});
+   const d=await fetchJSON(SVC+'/computeHistograms',{method:'POST',body},9000),areas=histogramAreas(d,pt,px,r);
+   if(r===1.5)near1500Builtup=areas[50]||0;else byRadius[r]=areas;
+  }catch(e){failures.push(`${r} km: ${e.message}`);}
+ }
+ if(!Object.keys(byRadius).length)throw new Error(failures.join('; '));
+ return {schema:2,source:'Esri / Impact Observatory / Microsoft Sentinel-2 annual land cover',source_url:SVC,year:vintage,checked_at:new Date().toISOString(),byRadius,near1500Builtup,resM:200,grid:null,providerFailures:failures,class_note:'Rangeland includes grass and shrub; wetlands, trees, buildings and water excluded from candidate agriculture.',radii:Object.keys(byRadius).map(Number)};
 }
-
-export async function GET(request) {
-  const pt = pointFrom(request.url);
-  if (!pt) return fail('lat and lon are required');
-  const [rings, atPoint, year] = await Promise.all([
-    Promise.allSettled(RADII.map(({ r, px }) => histogram(pt, r, px))),
-    pointClass(pt).catch(() => null),
-    latestYear().catch(() => null),
-  ]);
-  const ok = rings.filter(x => x.status === 'fulfilled').map(x => x.value);
-  if (!ok.length) return fail(`Land cover service failed: ${rings[0].reason?.message}`, 502);
-  return json({
-    source: 'Esri / Impact Observatory / Microsoft, Sentinel-2 10 m annual land cover',
-    source_url: SVC, year, at_point: atPoint, rings: ok,
-  }, { cache: 86400 });
+export async function GET(request){
+ const pt=pointFrom(request.url);if(!pt)return fail('Valid India lat/lon required');
+ const key=pt.map(v=>v.toFixed(3)).join(','),force=new URL(request.url).searchParams.has('refresh'),old=cache.get(key);
+ if(!force&&old&&Date.now()-old.t<864e5)return json(old.value,{cache:86400});
+ try{
+  if(!inflight.has(key))inflight.set(key,withRequestBudget(()=>build(pt),47000).then(value=>{cache.set(key,{value,t:Date.now()});if(cache.size>80)cache.delete(cache.keys().next().value);return value;}).finally(()=>inflight.delete(key)));
+  return json(await inflight.get(key),{cache:86400});
+ }catch(e){if(old)return json({...old.value,stale:true,providerFailures:[e.message]});return fail(`Annual land statistics failed: ${e.message}`,502);}
 }

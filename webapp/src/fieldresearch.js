@@ -1,5 +1,6 @@
 // AI field research block for the feasibility card: Claude + web search via /api/research.
 import { esc, toast } from './app.js';
+import {siteJob} from './lib/request-queue.js';
 import { research, researchCached } from './live.js';
 
 const safeURL = u => (/^https?:\/\//i.test(u || '') ? u : null);
@@ -21,12 +22,12 @@ export function researchHTML(pt, tpd, place, err = '') {
 }
 
 /** Runs the agent; rerender() is called on start, finish and failure with an optional error. */
-export async function runResearch(pt, tpd, place, context, rerender) {
+export async function runResearch(pt, tpd, place, context, rerender, signal) {
   const key = `${pt}:${tpd}`;
   if (running.has(key)) return;
   running.add(key); rerender();
   try {
-    await research(pt, tpd, place || {}, context);
+    await siteJob(()=>research(pt,tpd,place||{},context,{signal}),signal);
     running.delete(key); toast('AI research finished'); rerender();
   } catch (e) {
     running.delete(key); rerender(e.message);

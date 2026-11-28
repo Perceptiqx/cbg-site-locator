@@ -1,0 +1,1 @@
+export const FARM_DEFAULTS={leaseRateAcreYr:25000,farmEstablishmentAcreYr:7500,farmFertilizerAcreYr:18000,farmLabourAcreYr:12000,farmMiscAcreYr:6000,farmHarvestT:300,farmLoadingT:100,farmStorageTMonth:100,farmStorageMonths:1,farmTruckKmRate:50,farmPayloadT:10,farmerMarginPct:15,salesDeductionPct:3,buyerPaymentDays:45,farmerPaymentDays:7,creditLossPct:1,seasonalBufferDays:30};
