@@ -14,7 +14,10 @@ import { landStats, toAcres, WC_CLASSES } from './live/landcover.js';
 import { osmAround, kvLabel } from './live/osm.js';
 import { rainfall, soil } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
-import {estimateSite,groundwaterEstimate} from './estimation.js';
+import {evaluateSite} from './assessment.js';
+import {scenarioTable} from './scenario-workbench-ui.js';
+import {toCSV} from './lib/csv.js';
+import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,landSourcesHTML} from './procurement-ui.js';
 import {siteJob} from './lib/request-queue.js';
@@ -61,7 +64,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
   const farmResults={},farmQueries=new Set();
-  let renderTimer, aiTimer;
+  let renderTimer,aiTimer,workbenchTimer,workbenchEpoch=0,workbenchRows=null;
   let routeKey='';
   let estimates, mapFingerprint='', autoKey='';
   const history=[];
@@ -69,7 +72,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const live = { routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
-  el._dispose=()=>{controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
+  el._dispose=()=>{controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
   const open = new Set(store.get('feasOpen', ['verify']));
   const view = { land: true, groups: new Set(Object.keys(GROUPS)) };
   let fitDone = false;
@@ -78,10 +81,10 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (!isActive()) return;
     estimateFarms();
     const activeKey=document.activeElement?.dataset?.k;
-    estimates=estimateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd));I=estimates.inputs;
-    const N = needs(I);
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
-    const SI = scoreInputs(N), S = siteScore(SI), D = decide(S, SI, { acres: N.acres, kva: N.kva });
+    const A=evaluateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd));estimates=A.estimate;I=A.inputs;
+    const N=A.needs,SI=A.scoreInputs,S=A.score,D=A.decision;
+    workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
@@ -106,6 +109,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${sec('sources', 'Feedstock sources nearby', '', sourcesHTML())}
       ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(null, SI.villageKm >= I.setbackKm ? 'Centre outside buffer; verify edge' : 'Potential conflict') : '', setbackHTML())}
       ${sec('ai', 'AI field research findings', researchCached(pt, I.tpd) ? '<span class="sec-s">done</span>' : '', `<div data-ai-box>${researchHTML(pt, I.tpd, live.place, aiErr)}</div>`)}
+      ${sec('workbench','Compare plant sizes and delivery routes','',`<div data-workbench>${scenarioTable(workbenchRows)}</div>`)}
       ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and show sensitivities; quotes are optional overrides.'))}
       ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, automaticSection(moneyHTML(N),'Revenue and operating assumptions are prefilled.'))}
       <p class="hint">${methodText}</p>`;
@@ -116,6 +120,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     updateMap();
     scheduleAI();
     if(live.place||live.err.place)scheduleRoutes();
+    scheduleWorkbench();
   };
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
@@ -237,16 +242,6 @@ export function mountFeasibility(el, pt, opts = {}) {
     setFocusView({ land: view.land, groups: [...view.groups] });
   }
 
-  function scoreInputs(N) {
-    const powerOptions=[...(live.osm?.lines||[]).map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:x.voltage_kv===11||x.voltage_kv===33})),...(live.osm?.substations||[]).filter(x=>x.kind==='substation').map(x=>({d:x.d,voltageKv:x.voltage?String(x.voltage).split(';').map(Number).filter(v=>v===11000||v===33000)[0]/1000:null,suitable:String(x.voltage).split(';').some(v=>+v===11000||+v===33000)}))];
-    const W=waterPlan(I,live.rain),F=supplyPlan(I),deliveryCost=delivery(I).selected;
-    const habitation=live.osm?.parts?.places?.ok?Math.min(live.osm.villages[0]?.d??Infinity,live.osm.residential[0]?.d??Infinity):Infinity;
-    return {analysis:opts.analysis||{},tpd:I.tpd,needAcres:N.acres,napierAble25:estimates.potentialAcres,estimates,
-      gw:nearestGW(live.gw),gwCat:live.gw?.category||null,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
-      villageKm:Number.isFinite(habitation)?habitation:null,setbackKm:I.setbackKm,
-      economics:economics(I),deliveryCostKg:deliveryCost,priceKg:economics(I).priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),
-      offtakeCoverage:I.acceptedTpd>0?I.acceptedTpd/I.tpd:null};
-  }
 
   function inp(key, label, val, step, min, max) {
     return `<label class="inp"><span>${label}</span><input type="number" data-k="${key}" value="${val}" step="${step}" min="${min}" max="${max}"></label>`;
@@ -413,10 +408,13 @@ export function mountFeasibility(el, pt, opts = {}) {
     const d = e.target.closest?.('details[data-sec]'); if (!d) return;
     d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec);
     store.set('feasOpen', [...open]);
+    if(d.dataset.sec==='workbench'&&d.open)scheduleWorkbench();
   }, true);
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.act) return;
     if (b.hasAttribute('data-save-scenario')) {if(persistScenario(opts.siteId,I,el._scenario?.snapshot)){refreshUserSites();toast('Scenario saved in this browser');}else toast('Scenario could not be saved');}
+    else if(b.dataset.applyScenario){const row=workbenchRows?.find(r=>r.id===b.dataset.applyScenario);if(!row)return;I=normaliseInputs(structuredClone(row.inputs));render();toast(`Applied ${row.tpd} TPD / ${row.mode}; save explicitly to keep it.`);}
+    else if(b.hasAttribute('data-export-scenarios')){if(!workbenchRows)return;const rows=workbenchRows.map(({inputs,warnings,resetQuotes,...r})=>({...r,warnings:warnings.join('; '),resetQuotes:resetQuotes.join('; ')}));downloadCSV('cbg-capacity-delivery-scenarios.csv',toCSV(rows,Object.keys(rows[0])));}
     else if (b.hasAttribute('data-export-report')) exportReport();
     else if(b.hasAttribute('data-plant-boundary'))el.querySelector('[data-plant-file]').click();
     else if (b.hasAttribute('data-fit-site')) {showFocus(pt,I.radius,{...live,farms:I.farmParcels,plantParcel:I.plantParcel},{fit:true});}
@@ -465,6 +463,19 @@ export function mountFeasibility(el, pt, opts = {}) {
       if((live.gw?.stations||[]).filter(s=>s.latest&&!s.qc&&Number.isFinite(s.lon)&&Number.isFinite(s.lat)&&km([+p.lon,+p.lat],[s.lon,s.lat])<20).length>=3)continue;
       siteJob(()=>load('groundwater',[+p.lon,+p.lat],{signal}),signal).then(g=>{apply(g,'Farm-coordinate monitoring estimate');if(isActive())render();}).catch(e=>{if(isActive()){const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index>=0)farmResults[index]+=` Lookup unavailable: ${e.message}`;render();}});
     }
+  }
+  function downloadCSV(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+  function scheduleWorkbench(){
+    if(!open.has('workbench')||!isActive())return;
+    clearTimeout(workbenchTimer);const epoch=++workbenchEpoch;
+    workbenchTimer=setTimeout(async()=>{
+      try{const {buildScenarioRows,scenarioSummaries}=await import('./scenario-workbench.js');if(!isActive()||epoch!==workbenchEpoch)return;
+        const rows=await buildScenarioRows(structuredClone(I),{...live},{...opts.analysis},researchCached(pt,I.tpd),{signal,current:()=>isActive()&&epoch===workbenchEpoch});
+        if(!rows||!isActive()||epoch!==workbenchEpoch)return;workbenchRows=rows;
+        const box=el.querySelector('[data-workbench]');if(box)box.innerHTML=scenarioTable(rows);
+        if(el._scenario?.snapshot)el._scenario.snapshot.scenarios={assessedAt:new Date().toISOString(),model:estimates.version,rows:scenarioSummaries(rows)};
+      }catch(e){if(isActive()&&epoch===workbenchEpoch){const box=el.querySelector('[data-workbench]');if(box)box.innerHTML=`<p class="err">${esc(e.message)}</p>`;}}
+    },200);
   }
   function scheduleRoutes(){
     if(!estimates||signal.aborted)return;

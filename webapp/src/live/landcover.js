@@ -1,7 +1,6 @@
 // Live land-cover statistics around a point from ESA WorldCover 10 m (2021, v200),
 // read straight from Microsoft Planetary Computer's cloud-optimised GeoTIFFs (free, no key).
 // One read at ~80-90 m (an internal overview) answers every radius up to `maxR` km.
-import { fromCustomClient } from 'geotiff';
 import { destination, km } from '../lib/geo.js';
 
 export const WC_CLASSES = {
@@ -21,6 +20,7 @@ const serialRasterClient=url=>({url,request({headers,signal}={}){
  * byRadius[r][classCode] = area in km² within r km. grid = class code per cell over the bbox (for map shading).
  */
 export async function worldCoverStats([lon, lat], { radii = [10, 15, 20, 25, 50], targetResDeg = 0.0008, signal } = {}) {
+  const {fromCustomClient}=await import('geotiff');
   const key = `${lon.toFixed(3)},${lat.toFixed(3)}|${radii.join(',')}`;
   if (cache.has(key)) return cache.get(key);
   const maxR = Math.max(...radii);

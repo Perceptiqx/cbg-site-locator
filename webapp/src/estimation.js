@@ -1,10 +1,10 @@
 // Explainable screening model. No trained ML or calibrated probability claims.
 // Predictions are planning ranges, never field measurements or sanctioned capacity.
-import {normaliseInputs, needs, economics, FEEDSTOCKS} from './engine.js';
+import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS} from './engine.js';
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
-export const ESTIMATION_VERSION = 'screening-4.0';
+export const ESTIMATION_VERSION = 'screening-5.0';
 export const SOURCES = {
   assumptions: {title:'Versioned project planning assumptions (not surveyed rates)',url:'docs/ESTIMATION_MODEL.md',date:'2026-11-29'},
   groundwater: {title:'CGWB monitoring and source-linked wells returned by groundwater API',url:'https://cgwb.gov.in/en/ground-water-level-monitoring'},
@@ -117,6 +117,8 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('waterStorageM3',N.waterM3Day*2,N.waterM3Day,N.waterM3Day*3,'m3','Two days of plant makeup demand');
   put('waterCapexLakh',bores*(I.boreDepthM*.012+2)+I.waterStorageM3*.018,bores*2,bores*10+I.waterStorageM3*.04,'lakh INR','Depth × drilling allowance + pumps + storage; untested planning scenario');
   const dist=x=>Number.isFinite(x?.d)?x.d:null;
+  const pipelineTarget=I.deliveryMode==='cgd'?'cgd':I.deliveryMode==='trunk'?'trunk':I.pipelineTarget;
+  const pipelineLead=pipelineTarget==='cgd'?analysis.cgs:analysis.tapoff;
   const gasRoute=live.routes?.routes?.find(r=>r.id==='gas-cng');
   const road=gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*1.35;
   put('roadKm',Math.max(.1,road),Math.max(.1,road/1.35),road*1.5,'km','Nearest operational CNG/mother straight-line × 1.35; buyer acceptance unconfirmed',dist(analysis.cng)!=null?'Network dataset':'assumptions');
@@ -126,7 +128,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('tripFixedCost',300,100,800,'INR/trip','Handling allowance');
   put('cascadeAnnualCost',Math.ceil(I.tpd*1000/I.cascadePayloadKg*I.cascadeCycleHours/24)*12e5,12e5,Math.max(24e5,I.tpd*12e5),'INR/year','Estimated working fleet × ₹12 lakh/year; all-in fleet allowance excludes km charge');
   put('compressionKwhKg',.1,.05,.2,'kWh/kg','Additional delivery compression beyond plant benchmark; check EPC boundary');
-  put('pipelineKm',Math.max(.1,(dist(analysis.tapoff)??25)*1.4),Math.max(.1,dist(analysis.tapoff)??10),(dist(analysis.tapoff)??25)*2,'km','Nearest listed tap-off × 1.4; operator route/eligibility unconfirmed','Network dataset');
+  put('pipelineKm',Math.max(.1,(dist(pipelineLead)??25)*1.4),Math.max(.1,dist(pipelineLead)??10),(dist(pipelineLead)??25)*2,'km',`${pipelineTarget==='cgd'?'Nearest city gate (network lead only)':'Nearest listed trunk tap-off'} × 1.4; operator route/pressure/eligibility unconfirmed`,'Network dataset');
   put('pipelineRateLakhKm',60,30,120,'lakh INR/km','Pipeline installed planning allowance; pressure, diameter and crossings unverified');
   put('injectionSkidLakh',150,75,300,'lakh INR','Metering/quality/skid/tie-in planning allowance');
   put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02,3,30,'lakh INR/year','2% of planning pipeline capital');
@@ -152,6 +154,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const sourceMatch=si&&(hit.sources||[]).some(s=>s.url===si.source)&&Date.now()-Date.parse(si.data_date)<3*365*864e5&&si.locality&&String(si.locality).toLowerCase().includes(String(live.place?.district||'__unknown').toLowerCase());
   const procurement=procurementPlan(I,live,{pt:analysis.pt,weather,irrigationMm:irrMm,predictGroundwater:groundwaterEstimate,competition:sourceMatch?si.competing_cash_crops:'unknown'});
   const P=procurement.selected;
+  if(!I.manualOverrides?.['supply.napier.monthlyWeights']){const peak=Math.max(1,...procurement.monthlyMm);I.supply.napier.monthlyWeights=procurement.monthlyMm.map(mm=>1-.35*(1-P.averageWater)*mm/peak);}
   put('napierYield',P.yieldT,Math.max(30,P.yieldT*.65),Math.min(180,P.yieldT*1.2),'t/acre/year','Catchment water/soil reliability-adjusted Napier yield');
   const autoPrice=Math.max(0,P.deliveredPerT-P.haulPerT);
   put('feedstockRates.napier.price',autoPrice,autoPrice*.7,autoPrice*1.5,'INR/t','Growing + lease + irrigation + harvest + loading + storage + farmer margin; shortfall carries explicit external-supply allowance');
@@ -160,6 +163,10 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('supply.napier.annualT',P.totalAvailableT*I.safetyFactor/Math.max(.01,1-I.competingSupplyPct/100),P.totalAvailableT*I.safetyFactor*.6,P.totalAvailableT*I.safetyFactor*1.3,'t/year','Water- and switching-adjusted catchment supply before reserve; no owner availability asserted',area?'land':'assumptions');
   put('farmCostAcreYr',P.yieldT*P.deliveredPerT,P.yieldT*P.deliveredPerT*.7,P.yieldT*P.deliveredPerT*1.5,'INR/acre/year','All-in growing/lease/irrigation/harvest/storage/haul scenario for own-grown share');
   I.procurementSummary={annualNapierCost:P.annualCost,score:P.score,coverage:P.coverage,shortfallT:P.shortfallT,deliveredPerT:P.deliveredPerT,averageRoadKm:P.averageRoadKm,volumeTpd:P.volumeTpd,downsideTpd:P.downsideTpd,landObserved:P.observed};
+  const inventory=supplyPlan(I),dailyIntake=inventory.feeds.reduce((sum,f)=>sum+f.purchaseT,0)/I.days;
+  const inventoryDays=dailyIntake>0?inventory.openingStockT/dailyIntake:0;
+  put('seasonalBufferDays',Math.max(30,Math.ceil(inventoryDays)),Math.max(30,Math.ceil(inventoryDays*.8)),Math.min(365,Math.max(45,Math.ceil(inventoryDays*1.3))),'operating days','Seasonal opening stock / nameplate daily intake, with a 30-day working-stock minimum');
+  I.inventorySummary={openingStockT:inventory.openingStockT,peakStockT:inventory.peakStockT,annualShortfallT:inventory.annualShortfallT,stockDays:inventoryDays};
   const accessV=lead?.d!=null?.85*(1-clamp(I.connectionKm/15)):industry?.d!=null?.4*(1-clamp(I.connectionKm/15)):.22;
   const burden=(I.connectionKm*I.lineLakhKm+I.powerFixedLakh)/Math.max(1,I.plantCapexCr*100);
   const powerV=I.powerConfirmed?1:accessV*(1-.3*clamp(burden/.1));
@@ -167,7 +174,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const otherFeedScore=FEEDSTOCKS.filter(f=>f.id!=='napier'&&(I.mix[f.id]||0)>0).reduce((sum,f)=>{const required=I.tpd*(I.mix[f.id]/100)*f.t_per_tpd_cbg*I.days/(1-(f.storage_loss_pct||0)/100);const available=(+I.supply[f.id]?.annualT||0)*(1-I.competingSupplyPct/100)/I.safetyFactor;return sum+I.mix[f.id]/100*clamp(available/Math.max(1,required));},0);
   const feedstock={value:P.score*napierFraction+otherFeedScore,low:P.low*napierFraction+otherFeedScore*.8,high:P.high*napierFraction+otherFeedScore,napierFraction,otherFeedScore};
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=ESTIMATION_VERSION;I.planningEstimate=true;
-  return {feedstock,procurement,inputs:I,version:ESTIMATION_VERSION,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,inputs:I,version:ESTIMATION_VERSION,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:{value:powerV,low:clamp(powerV-(lead?.15:.2)),high:clamp(powerV+(lead?.1:.3)),lead:lead?{name:lead.name||lead.kind,d:lead.d,voltageKv:lead.voltage_kv}:null,industry:!lead&&industry?{name:industry.name,d:industry.d}:null},
     water:{value:I.evidence.water?clamp(I.waterSupplyM3Day/N.waterM3Day):G.score,low:G.scoreLow,high:G.scoreHigh},

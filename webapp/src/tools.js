@@ -1,5 +1,7 @@
 // Tools: saved candidate sites, import, export, measure, compare, context menu, help.
 import { app, $, esc, copy, toast, gdir, gstreet } from './app.js';
+import {toCSV} from './lib/csv.js';
+import {savedAssessment,comparisonStatus,importSiteRecords} from './saved-assessments.js';
 import { store } from './lib/store.js';
 import { km, fmtKm, fmtLL, lineLength } from './lib/geo.js';
 import { analyse } from './analysis.js';
@@ -32,10 +34,10 @@ export function addUserSite([lon, lat], name) {
 }
 export function renameUserSite(id, name) {
   const list = store.get('userSites', []); const s = list.find(x => x.id === id); if (!s) return null;
-  s.name = name; store.set('userSites', list); syncSites();
+  s.name=name;if(!store.set('userSites',list)){toast('Rename could not be stored in this browser.',5000);return null;}syncSites();
   return app.raw.sites.features.find(f => f.properties.id === id);
 }
-export function removeUserSite(id) { store.set('userSites', store.get('userSites', []).filter(x => x.id !== id)); syncSites(); }
+export function removeUserSite(id) {if(!store.set('userSites',store.get('userSites',[]).filter(x=>x.id!==id))){toast('Removal could not be stored in this browser.',5000);return false;}syncSites();return true;}
 
 // Saved sites travel between browsers/devices as a GeoJSON file (until cloud sync exists).
 export function exportSavedSites() {
@@ -45,14 +47,9 @@ export function exportSavedSites() {
   toast(`Exported ${list.length} saved sites`);
 }
 function importSavedSites(fc) {
-  const list = store.get('userSites', []); const ids = new Set(list.map(s => s.id)); let n = 0;
-  for (const f of fc.features) {
-    const c=f.geometry?.coordinates;if(!Array.isArray(c)||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)continue;
-    const p = f.properties; const id = p.id || 'user-' + crypto.randomUUID();
-    if (ids.has(id)) continue; ids.add(id);
-    list.push({ id, name: p.name || 'Imported site', notes: p.notes || '', inputs:p.inputs, snapshot:p.snapshot, updatedAt:p.updatedAt, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }); n++;
-  }
-  store.set('userSites', list); syncSites(); toast(`Imported ${n} saved sites`);
+ const list=store.get('userSites',[]),result=importSiteRecords(fc,list);
+ if(!store.set('userSites',[...list,...result.sites]))throw new Error('Browser storage is full; no sites imported. Export a backup before clearing cached data.');
+ syncSites();toast(`Imported ${result.sites.length} saved sites${result.skipped?`; skipped ${result.skipped} duplicates/invalid rows`:''}`);
 }
 
 // ---------- import ----------
@@ -142,8 +139,6 @@ function download(name, text, type) {
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const csvCell = v => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const toCSV = (rows, cols) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
 
 function visibleFeatures() {
   return app.order.filter(id => app.visible[id]).flatMap(id => app.view[id].features.map(f => ({ id, f })));
@@ -165,32 +160,34 @@ const strip = p => Object.fromEntries(Object.entries(p).filter(([k]) => !k.start
 // ---------- compare ----------
 function compareRows() {
   return app.raw.sites.features.map(f => {
-    const a = analyse(f.geometry.coordinates, f.properties.ga_code);
+    const a=analyse(f.geometry.coordinates,f.properties.ga_code||f.properties.snapshot?.gaContext?.code,undefined,f.properties.inputs?.ownPlantId);
+    const saved=savedAssessment(f.properties);
+    const distance=(v,d=1)=>Number.isFinite(v)?+v.toFixed(d):null;
     return {
-      f, a, row: {
-        full_site_score:f.properties.snapshot?.score??null, decision:f.properties.snapshot?.decision||'Analyse site', evidence:f.properties.snapshot?.confidence||'Unknown', plant_tpd:f.properties.inputs?.tpd??null, cost_kg:f.properties.inputs?economics(f.properties.inputs).costKg:null, margin_kg:f.properties.inputs?economics(f.properties.inputs).marginKg:null, assessed_at:f.properties.snapshot?.assessedAt||'',
+      f,a,saved,row:{
+        full_site_score:saved.score,score_range:saved.scoreRange?.join('–')||'',decision:saved.decision,evidence:saved.confidence,assessment_status:saved.status,model:saved.model,observed_sources:`${saved.observed}/4`,plant_tpd:saved.inputs?.tpd??null,cost_kg:saved.costKg,margin_kg:saved.marginKg,downside_margin_kg:saved.downsideMargin,dscr:saved.dscr,upfront_cr:saved.upfrontCr,feed_coverage:saved.feedCoverage,assessed_at:saved.assessedAt,
         site: f.properties.label || f.properties.name, name: f.properties.name, latitude: f.geometry.coordinates[1], longitude: f.geometry.coordinates[0],
-        score: a.score, tapoff_km: +a.tapoff.d.toFixed(2), tapoff: a.tapoff.f?.properties.name, cgs_km: +a.cgs.d.toFixed(1), cgs: a.cgs.f?.properties.name,
-        nearest_cng_km: +a.cng.d.toFixed(1), cng_25km: a.n25, cng_50km: a.cng50, ga: a.ga?.code, ga_residual_tpd: a.ga?.residual_tpd,
+        score: a.score, tapoff_km: distance(a.tapoff.d,2), tapoff: a.tapoff.f?.properties.name, cgs_km: distance(a.cgs.d), cgs: a.cgs.f?.properties.name,
+        nearest_cng_km: distance(a.cng.d), cng_25km: a.n25, cng_50km: a.cng50, ga: a.ga?.code, ga_residual_tpd: a.ga?.residual_tpd,
         plants_75km: a.plants75.length, plants_75km_tpd: +a.plants75Tpd.toFixed(1),
       },
     };
   });
 }
 function showCompare() {
-  const rows = compareRows();
-  const best = (k, hi) => { const v = rows.map(r => r.row[k]).filter(x => typeof x === 'number' && Number.isFinite(x)); return hi ? Math.max(...v) : Math.min(...v); };
+  const rows=compareRows(),cohort=comparisonStatus(rows.map(r=>r.saved));
+  const best = (k, hi) => { const v = rows.filter(r=>r.saved.rankable).map(r => r.row[k]).filter(x => typeof x === 'number' && Number.isFinite(x)); return hi ? Math.max(...v) : Math.min(...v); };
   const metrics = [
-    ['Site score /100 (saved assessment)', 'full_site_score', true], ['Plant size, TPD', 'plant_tpd', true], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Decision', 'decision', false], ['Evidence', 'evidence', false], ['Assessed at', 'assessed_at', false], ['Gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
+    ['Site score /100 (saved assessment)','full_site_score',true],['Score planning range','score_range',null],['Assessment status','assessment_status',null],['Model version','model',null],['Observed source groups','observed_sources',null],['Plant size, TPD','plant_tpd',null], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Downside margin, ₹/kg','downside_margin_kg',true],['DSCR','dscr',true],['Gross funding, ₹cr','upfront_cr',false],['Feedstock coverage','feed_coverage',null],['Decision','decision',null], ['Evidence','evidence',null], ['Assessed at','assessed_at',null], ['Current gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
     ['Nearest operational CNG, km', 'nearest_cng_km', false], ['Operational CNG ≤ 25 km', 'cng_25km', true], ['Operational CNG ≤ 50 km', 'cng_50km', true],
     ['GA residual intake, TPD (context only)', 'ga_residual_tpd', null], ['Registered plants ≤ 75 km', 'plants_75km', false], ['Their capacity, TPD', 'plants_75km_tpd', false],
   ];
   if(!rows.length){modal('<h2>Compare saved sites</h2><p>No sites saved. Drop a pin and explicitly save a site in this browser.</p>');return;}
-  modal(`<h2>Compare saved sites</h2>
+  modal(`<h2>Compare saved sites</h2><p class="hint">${esc(cohort.message)}</p>
     <div class="tbl-wrap"><table class="cmp"><thead><tr><th></th>${rows.map((r, i) => `<th><button class="link" data-cmp="${i}">${esc(r.row.site)}</button></th>`).join('')}</tr></thead>
-    <tbody>${metrics.map(([label, k, hi]) => { const b = hi==null?null:best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${hi!=null && typeof r.row[k]==='number' && r.row[k] === b ? 'best' : ''}">${esc(typeof r.row[k]==='number'?r.row[k].toLocaleString('en-IN',{maximumFractionDigits:2}):r.row[k]??'–')}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
+    <tbody>${metrics.map(([label, k, hi]) => { const b = hi==null?null:best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${cohort.canRank && r.saved.rankable && hi!=null && typeof r.row[k]==='number' && r.row[k] === b ? 'best' : ''}">${esc(typeof r.row[k]==='number'?r.row[k].toLocaleString('en-IN',{maximumFractionDigits:2}):r.row[k]??'–')}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
     <tr><th>Nearest tap-off</th>${rows.map(r => `<td><small>${esc(r.row.tapoff)}</small></td>`).join('')}</tr></tbody></table></div>
-    <p class="hint">Green = best in the row. Save more sites by dropping a pin and choosing Save site. Site scores are saved full assessments; gas access is separate. Unknown costs remain blank. Reopen a site, refresh and save changes to update its assessment.</p>
+    <p class="hint">Green highlights comparable, recent snapshots only. Cost, profit and decision come from the same saved assessment; current gas-network proximity is separate. Different scenarios, old models and missing evidence are flagged. Click a site name to rerun its live assessment, then explicitly save the updated snapshot. Saved sites remain in this browser.</p>
     <div class="row-btns"><button class="chip" id="cmp-csv">Download CSV</button></div>`);
   $('#modal-body').onclick = e => {
     const b = e.target.closest('[data-cmp]'); if (b) { closeModal(); showFeature('sites', rows[+b.dataset.cmp].f, { fly: true }); }

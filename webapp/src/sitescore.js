@@ -24,7 +24,7 @@ export function siteScore(I) {
     const ratio = I.napierAble25 / I.needAcres, potential = Math.min(1, ratio / 1.5);
     parts.feedstock = { v: I.feedCoverage == null ? potential : Math.min(potential, I.feedCoverage), short: `${ratio.toFixed(1)}× estimated land coverage`, note: 'Potential land is not irrigated or contracted supply. Gross mill capacity is excluded.' };
   }
-  if (I.waterSupplyM3Day > 0 && I.waterM3Day > 0) parts.water = { v: Math.min(1, I.waterSupplyM3Day / I.waterM3Day), short: `${Math.round(I.waterSupplyM3Day)} / ${Math.round(I.waterM3Day)} m³/day`, note: 'Water balance at the pin; confidence depends on a local yield test.' };
+  if ((I.waterSupplyM3Day > 0 || (I.evidence?.water&&I.waterSupplyM3Day===0)) && I.waterM3Day > 0) parts.water = { v: Math.min(1, I.waterSupplyM3Day / I.waterM3Day), short: `${Math.round(I.waterSupplyM3Day)} / ${Math.round(I.waterM3Day)} m³/day`, note: 'Water balance at the pin; confidence depends on a local yield test.' };
   // Regional monitoring levels are displayed, never substituted for water supply at the pin.
   const options = (I.powerOptions || []).filter(x => x.suitable && Number.isFinite(x.d));
   if (I.powerConfirmed) parts.power = { v: 1, short: 'Connection feasibility confirmed', note: 'User confirmed utility feasibility; retain sanction and quotation.' };
@@ -41,8 +41,10 @@ export function siteScore(I) {
   }
   if (I.villageKm != null) gates.push({ ok: I.villageKm >= (I.setbackKm ?? 1.5), text: `Mapped habitation ${I.villageKm.toFixed(2)} km; setback ${I.setbackKm ?? 1.5} km. Verify boundaries.` });
   else gates.push({ ok: null, text: 'Habitation / setback verification pending.' });
+  if(I.mixValid===false)gates.push({ok:false,text:'Feedstock gas shares must total 100% before comparing feasibility or profit.'});
+  if(I.evidence?.feedstock&&!(I.feedCoverage>=1))gates.push({ok:false,text:'Entered feedstock supply does not cover the planned recipe after reserve.'});
   if(I.evidence?.offtake && !(I.offtakeCoverage>=1))gates.push({ok:false,text:'Entered buyer acceptance does not cover full planned output.'});
-  if ((!I.estimates||I.evidence?.water) && I.waterSupplyM3Day > 0 && I.waterSupplyM3Day < I.waterM3Day) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
+  if ((!I.estimates||I.evidence?.water) && I.waterSupplyM3Day >= 0 && I.waterSupplyM3Day < I.waterM3Day && (I.waterSupplyM3Day>0||I.evidence?.water)) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
   if (E.flood === 'fail' || E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land, flood or protected-area check fails.' });
   const have = Object.keys(parts).length;
   const raw = have ? Math.round(Object.entries(parts).reduce((s, [k, p]) => s + SITE_WEIGHTS[k] * p.v, 0)) : null;

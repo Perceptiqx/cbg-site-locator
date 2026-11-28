@@ -41,9 +41,14 @@ export function procurementPlan(raw,live={},base={}) {
   }
   prev=radius;
  }
+ const manualSupply=I.manualOverrides?.['supply.napier.annualT']===true;
+ const explicitLimit=manualSupply?Math.max(0,+I.supply.napier?.annualT||0)*(1-I.competingSupplyPct/100)/I.safetyFactor:null;
+ // A local supply statement is a ceiling, never an extra supply added to satellite potential.
+ // Apply the ceiling to each radius during allocation, keeping representative spatial water evidence.
  const requiredT=N.tYr/(1-I.loss/100);
  function allocation(radius){
-  const choices=zones.filter(z=>z.radius<=radius).sort((a,b)=>a.deliveredPerT-b.deliveredPerT);let remaining=requiredT,cost=0,price=0,haul=0,dist=0,yieldSum=0,waterSum=0,acres=0;const allocated=[];
+  const inRadius=zones.filter(z=>z.radius<=radius),potentialT=inRadius.reduce((s,z)=>s+z.availableT,0),scale=explicitLimit==null?1:Math.min(1,explicitLimit/Math.max(1,potentialT));
+  const choices=inRadius.map(z=>({...z,availableT:z.availableT*scale})).sort((a,b)=>a.deliveredPerT-b.deliveredPerT);let remaining=requiredT,cost=0,price=0,haul=0,dist=0,yieldSum=0,waterSum=0,acres=0;const allocated=[];
   for(const z of choices){const take=Math.min(remaining,z.availableT);if(take<=0)continue;allocated.push({...z,takeT:take,annualCost:take*z.deliveredPerT});remaining-=take;cost+=take*z.deliveredPerT;price+=take*z.exFarmPerT;haul+=take*z.haulPerT;dist+=take*z.roadKm;yieldSum+=take*z.yieldT;waterSum+=take*z.water;acres+=take/z.yieldT;}
   const sourced=requiredT-remaining,total=choices.reduce((s,z)=>s+z.availableT,0),coverage=requiredT?total/requiredT:1;
   // Unfilled tonnes have a visible expensive outside-radius planning allowance, not fictitious contracted supply.
@@ -57,11 +62,11 @@ export function procurementPlan(raw,live={},base={}) {
   const bottleneck=Math.min(1,coverage)*clip(.5+avgWater,.5,1),cap=observed?(I.evidence.feedstock&&I.farmParcels.length?.95:.8):.5;
   const score=Math.min(cap,composite*bottleneck),low=clip(score-(observed?.15:.25)),high=Math.min(cap,score+.12);
   const volumeTpd=requiredT?I.tpd*I.napierShare/100*Math.min(1,coverage):0;
-  return {radius,score,low,high,criteria,observed,coverage,totalAvailableT:total,requiredT,sourcedT:sourced,shortfallT:remaining,shortfallPricePerT:deficitPrice,deliveredPerT:blended,exFarmPerT:sourced?price/sourced:1200,haulPerT:sourced?haul/sourced:radius*1.35*10,averageRoadKm:avgRoad,yieldT:sourced?yieldSum/sourced:I.napierYield*.7,averageWater:avgWater,allocatedAcres:acres,availableAcres:choices.reduce((s,z)=>s+z.usableAcres,0),annualCost:cost+remaining*deficitPrice,volumeTpd,downsideTpd:volumeTpd*.65,allocated,landEvidenceCap:cap};
+  return {explicitLimit,potentialT,radius,score,low,high,criteria,observed,coverage,totalAvailableT:total,requiredT,sourcedT:sourced,shortfallT:remaining,shortfallPricePerT:deficitPrice,deliveredPerT:blended,exFarmPerT:sourced?price/sourced:1200,haulPerT:sourced?haul/sourced:radius*1.35*10,averageRoadKm:avgRoad,yieldT:sourced?yieldSum/sourced:I.napierYield*.7,averageWater:avgWater,allocatedAcres:acres,availableAcres:choices.reduce((s,z)=>s+z.usableAcres,0),annualCost:cost+remaining*deficitPrice,volumeTpd,downsideTpd:volumeTpd*.65,allocated,landEvidenceCap:cap};
  }
  const byRadius=allRadii.map(allocation),selected=byRadius.find(x=>x.radius===I.radius),supported=selected.shortfallT>1?'Supply gap inside selected radius':'Potential supply; farmer agreements unconfirmed';
  const viable=byRadius.filter(r=>r.coverage>=1),bestCost=viable.length?Math.min(...viable.map(r=>r.deliveredPerT)):null;
  const recommended=viable.filter(r=>r.deliveredPerT<=bestCost*1.05).sort((a,b)=>a.radius-b.radius)[0]||null;
- return {recommended,version:'procurement-4.0',selected,byRadius,zones,competition,weights:PROCUREMENT_WEIGHTS,annualIrrMm,peakMm,supported,
+ return {monthlyMm,recommended,version:'procurement-5.0',selected,byRadius,zones,competition,weights:PROCUREMENT_WEIGHTS,annualIrrMm,peakMm,supported,
   assumptions:'Lease/growing/haul rates are planning allowances unless a cited local source or quote replaces them. Sample zones are not ownership parcels. Canal proximity is only a lead.'};
 }

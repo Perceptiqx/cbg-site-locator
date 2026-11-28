@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Capacity, inventory and finance update — model 5.0
+
+The pin now offers 10/12/15/20 TPD × cascade/CGD/trunk comparison from the existing source snapshot, with costs, margins/downside, indicative DSCR, funding, supply gaps and an apply-to-draft action. Size-specific and route-specific quote reuse is prevented. Work is lazy, cancelable and yields between capacities. Site evaluation is shared by the live card and comparisons.
+
+Fixed defects: unused potential supply counted as inventory; permanent shortages masked by opening stock; explicit Napier supply caps overridden by satellite potential; confirmed zero water replaced by a discharge assumption; invalid recipes still showing profit; CGD and trunk distances conflated; variable water/procurement finance not scaling correctly with output; pipeline capital recovery counted in cash opex while connection assets were omitted from debt. Break-even now solves full fixed-design profit. Model documentation specifies approximations.
+
+Browser-local saved comparison uses each frozen dated score/economics pair, exposes model/source status and prevents shared winner highlighting for old/incompatible scenarios. Imports validate coordinates and duplicate IDs; save/rename/remove/import storage failures are reported. CSV output defuses imported formula strings. The GeoTIFF fallback is dynamically loaded to reduce initial JavaScript.
+
 ## Procurement, land-source and sales update — 29 November 2026
 
 Version 4.0 supersedes the previous acreage-only Napier scoring and browser SAS/raster primary path. The same-origin land API pins latest available annual imagery and computes sequential, validated radius histograms; unsigned ESA/AWS is an independent fallback. Representative annular zones assess spatial groundwater, pumping/irrigation, competing crops, lease/growing/harvest/storage, farmer margin and road haul. Zones are not survey parcels. The source catalog exposes 17 actual integration/access statuses; ownership records require official/authorised exports or licensed access, never inferred farmer details.
