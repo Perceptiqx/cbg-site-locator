@@ -38,7 +38,7 @@ export function locatorLayers(raw) {
 const GA={cgd_krishna:'5.06',cgd_khammam:'9.68',cgd_nalgonda:'9.73',cgd_rangareddy:'9.72',cgd_warangal:'9.70',cgd_mahabubnagar:'11.55'};
 export function meghaLayer(rows,layer) {
   const id=layer===0?'cng':layer===1?'mother':layer===2?'mother':'cgs';
-  const features=rows.filter(f=>{const a=f.attributes||{};return GA[String(a.ga_name||'').toLowerCase()]||aptg(a.state_name||a.state);}).map((f,i)=>{const a=f.attributes||{},lat=num(a.latitude??a.lat),lon=num(a.longitude??a.lng);if(lat==null||lon==null)return null;
+  const features=rows.filter(f=>{const a=f.attributes||{};return GA[String(a.ga_name||'').toLowerCase()]||aptg(a.state_name||a.state);}).map((f,i)=>{const a=f.attributes||{},pair=String(a.coordinates||'').split(',').map(Number),lat=num(a.latitude??a.lat??f.geometry?.y??(pair.length===2?pair[0]:null)),lon=num(a.longitude??a.lng??f.geometry?.x??(pair.length===2?pair[1]:null));if(lat==null||lon==null||lat<5||lat>38||lon<66||lon>99)return null;
     const operational=/^operational$/i.test(a.status||''),status=operational?'Operational':String(a.status||'Unknown');
     return pt([lon,lat],{id:`megha-${layer}-${a.OBJECTID??a.objectid??i}`,name:a.ro_name||a.name||'Megha station',operator:'Megha City Gas',ga:a.ga_name||'',ga_code:GA[String(a.ga_name||'').toLowerCase()]||'',status,stage:operational?'Operational':/proposed/i.test(status)?'Proposed':/wip|construction/i.test(status)?'Under construction':'Unknown',district:a.district_name,station_type:String(a.ro_type||''),precision:'Operator GIS',source:MEGHA_URL,source_date:new Date().toISOString()});
   }).filter(Boolean);

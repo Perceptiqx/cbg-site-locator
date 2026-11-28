@@ -5,7 +5,7 @@ const TTL=60000;
 async function megha(layer){
   const all=[], signal=AbortSignal.timeout(42000);
   for(let offset=0;offset<12000;offset+=1000){
-    const q=new URLSearchParams({where:'1=1',outFields:'*',returnGeometry:'false',f:'json',resultOffset:String(offset),resultRecordCount:'1000'});
+    const q=new URLSearchParams({where:'1=1',outFields:'*',returnGeometry:'true',outSR:'4326',f:'json',resultOffset:String(offset),resultRecordCount:'1000'});
     const j=await fetchJSON(`${MEGHA_URL}/${layer}/query?${q}`,{signal},18000);
     if(j.error||!Array.isArray(j.features))throw new Error(j.error?.message||'GIS schema changed');
     all.push(...j.features);if(!j.exceededTransferLimit)return meghaLayer(all,layer);

@@ -79,3 +79,8 @@ test('summer irrigation deficits are retained even if annual rainfall exceeds ET
 test('unselected pipeline capital is excluded from cascade upfront funding',()=>{
  const e=economics({deliveryMode:'cascade',pipelineKm:10,pipelineRateLakhKm:50,injectionSkidLakh:100});assert.equal(e.upfrontCr,0);
 });
+
+test('mother-station refresh reads WGS84 geometry and coordinate-string fallbacks',()=>{
+ const rows=[{attributes:{ro_name:'Mother station',ga_name:'cgd_krishna',status:'OPERATIONAL'},geometry:{x:80.674617,y:16.557418}},{attributes:{ro_name:'Second station',ga_name:'cgd_krishna',status:'OPERATIONAL',coordinates:'16.47687687,80.68015918'}}];
+ const layer=meghaLayer(rows,1);assert.equal(layer.features.length,2);assert.deepEqual(layer.features[0].geometry.coordinates,[80.674617,16.557418]);assert.deepEqual(layer.features[1].geometry.coordinates,[80.68015918,16.47687687]);
+});
