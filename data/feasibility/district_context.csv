@@ -1,0 +1,18 @@
+key,value,unit,scope,source,date,notes
+cattle,154981,head,Khammam district (post-2016),https://mcrhrdi.gov.in/group1-2019/week2/3/siriki/District Profiles of 8 districts/10-Khammam.pdf,Livestock census (2012/2017 basis),Update with 21st census (enumerated Oct 2024-Feb 2025)
+buffaloes,356151,head,Khammam district,same,,
+poultry,1044799,birds,Khammam district,same,,
+chillies_area,16838,ha,Khammam district,same,,
+sugarcane_area,9965,ha,Khammam district,same,,
+cotton_area,103075,ha,Khammam district,same,,
+gw_depth_min_dec2024,3.87,m bgl,Khammam district average,https://agri.telangana.gov.in/open_record_view.php?ID=1362,Dec 2024,Shallowest district average in Telangana
+gw_depth_nov2024,3.33,m bgl,Khammam district average,https://agri.telangana.gov.in/open_record_view.php?ID=1350,Nov 2024,
+tg_mandals_over_exploited,32,of 620,Telangana GWRA-2024,https://www.cgwb.gov.in/cgwbpnm/public/uploads/documents/17422952051433764661file.pdf,2024,13 critical; check the mandal list in the annexure
+tg_paddy_vanakalam_2024,6678321,acres,Telangana,https://agri.telangana.gov.in/open_record_view.php?ID=1364,Kharif 2024,
+tg_maize_vanakalam_2024,523914,acres,Telangana,https://agri.telangana.gov.in/open_record_view.php?ID=1367,Kharif 2024,
+tg_cotton_vanakalam_2024,4475261,acres,Telangana,https://agri.telangana.gov.in/open_record_view.php?ID=1364,Kharif 2024,
+ap_palm_mills,13 private + OilFed; 461 TPH FFB,,Andhra Pradesh,https://www.constructionworld.in/energy-infrastructure/oil-and-gas/andhra-pradesh-leading-as-palm-oil-producer--myth-or-reality-/40279,,
+ap_sugar_mills_working_2024_25,5 of 29,mills,Andhra Pradesh,https://www.chinimandi.com/cost-of-cane-cultivation-is-more-in-andhra-pradesh-compared-to-major-sugar-producing-states-minister/,2024-25,24 mills idle for lack of cane or finances
+tg_oil_palm_area,320000,acres,Telangana (88282 farmers),https://telanganatoday.com/telangana-brings-2-74-lakh-acres-under-oil-palm-cultivation-since-2021-22,2026,4 mills operating
+tg_oilfed_ffb_processed_2025_26,473997,t FFB,Telangana OilFed,https://kpiasacademy.com/telangana-records-446-growth-oil-palm-bunch/,2025-26,
+industrial_power_tariff,7,INR/kWh,India average (IBA),https://www.iamrenew.com/?p=17137,2025,

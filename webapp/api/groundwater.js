@@ -1,0 +1,132 @@
+// Groundwater near a point: depth to water at monitoring wells from every public source we can read,
+// cleaned the same way, plus the CGWB category of the mandal.
+//   CGWB stations           India-WRIS Ground Water Level dataset (manual and telemetric, often months old)
+//   TG GWD + CGWB telemetry National Water Data Portal, 6-hourly piezometers, updated daily
+//   AP piezometers          APWRIMS, latest reading at ~1,750 stations
+//   Mandal category         CGWB Dynamic Ground Water Resources 2025 (fallback 2024)
+// GET /api/groundwater?lat=..&lon=..&r=50
+import https from 'node:https';
+import tls from 'node:tls';
+import { json, fail, pointFrom, km, UA } from './_lib/util.js';
+import DISTRICTS from './_lib/districts.js';
+import WRIS_CA from './_lib/wris-ca.js';
+import { NWDP_RES, nwdpStations, apwrimsStations, summarise, gwCategory, median } from './_lib/gwsources.js';
+
+const API = 'https://indiawris.gov.in/Dataset/Ground%20Water%20Level';
+const PAGE = 5000, MAX_PAGES = 5, WINDOW_DAYS = 240;
+const day = d => d.toISOString().slice(0, 10);
+const DEADLINE_MS = 40000; // the function may run 60 s: answer with whatever has arrived by then
+const deadline = (p, label) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${label} timed out`)), DEADLINE_MS))]);
+const CA = [...tls.rootCertificates, WRIS_CA];
+
+function postJSON(url, ms = 20000) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: 'POST', ca: CA, timeout: ms, headers: { accept: 'application/json', 'user-agent': UA, 'content-length': 0 } }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', c => { body += c; });
+      res.on('end', () => {
+        if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode} from India-WRIS`));
+        try { resolve(JSON.parse(body)); } catch { reject(new Error('Non-JSON reply from India-WRIS')); }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('India-WRIS timed out')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function wrisRows(state, district, start, end) {
+  const rows = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const q = new URLSearchParams({ stateName: state, districtName: district, agencyName: 'CGWB', startdate: start, enddate: end, download: 'false', page: String(page), size: String(PAGE) });
+    const d = await postJSON(`${API}?${q}`);
+    const got = d.data || [];
+    rows.push(...got);
+    if (got.length < PAGE) break;
+  }
+  return rows;
+}
+
+/** CGWB stations from India-WRIS, grouped with raw readings. */
+function wrisStations(results) {
+  const stations = new Map(), dup = new Set();
+  for (const res of results) {
+    if (res.status !== 'fulfilled') continue;
+    for (const x of res.value) {
+      if (x.dataValue == null || x.latitude == null) continue;
+      const rk = `${x.stationCode}|${x.dataTime}`;
+      if (dup.has(rk)) continue;
+      dup.add(rk);
+      let s = stations.get(x.stationCode);
+      if (!s) stations.set(x.stationCode, s = {
+        code: x.stationCode, name: x.stationName, lat: x.latitude, lon: x.longitude, district: x.district, state: x.state,
+        agency: 'Central Ground Water Board', source: 'CGWB', source_url: 'https://indiawris.gov.in/wris/#/groundWater',
+        mode: x.dataAcquisitionMode, well_type: x.wellType, well_depth_m: x.wellDepth, aquifer: x.wellAquiferType, raw: [],
+      });
+      s.raw.push({ t: x.dataTime, depth: -x.dataValue }); // dataValue is negative metres below ground level
+    }
+  }
+  return [...stations.values()];
+}
+
+export async function GET(request) {
+  const pt = pointFrom(request.url);
+  if (!pt) return fail('lat and lon are required');
+  const r = Math.min(80, Math.max(5, +new URL(request.url).searchParams.get('r') || 50));
+  const near = DISTRICTS.map(d => ({ ...d, d: km(pt, [d.lon, d.lat]) })).filter(d => d.d < r + 80).sort((a, b) => a.d - b.d).slice(0, 7);
+  const end = new Date(), start = new Date(end - WINDOW_DAYS * 864e5);
+
+  // Both portals file stations under current or older district names, so query every variant once.
+  const names = [...new Map(near.flatMap(d => [d.name, ...(d.alias || [])].map(n => [`${d.state}|${n}`, [d.state, n]]))).values()];
+  const res = NWDP_RES.map(x => ({ ...x, districts: [...new Set(names.filter(([st]) => st === x.state).map(([, n]) => n.toUpperCase()))] })).filter(x => x.districts.length);
+  const wantAP = near.some(d => d.state === 'Andhra Pradesh');
+  const [wris, nwdp, apw, category] = await Promise.all([
+    Promise.allSettled(names.map(([st, n]) => deadline(wrisRows(st, n, day(start), day(end)), 'India-WRIS'))),
+    Promise.allSettled(res.map(x => deadline(nwdpStations(x, x.districts), 'NWDP'))),
+    wantAP ? deadline(apwrimsStations(), 'APWRIMS').then(v => ({ status: 'fulfilled', value: v }), e => ({ status: 'rejected', reason: e })) : { status: 'fulfilled', value: [] },
+    deadline(gwCategory(pt), 'CGWB category').catch(() => null),
+  ]);
+  const errors = [
+    ...names.flatMap(([, n], i) => (wris[i].status === 'rejected' ? [`India-WRIS ${n}: ${wris[i].reason.message}`] : [])),
+    ...res.flatMap((x, i) => (nwdp[i].status === 'rejected' ? [`NWDP ${x.agency} (${x.state}): ${nwdp[i].reason.message}`] : [])),
+    ...(apw.status === 'rejected' ? [`APWRIMS: ${apw.reason.message}`] : []),
+    ...(!category || category.from_district ? ['CGWB mandal category server unavailable; district summary used'] : []),
+  ];
+  const summarised = [...wrisStations(wris), ...nwdp.flatMap(x => (x.status === 'fulfilled' ? x.value : []))]
+    .map(({ raw, ...s }) => ({ ...s, ...summarise(raw) }));
+  const all = [...summarised, ...(apw.status === 'fulfilled' ? apw.value : [])];
+  if (!all.length && errors.length) return fail(`Groundwater sources unavailable (${errors[0]})`, 502);
+
+  // The same CGWB well can come from India-WRIS and NWDP: keep the fresher copy.
+  const norm = s => `${s.name.toLowerCase().replace(/[^a-z]/g, '')}|${s.lat.toFixed(2)}|${s.lon.toFixed(2)}`;
+  const best = new Map();
+  for (const s of all) {
+    const k = s.source === 'CGWB' ? norm(s) : s.code, o = best.get(k);
+    if (!o || (s.latest?.t || '') > (o.latest?.t || '')) best.set(k, s);
+  }
+  const stations = [...best.values()]
+    .map(s => ({ ...s, d: +km(pt, [s.lon, s.lat]).toFixed(2), age_days: s.latest ? Math.round((end - Date.parse(s.latest.t)) / 864e5) : null }))
+    .filter(s => s.d <= r)
+    .sort((a, b) => a.d - b.d);
+
+  // Seasonal swing (dry-season depth minus today's) at fresh wells with a year of readings within 40 km. Wells with
+  // only today's reading get dry_est = today + swing, so every site is judged at its dry-season level.
+  const swings = stations.filter(s => s.latest && !s.qc && s.age_days <= 30 && s.d <= 40 && (s.monthly?.length ?? 0) >= 6).map(s => Math.max(0, s.deepest.depth - s.latest.depth));
+  const swing = swings.length >= 2 ? +median(swings).toFixed(2) : null;
+  if (swing != null) for (const s of stations) if (s.latest && !s.monthly && s.age_days <= 30) s.dry_est = +(s.latest.depth + swing).toFixed(2);
+
+  return json({
+    source: 'CGWB (India-WRIS, NWDP), Telangana Ground Water Department (NWDP) and APWRIMS',
+    source_url: 'https://indiawris.gov.in/wris/#/groundWater',
+    sources: [
+      { code: 'CGWB', name: 'CGWB stations (India-WRIS and NWDP telemetry)', url: 'https://indiawris.gov.in/wris/#/groundWater' },
+      { code: 'TGGWD', name: 'Telangana Ground Water Department telemetry (NWDP)', url: NWDP_RES[0].url },
+      ...(wantAP ? [{ code: 'APWRIMS', name: 'APWRIMS piezometers (AP)', url: 'https://apwrims.ap.gov.in/' }] : []),
+    ],
+    window: { start: day(start), end: day(end) },
+    districts_queried: names.map(([s, n]) => `${n} (${s})`),
+    seasonal_swing_m: swing, seasonal_swing_n: swings.length,
+    radius_km: r, errors, category, stations,
+  }, { cache: errors.length ? 1800 : 21600 });
+}

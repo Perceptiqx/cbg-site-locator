@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>CBG Siting Atlas · AP & Telangana</title>
+  <meta name="description" content="Gas buyers, GAIL injection points and registered CBG plants across Andhra Pradesh and Telangana." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2C10 2 5.5 6.6 5.5 12.5 5.5 20 16 30 16 30s10.5-10 10.5-17.5C26.5 6.6 22 2 16 2z' fill='%230b8043'/><circle cx='16' cy='12.5' r='4.5' fill='white'/></svg>" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="searchbox">
+    <div class="sb">
+      <button class="icon-btn" id="btn-menu" title="Layers and filters (L)" aria-label="Layers">☰</button>
+      <input id="q" type="search" placeholder="Search stations, IP/SVs, plants, places or lat, lon" autocomplete="off" spellcheck="false" />
+      <button class="icon-btn" id="q-clear" title="Clear" aria-label="Clear search">✕</button>
+      <span class="sb-sep"></span>
+      <button class="icon-btn" id="btn-search" title="Search" aria-label="Search">⌕</button>
+    </div>
+    <div id="results"></div>
+    <div id="chips"></div>
+  </div>
+
+  <aside id="panel" aria-label="Details">
+    <button class="icon-btn panel-close" id="panel-close" title="Close (Esc)" aria-label="Close">✕</button>
+    <div class="grab"></div>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div class="toolbar">
+    <button class="tb" id="btn-layers" title="Layers and filters (L)"><span>◧</span>Layers</button>
+    <button class="tb" id="btn-measure" title="Measure distance (M)"><span>📏</span>Measure</button>
+    <button class="tb" id="btn-compare" title="Compare candidate sites (C)"><span>⇄</span>Compare</button>
+    <button class="tb" id="btn-import" title="Import CSV or GeoJSON"><span>⇪</span>Import</button>
+    <button class="tb" id="btn-export" title="Export visible data"><span>⇩</span>Export</button>
+    <button class="tb" id="btn-help" title="Help"><span>?</span>Help</button>
+  </div>
+
+  <aside id="layers" aria-label="Layers">
+    <header><b>Layers</b><button class="icon-btn" id="layers-close" aria-label="Close">✕</button></header>
+    <div id="layers-body"></div>
+  </aside>
+
+  <div id="measure-chip"></div>
+  <div id="coords"></div>
+  <div id="ctx"></div>
+  <div id="toast" role="status"></div>
+  <div id="drop"><div>Drop a CSV or GeoJSON to add it as a layer</div></div>
+  <div id="modal"><div class="modal-card"><button class="icon-btn" id="modal-close" aria-label="Close">✕</button><div id="modal-body"></div></div></div>
+  <div id="loading"><div class="spinner"></div>Loading atlas…</div>
+  <input id="file" type="file" accept=".csv,.tsv,.txt,.json,.geojson" multiple hidden />
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

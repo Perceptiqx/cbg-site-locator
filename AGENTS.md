@@ -1,0 +1,106 @@
+# AGENTS.md: handoff for any agent continuing this research
+
+Read this first, then `reports/AP_TG_Gas_Network_CBG_Research.md` (full findings), then `README.md` (folder and rebuild commands).
+
+## 1. Who and what
+
+- **Client:** Yeswanth Malladi (Hyderabad). Prefers direct, brief, structured, actionable output.
+- **Project:** Harivi Agro / Harivi BioEnergy compressed biogas (CBG) plant near **Madhira** (Khammam district, Telangana), 12–20 TPD (12 TPD registered; Gruner Renewable Energy has quoted 15 TPD).
+- **Feedstock:** Napier grass; also pursuing POME/EFB from Godrej Agrovet's Konijerla oil-palm mill.
+- **GOBARdhan registration:** P-HAPL-TS-0001, "Harivi BioEnergy", 12 TPD, planned, Dendukuru (16.912078, 80.40102), GA 9.68.
+- **Firm siting rules (client-stated):**
+  - nearest village >1.5 km
+  - near the GAIL/PIL trunk or the Megha CGD pipeline for injection
+  - near Megha/OMC offtake points
+  - about 1,000 irrigated acres for Napier within 15 km
+  - within 30–40 km of Madhira unless there's a strong reason
+- **Client priorities:** a 100% firm offtake guarantee plus pipeline injection soon. Open to a GAIL cluster with nearby plants.
+- **Current top-3 lands:**
+  - A: Dendukuru family land, TG (15 acres).
+  - B: Penuganchiprolu land, AP, about 1.5 km from PIL MLV-7 (client) / 1.9 km (village centroid).
+  - C: Sri Harini Textiles land, Tirumalagiri, AP. The location is assumed to be Tirumalagiri in Jaggayyapeta mandal; confirm with the client.
+
+## 2. State of findings (28 Nov 2026)
+
+- **Ranking (offtake only):** B 67 > C 60 > A 35.
+- **Key constraint:** spare CBG intake is 5.38 TPD in Khammam GA 9.68 (site A) against 13.92 TPD in Krishna GA 5.06 (sites B and C), per the GOBARdhan portal.
+- **Price:** ₹2,110/MMBtu administered (GOBARdhan) against ₹1,478/MMBtu on GAIL's synchro page. Unresolved.
+- **Capital aid:** ₹1.25 cr/TPD (cap ₹30 cr), per the guidelines as reported.
+- **State subsidy:** AP ICE Policy gives 20% capital subsidy plus SGST and electricity-duty reimbursement. No published Telangana CBG terms.
+- **Pipeline route:** PIL passes south of Madhira via MLV-6 (Gudem Madhavaram, 16.78565, 80.47829) and MLV-7 (Penuganchiprolu, 16.88711, 80.24327). Megha's Kodad CGS sits at MLV-8 (17.01704, 79.99149).
+- **Gaps:** open questions and next steps are listed in the report's last section.
+
+## 3. Data (all under `data/`)
+
+| File | Rows | What | Precision |
+| --- | --- | --- | --- |
+| `stations_ap_tg.csv` | 670 | Every mapped point. Types: CGS, mother station, CNG op/WIP, GAIL IP/SV, registered plant, candidate site | Column `location_precision` |
+| `data.json`, `states.json` | — | Map input (generated) and AP/TG/neighbour boundaries (Highcharts, OSM-based) | — |
+| `gobardhan/gobardhan_plants_aptg.csv` | 114 | GOBARdhan-registered plants in AP+TG with nearest tap-off | Portal coordinates |
+| `gobardhan/gobardhan_clusters_aptg.csv` | 123 | GAIL IP/SV points in or serving AP+TG; tap-off flag; plants/TPD within 75 km | Portal coordinates |
+| `gobardhan/gobardhan_cluster_plant_links_aptg.csv` | 960 | IP/SV-to-plant pairs within 75 km | Computed (haversine) |
+| `gobardhan/gobardhan_ga_capacity_aptg.csv` | 20 | GA CBG intake, committed and residual TPD | Portal |
+| `gobardhan/*_india.csv` | 1,388 / 1,168 / 312 | All-India versions | Portal |
+| `gobardhan/gobardhan_locator_raw.json` | — | Raw portal response, generated 2026-11-28T16:10 IST | — |
+| `gobardhan/browser_export/` | — | First browser-built CSV versions (fewer columns); superseded, kept for audit | — |
+
+**Station data sources (station lists, mostly not machine-readable beyond these):**
+- **Megha GIS:** `https://mcgdplgis.com/server/rest/services/MeghaGas_Stations_for_Public_View/MapServer`. Layers 0 = CNG, 1 = mother, 2 = LCNG, 3 = CGS, 4 = CGS-cum-MS. Query with `?where=ga_name='cgd_krishna'&outFields=ro_name,ro_type,status,district_name,latitude,longitude&f=json`. Codes 1 and 2 in `ro_type` are undocumented; we read them as online and daughter-booster stations.
+- **BGL:** `engage.bglgas.com/FrontPage.aspx?pid=2` (Hyderabad), `pid=3` (Vijayawada), `pid=4` (Kakinada).
+- **Torrent:** `torrentgas.com/User/Info/BusinessAreas`. The `#galocation` select returns addresses only; we placed stations by village with Nominatim.
+- **MNGL:** `mngl.in/cng/cylinders-filling-stations`. The Nizamabad option has Google Maps pins.
+- **GOBARdhan:** `https://gobardhan.gov.in/api/v1/public/locator` (public; open it in a browser). The cluster-detail endpoint `/api/v1/cluster/injection-points` needs a login. Do not try to bypass it.
+- **Not obtainable so far:**
+  - IndianOil CGD stations: locator.iocl.com tags every pump as "CNG".
+  - Godavari Gas: website offline.
+  - AGP exact stations: its locator is a JS widget; towns come from press releases.
+  - OpenStreetMap Overpass: blocked from this environment.
+
+## 4. Code (all under `scripts/`)
+
+- `make_data.py`: holds the station lists and candidate sites. Reads `data/gobardhan/*.csv` and writes `data.json` (run from `scripts/`, then move it to `data/`).
+- `build_page.py`: injects Leaflet, boundaries and data into `template.html` and writes `map/cbg_siting_map.html` (offline, single file).
+- `template.html`: the map UI. It provides:
+  - layers, an operator filter and search
+  - 15/30/40 km Madhira rings
+  - the three-site comparison (with GA residual intake)
+  - an opportunity surface
+  - click-to-test site check
+  - Scoring lives in `metrics()`.
+- `gobardhan_extract.py`: rebuilds all GOBARdhan CSVs from the raw JSON.
+
+Rebuild:
+
+```
+cd ~/Desktop/CBG-Gas-Research/scripts && python3 make_data.py && mv data.json ../data/ && cd .. && python3 scripts/build_page.py
+```
+
+The published copy of the map is the claude.ai artifact `67b38d9a-5cbf-4dc7-bb09-08c70676726d`. The editable Claude doc is artifact `39112a1b-616e-4fcc-a442-741bed62efb5`.
+
+## 4b. Web app (`webapp/`): the main interactive map going forward
+
+`webapp/` is a Vite + MapLibre GL JS static site, ready to deploy on Vercel. It has vector and satellite base maps, 3D terrain, search, filters, site analysis, saved candidate sites, a compare table, import/export and measuring. `map/cbg_siting_map.html` stays as the offline single-file version.
+
+- Data: `webapp/public/data/*.geojson`, generated from `data/` by `cd webapp && npm run data` (`scripts/build-data.mjs`). Re-run it after any change to `data/`, then redeploy.
+- Add a layer: drop a GeoJSON in `webapp/public/data/` and add an entry to `LAYERS` in `webapp/src/config/layers.js`. Toggles, filters, search, card and export follow automatically.
+- Scoring logic: `webapp/src/analysis.js`, using the same weights as the offline map.
+- Run: `cd webapp && npm install && npm run dev`. Deploy: `npx vercel --prod`.
+- `webapp/README.md` has the full developer guide.
+- **Live site card:** `src/feasibility.js` shows the verdict and Site score (`src/sitescore.js`: offtake, Napier land, water, power, with siting and GA-intake caps; `decide()` gives the verdict, confidence and checklist), the radius focus on the map (`src/sitemap.js`), groundwater (`/api/groundwater`: CGWB and Telangana GWD telemetry from the National Water Data Portal, APWRIMS piezometers for AP, CGWB wells from India-WRIS, and the mandal's official CGWB 2025 category; NWIC's category server is intermittent, so a district-level fallback exists). Pins get their GA from the district once `/api/place` answers (`gaFromPlace` in `src/analysis.js`), because the coarse state outlines mislabel border points and AI field research (`src/fieldresearch.js` → `/api/research`, Claude + web search, passcode-gated). Serverless functions live in `webapp/api/`; endpoints, env vars and regions are listed in `webapp/README.md`.
+- **Feasibility engine (next build):** `webapp/docs/FEASIBILITY_SPEC.md` is the Cursor-ready spec. Defaults are in `webapp/public/data/feedstock_library.json` and seed reference data is in `data/feasibility/`. The app is location-agnostic: any pinned point can be analysed and saved, and nothing is measured from Madhira.
+
+
+## 5. Conventions
+
+- Coordinates are WGS84 decimal degrees. Distances are straight-line haversine km.
+- **TPD** = tonnes of CBG per day. **GA** = PNGRB geographical area, IDs like 5.06 or 9.68. **IP/SV** = GAIL-listed injection point or sectionalising valve.
+- Keep `location_precision` honest: operator GIS > operator map pin > village centroid > town.
+- Cite sources for every new figure. Flag inferences as inferences.
+
+## 6. Suggested next research
+
+1. Napier feedstock: irrigated area within 15 km of sites B and C. Use canal command areas and Bhoomi/Dharani records.
+2. Village buffer check (1.5 km) for each candidate, using OSM settlements.
+3. Re-run the opportunity surface with official IP/SVs, and list partner plants for a GAIL cluster at MLV-7 (≥20 TPD).
+4. DPR inputs: GOBARdhan revenue at ₹2,110/MMBtu against ₹1,478/MMBtu; capital aid stacking (central ₹1.25 cr/TPD plus AP 20%).
+5. Confirm the Sri Harini Textiles land location and get survey coordinates for all three lands.

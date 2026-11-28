@@ -1,0 +1,238 @@
+// Left-hand place card: feature details, site analysis, cluster membership.
+import maplibregl from 'maplibre-gl';
+import { app, $, esc, copy, gdir, gmaps, gstreet, toast } from './app.js';
+import { analyse, WEIGHTS, LIMITS, scoreColor } from './analysis.js';
+import { iconURL } from './lib/icons.js';
+import { km, fmtKm, fmtLL, bearing, compass } from './lib/geo.js';
+import { setSelection, clearSelection, lineTo, areaAround, flyToFeature, addRing } from './mapcore.js';
+import { CLUSTER_RADIUS_KM, PLANT_STATUS_COLORS } from './config/layers.js';
+import { addUserSite, removeUserSite, renameUserSite } from './tools.js';
+import { mountFeasibility } from './feasibility.js';
+import { resetFocus } from './sitemap.js';
+
+let pin = null;
+const panel = () => $('#panel');
+const body = () => $('#panel-body');
+
+export function initPanel() {
+  $('#panel-close').addEventListener('click', closePanel);
+  body().addEventListener('click', onBodyClick);
+}
+
+export function closePanel() {
+  panel().classList.remove('open');
+  clearSelection(); resetFocus(); app.selected = null;
+  pin?.remove(); pin = null;
+}
+
+function open(html) {
+  body().innerHTML = html; body().scrollTop = 0;
+  panel().classList.add('open');
+}
+
+function dropPin(pt) {
+  if (!pin) {
+    const el = document.createElement('div'); el.className = 'drop-pin';
+    pin = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(pt).addTo(app.map);
+    pin.on('dragend', () => { const l = pin.getLngLat(); showPoint([l.lng, l.lat], null, { keepPin: true }); });
+  } else pin.setLngLat(pt);
+}
+
+const iconFor = (lid, p) => {
+  const c = app.cfg[lid];
+  if (c?.render === 'icon') return iconURL(c.icon(p));
+  if (c?.render === 'line') return iconURL({ shape: 'circle', color: c.color, glyph: '' });
+  return iconURL({ shape: 'circle', color: c?.color || '#5f6368', glyph: '' });
+};
+
+const actions = (pt, extra = '') => `
+  <div class="actions">
+    <a class="act" href="${gdir(pt)}" target="_blank" rel="noopener"><span class="ai">➜</span>Directions</a>
+    <button class="act" data-act="analyse" data-pt="${pt}"><span class="ai">◎</span>Analyse</button>
+    <button class="act" data-act="copy" data-txt="${fmtLL(pt)}"><span class="ai">⧉</span>Copy</button>
+    <a class="act" href="${gstreet(pt)}" target="_blank" rel="noopener"><span class="ai">👁</span>Street View</a>
+    ${extra}
+  </div>`;
+
+function fieldRows(c, p) {
+  return (c.fields || Object.keys(p).filter(k => !k.startsWith('_')).map(k => [k, k]))
+    .map(([label, key, fmt]) => {
+      let v = typeof key === 'function' ? key(p) : p[key];
+      if (fmt) v = fmt(v);
+      return v === '' || v == null ? '' : `<tr><th>${esc(label)}</th><td>${esc(v)}</td></tr>`;
+    }).join('');
+}
+
+// ---------- feature card ----------
+export function showFeature(lid, f, { fly = false } = {}) {
+  const c = app.cfg[lid], p = f.properties;
+  app.selected = { lid, f };
+  pin?.remove(); pin = null;
+  if (lid !== 'sites') resetFocus();
+  const isPoint = f.geometry.type === 'Point';
+  const pt = isPoint ? f.geometry.coordinates : null;
+  if (fly && lid === 'ipsv') {
+    const ring = areaAround(pt).geometry.coordinates[0];
+    const lons = ring.map(c => c[0]), lats = ring.map(c => c[1]);
+    app.map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: { top: 60, bottom: 40, left: window.innerWidth > 720 ? 440 : 20, right: 40 } });
+  } else if (fly) flyToFeature(f);
+
+  let extra = '', sel = { point: pt };
+  if (lid === 'ipsv') {
+    const links = app.links.features.filter(l => l.properties.cluster === p.code);
+    sel = { point: pt, area: areaAround(pt), linksFilter: ['==', ['get', 'cluster'], p.code] };
+    extra = clusterPlants(p, links);
+  } else if (lid === 'plants') {
+    const links = app.links.features.filter(l => l.properties.plant === p.id);
+    const tap = app.raw.ipsv.features.find(x => x.properties.code === p.nearest_tapoff_code);
+    sel = { point: pt, linksFilter: ['==', ['get', 'plant'], p.id], lines: tap ? [lineTo(pt, tap.geometry.coordinates, '#0b8043')] : [] };
+    extra = plantClusters(links);
+  }
+
+  const sub = [p.operator, p.district, p.state].filter(Boolean).join(' · ');
+  const siteTools = lid === 'sites' && p.user ? `
+    <div class="row-btns"><button class="chip" data-act="rename-site" data-id="${esc(p.id)}">Rename</button>
+    <button class="chip danger" data-act="remove-site" data-id="${esc(p.id)}">Remove site</button></div>` : '';
+  open(`
+    <div class="card-head">
+      <img class="card-icon" src="${iconFor(lid, p)}" alt="">
+      <div><h2>${esc(p.label && lid === 'sites' ? p.name : p.name || p.label || c.label)}</h2>
+      <div class="kind">${esc(c.kind || c.label)}${p.status ? ` · <span class="status">${esc(p.status)}</span>` : ''}</div>
+      ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+    </div>
+    ${pt ? actions(pt) : ''}
+    ${siteTools}
+    ${pt ? `<div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>` : ''}
+    ${pt && lid === 'sites' ? '<div id="feas"></div>' : ''}
+    <table class="fields">${fieldRows(c, p)}</table>
+    ${extra}
+    ${pt && lid !== 'sites' ? `<button class="wide" data-act="analyse" data-pt="${pt}">◎ Run site analysis here</button>` : ''}
+  `);
+  if (pt && lid === 'sites') {
+    const a = analyse(pt, p.ga_code);
+    const reanalyse = p.ga_code ? null : (code, how) => { const b = analyse(pt, code, how); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
+    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse }); // analysisHTML sets the selection lines
+    return;
+  }
+  setSelection(sel);
+}
+
+function clusterPlants(p, links) {
+  const rows = links.map(l => ({ l, f: app.raw.plants.features.find(x => x.properties.id === l.properties.plant) }))
+    .filter(x => x.f).sort((a, b) => a.l.properties.km - b.l.properties.km);
+  const tpd = rows.reduce((s, x) => s + (x.f.properties.tpd || 0), 0);
+  return `
+    <h3>Registered plants within ${CLUSTER_RADIUS_KM} km <span class="muted">${rows.length} · ${tpd.toFixed(1)} TPD</span></h3>
+    <p class="hint">Computed from public GOBARdhan coordinates. The portal's own cluster membership needs a login.</p>
+    <div class="list">${rows.map(({ l, f }) => listItem('plants', f, `${f.properties.tpd ?? '?'} TPD · ${f.properties.status}`, l.properties.km)).join('') || '<p class="muted">None</p>'}</div>`;
+}
+
+function plantClusters(links) {
+  const rows = links.map(l => ({ l, f: app.raw.ipsv.features.find(x => x.properties.code === l.properties.cluster) }))
+    .filter(x => x.f).sort((a, b) => (b.f.properties.tapoff - a.f.properties.tapoff) || a.l.properties.km - b.l.properties.km);
+  return `<h3>GAIL IP/SVs within ${CLUSTER_RADIUS_KM} km <span class="muted">${rows.length}</span></h3>
+    <div class="list">${rows.map(({ l, f }) => listItem('ipsv', f, `${f.properties.tapoff ? 'Tap-off' : 'No tap-off'} · ${f.properties.network || ''}`, l.properties.km)).join('') || '<p class="muted">None</p>'}</div>`;
+}
+
+function listItem(lid, f, meta, d) {
+  return `<button class="li" data-act="select" data-lid="${lid}" data-id="${esc(f.properties.id)}">
+    <img src="${iconFor(lid, f.properties)}" alt=""><span class="li-t"><b>${esc(f.properties.name)}</b><small>${esc(meta)}</small></span>
+    ${d != null ? `<span class="li-d">${fmtKm(d)}</span>` : ''}</button>`;
+}
+
+// ---------- point analysis ----------
+export function showPoint(pt, title, { keepPin = false, ga } = {}) {
+  app.selected = { point: pt };
+  if (!keepPin || !pin) dropPin(pt);
+  const a = analyse(pt, ga);
+  open(`
+    <div class="card-head"><img class="card-icon" src="${iconURL({ shape: 'pin', color: '#d93025', glyph: '' })}" alt="">
+      <div><h2>${esc(title || 'Dropped pin')}</h2><div class="kind">${esc(a.state || 'Outside AP/TG')}${a.ga ? ` · GA ${esc(a.ga.code)} ${esc(a.ga.name || '')}` : ''}</div>
+      <div class="sub">Drag the pin to test nearby spots</div></div></div>
+    ${actions(pt, `<button class="act" data-act="save-site" data-pt="${pt}"><span class="ai">＋</span>Save site</button>`)}
+    <div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>
+    <div id="feas"></div>
+  `);
+  const reanalyse = ga ? null : (code, how, place) => {
+    const b = analyse(pt, code, how);
+    const kind = document.querySelector('#panel .card-head .kind');
+    if (kind && app.selected?.point === pt) kind.textContent = `${place?.state || b.state || 'Outside AP/TG'}${b.ga ? ` · GA ${b.ga.code} ${b.ga.name || ''}` : ''}`;
+    return { analysis: b, offtakeHTML: analysisHTML(b) };
+  };
+  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse });
+}
+
+function analysisHTML(a, base = {}) {
+  const pt = a.pt;
+  const lines = [];
+  if (a.tapoff.f) lines.push(lineTo(pt, a.tapoff.f.geometry.coordinates, '#0b8043', `Tap-off ${a.tapoff.d.toFixed(1)} km`));
+  if (a.cgs.f) lines.push(lineTo(pt, a.cgs.f.geometry.coordinates, '#7627bb', `CGS ${a.cgs.d.toFixed(1)} km`));
+  if (a.cng.f) lines.push(lineTo(pt, a.cng.f.geometry.coordinates, '#1a73e8', `CNG ${a.cng.d.toFixed(1)} km`));
+  setSelection({ ...base, point: pt, lines: [...(base.lines || []), ...lines] });
+
+  const bar = (label, v, w, note) => `<div class="bar"><div class="bar-l">${label}<small>${note}</small></div>
+    <div class="bar-t"><div style="width:${Math.round(v * 100)}%"></div></div><div class="bar-v">${Math.round(v * w * 100)}<small>/${w * 100}</small></div></div>`;
+  const ga = a.ga;
+  const near = (lid, x, label, color) => x.f ? `<button class="kv" data-act="select" data-lid="${lid}" data-id="${esc(x.f.properties.id)}">
+      <span class="dot" style="background:${color}"></span><span>${label}<small>${esc(x.f.properties.name)}</small></span><b>${fmtKm(x.d)}</b></button>` : '';
+  return `
+    <div class="score-card">
+      <div class="gauge" style="--v:${a.score};--c:${scoreColor(a.score)}"><span>${a.score}</span><small>/100</small></div>
+      <div><b>Gas-offtake score</b><p class="hint">How well this spot can sell gas: nearness to GAIL tap-offs, CNG demand and city gate stations. It is 35% of the Site score.</p></div>
+    </div>
+    ${bar('Nearness to GAIL tap-off', a.P, WEIGHTS.tapoff, `0 at ${LIMITS.tapoffKm} km`)}
+    ${bar('CNG stations within 25 km', a.C, WEIGHTS.cng, `${a.n25} of ${LIMITS.cngFull} for full`)}
+    ${bar('Nearness to a CGS', a.G, WEIGHTS.cgs, `0 at ${LIMITS.cgsKm} km`)}
+    <h3>Nearest buyers and injection</h3>
+    <div class="kvs">
+      ${near('ipsv', a.tapoff, 'GAIL tap-off IP/SV', '#0b8043')}
+      ${near('cgs', a.cgs, 'City gate station', '#7627bb')}
+      ${near('mother', a.mother, 'Operational mother station', '#174ea6')}
+      ${near('cng', a.cng, 'Operational CNG station', '#1a73e8')}
+      ${near('plants', a.plant, 'Nearest registered CBG plant', '#188038')}
+    </div>
+    <h3>CGD area intake (GOBARdhan)</h3>
+    ${ga ? `<table class="fields">
+      <tr><th>Geographical area</th><td>${esc(ga.code)} ${esc(ga.name || '')}</td></tr>
+      ${ga.cgd ? `<tr><th>CGD entity</th><td>${esc(ga.cgd)}</td></tr>` : ''}
+      ${ga.intake_tpd != null ? `<tr><th>Intake capacity</th><td>${ga.intake_tpd} TPD</td></tr><tr><th>Committed</th><td>${ga.committed_tpd} TPD</td></tr>
+      <tr><th>Residual</th><td><b>${ga.residual_tpd} TPD</b> ${ga.category ? `<span class="tag">${esc(ga.category)}</span>` : ''}</td></tr>` : ''}
+      <tr><th>How GA was found</th><td class="muted">${esc(ga.how)}</td></tr></table>` : '<p class="muted">No GA found for this point.</p>'}
+    <h3>Competition within ${CLUSTER_RADIUS_KM} km</h3>
+    <p>${a.plants75.length} registered CBG plants, ${a.plants75Tpd.toFixed(1)} TPD in total. ${a.tapoff75.length} tap-off IP/SVs in range.</p>
+    <div class="mini-legend">${Object.entries(PLANT_STATUS_COLORS).map(([k, v]) => `<span><i style="background:${v}"></i>${k} ${a.plants75.filter(x => x.f.properties.status === k).length}</span>`).join('')}</div>
+    <details><summary>Operational CNG within 25 km (${a.cng25.length}) · within 50 km: ${a.cng50}</summary>
+      <div class="list">${a.cng25.map(x => listItem('cng', x.f, x.f.properties.operator, x.d)).join('') || '<p class="muted">None</p>'}</div></details>
+    <details><summary>Registered plants within ${CLUSTER_RADIUS_KM} km (${a.plants75.length})</summary>
+      <div class="list">${a.plants75.map(x => listItem('plants', x.f, `${x.f.properties.tpd ?? '?'} TPD · ${x.f.properties.status}`, x.d)).join('')}</div></details>
+    <div class="row-btns">
+      <button class="chip" data-act="ring" data-pt="${pt}" data-r="25">25 km ring</button>
+      <button class="chip" data-act="ring" data-pt="${pt}" data-r="75">75 km ring</button>
+      <a class="chip" href="${gmaps(pt)}" target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>`;
+}
+
+// ---------- events ----------
+function onBodyClick(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const pt = b.dataset.pt ? b.dataset.pt.split(',').map(Number) : null;
+  switch (b.dataset.act) {
+    case 'copy': copy(b.dataset.txt); break;
+    case 'analyse': showPoint(pt, app.selected?.f?.properties?.name ? `Near ${app.selected.f.properties.name}` : null); break;
+    case 'select': {
+      const f = app.raw[b.dataset.lid]?.features.find(x => String(x.properties.id) === b.dataset.id);
+      if (f) showFeature(b.dataset.lid, f, { fly: true });
+      break;
+    }
+    case 'ring': addRing(pt, +b.dataset.r); toast(`${b.dataset.r} km ring added. Clear it from Layers.`); break;
+    case 'save-site': {
+      const name = prompt('Name this candidate site', `Site ${app.raw.sites.features.filter(f => f.properties.user).length + 1}`);
+      if (name) { const f = addUserSite(pt, name); pin?.remove(); pin = null; showFeature('sites', f); }
+      break;
+    }
+    case 'rename-site': { const n = prompt('New name'); if (n) { const f = renameUserSite(b.dataset.id, n); if (f) showFeature('sites', f); } break; }
+    case 'remove-site': if (confirm('Remove this saved site?')) { removeUserSite(b.dataset.id); closePanel(); } break;
+  }
+}
+
+export const distanceFromSelected = pt => app.selected?.f?.geometry?.type === 'Point' ? km(app.selected.f.geometry.coordinates, pt) : null;

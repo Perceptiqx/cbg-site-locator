@@ -1,0 +1,22 @@
+{
+  "name": "cbg-siting-atlas",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Interactive CBG siting atlas for Andhra Pradesh and Telangana (Harivi Agro research)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "data": "node scripts/build-data.mjs",
+    "geocode": "node scripts/geocode.mjs",
+    "deploy": "npx vercel --prod"
+  },
+  "dependencies": {
+    "geotiff": "^2.1.3",
+    "maplibre-gl": "^5.24.1"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  }
+}

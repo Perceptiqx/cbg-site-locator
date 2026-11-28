@@ -1,0 +1,99 @@
+{
+  "_about": "Feedstock library for the feasibility engine. Every number is a default the user can edit in the UI; the engine rescores on edit. confidence: high = published benchmark, medium = published range with local judgement, low = placeholder to verify with quotes or lab tests (BMP). Prices in INR, 2025-26.",
+  "_updated": "2026-11-28",
+  "globals": {
+    "cbg_price_inr_per_mmbtu": { "value": 2110, "confidence": "high", "source": "User decision 28 Nov 2026: GOBARdhan scheme administered price Rs 2,110/mmBtu (MoPNG May 2025 rate was Rs 1,478)" },
+    "cbg_price_inr_per_kg": { "value": 110.5, "confidence": "high", "source": "2,110 x 0.05237 mmBtu/kg (conversion implied by MoPNG: Rs 1,478/mmBtu = Rs 77.4/kg)" },
+    "village_setback_km": { "value": 1.5, "confidence": "high", "source": "User decision 28 Nov 2026" },
+    "power_kwh_per_kg_cbg": { "value": 0.9, "confidence": "medium", "source": "General value: ~6,000 kWh/day for a ~6.6 TPD plant (biogas plant calculator); industrial tariff ~Rs 7/kWh (IBA 2025)" },
+    "operating_days": { "value": 330, "confidence": "medium", "source": "Industry practice" },
+    "haul_cost_inr_per_t_km": { "value": 10, "confidence": "low", "source": "Estimate for tractor-trailer, short haul <50 km; replace with local transporter quotes" },
+    "road_circuity_factor": { "value": 1.3, "confidence": "medium", "source": "Straight-line to road distance multiplier; replace with routing API later" },
+    "contract_safety_factor": { "value": 1.5, "confidence": "medium", "source": "Contract 1.5x of need to absorb crop failure and competition" },
+    "capex_inr_cr_per_tpd": { "value": { "default": 5.0, "paddy_straw": 6.5, "napier": 6.5 }, "confidence": "medium", "source": "CSE 2026 national blueprint: ~Rs 6-7 cr/t for paddy-straw plants vs ~Rs 5 cr/t for dung/MSW/press mud; developers quote Rs 7.5-8 cr/TPD for straw (Powerline, Aug 2025)" },
+    "plant_fresh_water_m3_per_tpd_day": { "value": 10, "confidence": "low", "source": "General value (user: use general values); replace with EPC mass balance" }
+  },
+  "feedstocks": [
+    {
+      "id": "napier", "name": "Napier grass (hybrid / Super Napier)", "kind": "dedicated_crop",
+      "t_per_tpd_cbg": 22, "t_per_tpd_confidence": "high",
+      "t_per_tpd_source": "User research 1:22; DTE: 90-110 m3 biogas/t = 38-46 kg CBG/t (22-26 t per t CBG)",
+      "price_inr_per_t": 1200, "price_confidence": "low", "price_source": "Placeholder farm-gate contract price; get local quotes",
+      "yield_t_per_acre_yr": 100, "yield_confidence": "medium", "yield_source": "User default 100 t/acre/yr; published claims 130-200 t/acre/yr are optimistic (DTE 'Napier mirage' warns of late-harvest lignin and yield shortfalls)",
+      "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "harvest_interval_days": 60,
+      "storage_loss_pct": 12, "moisture_pct": 80, "max_share_of_mix": 1.0,
+      "notes": "Harvest at 70-90 days for best methane (Arciplug). Silage recommended for year-round supply. Irrigated; needs water in dry months."
+    },
+    {
+      "id": "paddy_straw", "name": "Paddy straw", "kind": "crop_residue", "crop": "paddy",
+      "t_per_tpd_cbg": 10, "t_per_tpd_confidence": "high", "t_per_tpd_source": "CSE 2026 blueprint (10 t per t CBG); Verbio Sangrur reports 8-9 t",
+      "price_inr_per_t": 3000, "price_confidence": "medium", "price_source": "Delivered Rs 2,500-3,500/t (industry, 2025); Rs 2,800+ incl. storage & transport (Powerline 2025)",
+      "residue_to_product_ratio": 1.5, "rpr_source": "Mongabay/Verbio: grain:straw 1:1.5",
+      "surplus_fraction": 0.3, "surplus_confidence": "low", "surplus_source": "AP/TG straw is largely used as cattle fodder, unlike Punjab; 0.3 is a judgement to calibrate with village surveys",
+      "collectable_fraction": 0.7,
+      "months_available": [11,12,1,4,5], "storage_loss_pct": 15, "moisture_pct": 15, "max_share_of_mix": 0.6,
+      "extra_capex_flag": "pretreatment (silica/lignin)",
+      "notes": "Two paddy seasons in irrigated Khammam/Krishna: kharif (Vanakalam) harvest Oct-Dec, rabi (Yasangi) harvest Apr-May. Needs baling and large storage yards."
+    },
+    {
+      "id": "press_mud", "name": "Sugar press mud", "kind": "point_source", "source_type": "sugar_mill",
+      "t_per_tpd_cbg": 25, "t_per_tpd_confidence": "high", "t_per_tpd_source": "CSE 2026 blueprint",
+      "price_inr_per_t": 1000, "price_confidence": "medium", "price_source": "Rose from Rs 100 to Rs 500-600/t (DTE 2024); CSE 2026 lists Rs 1,500-2,000. Mid default; negotiate long-term contract",
+      "yield_pct_of_cane": 3.5, "yield_source": "3-4% w/w of cane crushed",
+      "months_available": [11,12,1,2,3,4], "storage_loss_pct": 10, "moisture_pct": 70, "max_share_of_mix": 1.0,
+      "notes": "Single-point sourcing, no pretreatment. Competes with composting/fertiliser use. Cane tonnage x 3.5% x mill's free share."
+    },
+    {
+      "id": "cattle_dung", "name": "Cattle and buffalo dung", "kind": "livestock",
+      "t_per_tpd_cbg": 50, "t_per_tpd_confidence": "high", "t_per_tpd_source": "Gwalior/Banaskantha benchmarks ~50 t per t CBG",
+      "price_inr_per_t": 500, "price_confidence": "low", "price_source": "CSE 2026 range Rs 350-1,000/t",
+      "kg_per_animal_day": { "cattle": 10, "buffalo": 15 }, "collectable_fraction": 0.25,
+      "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "storage_loss_pct": 5, "moisture_pct": 82, "max_share_of_mix": 1.0,
+      "notes": "Scattered household cattle: low collectable share. Good co-substrate for straw/Napier (inoculum, nutrients)."
+    },
+    {
+      "id": "pome", "name": "Palm oil mill effluent (POME)", "kind": "point_source", "source_type": "palm_mill",
+      "t_per_tpd_cbg": 90, "t_per_tpd_confidence": "low", "t_per_tpd_source": "Estimate ~0.65 m3 POME per t FFB and ~11 kg CBG per m3 POME; verify with mill COD data",
+      "price_inr_per_t": 0, "price_confidence": "low", "price_source": "Effluent; mills may pay or give free; may need pipeline/tanker",
+      "m3_per_t_ffb": 0.65, "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "peak_months": [7,8,9],
+      "max_share_of_mix": 0.4,
+      "notes": "Only economic if the plant sits at or next to the mill. Godrej Khammam mill 30 TPH (expandable to 60)."
+    },
+    {
+      "id": "efb", "name": "Empty fruit bunches (EFB)", "kind": "point_source", "source_type": "palm_mill",
+      "t_per_tpd_cbg": 15, "t_per_tpd_confidence": "low", "t_per_tpd_source": "Placeholder; lignocellulosic, needs pretreatment",
+      "price_inr_per_t": 800, "price_confidence": "low", "price_source": "Placeholder",
+      "pct_of_ffb": 21, "free_share": 0.2, "free_share_source": "Godrej uses EFB and fibre as boiler fuel in its mills, so little EFB is free",
+      "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "max_share_of_mix": 0.3
+    },
+    {
+      "id": "maize_stover", "name": "Maize stover and cobs", "kind": "crop_residue", "crop": "maize",
+      "t_per_tpd_cbg": 10, "t_per_tpd_confidence": "low", "t_per_tpd_source": "Assumed similar to straw; verify BMP",
+      "price_inr_per_t": 2500, "price_confidence": "low", "price_source": "Placeholder",
+      "residue_to_product_ratio": 2.3, "rpr_source": "PMC review (PBAS 2019): maize RPR 2.3",
+      "surplus_fraction": 0.4, "collectable_fraction": 0.6,
+      "months_available": [2,3,4,10,11], "storage_loss_pct": 15, "max_share_of_mix": 0.5
+    },
+    {
+      "id": "cane_trash", "name": "Sugarcane trash (tops and leaves)", "kind": "crop_residue", "crop": "sugarcane",
+      "t_per_tpd_cbg": 12, "t_per_tpd_confidence": "low", "t_per_tpd_source": "Placeholder",
+      "price_inr_per_t": 1500, "price_confidence": "low", "price_source": "Placeholder",
+      "residue_to_product_ratio": 0.33, "rpr_source": "PMC review: sugarcane 0.33",
+      "surplus_fraction": 0.5, "collectable_fraction": 0.5,
+      "months_available": [12,1,2,3,4], "max_share_of_mix": 0.4
+    },
+    {
+      "id": "poultry_litter", "name": "Poultry litter", "kind": "livestock",
+      "t_per_tpd_cbg": 15, "t_per_tpd_confidence": "low", "t_per_tpd_source": "Placeholder; high ammonia limits share",
+      "price_inr_per_t": 800, "price_confidence": "low", "price_source": "Placeholder",
+      "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "max_share_of_mix": 0.2
+    },
+    {
+      "id": "msw_organic", "name": "Municipal organic waste", "kind": "point_source", "source_type": "town",
+      "t_per_tpd_cbg": 25, "t_per_tpd_confidence": "high", "t_per_tpd_source": "CSE 2026 blueprint",
+      "price_inr_per_t": 0, "price_confidence": "medium", "price_source": "Usually free or tipping fee; needs municipal agreement",
+      "kg_per_capita_day": 0.4, "organic_fraction": 0.5, "segregation_fraction": 0.6,
+      "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "max_share_of_mix": 0.5
+    }
+  ]
+}

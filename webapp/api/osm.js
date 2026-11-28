@@ -1,0 +1,147 @@
+// Live OpenStreetMap context around a point via Overpass: power, settlements, roads, agro-industries.
+// GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry]
+import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
+
+const MIRRORS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+
+// Four small queries run in parallel so one slow part cannot sink the rest.
+function queries([lon, lat]) {
+  const a = (r) => `(around:${r},${lat},${lon})`;
+  const head = '[out:json][timeout:45];';
+  return {
+    power: `${head}nwr${a(30000)}[power~"^(substation|plant)$"];out center;way${a(12000)}[power=line];out geom;way${a(4000)}[power=minor_line];out geom;`,
+    places: `${head}node${a(6000)}[place~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"];out;way${a(3000)}[landuse=residential];out geom;`,
+    roads: `${head}way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
+    industry: `${head}(nwr${a(50000)}[industrial];nwr${a(50000)}[man_made=works];nwr${a(50000)}[landuse=industrial][name];nwr${a(50000)}[craft~"^(sugar|oil_mill|rice|dairy|mill)"];);out center;`,
+  };
+}
+
+// Race every mirror and keep the first good answer; one mirror alone rate-limits parallel queries.
+async function overpass(q, budgetMs = 50000) {
+  const t0 = Date.now();
+  const stop = new AbortController();
+  const tries = MIRRORS.map(async url => {
+    const host = new URL(url).host;
+    try {
+      const r = await fetchT(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { accept: 'application/json' }, signal: stop.signal }, budgetMs);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      if (data.remark && !data.elements?.length) throw new Error(data.remark.slice(0, 80));
+      return { data, mirror: host, ms: Date.now() - t0 };
+    } catch (e) { throw new Error(`${host}: ${e.message}`); }
+  });
+  try {
+    const win = await Promise.any(tries);
+    stop.abort();
+    return win;
+  } catch (e) {
+    throw new Error(`Overpass failed (${e.errors.map(x => x.message).join('; ')})`);
+  }
+}
+
+const kv = v => {
+  const n = String(v || '').split(/[;,]/).map(s => parseFloat(s)).filter(isFinite);
+  return n.length ? Math.max(...n) / 1000 : null; // kV
+};
+const centre = el => el.type === 'node' ? [el.lon, el.lat] : el.center ? [el.center.lon, el.center.lat] : el.geometry?.[0] ? [el.geometry[0].lon, el.geometry[0].lat] : null;
+
+function nearestOnWay(pt, el) {
+  const g = (el.geometry || []).map(n => n && [n.lon, n.lat]); // bbox-clipped ways have null gaps
+  let best = { d: Infinity, at: null };
+  for (let i = 1; i < g.length; i++) { if (!g[i - 1] || !g[i]) continue; const s = kmToSegment(pt, g[i - 1], g[i]); if (s.d < best.d) best = s; }
+  for (const p of g) if (p && best.at === null) { const d = km(pt, p); if (d < best.d) best = { d, at: p }; }
+  return best;
+}
+
+function insideRing([x, y], ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function industryType(t) {
+  const s = `${t.name || ''} ${t.industrial || ''} ${t.product || ''} ${t.craft || ''}`.toLowerCase();
+  if (/sugar|jaggery/.test(s)) return 'Sugar mill (press mud, bagasse)';
+  if (/distiller|ethanol/.test(s)) return 'Distillery (spent wash)';
+  if (/rice/.test(s)) return 'Rice mill (husk, bran)';
+  if (/palm/.test(s)) return 'Oil palm mill (POME, EFB)';
+  if (/dairy|milk/.test(s)) return 'Dairy (effluent, dung)';
+  if (/poultry|hatcher|broiler|feed/.test(s)) return 'Poultry / feed (litter)';
+  if (/oil ?mill|solvent/.test(s)) return 'Oil mill (de-oiled cake)';
+  if (/starch|maize/.test(s)) return 'Starch / maize (cobs, effluent)';
+  if (/cotton|ginning/.test(s)) return 'Cotton ginning (stalks, waste)';
+  if (/cold storage|food|agro/.test(s)) return 'Food / agro processing';
+  return 'Other industry';
+}
+
+export async function GET(request) {
+  const pt = pointFrom(request.url);
+  if (!pt) return fail('lat and lon are required');
+  const want = new URL(request.url).searchParams.get('parts')?.split(',');
+  const parts = Object.entries(queries(pt)).filter(([k]) => !want || want.includes(k));
+  if (!parts.length) return fail('unknown parts');
+  const results = await Promise.allSettled(parts.map(([, q]) => overpass(q)));
+  const status = Object.fromEntries(parts.map(([k], i) => [k, results[i].status === 'fulfilled' ? { ok: true, ms: results[i].value.ms, mirror: results[i].value.mirror } : { ok: false, error: results[i].reason.message }]));
+  if (!results.some(r => r.status === 'fulfilled')) return fail(`Overpass unavailable: ${status[parts[0][0]].error}`, 502);
+  const els = results.flatMap(r => (r.status === 'fulfilled' ? r.value.data.elements || [] : []));
+
+  const substations = [], lines = [], places = [], roads = [], industries = [];
+  let residential = { d: Infinity, at: null, name: null };
+  const seen = new Set();
+  for (const el of els) {
+    const t = el.tags || {}, id = `${el.type}/${el.id}`;
+    if (seen.has(id)) continue; seen.add(id);
+    if (t.power === 'substation' || t.power === 'plant') {
+      const c = centre(el); if (!c) continue;
+      substations.push({ id, kind: t.power, name: t.name || t.operator || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage_kv: kv(t.voltage), operator: t.operator || '', sub_type: t.substation || t['plant:source'] || '', at: c, d: +km(pt, c).toFixed(2) });
+    } else if (t.power === 'line' || t.power === 'minor_line') {
+      const n = nearestOnWay(pt, el); if (!n.at) continue;
+      lines.push({ id, kind: t.power, voltage_kv: kv(t.voltage) ?? (t.power === 'minor_line' ? 11 : null), name: t.name || t.ref || '', operator: t.operator || '', at: n.at, d: +n.d.toFixed(2) });
+    } else if (t.place) {
+      const c = centre(el); if (!c || km(pt, c) > 6.5) continue;
+      places.push({ id, name: t.name || t['name:en'] || '(unnamed)', place: t.place, population: t.population || '', at: c, d: +km(pt, c).toFixed(2) });
+    } else if (t.landuse === 'residential' && el.type === 'way') {
+      const ring = (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]);
+      if (ring.length > 2 && insideRing(pt, ring)) residential = { d: 0, at: pt, name: t.name || null };
+      const n = nearestOnWay(pt, el);
+      if (n.d < residential.d) residential = { d: n.d, at: n.at, name: t.name || null };
+    } else if (t.highway) {
+      if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(t.highway)) continue;
+      const n = nearestOnWay(pt, el); if (!n.at || n.d > 10.5) continue;
+      roads.push({ id, class: t.highway, name: t.name || '', ref: t.ref || '', at: n.at, d: +n.d.toFixed(2) });
+    } else if (t.amenity || t.shop || t.office || t.tourism || t.leisure || /bus (depot|stand)/i.test(t.name || '')) {
+      continue; // name matches like "Food Court" or "Milk Booth" are not feedstock sources
+    } else {
+      const c = centre(el); if (!c) continue;
+      const d = km(pt, c); if (d > 50) continue;
+      industries.push({ id, name: t.name || t.operator || '(unnamed works)', type: industryType(t), product: t.product || '', operator: t.operator || '', at: c, d: +d.toFixed(2) });
+    }
+  }
+
+  const byD = (a, b) => a.d - b.d;
+  const nearestWhere = (list, fn) => list.filter(fn).sort(byD)[0] || null;
+  const lineClasses = [
+    ['220 kV and above', l => l.voltage_kv >= 220], ['132 kV', l => l.voltage_kv >= 100 && l.voltage_kv < 220],
+    ['33 kV / 66 kV', l => l.voltage_kv >= 30 && l.voltage_kv < 100], ['11 kV', l => l.voltage_kv > 5 && l.voltage_kv < 30],
+    ['Voltage not tagged', l => l.voltage_kv == null],
+  ];
+  const roadClasses = [['National / state highway', r => /motorway|trunk|primary/.test(r.class)], ['Secondary road', r => r.class === 'secondary'], ['Tertiary road', r => r.class === 'tertiary']];
+
+  return json({
+    source: 'OpenStreetMap contributors via Overpass API', parts: status, fetched: new Date().toISOString(),
+    substations: substations.sort(byD).slice(0, 12),
+    lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(lines, fn) })).filter(x => x.nearest),
+    places: places.sort(byD).slice(0, 10),
+    residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
+    roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(roads, fn) })).filter(x => x.nearest),
+    industries: industries.sort(byD).slice(0, 60),
+  }, { cache: !want && Object.values(status).every(s => s.ok) ? 43200 : 0 });
+}

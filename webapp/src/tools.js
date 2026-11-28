@@ -1,0 +1,302 @@
+// Tools: saved candidate sites, import, export, measure, compare, context menu, help.
+import { app, $, esc, copy, toast, gdir, gstreet } from './app.js';
+import { store } from './lib/store.js';
+import { km, fmtKm, fmtLL, lineLength } from './lib/geo.js';
+import { analyse } from './analysis.js';
+import { prepareFeatures, applyFilters, addDataLayer, removeDataLayer, setMeasure, addRing, setVisible } from './mapcore.js';
+import { showPoint, showFeature } from './panel.js';
+
+export const changed = () => document.dispatchEvent(new CustomEvent('data-changed'));
+
+// ---------- saved candidate sites ----------
+const siteFeature = s => ({
+  type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+  properties: { id: s.id, name: s.name, label: s.name, user: true, status: 'Saved by you', precision: 'Placed on the map', notes: s.notes || '', _layer: 'sites' },
+});
+function syncSites() {
+  const saved = store.get('userSites', []);
+  const builtIn = app.raw.sites.features.filter(f => !f.properties.user);
+  app.raw.sites.features = [...builtIn, ...saved.map(siteFeature)];
+  prepareFeatures('sites'); applyFilters('sites'); changed();
+}
+export function loadUserSites() { syncSites(); }
+export function addUserSite([lon, lat], name) {
+  const list = store.get('userSites', []);
+  const s = { id: 'user-' + Date.now().toString(36), name, lon: +lon.toFixed(6), lat: +lat.toFixed(6) };
+  list.push(s); store.set('userSites', list); syncSites();
+  toast(`Saved "${name}". It's in the compare table.`);
+  return app.raw.sites.features.find(f => f.properties.id === s.id);
+}
+export function renameUserSite(id, name) {
+  const list = store.get('userSites', []); const s = list.find(x => x.id === id); if (!s) return null;
+  s.name = name; store.set('userSites', list); syncSites();
+  return app.raw.sites.features.find(f => f.properties.id === id);
+}
+export function removeUserSite(id) { store.set('userSites', store.get('userSites', []).filter(x => x.id !== id)); syncSites(); }
+
+// Saved sites travel between browsers/devices as a GeoJSON file (until cloud sync exists).
+export function exportSavedSites() {
+  const list = store.get('userSites', []);
+  const fc = { type: 'FeatureCollection', features: list.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { saved_site: true, id: s.id, name: s.name, notes: s.notes || '' } })) };
+  download('cbg-saved-sites.geojson', JSON.stringify(fc, null, 1), 'application/geo+json');
+  toast(`Exported ${list.length} saved sites`);
+}
+function importSavedSites(fc) {
+  const list = store.get('userSites', []); const ids = new Set(list.map(s => s.id)); let n = 0;
+  for (const f of fc.features) {
+    const p = f.properties; const id = p.id && !ids.has(p.id) ? p.id : 'user-' + Date.now().toString(36) + n;
+    if (ids.has(id)) continue;
+    list.push({ id, name: p.name || 'Imported site', notes: p.notes || '', lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }); n++;
+  }
+  store.set('userSites', list); syncSites(); toast(`Imported ${n} saved sites`);
+}
+
+// ---------- import ----------
+const PALETTE = ['#e8710a', '#c5221f', '#129eaf', '#9334e6', '#b06000', '#1e8e3e', '#d01884', '#5f6368'];
+
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = [], cell = '', q = false;
+  const sep = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : ',';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const head = rows.shift().map(s => s.trim());
+  return { head, rows: rows.filter(r => r.some(Boolean)) };
+}
+
+function csvToGeoJSON(text) {
+  const { head, rows } = parseCSV(text);
+  const find = re => head.findIndex(h => re.test(h));
+  const li = find(/^(lat|latitude|y|plant_lat|cluster_lat)$/i), gi = find(/^(lon|lng|long|longitude|x|plant_lng|cluster_lng)$/i);
+  if (li < 0 || gi < 0) throw new Error('CSV needs latitude and longitude columns (lat/latitude and lon/lng/longitude).');
+  return {
+    type: 'FeatureCollection', features: rows.filter(r => !isNaN(parseFloat(r[li])) && !isNaN(parseFloat(r[gi]))).map((r, i) => ({
+      type: 'Feature', geometry: { type: 'Point', coordinates: [parseFloat(r[gi]), parseFloat(r[li])] },
+      properties: Object.fromEntries(head.map((h, j) => [h, r[j]]).filter(([h]) => h)),
+    })),
+  };
+}
+
+function registerUserLayer({ id, label, color, geojson }, persist = true) {
+  geojson.features.forEach((f, i) => { f.properties = f.properties || {}; f.properties.id ??= `${id}-${i}`; });
+  const p0 = geojson.features[0]?.properties || {};
+  const keys = Object.keys(p0).filter(k => !k.startsWith('_'));
+  const nameKey = keys.find(k => /^(name|title|label|plant_name|station|site)$/i.test(k)) || keys.find(k => /name/i.test(k)) || keys[0];
+  geojson.features.forEach(f => { f.properties.name ??= f.properties[nameKey] ?? f.properties.id; });
+  const g = geojson.features[0]?.geometry?.type || 'Point';
+  app.cfg[id] = {
+    id, label, group: 'My data', color, visible: true, user: true, kind: `Imported · ${label}`,
+    geom: /Polygon/.test(g) ? 'fill' : /Line/.test(g) ? 'line' : 'point',
+    render: /Polygon/.test(g) ? 'fill' : /Line/.test(g) ? 'line' : 'circle',
+    labelField: 'name', labelMinzoom: 11, search: ['name', ...keys.slice(0, 6)],
+    facets: keys.filter(k => { const u = new Set(geojson.features.map(f => f.properties[k])); return u.size > 1 && u.size <= 12; }).slice(0, 3).map(k => ({ field: k, label: k })),
+  };
+  app.raw[id] = geojson; app.visible[id] = true;
+  if (!app.order.includes(id)) app.order.push(id);
+  prepareFeatures(id); applyFilters(id);
+  if (app.map.isStyleLoaded()) addDataLayer(id);
+  if (persist) {
+    const list = store.get('userLayers', []).filter(l => l.id !== id);
+    list.push({ id, label, color, geojson });
+    if (!store.set('userLayers', list)) toast('Layer added for this visit. It is too big to keep in the browser.', 4000);
+  }
+  changed();
+}
+export function loadUserLayers() { for (const l of store.get('userLayers', [])) try { registerUserLayer(l, false); } catch (e) { console.warn(e); } }
+export function removeUserLayer(id) {
+  removeDataLayer(id); delete app.cfg[id]; delete app.raw[id]; delete app.view[id];
+  app.order = app.order.filter(x => x !== id);
+  store.set('userLayers', store.get('userLayers', []).filter(l => l.id !== id)); changed();
+}
+
+async function importFiles(files) {
+  for (const file of files) {
+    try {
+      const text = await file.text();
+      const gj = /\.csv$|\.tsv$|\.txt$/i.test(file.name) ? csvToGeoJSON(text) : JSON.parse(text);
+      const fc = gj.type === 'FeatureCollection' ? gj : gj.type === 'Feature' ? { type: 'FeatureCollection', features: [gj] } : null;
+      if (!fc || !fc.features.length) throw new Error('No features found.');
+      if (fc.features.every(f => f.properties?.saved_site && f.geometry?.type === 'Point')) { importSavedSites(fc); continue; }
+      const label = file.name.replace(/\.[^.]+$/, '');
+      const id = 'u-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30);
+      registerUserLayer({ id, label, color: PALETTE[app.order.filter(x => x.startsWith('u-')).length % PALETTE.length], geojson: fc });
+      toast(`Imported ${fc.features.length} features from ${file.name}`);
+    } catch (e) { toast(`${file.name}: ${e.message}`, 5000); }
+  }
+}
+
+// ---------- export ----------
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const csvCell = v => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const toCSV = (rows, cols) => [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
+
+function visibleFeatures() {
+  return app.order.filter(id => app.visible[id]).flatMap(id => app.view[id].features.map(f => ({ id, f })));
+}
+function exportVisible(fmt) {
+  const items = visibleFeatures();
+  if (fmt === 'geojson') {
+    const fc = { type: 'FeatureCollection', features: items.map(({ id, f }) => ({ ...f, properties: { layer: app.cfg[id].label, ...strip(f.properties) } })) };
+    download('cbg-atlas-visible.geojson', JSON.stringify(fc), 'application/geo+json');
+  } else {
+    const rows = items.filter(x => x.f.geometry.type === 'Point').map(({ id, f }) => ({ layer: app.cfg[id].label, latitude: f.geometry.coordinates[1], longitude: f.geometry.coordinates[0], ...strip(f.properties) }));
+    const cols = [...new Set(rows.flatMap(Object.keys))];
+    download('cbg-atlas-visible.csv', toCSV(rows, cols), 'text/csv');
+  }
+  toast(`Exported ${items.length} features`);
+}
+const strip = p => Object.fromEntries(Object.entries(p).filter(([k]) => !k.startsWith('_')));
+
+// ---------- compare ----------
+function compareRows() {
+  return app.raw.sites.features.map(f => {
+    const a = analyse(f.geometry.coordinates, f.properties.ga_code);
+    return {
+      f, a, row: {
+        site: f.properties.label || f.properties.name, name: f.properties.name, latitude: f.geometry.coordinates[1], longitude: f.geometry.coordinates[0],
+        score: a.score, tapoff_km: +a.tapoff.d.toFixed(2), tapoff: a.tapoff.f?.properties.name, cgs_km: +a.cgs.d.toFixed(1), cgs: a.cgs.f?.properties.name,
+        nearest_cng_km: +a.cng.d.toFixed(1), cng_25km: a.n25, cng_50km: a.cng50, ga: a.ga?.code, ga_residual_tpd: a.ga?.residual_tpd,
+        plants_75km: a.plants75.length, plants_75km_tpd: +a.plants75Tpd.toFixed(1),
+      },
+    };
+  });
+}
+function showCompare() {
+  const rows = compareRows();
+  const best = (k, hi) => { const v = rows.map(r => r.row[k]).filter(x => x != null); return hi ? Math.max(...v) : Math.min(...v); };
+  const metrics = [
+    ['Offtake score /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
+    ['Nearest operational CNG, km', 'nearest_cng_km', false], ['Operational CNG ≤ 25 km', 'cng_25km', true], ['Operational CNG ≤ 50 km', 'cng_50km', true],
+    ['GA residual intake, TPD', 'ga_residual_tpd', true], ['Registered plants ≤ 75 km', 'plants_75km', false], ['Their capacity, TPD', 'plants_75km_tpd', false],
+  ];
+  modal(`<h2>Compare saved sites</h2>
+    <div class="tbl-wrap"><table class="cmp"><thead><tr><th></th>${rows.map((r, i) => `<th><button class="link" data-cmp="${i}">${esc(r.row.site)}</button></th>`).join('')}</tr></thead>
+    <tbody>${metrics.map(([label, k, hi]) => { const b = best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${r.row[k] === b ? 'best' : ''}">${r.row[k] ?? '–'}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
+    <tr><th>Nearest tap-off</th>${rows.map(r => `<td><small>${esc(r.row.tapoff)}</small></td>`).join('')}</tr></tbody></table></div>
+    <p class="hint">Green = best in the row. Save more sites by dropping a pin and choosing Save site. The score leaves out feedstock, land and village-distance rules.</p>
+    <div class="row-btns"><button class="chip" id="cmp-csv">Download CSV</button></div>`);
+  $('#modal-body').onclick = e => {
+    const b = e.target.closest('[data-cmp]'); if (b) { closeModal(); showFeature('sites', rows[+b.dataset.cmp].f, { fly: true }); }
+  };
+  $('#cmp-csv').onclick = () => download('candidate-site-comparison.csv', toCSV(rows.map(r => r.row), Object.keys(rows[0].row)), 'text/csv');
+}
+
+// ---------- modal ----------
+export function modal(html) { $('#modal-body').onclick = null; $('#modal-body').innerHTML = html; $('#modal').classList.add('open'); }
+export function closeModal() { $('#modal').classList.remove('open'); }
+
+// ---------- measure ----------
+export const measure = { on: false, pts: [] };
+function renderMeasure() {
+  const pts = measure.pts; let run = 0;
+  const feats = pts.map((p, i) => { if (i) run += km(pts[i - 1], p); return { type: 'Feature', properties: { label: i ? fmtKm(run) : 'Start' }, geometry: { type: 'Point', coordinates: p } }; });
+  if (pts.length > 1) feats.unshift({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } });
+  setMeasure({ type: 'FeatureCollection', features: feats });
+  $('#measure-chip').innerHTML = measure.on
+    ? `<b>${fmtKm(lineLength(pts))}</b> straight-line · click to add points · <button data-m="undo">Undo</button> <button data-m="done">Done</button>`
+    : '';
+  $('#measure-chip').classList.toggle('show', measure.on);
+}
+export function toggleMeasure(on = !measure.on, start) {
+  measure.on = on; measure.pts = start ? [start] : on ? measure.pts : [];
+  if (!on) measure.pts = [];
+  app.map.getCanvas().style.cursor = on ? 'crosshair' : '';
+  if (on) app.map.doubleClickZoom.disable(); else app.map.doubleClickZoom.enable();
+  $('#btn-measure').classList.toggle('active', on);
+  renderMeasure();
+}
+export function measureClick(pt) { measure.pts.push(pt); renderMeasure(); }
+
+// ---------- context menu ----------
+function contextMenu(pt, x, y) {
+  const m = $('#ctx');
+  m.innerHTML = `
+    <button data-c="copy"><b>${fmtLL(pt)}</b><small>Click to copy</small></button>
+    <hr><button data-c="analyse">◎ Analyse this spot</button>
+    <button data-c="save">＋ Save as candidate site</button>
+    <button data-c="measure">📏 Measure distance from here</button>
+    <button data-c="r25">◯ 25 km ring here</button>
+    <button data-c="r75">◯ 75 km ring (cluster radius)</button>
+    <hr><a href="${gdir(pt)}" target="_blank" rel="noopener">➜ Directions to here (Google Maps)</a>
+    <a href="${gstreet(pt)}" target="_blank" rel="noopener">👁 Street View</a>
+    <button data-c="center">⊕ Centre map here</button>`;
+  const r = app.map.getContainer().getBoundingClientRect();
+  m.style.left = Math.min(x, r.width - 260) + 'px'; m.style.top = Math.min(y, r.height - 330) + 'px';
+  m.classList.add('show');
+  m.onclick = e => {
+    const b = e.target.closest('[data-c],a'); if (!b) return; m.classList.remove('show');
+    switch (b.dataset.c) {
+      case 'copy': copy(fmtLL(pt)); break;
+      case 'analyse': showPoint(pt); break;
+      case 'save': { const n = prompt('Name this candidate site', 'New site'); if (n) showFeature('sites', addUserSite(pt, n)); break; }
+      case 'measure': toggleMeasure(true, pt); break;
+      case 'r25': addRing(pt, 25); break;
+      case 'r75': addRing(pt, 75, '#0b8043'); break;
+      case 'center': app.map.easeTo({ center: pt }); break;
+    }
+  };
+}
+
+// ---------- help ----------
+function showHelp() {
+  modal(`<h2>CBG Siting Atlas</h2>
+  <p>Gas buyers, GAIL injection points and registered CBG plants across Andhra Pradesh and Telangana, for siting CBG plants anywhere in the two states. Drop a pin anywhere, analyse it, and save it as a potential site.</p>
+  <h3>Using the map</h3><ul>
+    <li><b>Click empty map</b> to drop a pin and get a site analysis. Drag the pin to try nearby spots.</li>
+    <li><b>Right-click</b> (or long-press) for coordinates, rings, measuring and Google Maps.</li>
+    <li><b>Click a GAIL IP/SV</b> to see its 75 km radius and every registered plant in it.</li>
+    <li><b>Layers</b> sets the base map, 3D terrain, filters and the opportunity surface.</li>
+    <li><b>Import</b> or drag in a CSV (with lat/lon columns) or GeoJSON to add your own layer.</li></ul>
+  <h3>Shortcuts</h3><p><kbd>/</kbd> search · <kbd>L</kbd> layers · <kbd>M</kbd> measure · <kbd>C</kbd> compare · <kbd>3</kbd> 3D terrain · <kbd>Esc</kbd> close</p>
+  <h3>Data</h3><p class="hint">Station data comes from operator GIS and locators. IP/SVs and plants come from the GOBARdhan portal locator, downloaded 28 Nov 2026. Pipelines are drawn as straight lines between official valve points. Distances are straight-line, not by road. Exact precision for each point is on its card.</p>`);
+}
+
+// ---------- init ----------
+export function initTools() {
+  $('#btn-measure').onclick = () => toggleMeasure();
+  $('#btn-compare').onclick = showCompare;
+  $('#btn-help').onclick = showHelp;
+  $('#btn-import').onclick = () => $('#file').click();
+  $('#file').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
+  $('#btn-export').onclick = () => {
+    modal(`<h2>Export</h2><p>Downloads what's visible now, with your filters applied.</p>
+      <div class="row-btns"><button class="chip" data-x="csv">Visible points · CSV</button><button class="chip" data-x="geojson">Visible layers · GeoJSON</button></div>
+      <h3>Saved sites</h3><p class="hint">Saved sites live in this browser. Export them to move them to another device, then use Import there.</p>
+      <div class="row-btns"><button class="chip" data-x="sites">Saved sites · GeoJSON</button></div>`);
+    $('#modal-body').onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; if (b.dataset.x === 'sites') exportSavedSites(); else exportVisible(b.dataset.x); closeModal(); };
+  };
+  $('#modal-close').onclick = closeModal;
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+  $('#measure-chip').addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    if (b.dataset.m === 'undo') { measure.pts.pop(); renderMeasure(); } else toggleMeasure(false);
+  });
+
+  // drag and drop import
+  const drop = $('#drop');
+  let depth = 0;
+  window.addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { depth++; drop.classList.add('show'); } });
+  window.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; drop.classList.remove('show'); } });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => { e.preventDefault(); depth = 0; drop.classList.remove('show'); if (e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]); });
+
+  // context menu (mouse and long-press)
+  const map = app.map;
+  map.on('contextmenu', e => { e.preventDefault?.(); contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y); });
+  let pressTimer;
+  map.on('touchstart', e => { if (e.points.length !== 1) return; pressTimer = setTimeout(() => contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y), 600); });
+  ['touchend', 'touchmove', 'movestart'].forEach(ev => map.on(ev, () => clearTimeout(pressTimer)));
+  document.addEventListener('click', e => { if (!e.target.closest('#ctx')) $('#ctx').classList.remove('show'); });
+}
+export { showCompare, showHelp };

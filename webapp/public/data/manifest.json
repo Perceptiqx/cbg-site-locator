@@ -1,0 +1,16 @@
+{
+ "built": "2026-11-28T15:21:59.860Z",
+ "counts": {
+  "sites": 3,
+  "cgs": 9,
+  "mother": 16,
+  "infra": 3,
+  "cng": 401,
+  "pipelines": 2,
+  "ipsv": 123,
+  "plants": 114,
+  "links": 960,
+  "ga": 20,
+  "local_sources": 65
+ }
+}
