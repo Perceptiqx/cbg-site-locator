@@ -330,3 +330,21 @@ details.sec[open] > summary::before { transform: rotate(90deg); }
 .spark polyline { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
 table.gwt tr.stale { opacity: .55; }
 .verdict .gauge { background: radial-gradient(closest-side, #fff 78%, transparent 80% 100%), conic-gradient(var(--c) calc(var(--v) * 1%), #e8eaed 0); }
+/* Site scenarios: readable forms, bounded tables and explicit unknown/error states. */
+.scenario-actions {display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 1rem;}
+.evidence-grid {display:grid;gap:.65rem;margin:.75rem 0;}
+.inp input,.inp select,.inp textarea {width:100%;min-width:0;font:inherit;font-size:.875rem;border:1px solid #bdc1c6;border-radius:6px;padding:.5rem;background:#fff;color:#202124;}
+.inp textarea {min-height:5rem;resize:vertical;}
+.inp>span {font-size:.875rem;line-height:1.4;}
+.tbl-wrap {max-width:100%;overflow:auto;overscroll-behavior:contain;}
+.tbl-wrap .inp {min-width:5rem;}
+.validation {color:#9c3500;background:#fff3df;border-left:3px solid #e37400;padding:.65rem;line-height:1.5;}
+#source-status td small {display:block;max-width:30rem;overflow-wrap:anywhere;}
+.scenario-actions .hint {flex-basis:100%;}
+button:disabled {opacity:.6;cursor:progress;}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {outline:3px solid #1a73e8;outline-offset:2px;}
+.btn-primary {background:#0b8043;}
+.btn-primary:hover {background:#096c38;}
+.ai-cta {background:#eef5ff;border-color:#c2d7f8;}
+.ai-cta b {color:#174ea6;}
+@media(max-width:720px){.toolbar{max-width:calc(100vw - 1rem);overflow-x:auto;justify-content:flex-start;}.inputs{grid-template-columns:1fr 1fr;}.verdict .v-title{font-size:1.05rem;}}

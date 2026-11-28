@@ -10,6 +10,7 @@ import { initSearch } from './search.js';
 import { initLayersPanel, refreshLayersPanel, toggleLayers, computeOpportunity } from './layers-panel.js';
 import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
 import { store } from './lib/store.js';
+import { initSettings, restorePublicSnapshot, refreshOnStart } from './settings.js';
 import { fmtLL } from './lib/geo.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
@@ -30,7 +31,7 @@ async function boot() {
 
   let loaded;
   try {
-    loaded = await Promise.all([get(STATES_FILE), get(LINKS_FILE), get(GA_FILE), get('manifest.json').catch(() => ({})), ...LAYERS.map(l => get(l.file))]);
+    loaded = await Promise.all([get(STATES_FILE), get(LINKS_FILE), get(GA_FILE), get('manifest.json').catch(() => ({})), ...LAYERS.map(l => get(l.file).catch(e=>{console.warn(e.message);return {type:'FeatureCollection',features:[]};}))]);
   } catch (e) {
     $('#loading').innerHTML = `<b>Couldn't load the data.</b><br>${esc(e.message)}`; return;
   }
@@ -45,10 +46,12 @@ async function boot() {
   });
   app.visible._rings = vis._rings ?? true; app.visible._states = vis._states ?? true; app.visible._opp = false;
 
+  restorePublicSnapshot();
   loadUserSites();
   loadUserLayers();
   buildIndex(app);
-  initPanel(); initSearch(); initLayersPanel(); initTools(); initChips();
+  document.addEventListener('data-changed', () => buildIndex(app));
+  initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initChips();
   $('#btn-menu').onclick = () => toggleLayers();
   $('#btn-search').onclick = () => $('#q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   const ready = () => $('#loading').classList.add('done');
@@ -102,6 +105,7 @@ async function boot() {
     else if (k === 'enter' && measure.on) toggleMeasure(false);
   });
 
+  setTimeout(refreshOnStart,500);
   window.__atlas = app; // handy in the browser console while developing
 }
 
@@ -127,6 +131,7 @@ function initChips() {
     render(); refreshLayersPanel();
   });
   document.addEventListener('change', e => { if (e.target.closest('#layers')) render(); });
+  document.addEventListener('data-changed', render);
   render();
 }
 

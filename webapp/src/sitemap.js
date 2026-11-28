@@ -13,7 +13,8 @@ export const LAND_STYLE = {
 export const GROUPS = {
   gas: { label: 'Gas network', hex: '#0b8043' },
   feed: { label: 'Mills and feedstock', hex: '#a142f4' },
-  power: { label: 'Substations', hex: '#f9ab00' },
+  farms: { label: 'Farm parcels', hex: '#7cb342' },
+  power: { label: 'Substations / lines', hex: '#f9ab00' },
   water: { label: 'Groundwater wells', hex: '#1967d2' },
   plants: { label: 'Other CBG plants', hex: '#e8710a' },
 };
@@ -35,7 +36,7 @@ function maskFC(center, r) {
 }
 
 /** All points of interest inside r km, each with group, color, label and distance. */
-export function pointsWithin(center, r, { gw, osm } = {}) {
+export function pointsWithin(center, r, { gw, osm, farms=[] } = {}) {
   const out = [];
   const add = (c, group, color, name, kind, rank, extra = {}) => {
     const d = km(center, c); if (d > r) return;
@@ -52,6 +53,8 @@ export function pointsWithin(center, r, { gw, osm } = {}) {
     add(f.geometry.coordinates, k[0], k[1], f.properties.name, k[2], 2, { size: 8 });
   }
   for (const s of osm?.substations || []) if (s.kind === 'substation') add(s.c, 'power', '#f9ab00', s.name, 'Substation (OSM)', 3, { size: 6 });
+  for(const s of osm?.lines||[])if(s.c)add(s.c,'power','#f9ab00',`${s.voltage_kv??'?'} kV line`,'Power line, capacity unconfirmed',2);
+  for(const p of farms)add([+p.lon,+p.lat],'farms','#558b2f',p.name||'Farm parcel','User farm parcel',1);
   for (const s of gw?.stations || []) {
     if (!s.latest || s.qc) continue;
     const d = km(center, [s.lon, s.lat]); if (d > r) continue;
@@ -74,6 +77,7 @@ async function landImage(center, r, grid) {
   for (const st of Object.values(LAND_STYLE)) for (const c of st.classes) lut.set([...st.color, 200], c * 4);
   const [lon0, lat0] = center, kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57, r2 = r * r;
   for (let y = 0; y < H; y++) {
+    if(y%32===0){await new Promise(resolve=>setTimeout(resolve,0));if(job!==shadeJob)return null;}
     const dy = (n - (y + 0.5) * res - lat0) * ky, dy2 = dy * dy;
     if (dy2 > r2) continue;
     for (let x = 0; x < W; x++) {
@@ -99,24 +103,25 @@ export function landAcres(land, r) {
   return { farm: sum(LAND_STYLE.farm.classes), open: sum(LAND_STYLE.open.classes) };
 }
 
-let last = null;
-/** Draws the focus for `center` at radius r. live: { land, gw, osm }. fit: zoom the map to the radius. */
-export async function showFocus(center, r, live = {}, { fit = false } = {}) {
-  const key = `${center}|${r}`;
-  const ring = { type: 'FeatureCollection', features: [circle(center, r, { label: `${r} km` })] };
-  const pts = { type: 'FeatureCollection', features: pointsWithin(center, r, live) };
-  setFocus({ mask: maskFC(center, r), ring, pts });
-  if (fit && last?.key !== key) {
-    const sw = [destination(center, r, 270)[0], destination(center, r, 180)[1]], ne = [destination(center, r, 90)[0], destination(center, r, 0)[1]];
-    app.map.fitBounds([sw, ne], { padding: { top: 70, bottom: 30, left: window.innerWidth > 720 ? 440 : 20, right: 30 }, duration: 700 });
-  }
-  if (live.land?.grid && (last?.key !== key || !last.img)) {
-    const img = await landImage(center, r, live.land.grid);
-    if (img) { setFocus({ img }); last = { key, img: true }; return pts.features; }
-  }
-  last = { key, img: last?.key === key ? last.img : false };
+let last = null, focusEpoch=0;
+export async function showFocus(center,r,live={}, {fit=false}={}) {
+  const key=`${center}|${r}`;
+  if(last?.key!==key){focusEpoch++;shadeJob++;last={key,img:false,pending:false};}
+  const epoch=focusEpoch;
+  const ring={type:'FeatureCollection',features:[circle(center,r,{label:`${r} km`})]};
+  const pts={type:'FeatureCollection',features:pointsWithin(center,r,live)};
+  const assets=[];
+  for(const l of live.osm?.lines||[])if(l.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#f9ab00',group:'power',name:`${l.voltage_kv??'?'} kV line`},geometry:{type:'LineString',coordinates:l.geometry}});
+  for(const w of live.osm?.water||[])if(w.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#12b5cb',group:'water',name:w.name},geometry:{type:'LineString',coordinates:w.geometry}});
+  for(const p of live.farms||[])if(p.geometry?.type==='Polygon')assets.push({type:'Feature',properties:{color:'#558b2f',group:'farms',name:p.name},geometry:p.geometry});
+  if(live.plantParcel?.type==='Polygon')assets.push({type:'Feature',properties:{color:'#d93025',group:'farms',name:'Plant boundary'},geometry:live.plantParcel});
+  setFocus({mask:maskFC(center,r),ring,pts,assets:{type:'FeatureCollection',features:assets}});
+  if(fit){const sw=[destination(center,r,270)[0],destination(center,r,180)[1]],ne=[destination(center,r,90)[0],destination(center,r,0)[1]];
+    app.map.stop();app.map.fitBounds([sw,ne],{padding:{top:70,bottom:30,left:window.innerWidth>720?440:20,right:30},duration:450});}
+  if(live.land?.grid&&!last.img&&!last.pending){last.pending=true;const img=await landImage(center,r,live.land.grid);
+    if(epoch!==focusEpoch||last?.key!==key){if(img)URL.revokeObjectURL(img.url);return null;}
+    last.pending=false;if(img){setFocus({img});last.img=true;}}
   return pts.features;
 }
-
 export { setFocusView, clearFocus };
-export function resetFocus() { last = null; clearFocus(); }
+export function resetFocus(){focusEpoch++;shadeJob++;last=null;clearFocus();}

@@ -3,6 +3,11 @@
 // nearby industries (live OSM + researched mills), revenue. Every input is editable and
 // recalculates instantly; live data is fetched once per point and cached.
 import { app, esc } from './app.js';
+import { normaliseInputs, needs, economics, supplyPlan, waterPlan, suggestMix, delivery } from './engine.js';
+import { siteScenario, setDraft, persistScenario } from './site-state.js';
+import { evidenceHTML, supplyHTML, deliveryHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
+import { refreshUserSites } from './tools.js';
+import { toast } from './app.js';
 import { store } from './lib/store.js';
 import { km, fmtKm } from './lib/geo.js';
 import { landStats, toAcres, WC_CLASSES } from './live/landcover.js';
@@ -18,13 +23,8 @@ const SUGAR_SEASON_DAYS = 150, PRESS_MUD_SHARE = 0.035; // 3.5% of cane crushed,
 
 export const RADII = [10, 15, 20, 25, 50];
 const MMBTU_PER_KG = 0.05237; // from MoPNG: Rs 1,478/mmBtu = Rs 77.4/kg
-const DEFAULTS = {
-  tpd: 15, napierShare: 100, napierRatio: 22, napierYield: 100, days: 330, loss: 12, radius: 25,
-  // share of each land-cover class that could realistically be put under Napier (lease or contract farming)
-  conv: { 40: 5, 30: 30, 20: 20, 60: 10 },
-  setbackKm: 1.5, priceMmbtu: 2110, kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
-};
-export const feasInputs = () => ({ ...DEFAULTS, ...store.get('feasInputs', {}), conv: { ...DEFAULTS.conv, ...(store.get('feasInputs', {}).conv || {}) } });
+export const feasInputs = () => normaliseInputs();
+export { needs };
 
 const n0 = v => Math.round(v).toLocaleString('en-IN');
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
@@ -45,17 +45,6 @@ function spark(monthly) {
 const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === false ? 'bad' : 'warn'}">${txt}</span>`;
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
-export function needs(I) {
-  const napierTpd = I.tpd * I.napierShare / 100;
-  const tDay = napierTpd * I.napierRatio;
-  const tYr = tDay * I.days;
-  const acres = tYr / I.napierYield * (1 + I.loss / 100);
-  const priceKg = I.priceMmbtu * MMBTU_PER_KG;
-  const kwhDay = I.tpd * 1000 * I.kwhPerKg;
-  const kva = kwhDay / 24 / 0.7 / 0.9; // 70% load factor, 0.9 power factor
-  return { napierTpd, tDay, tYr, acres, otherTpd: I.tpd - napierTpd, priceKg, revenueCr: I.tpd * 1000 * I.days * priceKg / 1e7, kwhDay, kva,
-    powerCostCr: kwhDay * I.days * I.tariff / 1e7, waterM3Day: I.tpd * I.waterPerTpd, trucks: Math.ceil(tDay / 10) };
-}
 
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
@@ -64,51 +53,69 @@ const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]
  * detail; opts.reanalyse(gaCode, how, place): optional, returns { analysis, offtakeHTML } for a corrected GA.
  */
 export function mountFeasibility(el, pt, opts = {}) {
-  let I = feasInputs();
+  let I = siteScenario(pt,opts.siteId);
+  const controller=new AbortController(), signal=controller.signal;
+  const farmResults={};
+  let renderTimer;
+  const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const live = { land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
+  el._dispose=()=>{controller.abort();clearTimeout(renderTimer);el._token=null;document.removeEventListener('research-provider-changed',render);};
   const open = new Set(store.get('feasOpen', ['verify']));
   const view = { land: true, groups: new Set(Object.keys(GROUPS)) };
   let fitDone = false;
 
   const render = () => {
-    if (el._token !== token) return;
+    if (!isActive()) return;
+    const activeKey=document.activeElement?.dataset?.k;
     const N = needs(I);
+    if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const SI = scoreInputs(N), S = siteScore(SI), D = decide(S, SI, { acres: N.acres, kva: N.kva });
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${Math.round(S.parts[k].v * 100)}</span>` : '';
     el.innerHTML = `
+      <div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin. Use Save site to keep this scenario in your browser.</span>'}<button class="chip" data-export-report>Export assessment</button><button class="chip" data-fit-site>Show analysis radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div>
       ${verdictHTML(S, D)}
       ${tilesHTML(S)}
       ${aiCtaHTML()}
       ${mapCtlHTML(N)}
+      ${sec('evidence', 'Confirmations and evidence', '', evidenceHTML(I))}
       ${sec('verify', 'What to verify before deciding', `<span class="sec-s">${D.verify.filter(v => v.bad).length} flagged</span>`, verifyHTML(D))}
       ${opts.offtakeHTML ? sec('offtake', 'Gas offtake and injection', partBadge('offtake'), opts.offtakeHTML) : ''}
       ${sec('feed', 'Napier feedstock and land', partBadge('feedstock'), feedHTML(N))}
-      ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), waterHTML(N))}
-      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). ${N.kva > 1500 ? 'Likely needs a <b>33 kV</b> HT connection.' : 'An <b>11 kV</b> HT connection may suffice; <b>33 kV</b> gives headroom.'} Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}`)}
+      ${sec('mix', 'Feedstock mix, supply and seasonality', '', supplyHTML(I))}
+      ${sec('farms','Napier farm parcels','',farmsHTML(I,farmResults))}
+      ${sec('delivery','Cascade and pipeline delivery costs','',deliveryHTML(I))}
+      ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), pinWaterHTML(I,live.rain)+waterHTML(N))}
+      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). 11/33 kV suitability depends on local supply rules, feeder capacity and DISCOM sanction. Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}${powerCostsHTML(I)}`)}
       ${sec('sources', 'Feedstock sources nearby', '', sourcesHTML())}
-      ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(SI.villageKm >= I.setbackKm, SI.villageKm >= I.setbackKm ? 'Pass' : 'Fail') : '', setbackHTML())}
+      ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(null, SI.villageKm >= I.setbackKm ? 'Centre outside buffer; verify edge' : 'Potential conflict') : '', setbackHTML())}
       ${sec('ai', 'AI field research findings', researchCached(pt, I.tpd) ? '<span class="sec-s">done</span>' : '', `<div data-ai-box>${researchHTML(pt, I.tpd, live.place, aiErr)}</div>`)}
+      ${sec('economics','Project cost, margin and risk','',economicsHTML(I))}
       ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, moneyHTML(N))}
       <p class="hint">${methodText}</p>`;
+    const snapshot={version:2,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched},gaps:D.gaps};
+    setDraft(pt,I,snapshot);
+    el._scenario={inputs:I,snapshot};
+    if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
     updateMap();
   };
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const methodText = 'How the score works: gas offtake 35%, Napier land and residue 30%, water 20%, power 15%, each 0–100 from the data shown in its section. Caps apply after weighting: GA intake below plant size (30 + 60 × the share of gas the GA can take), a village within 1.5 km (40), dry-season groundwater deeper than 30 m (50), over-exploited or saline groundwater (50). Only a cap below the raw score turns the verdict into a blocker. Screening only: use it to rank and shortlist sites, then confirm the checklist on the ground.';
+  const methodText = 'Offtake and feedstock each carry 35%, plant water 20%, power 10%. Missing parts stay unknown. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. AI findings do not automatically change calculations.';
 
   function verdictHTML(S, D) {
     const c = TONE[D.tone];
     return `<div class="verdict" style="--c:${c}">
-      <div class="gauge big" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '…'}</span><small>/100</small></div>
+      <div class="gauge big" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100</small></div>
       <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${D.title}</div><div class="v-sub">${D.summary}</div>
-        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.raw} before caps</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.have}/${S.of} parts</span></div></div>
+        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.have}/${S.of} parts · ${S.score==null?'score pending':'screening score'}</span></div></div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
+    ${S.gates.filter(g=>g.ok===false).map(g=>`<div class="blockers">${esc(g.text)}</div>`).join('')}
     ${D.gaps.length ? `<p class="hint gaps">Data gaps: ${esc(D.gaps.join('; '))}.</p>` : ''}`;
   }
 
@@ -130,9 +137,9 @@ export function mountFeasibility(el, pt, opts = {}) {
     const busy = isRunning(pt, I.tpd);
     if (hit && !busy) {
       const si = hit.result?.score_inputs;
-      return `<div class="ai-cta done"><div><b>AI field research included</b><small>${esc(new Date(hit.searched_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))} · ${hit.sources?.length || 0} sources${si ? ` · cash crops: ${esc(si.competing_cash_crops || '–')}` : ' · run again to add score inputs'}</small></div><button class="chip" data-goto="ai">View</button><button class="chip" data-ai>Run again</button></div>`;
+      return `<div class="ai-cta done"><div><b>Unconfirmed research findings</b><small>${esc(new Date(hit.searched_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))} · ${hit.sources?.length || 0} sources${si ? ` · cash crops: ${esc(si.competing_cash_crops || '–')}` : ' · review sources before using'}</small></div><button class="chip" data-goto="ai">View</button><button class="chip" data-ai>Run again</button></div>`;
     }
-    return `<div class="ai-cta ${busy ? 'busy' : ''}"><div><b>${busy ? 'AI research running…' : 'Run AI field research'}</b><small>${busy ? 'Searching government and news sources, 1–2 minutes.' : 'Crops and competing cash crops, local lease rates, substations, mills. Adds to the score. About ₹50 per run.'}</small></div>${busy ? '<span class="spinner sm"></span>' : `<button class="btn-primary" data-ai>✦ Run</button>`}</div>`;
+    return `<div class="ai-cta ${busy ? 'busy' : ''}"><div><b>${busy ? 'AI research running…' : 'Run AI field research'}</b><small>${busy ? 'Searching government and news sources, 1–2 minutes.' : 'Crops and competing cash crops, local lease rates, substations, mills. Does not change the score. API charges depend on provider and usage.'}</small></div>${busy ? '<span class="spinner sm"></span>' : `<button class="btn-primary" data-ai>✦ Run</button>`}</div>`;
   }
 
   function mapCtlHTML(N) {
@@ -166,7 +173,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   function feedHTML(N) {
     return `<div class="inputs">
         ${inp('tpd', 'Plant size, TPD CBG', I.tpd, 1, 1, 100)}
-        ${inp('napierShare', 'Napier share of gas, %', I.napierShare, 5, 0, 100)}
+        <p class="hint">Napier contributes ${I.napierShare}% of gas output. Edit all shares in Feedstock mix.</p>
         ${inp('napierYield', 'Napier yield, t/acre/yr', I.napierYield, 5, 20, 250)}
         ${inp('napierRatio', 'Napier t per TPD', I.napierRatio, 1, 10, 40)}
       </div>
@@ -182,7 +189,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function moneyHTML(N) {
-    return `<p>≈ ₹${n1(N.priceKg)}/kg CBG at ₹${n0(I.priceMmbtu)}/mmBtu → <b>₹${n1(N.revenueCr)} cr/yr</b> at ${I.tpd} TPD and ${I.days} days (gas only; excludes FOM/LFOM sales).</p>
+    return `<p>Scenario revenue ≈ ₹${n1(N.priceKg)}/kg CBG at ₹${n0(I.priceMmbtu)}/mmBtu → <b>₹${n1(N.revenueCr)} cr/yr</b> at ${I.tpd} TPD and ${I.days} days (gas only; excludes FOM/LFOM sales).</p>
       <div class="inputs">
         ${inp('days', 'Operating days', I.days, 5, 200, 365)}
         ${inp('loss', 'Storage loss, %', I.loss, 1, 0, 40)}
@@ -197,13 +204,13 @@ export function mountFeasibility(el, pt, opts = {}) {
         ${inp('conv.60', 'Bare/sparse convertible, %', I.conv[60], 5, 0, 100)}
       </div>
       <div class="row-btns"><button class="chip" data-reset>Reset to defaults</button></div>
-      <p class="hint">Napier land = cropland × convertible % (farmers willing to switch or lease) + grassland, shrubland and bare land × their %. Power ≈ 0.9 kWh/kg and water ≈ 10 m³/day per TPD are general values until the EPC mass balance is in. Price ₹/kg uses 1 kg CBG ≈ 0.0524 mmBtu.</p>`;
+      <p class="hint">Potential Napier land = cropland × convertible % (farmers willing to switch or lease) + grassland, shrubland and bare land × their %. Power ≈ 0.9 kWh/kg and water ≈ 10 m³/day per TPD are general values until the EPC mass balance is in. Price ₹/kg uses 1 kg CBG ≈ 0.0524 mmBtu.</p>`;
   }
 
   let lastPts = [];
   function updateMap() {
-    const fit = !fitDone; fitDone = true;
-    showFocus(pt, I.radius, { land: live.land, gw: live.gw, osm: live.osm }, { fit }).then(f => {
+    const fit = false; fitDone = true;
+    showFocus(pt, I.radius, { land: live.land, gw: live.gw, osm: live.osm,farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
       lastPts = f;
@@ -213,29 +220,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function scoreInputs(N) {
-    const subs = live.osm?.substations.filter(x => x.kind === 'substation');
-    const hv = live.osm?.lines.find(x => String(x.voltage).split(';').some(v => +v >= 33000));
-    const ref = (app.raw.sources?.features || []).filter(f => f.properties.kind === 'substation').map(f => km(pt, f.geometry.coordinates)).sort((x, y) => x - y)[0];
-    const subKm = Math.min(live.osm ? (subs[0]?.d ?? 99) : Infinity, ref ?? Infinity);
-    // Press mud from registered sugar mills within 50 km (capacity in TCD, season only), against the plant's annual need
-    const mills = (app.raw.sources?.features || []).filter(f => f.properties.kind === 'sugar_mill' && !/closed|not (operating|functioning)/i.test(f.properties.status || ''))
-      .map(f => ({ name: f.properties.name, tcd: parseFloat(String(f.properties.capacity || '').replace(/,/g, '')), d: km(pt, f.geometry.coordinates) }))
-      .filter(m => m.tcd > 0 && m.d <= 50);
-    const tonnesYr = mills.reduce((a, m) => a + m.tcd * PRESS_MUD_SHARE * SUGAR_SEASON_DAYS, 0);
-    const needYr = I.tpd * PRESS_MUD_T_PER_T_CBG * I.days;
-    const A = opts.analysis || {};
-    const ai = cleanAI(researchCached(pt, I.tpd)?.result?.score_inputs);
-    return {
-      analysis: A, tpd: I.tpd, needAcres: N.acres,
-      napierAble25: live.land ? candidate(live.land, 25, I.conv) : null,
-      cropAcres25: live.land ? toAcres(live.land.byRadius[25]?.[40] || 0) : null,
-      gw: nearestGW(live.gw), gwCat: live.gw?.category || null, waterM3Day: N.waterM3Day, rainMm: live.rain?.mean,
-      villageKm: live.osm ? (live.osm.villages[0]?.d ?? null) : null,
-      builtAcres1500: live.land ? toAcres(live.land.near1500Builtup) : null,
-      substationKm: isFinite(subKm) ? subKm : null, hvLineKm: hv?.d ?? null,
-      residue: mills.length ? { coverage: tonnesYr / needYr, tonnesYr, needYr, sources: mills.map(m => `${m.name} (${Math.round(m.tcd)} TCD)`) } : null,
-      ai,
-    };
+    const powerOptions=[...(live.osm?.lines||[]).map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:x.voltage_kv===11||x.voltage_kv===33})),...(live.osm?.substations||[]).filter(x=>x.kind==='substation').map(x=>({d:x.d,voltageKv:x.voltage?String(x.voltage).split(';').map(Number).filter(v=>v===11000||v===33000)[0]/1000:null,suitable:String(x.voltage).split(';').some(v=>+v===11000||+v===33000)}))];
+    const W=waterPlan(I,live.rain),F=supplyPlan(I),deliveryCost=delivery(I).selected;
+    const habitation=live.osm?.parts?.places?.ok?Math.min(live.osm.villages[0]?.d??Infinity,live.osm.residential[0]?.d??Infinity):Infinity;
+    return {analysis:opts.analysis||{},tpd:I.tpd,needAcres:N.acres,napierAble25:live.land?candidate(live.land,25,I.conv):null,
+      gw:nearestGW(live.gw),gwCat:live.gw?.category||null,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
+      villageKm:Number.isFinite(habitation)?habitation:null,setbackKm:I.setbackKm,
+      deliveryCostKg:deliveryCost,priceKg:N.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),
+      offtakeCoverage:I.acceptedTpd>0?I.acceptedTpd/I.tpd:null};
   }
 
   function inp(key, label, val, step, min, max) {
@@ -267,8 +259,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     const sb = I.setbackKm;
     if (live.osm) {
       const v = live.osm.villages[0];
-      out.push(v ? `<p>${badge(v.d >= sb, v.d >= sb ? 'Pass' : 'Fail')} Nearest settlement on OpenStreetMap: <b>${esc(v.name)}</b> (${esc(v.kind)}) at ${fmtKm(v.d)}; rule ≥ ${sb} km.</p>`
-        : `<p>${badge(null, 'Check')} No mapped village within ${6} km on OpenStreetMap. Verify on the ground.</p>`);
+      out.push(v ? `<p>${badge(null, v.d >= sb ? 'Centre outside buffer; verify edge' : 'Potential conflict')} Nearest settlement on OpenStreetMap: <b>${esc(v.name)}</b> (${esc(v.kind)}) at ${fmtKm(v.d)}; rule ≥ ${sb} km.</p>`
+        : `<p>${badge(null, 'Check')} No mapped village found within ${6} km on OpenStreetMap. Verify on the ground.</p>`);
       const res = live.osm.residential[0];
       if (res) out.push(`<p class="hint">Nearest mapped residential area: ${fmtKm(res.d)}.</p>`);
     } else if (live.err.osm) out.push(`<p class="muted">OpenStreetMap busy (${esc(live.err.osm)}). <button class="link" data-retry-osm>Retry</button></p>`);
@@ -284,14 +276,15 @@ export function mountFeasibility(el, pt, opts = {}) {
   function powerHTML() {
     if (live.err.osm) return '';
     if (!live.osm) return spin('Finding substations and power lines (OpenStreetMap)…');
+    const errors=live.osm.errors?.length?`<p class="validation">Some source queries failed: ${esc(live.osm.errors.join('; '))}. Missing mapped lines do not mean no supply exists.</p>`:'';
     const s = live.osm.substations.filter(x => x.kind === 'substation').slice(0, 4);
     const l = live.osm.lines.slice(0, 3);
     const hv = live.osm.lines.find(x => String(x.voltage).split(';').some(v => +v >= 33000));
     const researched = (app.raw.sources?.features || []).filter(f => f.properties.kind === 'substation').map(f => ({ f, d: km(pt, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0];
-    return `<div class="list tight">
+    return `${errors}<div class="list tight">
       ${s.map(x => `<div class="li"><span class="dot" style="background:#f9ab00"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(kvLabel(x.voltage))}${x.operator ? ' · ' + esc(x.operator) : ''}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('') || '<p class="muted">No substation mapped within 25 km on OpenStreetMap.</p>'}
       ${l.map(x => `<div class="li"><span class="dot" style="background:#5f6368"></span><span class="li-t"><b>${x.kind === 'line' ? 'Power line' : 'Distribution line'}</b><small>${esc(kvLabel(x.voltage))}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('')}
-      ${hv ? `<p class="hint">Nearest mapped ≥33 kV line: ${fmtKm(hv.d)}.</p>` : ''}
+      ${hv ? `<p class="hint">Nearest mapped ≥33 kV line (capacity unverified): ${fmtKm(hv.d)}.</p>` : ''}
       ${researched ? `<p class="hint">Nearest researched substation: ${esc(researched.f.properties.name)} at ${fmtKm(researched.d)}.</p>` : ''}
     </div>`;
   }
@@ -305,7 +298,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         <div class="bars12">${R.monthly.map((m, i) => `<i style="height:${Math.min(100, m / 3)}%" title="${'JFMAMJJASOND'[i]}: ${n0(m)} mm"></i>`).join('')}</div>`);
     } else if (live.err.rain) out.push(`<p class="muted">Rainfall unavailable: ${esc(live.err.rain)}</p>`);
     else out.push(spin('Fetching 10 years of rainfall (Open-Meteo)…'));
-    if (live.soil) out.push(`<p>Soil (SoilGrids, 0–30 cm): <b>${esc(live.soil.texture)}</b>; clay ${n0(live.soil.clay)}%, sand ${n0(live.soil.sand)}%, pH ${n1(live.soil.phh2o)}.</p>`);
+    if (live.soil) out.push(`<p>Soil (SoilGrids sampled depths 0–5 and 15–30 cm): <b>${esc(live.soil.texture)}</b>; clay ${n0(live.soil.clay)}%, sand ${n0(live.soil.sand)}%, pH ${n1(live.soil.phh2o)}.</p>`);
     else if (live.err.soil) out.push(`<p class="muted">Soil data not available here (${esc(live.err.soil)}).</p>`);
     else out.push(spin('Fetching soil (ISRIC SoilGrids)…'));
     if (live.osm?.water?.length) out.push(`<p>Nearest mapped water: ${live.osm.water.slice(0, 3).map(w => `${esc(w.name)} (${esc(w.kind)}, ${fmtKm(w.d)})`).join(' · ')}</p>`);
@@ -317,6 +310,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (live.err.gw) return `<p class="muted">Groundwater levels unavailable (${esc(live.err.gw)}).</p>`;
     if (!live.gw) return spin('Reading groundwater: CGWB wells, state telemetry piezometers, mandal category…');
     const N = needs(I), out = [gwCatHTML(live.gw.category, N)];
+    if(live.gw.errors?.length)out.push(`<p class="validation">Partial source coverage: ${esc(live.gw.errors.join('; '))}</p>`);
     const best = nearestGW(live.gw);
     const st = live.gw.stations.filter(s => s.latest || s.qc).filter(s => s.d <= I.radius).slice(0, 10);
     if (best) {
@@ -340,7 +334,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (st.length) out.push(`<table class="cmp mini gwt"><thead><tr><th>Station</th><th>km</th><th>Now, m</th><th>Date</th><th title="▼ deeper (falling water table), ▲ shallower; over 30 days, or against the same date last year (1 y)">Change</th></tr></thead><tbody>
       ${st.map(s => s.latest ? `<tr class="${s === best ? 'sel' : ''} ${s.age_days > 120 || s.qc ? 'stale' : ''}" title="${esc(s.qc || (s.shallowest ? `Range ${n1(s.shallowest.depth)}–${n1(s.deepest.depth)} m over ${s.monthly?.length || 0} months` : ''))}"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)}${s.qc ? ' · ⚠ noisy' : ''}</small></th><td>${n1(s.d)}</td><td><b style="color:${depthColor(s.latest.depth)}">${n1(s.latest.depth)}</b></td><td>${fmtDate(s.latest.t, true)}</td><td>${chg(s)}</td></tr>`
         : `<tr class="stale"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)} · ⚠ ${esc(s.qc)}</small></th><td>${n1(s.d)}</td><td colspan="3">readings rejected</td></tr>`).join('')}</tbody></table>`);
-    out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(live.gw.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The score uses the best station (fresh beats near: 15 days of age count like 1 km) at its dry-season depth. Monitoring-well depth is not borewell yield: confirm with a test bore.</p>`);
+    out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(live.gw.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The highlighted station is selected by distance and age. It does not establish the water level, bore depth or supply at this pin and is not substituted into the plant water score. Monitoring-well depth is not borewell yield: confirm with a test bore.</p>`);
     return out.join('');
   }
 
@@ -358,8 +352,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       <div class="gc-bar" title="Stage of extraction: draft ÷ available. Safe ≤70%, semi-critical ≤90%, critical ≤100%, over-exploited >100%"><i style="width:${Math.min(100, c.stage_pct || 0)}%"></i><s style="left:70%"></s><s style="left:90%"></s></div>
       <div class="gc-n"><span><b>${n1(c.stage_pct)}%</b> of available groundwater is extracted${c.from_district ? ' (district)' : ''}</span><span class="muted">70% · 90% · 100%</span></div>
       ${ds && !c.from_district ? `<p class="hint">${distTxt}</p>` : ''}
-      ${unused > 0 ? `<p>Unused groundwater in the mandal ≈ <b>${n0(unused)} ham/yr</b>. The plant's ${n0(N.waterM3Day)} m³/day is ≈ ${n1(plantHam)} ham/yr (<b>${n1(plantHam / unused * 100)}%</b>).${irrHam != null ? ` Irrigating all ${n0(N.acres)} acres of Napier from groundwater would take ≈ ${n0(irrHam)} ham/yr (${n0(irrHam / unused * 100)}% of one mandal's unused water), spread over the mandals in the radius and partly replacing water already used by the crops it displaces.` : ''}</p>` : ''}
-      <p class="hint">1 ham = 10,000 m³. Industrial groundwater use needs a no-objection certificate (CGWA 2020 guidelines, or the state authority under WALTA in AP and Telangana): routine in safe units, restricted in critical and over-exploited ones. <a class="src" href="${esc(c.source_url)}" target="_blank" rel="noopener">${esc(c.source)} ↗</a></p>
+      ${unused > 0 ? `<p>Assessment resource minus reported extraction (not allocatable supply) in the mandal ≈ <b>${n0(unused)} ham/yr</b>. The plant's ${n0(N.waterM3Day)} m³/day is ≈ ${n1(plantHam)} ham/yr (<b>${n1(plantHam / unused * 100)}%</b>).${irrHam != null ? ` Irrigating all ${n0(N.acres)} acres of Napier from groundwater would take ≈ ${n0(irrHam)} ham/yr (${n0(irrHam / unused * 100)}% of one mandal's unused water), spread over the mandals in the radius and partly replacing water already used by the crops it displaces.` : ''}</p>` : ''}
+      <p class="hint">1 ham = 10,000 m³. Industrial groundwater use needs a no-objection certificate (CGWA 2020 guidelines, or the state authority under WALTA in AP and Telangana): confirm eligibility, permissions and abstraction conditions with the competent authority for this site. <a class="src" href="${esc(c.source_url)}" target="_blank" rel="noopener">${esc(c.source)} ↗</a></p>
     </div>`;
   }
 
@@ -400,15 +394,17 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   // ---- events ----
-  el.oninput = e => {
-    const k = e.target.dataset.k; if (!k) return;
-    const v = parseFloat(e.target.value); if (!isFinite(v)) return;
-    if (k.startsWith('conv.')) I.conv[k.slice(5)] = v; else I[k] = v;
-    store.set('feasInputs', I);
-    const pos = e.target.selectionStart, active = k;
-    render();
-    const again = el.querySelector(`[data-k="${active}"]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch {} }
+  const setPath=(path,value)=>{const keys=path.split('.');let o=I;for(const k of keys.slice(0,-1)){if(!o[k]||typeof o[k]!=='object')o[k]={};o=o[k];}o[keys.at(-1)]=value;};
+  const changeInput=e=>{
+    const t=e.target,k=t.dataset.k;if(!k)return;
+    let v=t.type==='checkbox'?t.checked:t.hasAttribute('data-months')?t.value.split(',').map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=12):t.type==='number'?Number(t.value):t.value;
+    if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
+    if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
+    setPath(k,v);I=normaliseInputs(I);setDraft(pt,I,el._scenario?.snapshot);
+    clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
+  el.oninput=changeInput;
+  el.onchange=e=>{if(e.target.dataset.k)changeInput(e);};
   el.addEventListener('toggle', e => {
     const d = e.target.closest?.('details[data-sec]'); if (!d) return;
     d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec);
@@ -416,36 +412,52 @@ export function mountFeasibility(el, pt, opts = {}) {
   }, true);
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.act) return;
-    if (b.dataset.rad) { I.radius = +b.dataset.rad; store.set('feasInputs', I); fitDone = false; render(); }
+    if (b.hasAttribute('data-save-scenario')) {if(persistScenario(opts.siteId,I,el._scenario?.snapshot)){refreshUserSites();toast('Scenario saved in this browser');}else toast('Scenario could not be saved');}
+    else if (b.hasAttribute('data-export-report')) exportReport();
+    else if(b.hasAttribute('data-plant-boundary'))el.querySelector('[data-plant-file]').click();
+    else if (b.hasAttribute('data-fit-site')) {showFocus(pt,I.radius,{...live,farms:I.farmParcels,plantParcel:I.plantParcel},{fit:true});}
+    else if (b.hasAttribute('data-suggest-mix')) {const result=suggestMix(I);if(result.feasible){I.mix=result.mix;I=normaliseInputs(I);render();}toast(result.reason,6000);}
+    else if (b.hasAttribute('data-add-farm')) {const name=prompt('Farm name');if(!name)return;const ll=prompt('Farm coordinates: latitude, longitude');if(!ll)return;const [lat,lon]=ll.split(',').map(Number);if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<5||lat>38||lon<66||lon>99)return toast('Enter valid India coordinates');const acres=Number(prompt('Farm acres'));if(!(acres>0))return;I.farmParcels.push({name,lat,lon,acres,irrigableAcres:0});render();}
+    else if (b.hasAttribute('data-import-farms')) el.querySelector('[data-farms-file]').click();
+    else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
+    else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
+    else if (b.dataset.rad) { I.radius = +b.dataset.rad; setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
     else if (b.dataset.goto) {
       const d = el.querySelector(`details[data-sec="${b.dataset.goto}"]`);
       if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     }
     else if (b.hasAttribute('data-land')) { view.land = !view.land; render(); }
     else if (b.dataset.grp) { const g = b.dataset.grp; view.groups.has(g) ? view.groups.delete(g) : view.groups.add(g); render(); }
-    else if (b.hasAttribute('data-reset')) { store.del('feasInputs'); I = feasInputs(); render(); }
+    else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(); }
-    else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (el._token === token) render(); }); }
+    else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); }); }
   };
 
   // ---- live data ----
-  const done = (k, p) => p.then(v => { live[k] = v; render(); }).catch(e => { live.err[k] = e.message || String(e); render(); });
-  // Overpass is often busy: retry automatically once after 20 s, then offer a Retry button
-  const loadOsm = (n = 0) => osmAround(pt).then(v => { live.osm = v; delete live.err.osm; render(); })
-    .catch(e => { live.err.osm = (e.message || String(e)) + (n === 0 ? ' · retrying in 20 s' : ''); render(); if (n === 0) setTimeout(() => { if (el._token === token) { delete live.err.osm; render(); loadOsm(1); } }, 20000); });
+  const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v; render(); }).catch(e => { if(!isActive())return;live.err[k] = e.message || String(e); render(); });
+  // One bounded server query reports partial failures; retry is user-controlled.
+  const loadOsm = () => osmAround(pt,{signal}).then(v=>{if(!isActive())return;live.osm=v;delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
+  function exportReport(){
+    const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity is informational only.'};
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }
+  el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const j=JSON.parse(await file.text());const fs=j.type==='FeatureCollection'?j.features:[j];const parcels=fs.map(f=>{const g=f.geometry,p=f.properties||{};let c;if(g?.type==='Point')c=g.coordinates;else if(g?.type==='Polygon'){const ring=g.coordinates[0];c=ring.reduce((s,c)=>[s[0]+c[0]/ring.length,s[1]+c[1]/ring.length],[0,0]);}else return null;return {name:p.name||'Farm parcel',lat:+c[1],lon:+c[0],acres:+p.acres||0,irrigableAcres:+p.irrigableAcres||0,geometry:g};}).filter(Boolean);I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});
+  document.addEventListener('research-provider-changed',render);
+
   render();
-  done('land', landStats(pt, { radii: RADII }));
+  done('land', landStats(pt, { radii: RADII,signal }));
   loadOsm();
-  done('rain', rainfall(pt));
-  done('soil', soil(pt));
-  done('gw', load('groundwater', pt));
+  done('rain', rainfall(pt,{signal}));
+  done('soil', soil(pt,{signal}));
+  done('gw', load('groundwater', pt,{signal}));
   // The GA from the nearest station can be wrong near district and state borders: once the district is known, use it.
-  load('place', pt).then(p => {
+  load('place', pt,{signal}).then(p => {
+    if(!isActive())return;
     live.place = p;
     const g = opts.reanalyse && gaFromPlace(p, pt);
-    if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p));
+    if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     render();
-  }).catch(e => { live.err.place = e.message || String(e); render(); });
+  }).catch(e => { if(isActive()){live.err.place = e.message || String(e); render();} });
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

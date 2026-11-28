@@ -1,0 +1,7 @@
+# Copy to .env.local for local development. Set the same values as server-side
+# environment variables in Vercel. Never prefix keys with VITE_.
+OPENAI_API_KEY=
+OPENAI_RESEARCH_MODEL=gpt-5.4-mini
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=
+RESEARCH_PASSCODE=

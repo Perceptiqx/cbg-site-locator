@@ -4,23 +4,28 @@ import { BASEMAPS } from './config/basemaps.js';
 import { iconURL } from './lib/icons.js';
 import { setVisible, applyFilters, setBasemap, setTerrain, setOpportunity, clearRings } from './mapcore.js';
 import { scoreGrid } from './analysis.js';
-import { removeUserLayer } from './tools.js';
+import { removeUserLayer, resetPortalView } from './tools.js';
 
 const open = new Set(); // expanded layer rows
 
 const swatch = c => c.render === 'icon' ? iconURL(c.icon(app.raw[c.id]?.features[0]?.properties || {}))
   : iconURL({ shape: c.render === 'line' ? 'square' : 'circle', color: c.color, glyph: '' });
 
-export function computeOpportunity() {
-  const b = app.map.getBounds();
-  const w = Math.max(b.getWest(), 76.5), e = Math.min(b.getEast(), 85), s = Math.max(b.getSouth(), 12.4), n = Math.min(b.getNorth(), 20);
-  if (w >= e || s >= n) return toast('Move the map over Andhra Pradesh or Telangana first.');
-  const step = Math.max((e - w) / 80, (n - s) / 80, 0.008);
-  const t = performance.now();
-  const fc = scoreGrid([w, s, e, n], step);
-  setOpportunity(fc);
-  toast(`Opportunity surface: ${fc.features.length} cells, ${(step * 111).toFixed(1)} km grid (${Math.round(performance.now() - t)} ms)`);
+let opportunityJob=0;
+export async function computeOpportunity() {
+  const job=++opportunityJob,b=app.map.getBounds();
+  const w=Math.max(b.getWest(),76.5),e=Math.min(b.getEast(),85),s=Math.max(b.getSouth(),12.4),n=Math.min(b.getNorth(),20);
+  if(w>=e||s>=n)return toast('Move the map over Andhra Pradesh or Telangana first.');
+  const step=Math.max((e-w)/45,(n-s)/45,0.008),features=[];
+  toast('Computing gas-access surface…');
+  for(let lat=s;lat<n;lat+=step){
+    if(job!==opportunityJob||!app.visible._opp)return;
+    features.push(...scoreGrid([w,lat,e,Math.min(n,lat+step)],step).features);
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  if(job===opportunityJob&&app.visible._opp){setOpportunity({type:'FeatureCollection',features});toast(`Gas-access surface: ${features.length} cells. This is not a full feasibility score.`);}
 }
+export const cancelOpportunity=()=>{opportunityJob++;};
 
 function facetHTML(id, c) {
   const feats = app.raw[id].features;
@@ -47,7 +52,7 @@ export function refreshLayersPanel() {
   const groups = {};
   for (const id of app.order) (groups[app.cfg[id].group] ||= []).push(id);
   el.innerHTML = `
-    <section><h4>Base map</h4>
+    <section><button class="chip" id="reset-all-filters">Reset filters and selection</button></section><section><h4>Base map</h4>
       <div class="bm-grid">${BASEMAPS.map(b => `<button class="bm ${app.basemap === b.id ? 'on' : ''}" data-bm="${b.id}"><i style="background:${b.thumb}"></i>${esc(b.label)}</button>`).join('')}</div>
       <label class="sw"><input type="checkbox" id="t-3d" ${app.terrain ? 'checked' : ''}><span></span>3D terrain and hillshade</label>
       <label class="sw"><input type="checkbox" data-vis="_states" ${app.visible._states !== false ? 'checked' : ''}><span></span>State boundaries</label>
@@ -100,7 +105,8 @@ export function initLayersPanel() {
   });
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.bm) { setBasemap(b.dataset.bm); refreshLayersPanel(); }
+    if(b.id==='reset-all-filters'){cancelOpportunity();resetPortalView();refreshLayersPanel();}
+    else if (b.dataset.bm) { setBasemap(b.dataset.bm); refreshLayersPanel(); }
     else if (b.dataset.exp) { open.has(b.dataset.exp) ? open.delete(b.dataset.exp) : open.add(b.dataset.exp); refreshLayersPanel(); }
     else if (b.dataset.rm) { if (confirm('Remove this imported layer?')) { removeUserLayer(b.dataset.rm); refreshLayersPanel(); } }
     else if (b.dataset.all || b.dataset.none) {

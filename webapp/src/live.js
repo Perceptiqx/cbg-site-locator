@@ -12,19 +12,20 @@ const OSM_FIELDS = { power: ['substations', 'lines'], places: ['places', 'reside
 const TTL = { place: 30, landcover: 30, groundwater: 1, osm: 7, rain: 3 }; // days
 const VER = { groundwater: 4 }; // bump when an API's response shape changes
 const mem = new Map();
+let refreshEpoch=0;
 
 export const keyOf = ([lon, lat]) => `${lat.toFixed(4)},${lon.toFixed(4)}`;
 
 function cached(kind, pt) {
   const k = `${kind}${VER[kind] || ''}:${keyOf(pt)}`;
-  if (mem.has(k)) return mem.get(k);
+  if (mem.has(k)) { const h=mem.get(k); if(Date.now()-h.t<TTL[kind]*864e5)return h.v; mem.delete(k); }
   const hit = store.get('live:' + k);
-  if (hit && Date.now() - hit.t < TTL[kind] * 864e5) { mem.set(k, hit.v); return hit.v; }
+  if (hit && Date.now() - hit.t < TTL[kind] * 864e5) { mem.set(k, hit); return hit.v; }
   return null;
 }
 function remember(kind, pt, v) {
   const k = `${kind}${VER[kind] || ''}:${keyOf(pt)}`;
-  mem.set(k, v);
+  mem.set(k, {t:Date.now(),v});
   if (!store.set('live:' + k, { t: Date.now(), v })) pruneCache();
 }
 function pruneCache() {
@@ -66,13 +67,14 @@ const FETCHERS = {
 export const KINDS = Object.keys(FETCHERS);
 
 const inflight = new Map();
-export function load(kind, pt) {
-  const hit = cached(kind, pt);
+export function load(kind, pt, { force = false, signal } = {}) {
+  const hit = !force && cached(kind, pt);
   if (hit) return Promise.resolve(hit);
-  const k = `${kind}:${keyOf(pt)}`;
+  const k = `${kind}:${keyOf(pt)}${force||signal?":"+Date.now()+":"+Math.random():""}`;
   if (!inflight.has(k)) {
     const partial = v => v?.parts && Object.values(v.parts).some(p => !p.ok); // retry partial OSM answers next time
-    inflight.set(k, FETCHERS[kind](pt).then(v => { if (!partial(v)) remember(kind, pt, v); return v; }).finally(() => inflight.delete(k)));
+    const fetcher = force || signal ? getJSON(`${API}${kind}?${q(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`,{signal,cache:force?'no-store':'default'}) : FETCHERS[kind](pt);
+    inflight.set(k, fetcher.then(v => { if (!partial(v)) remember(kind, pt, v); return v; }).finally(() => inflight.delete(k)));
   }
   return inflight.get(k);
 }
@@ -95,11 +97,15 @@ async function rainfall([lon, lat]) {
 }
 
 // ---------- research agent ----------
-export const researchKey = (pt, tpd) => `research:${keyOf(pt)}:${tpd}`;
-export const researchCached = (pt, tpd) => store.get('live:' + researchKey(pt, tpd));
+export const researchKey = (pt, tpd) => `research:v2:${store.get('researchProvider','openai')}:${keyOf(pt)}:${tpd}`;
+export const researchCached = (pt, tpd) => {const h=store.get('live:' + researchKey(pt,tpd));return h && Date.now()-Date.parse(h.searched_at)<7*864e5?h:null;};
+let sessionPass = '';
+store.del('researchPass');
+export const setResearchPass = value => {sessionPass=value;};
+export function clearLiveCache(){mem.clear();refreshEpoch=Date.now();try{for(const k of Object.keys(localStorage))if(k.startsWith('cbg-atlas:live:')&&!k.includes('research:'))localStorage.removeItem(k);}catch{/* Browser storage can be unavailable. */}}
 
 export async function research(pt, tpd, place, context) {
-  let pass = store.get('researchPass');
+  let pass = sessionPass;
   if (!pass) {
     pass = prompt('Passcode for the AI research agent (ask the site owner):');
     if (!pass) throw new Error('Passcode needed.');
@@ -107,13 +113,13 @@ export async function research(pt, tpd, place, context) {
   try {
     const d = await getJSON(`${API}research`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-research-passcode': pass },
-      body: JSON.stringify({ lat: pt[1], lon: pt[0], tpd, place, context }),
+      body: JSON.stringify({ lat: pt[1], lon: pt[0], tpd, place, context,provider:store.get('researchProvider','openai') }),
     });
-    store.set('researchPass', pass);
+    sessionPass=pass;
     store.set('live:' + researchKey(pt, tpd), d);
     return d;
   } catch (e) {
-    if (/passcode/i.test(e.message)) store.del('researchPass');
+    if (/passcode/i.test(e.message)) sessionPass='';
     throw e;
   }
 }

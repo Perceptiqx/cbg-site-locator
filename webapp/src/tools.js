@@ -3,27 +3,30 @@ import { app, $, esc, copy, toast, gdir, gstreet } from './app.js';
 import { store } from './lib/store.js';
 import { km, fmtKm, fmtLL, lineLength } from './lib/geo.js';
 import { analyse } from './analysis.js';
-import { prepareFeatures, applyFilters, addDataLayer, removeDataLayer, setMeasure, addRing, setVisible } from './mapcore.js';
-import { showPoint, showFeature } from './panel.js';
+import { prepareFeatures, applyFilters, addDataLayer, removeDataLayer, setMeasure, addRing, setVisible, clearRings, setOpportunity } from './mapcore.js';
+import { getDraft } from './site-state.js';
+import { economics, needs } from './engine.js';
+import { closePanel, showPoint, showFeature } from './panel.js';
 
 export const changed = () => document.dispatchEvent(new CustomEvent('data-changed'));
 
 // ---------- saved candidate sites ----------
 const siteFeature = s => ({
   type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-  properties: { id: s.id, name: s.name, label: s.name, user: true, status: 'Saved by you', precision: 'Placed on the map', notes: s.notes || '', _layer: 'sites' },
+  properties: { id: s.id, name: s.name, label: s.name, user: true, status: 'Saved by you', precision: 'Placed on the map', notes: s.notes || '', inputs: s.inputs, snapshot:s.snapshot, _layer: 'sites' },
 });
 function syncSites() {
   const saved = store.get('userSites', []);
-  const builtIn = app.raw.sites.features.filter(f => !f.properties.user);
-  app.raw.sites.features = [...builtIn, ...saved.map(siteFeature)];
+  app.raw.sites.features = saved.map(siteFeature); // No bundled or forced sites.
   prepareFeatures('sites'); applyFilters('sites'); changed();
 }
+export const refreshUserSites=syncSites;
 export function loadUserSites() { syncSites(); }
 export function addUserSite([lon, lat], name) {
   const list = store.get('userSites', []);
-  const s = { id: 'user-' + Date.now().toString(36), name, lon: +lon.toFixed(6), lat: +lat.toFixed(6) };
-  list.push(s); store.set('userSites', list); syncSites();
+  const draft=getDraft([lon,lat]);
+  const s = { id: 'user-' + crypto.randomUUID(), name, lon: +lon.toFixed(6), lat: +lat.toFixed(6), inputs:draft?.inputs, snapshot:draft?.snapshot, updatedAt:new Date().toISOString() };
+  list.push(s); if(!store.set('userSites', list)){toast('Browser storage is full; site was not saved.',5000);return null;} syncSites();
   toast(`Saved "${name}". It's in the compare table.`);
   return app.raw.sites.features.find(f => f.properties.id === s.id);
 }
@@ -37,16 +40,17 @@ export function removeUserSite(id) { store.set('userSites', store.get('userSites
 // Saved sites travel between browsers/devices as a GeoJSON file (until cloud sync exists).
 export function exportSavedSites() {
   const list = store.get('userSites', []);
-  const fc = { type: 'FeatureCollection', features: list.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { saved_site: true, id: s.id, name: s.name, notes: s.notes || '' } })) };
+  const fc = { type: 'FeatureCollection', features: list.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { saved_site: true, id: s.id, name: s.name, notes: s.notes || '', inputs:s.inputs, snapshot:s.snapshot, updatedAt:s.updatedAt } })) };
   download('cbg-saved-sites.geojson', JSON.stringify(fc, null, 1), 'application/geo+json');
   toast(`Exported ${list.length} saved sites`);
 }
 function importSavedSites(fc) {
   const list = store.get('userSites', []); const ids = new Set(list.map(s => s.id)); let n = 0;
   for (const f of fc.features) {
-    const p = f.properties; const id = p.id && !ids.has(p.id) ? p.id : 'user-' + Date.now().toString(36) + n;
-    if (ids.has(id)) continue;
-    list.push({ id, name: p.name || 'Imported site', notes: p.notes || '', lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }); n++;
+    const c=f.geometry?.coordinates;if(!Array.isArray(c)||!c.every(Number.isFinite)||Math.abs(c[0])>180||Math.abs(c[1])>90)continue;
+    const p = f.properties; const id = p.id || 'user-' + crypto.randomUUID();
+    if (ids.has(id)) continue; ids.add(id);
+    list.push({ id, name: p.name || 'Imported site', notes: p.notes || '', inputs:p.inputs, snapshot:p.snapshot, updatedAt:p.updatedAt, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }); n++;
   }
   store.set('userSites', list); syncSites(); toast(`Imported ${n} saved sites`);
 }
@@ -164,6 +168,7 @@ function compareRows() {
     const a = analyse(f.geometry.coordinates, f.properties.ga_code);
     return {
       f, a, row: {
+        full_site_score:f.properties.snapshot?.score??null, decision:f.properties.snapshot?.decision||'Analyse site', evidence:f.properties.snapshot?.confidence||'Unknown', plant_tpd:f.properties.inputs?.tpd??null, cost_kg:f.properties.inputs?economics(f.properties.inputs).costKg:null, margin_kg:f.properties.inputs?economics(f.properties.inputs).marginKg:null, assessed_at:f.properties.snapshot?.assessedAt||'',
         site: f.properties.label || f.properties.name, name: f.properties.name, latitude: f.geometry.coordinates[1], longitude: f.geometry.coordinates[0],
         score: a.score, tapoff_km: +a.tapoff.d.toFixed(2), tapoff: a.tapoff.f?.properties.name, cgs_km: +a.cgs.d.toFixed(1), cgs: a.cgs.f?.properties.name,
         nearest_cng_km: +a.cng.d.toFixed(1), cng_25km: a.n25, cng_50km: a.cng50, ga: a.ga?.code, ga_residual_tpd: a.ga?.residual_tpd,
@@ -174,17 +179,18 @@ function compareRows() {
 }
 function showCompare() {
   const rows = compareRows();
-  const best = (k, hi) => { const v = rows.map(r => r.row[k]).filter(x => x != null); return hi ? Math.max(...v) : Math.min(...v); };
+  const best = (k, hi) => { const v = rows.map(r => r.row[k]).filter(x => typeof x === 'number' && Number.isFinite(x)); return hi ? Math.max(...v) : Math.min(...v); };
   const metrics = [
-    ['Offtake score /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
+    ['Site score /100 (saved assessment)', 'full_site_score', true], ['Plant size, TPD', 'plant_tpd', true], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Decision', 'decision', false], ['Evidence', 'evidence', false], ['Assessed at', 'assessed_at', false], ['Gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
     ['Nearest operational CNG, km', 'nearest_cng_km', false], ['Operational CNG ≤ 25 km', 'cng_25km', true], ['Operational CNG ≤ 50 km', 'cng_50km', true],
-    ['GA residual intake, TPD', 'ga_residual_tpd', true], ['Registered plants ≤ 75 km', 'plants_75km', false], ['Their capacity, TPD', 'plants_75km_tpd', false],
+    ['GA residual intake, TPD (context only)', 'ga_residual_tpd', null], ['Registered plants ≤ 75 km', 'plants_75km', false], ['Their capacity, TPD', 'plants_75km_tpd', false],
   ];
+  if(!rows.length){modal('<h2>Compare saved sites</h2><p>No sites saved. Drop a pin and explicitly save a site in this browser.</p>');return;}
   modal(`<h2>Compare saved sites</h2>
     <div class="tbl-wrap"><table class="cmp"><thead><tr><th></th>${rows.map((r, i) => `<th><button class="link" data-cmp="${i}">${esc(r.row.site)}</button></th>`).join('')}</tr></thead>
-    <tbody>${metrics.map(([label, k, hi]) => { const b = best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${r.row[k] === b ? 'best' : ''}">${r.row[k] ?? '–'}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
+    <tbody>${metrics.map(([label, k, hi]) => { const b = hi==null?null:best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${hi!=null && typeof r.row[k]==='number' && r.row[k] === b ? 'best' : ''}">${esc(typeof r.row[k]==='number'?r.row[k].toLocaleString('en-IN',{maximumFractionDigits:2}):r.row[k]??'–')}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
     <tr><th>Nearest tap-off</th>${rows.map(r => `<td><small>${esc(r.row.tapoff)}</small></td>`).join('')}</tr></tbody></table></div>
-    <p class="hint">Green = best in the row. Save more sites by dropping a pin and choosing Save site. The score leaves out feedstock, land and village-distance rules.</p>
+    <p class="hint">Green = best in the row. Save more sites by dropping a pin and choosing Save site. Site scores are saved full assessments; gas access is separate. Unknown costs remain blank. Reopen a site, refresh and save changes to update its assessment.</p>
     <div class="row-btns"><button class="chip" id="cmp-csv">Download CSV</button></div>`);
   $('#modal-body').onclick = e => {
     const b = e.target.closest('[data-cmp]'); if (b) { closeModal(); showFeature('sites', rows[+b.dataset.cmp].f, { fly: true }); }
@@ -239,7 +245,7 @@ function contextMenu(pt, x, y) {
     switch (b.dataset.c) {
       case 'copy': copy(fmtLL(pt)); break;
       case 'analyse': showPoint(pt); break;
-      case 'save': { const n = prompt('Name this candidate site', 'New site'); if (n) showFeature('sites', addUserSite(pt, n)); break; }
+      case 'save': { const n = prompt('Name this candidate site', 'New site'); if (n) {const f=addUserSite(pt,n);if(f)showFeature('sites',f);} break; }
       case 'measure': toggleMeasure(true, pt); break;
       case 'r25': addRing(pt, 25); break;
       case 'r75': addRing(pt, 75, '#0b8043'); break;
@@ -264,6 +270,7 @@ function showHelp() {
 
 // ---------- init ----------
 export function initTools() {
+  $('#btn-reset').onclick = resetPortalView;
   $('#btn-measure').onclick = () => toggleMeasure();
   $('#btn-compare').onclick = showCompare;
   $('#btn-help').onclick = showHelp;
@@ -300,3 +307,14 @@ export function initTools() {
   document.addEventListener('click', e => { if (!e.target.closest('#ctx')) $('#ctx').classList.remove('show'); });
 }
 export { showCompare, showHelp };
+
+export function resetPortalView(){
+  closePanel();app.map.stop();clearRings();setOpportunity({type:'FeatureCollection',features:[]});
+  app.facets={};app.range={};
+  for(const id of app.order){applyFilters(id);setVisible(id,app.cfg[id].visible!==false);}
+  setVisible('_opp',false);setVisible('_rings',true);
+  if(measure.on)toggleMeasure(false);
+  const q=$('#q');if(q){q.value='';q.dispatchEvent(new Event('input'));}
+  app.map.dragPan.enable();app.map.scrollZoom.enable();app.map.doubleClickZoom.enable();
+  changed();toast('Selection, rings and filters reset. Your saved sites are kept.');
+}

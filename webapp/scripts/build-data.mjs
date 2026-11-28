@@ -16,7 +16,7 @@ const ROOT = path.resolve(here, '..');
 const RESEARCH = path.resolve(process.env.RESEARCH_DIR || path.join(ROOT, '..'));
 const DATA = path.join(RESEARCH, 'data');
 const GB = path.join(DATA, 'gobardhan');
-const OUT = path.join(ROOT, 'public', 'data');
+const OUT = path.resolve(process.env.DATA_OUT_DIR || path.join(ROOT, 'public', 'data'));
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- helpers ----------
@@ -66,11 +66,7 @@ const counts = {};
 
 // candidate sites
 // Built-in candidate sites (A/B/C). Reference points such as town centres are not sites.
-const sites = by('site').filter(([f]) => /^Site [A-Z]/.test(f.n)).map(([f, i]) => {
-  const short = /^Site ([A-Z])/.exec(f.n)[1];
-  const ga = short === 'A' ? '9.68' : '5.06';
-  return pt(f.lon, f.lat, base(f, i, { short, ga_code: ga, label: `Site ${short}` }));
-});
+const sites = []; // Candidate sites are private browser-local records, never bundled.
 counts.sites = write('sites.geojson', fc(sites));
 
 counts.cgs = write('cgs.geojson', fc(by('cgs').map(([f, i]) => pt(f.lon, f.lat, base(f, i)))));
@@ -90,7 +86,7 @@ counts.pipelines = write('pipelines.geojson', fc(D.routes.map(([name, pts], i) =
 const clusters = readCSV(path.join(GB, 'gobardhan_clusters_aptg.csv'));
 counts.ipsv = write('ipsv.geojson', fc(clusters.filter(c => num(c.lat) && num(c.lng)).map(c => pt(c.lng, c.lat, clean({
   id: c.code, code: c.code, name: c.name, state: c.state, district: c.district,
-  tapoff: bool(c.tapOffAvailable), tapoff_label: bool(c.tapOffAvailable) ? 'Yes: can take gas' : 'No: cannot take gas',
+  tapoff: bool(c.tapOffAvailable), tapoff_label: bool(c.tapOffAvailable) ? 'Tap-off listed; acceptance unconfirmed' : 'No tap-off listed',
   status: c.status, network: c.pipelineNetwork, pipeline: c.pipelineName, operator: c.gridPipelineOperator,
   member_plants: num(c.memberPlantCount), plants_75km: num(c.plants_within_75km), tpd_75km: num(c.tpd_within_75km),
   operational_75km: num(c.operational_within_75km), nearest_plant: c.nearest_plant.replace(/^P-[A-Z0-9]+-/, ''), nearest_plant_km: num(c.nearest_plant_km),

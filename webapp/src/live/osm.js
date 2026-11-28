@@ -9,6 +9,7 @@ const MIRRORS = [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 const cache = new Map();
+let refreshEpoch=0;
 
 async function overpass(q, ms = 35000) {
   let last;
@@ -55,50 +56,21 @@ function segDist(p, a, b) {
 }
 
 /** Everything the feasibility panel needs from OSM around pt. */
-export async function osmAround([lon, lat], { industryKm = 25, nearKm = 6 } = {}) {
-  const key = `${lon.toFixed(3)},${lat.toFixed(3)}`;
-  if (cache.has(key)) return cache.get(key);
-  const R = industryKm * 1000, N = nearKm * 1000, at = `${lat},${lon}`;
-  const qPoints = `[out:json][timeout:30];(
-    node(around:${N},${at})[place~"^(village|hamlet|town|city|suburb|isolated_dwelling)$"];
-    nwr(around:${R},${at})[power~"^(substation|plant)$"];
-    nwr(around:${R},${at})[man_made=works];
-    nwr(around:${R},${at})[industrial];
-    nwr(around:${R},${at})[landuse=industrial][name];
-    nwr(around:${R},${at})[craft~"distillery|brewery"];
-    nwr(around:${R},${at})[building~"^(industrial|factory)$"][name];
-    nwr(around:${R},${at})[landuse=farmyard][name];
-    way(around:${N},${at})[landuse=residential];
-  );out center tags qt 800;`;
-  const qLines = `[out:json][timeout:30];(
-    way(around:${N},${at})[power~"^(line|minor_line|cable)$"];
-    way(around:${N * 2},${at})[waterway~"^(river|canal)$"];
-    nwr(around:${N * 2},${at})[natural=water][name];
-  );out geom qt 300;`;
-  const [pts, lines] = await Promise.all([overpass(qPoints), overpass(qLines).catch(() => [])]);
-  const p0 = [lon, lat];
-  const C = e => e.lat != null ? [e.lon, e.lat] : e.center ? [e.center.lon, e.center.lat] : null;
-  const out = { villages: [], residential: [], substations: [], industries: [], lines: [], water: [], fetched: new Date().toISOString() };
-  for (const e of pts) {
-    const t = e.tags || {}, c = C(e); if (!c) continue;
-    const d = km(p0, c);
-    if (t.place) out.villages.push({ name: t.name || t['name:en'] || t.place, kind: t.place, d, c });
-    else if (t.landuse === 'residential') out.residential.push({ d, c });
-    else if (t.power) out.substations.push({ name: t.name || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage: t.voltage || '', operator: t.operator || '', kind: t.power, d, c });
-    else { const k = classify(t); out.industries.push({ name: t.name || t.industrial || t.man_made || 'Industrial site', ...k, d, c, tags: t }); }
-  }
-  for (const e of lines) {
-    const t = e.tags || {}; const g = e.geometry || [];
-    let d = Infinity;
-    for (let i = 1; i < g.length; i++) d = Math.min(d, segDist(p0, [g[i - 1].lon, g[i - 1].lat], [g[i].lon, g[i].lat]));
-    if (!g.length && e.center) d = km(p0, [e.center.lon, e.center.lat]);
-    if (t.power) out.lines.push({ name: t.name || '', voltage: t.voltage || '', kind: t.power, d });
-    else out.water.push({ name: t.name || t.waterway || 'Water body', kind: t.waterway || 'water', d });
-  }
-  for (const k of ['villages', 'residential', 'substations', 'industries', 'lines', 'water']) out[k].sort((a, b) => a.d - b.d);
-  cache.set(key, out);
-  return out;
+export async function osmAround(pt, { signal, force = false } = {}) {
+  const key = `${pt}`;
+  if(!force && cache.has(key) && Date.now()-cache.get(key).t<300000)return cache.get(key).v;
+  const q=new URLSearchParams({lat:pt[1],lon:pt[0],parts:'power,places,industry,water',...(force||refreshEpoch?{refresh:force?Date.now():refreshEpoch}: {})});
+  const r=await fetch(`${import.meta.env.BASE_URL}api/osm?${q}`,{signal,cache:force?'no-store':'default'});
+  const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||`OSM HTTP ${r.status}`);
+  const out={fetched:d.fetched,parts:d.parts,errors:Object.entries(d.parts||{}).filter(([,v])=>!v.ok).map(([k,v])=>`${k}: ${v.error}`),
+    villages:(d.places||[]).map(x=>({...x,c:x.at,kind:x.place})),residential:d.residential?[{...d.residential,c:d.residential.at}]:[],
+    substations:(d.substations||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
+    industries:(d.industries||[]).map(x=>({...x,c:x.at,...classify({name:x.name,industrial:x.type,product:x.product})})),
+    lines:(d.powerLines||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
+    water:(d.water||[]).map(x=>({...x,c:x.at}))};
+  if(!out.errors.length)cache.set(key,{t:Date.now(),v:out});return out;
 }
+export const clearOsmCache=()=>{cache.clear();refreshEpoch=Date.now();};
 
 export const kvLabel = v => {
   const n = String(v || '').split(';').map(x => +x).filter(Boolean);

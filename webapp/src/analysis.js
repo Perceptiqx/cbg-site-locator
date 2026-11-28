@@ -81,7 +81,7 @@ export function gaFromPlace(place, pt) {
   return { code, how: `district: ${place.district}${cands.length > 1 ? ` (GA ${cands.join(' or ')}, nearest station decides)` : ''}` };
 }
 
-export function analyse(pt, gaOverride, gaHowOverride) {
+export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
   if (!IDX) throw new Error('index not built');
   const s = score(pt);
   const state = IDX.stateOf(pt);
@@ -92,7 +92,8 @@ export function analyse(pt, gaOverride, gaHowOverride) {
     for (const g of same) { const x = km(pt, g.c); if (x < d) { d = x; best = g; } }
     gaCode = best?.ga; gaHow = best ? `inferred from nearest station/plant (${d.toFixed(0)} km)` : '';
   }
-  const plants75 = within(IDX.plants, pt, CLUSTER_RADIUS_KM);
+  const candidates=IDX.plants.filter(f=>f.properties.id!==excludePlantId);
+  const plants75 = within(candidates, pt, CLUSTER_RADIUS_KM);
   return {
     pt, state, ...s,
     ga: gaCode ? { code: gaCode, how: gaHow, ...(IDX.ga[gaCode] || {}) } : null,
@@ -104,7 +105,7 @@ export function analyse(pt, gaOverride, gaHowOverride) {
     cng: nearest(IDX.cngOp, pt),
     cng25: within(IDX.cngOp, pt, 25),
     cng50: within(IDX.cngOp, pt, 50).length,
-    plant: nearest(IDX.plants, pt),
+    plant: nearest(candidates, pt),
     plants75,
     plants75Tpd: plants75.reduce((a, x) => a + (x.f.properties.tpd || 0), 0),
   };

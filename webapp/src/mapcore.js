@@ -11,7 +11,7 @@ const EMPTY = { type: 'FeatureCollection', features: [] };
 const Z_ORDER = ['pipelines', 'cng', 'infra', 'cgs', 'mother', 'plants', 'ipsv', 'sites']; // bottom → top
 export const layerIds = {}; // cfg id -> map layer ids
 const overlay = { rings: EMPTY, userRings: [], opp: EMPTY, sel: EMPTY, selLines: EMPTY, measure: EMPTY,
-  focus: { mask: EMPTY, ring: EMPTY, pts: EMPTY, img: null, land: true, groups: null } };
+  focus: { mask: EMPTY, ring: EMPTY, pts: EMPTY, assets: EMPTY, img: null, land: true, groups: null } };
 const listeners = new Set();
 export const onOverlaysReady = fn => listeners.add(fn);
 
@@ -139,6 +139,9 @@ function addOverlays() {
   for (const id of ids) addDataLayer(id);
 
   // site focus points (gas network, mills, substations, wells) above the data layers
+  src('ov-focus-assets',overlay.focus.assets);
+  map.addLayer({id:'ov-focus-assets-fill',type:'fill',source:'ov-focus-assets',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':['get','color'],'fill-opacity':0.15}});
+  map.addLayer({id:'ov-focus-assets-line',type:'line',source:'ov-focus-assets',paint:{'line-color':['get','color'],'line-width':2}});
   src('ov-focus-pts', overlay.focus.pts);
   map.addLayer({ id: 'ov-focus-halo', type: 'circle', source: 'ov-focus-pts', paint: { 'circle-radius': ['coalesce', ['get', 'size'], 7], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-opacity': 0.95 } });
   map.addLayer({
@@ -312,14 +315,15 @@ function addFocusImage(before) {
 function applyFocusFilters() {
   const map = app.map, g = overlay.focus.groups;
   const filter = g ? ['in', ['get', 'group'], ['literal', g]] : null;
-  for (const id of ['ov-focus-halo', 'ov-focus-label']) if (map.getLayer(id)) map.setFilter(id, filter);
+  for (const id of ['ov-focus-halo', 'ov-focus-label','ov-focus-assets-fill','ov-focus-assets-line']) if (map.getLayer(id)) map.setFilter(id, filter);
   if (map.getLayer('ov-focus-img')) map.setLayoutProperty('ov-focus-img', 'visibility', overlay.focus.land ? 'visible' : 'none');
 }
 /** mask/ring/pts: GeoJSON FeatureCollections; img: { url, coordinates } or null (keeps the current image). */
-export function setFocus({ mask, ring, pts, img } = {}) {
+export function setFocus({ mask, ring, pts, img, assets } = {}) {
   const map = app.map, f = overlay.focus;
   if (mask) { f.mask = mask; map.getSource('ov-focus-mask')?.setData(mask); }
   if (ring) { f.ring = ring; map.getSource('ov-focus-ring')?.setData(ring); }
+  if(assets){f.assets=assets;map.getSource('ov-focus-assets')?.setData(assets);}
   if (pts) { f.pts = pts; map.getSource('ov-focus-pts')?.setData(pts); }
   if (img) {
     const old = f.img; f.img = img;
@@ -337,8 +341,8 @@ export function setFocusView({ land, groups } = {}) {
 }
 export function clearFocus() {
   const map = app.map, f = overlay.focus;
-  f.mask = f.ring = f.pts = EMPTY;
-  for (const id of ['ov-focus-mask', 'ov-focus-ring', 'ov-focus-pts']) map.getSource(id)?.setData(EMPTY);
+  f.mask = f.ring = f.pts = f.assets = EMPTY;
+  for (const id of ['ov-focus-mask', 'ov-focus-ring', 'ov-focus-pts','ov-focus-assets']) map.getSource(id)?.setData(EMPTY);
   if (map.getLayer('ov-focus-img')) map.removeLayer('ov-focus-img');
   if (map.getSource('ov-focus-img')) map.removeSource('ov-focus-img');
   if (f.img) URL.revokeObjectURL(f.img.url);

@@ -3,15 +3,47 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
-    "api/landcover.js": { "maxDuration": 60 },
-    "api/groundwater.js": { "maxDuration": 60, "regions": ["bom1"] },
-    "api/osm.js": { "maxDuration": 60 },
-    "api/place.js": { "maxDuration": 30 },
-    "api/research.js": { "maxDuration": 300 }
+    "api/landcover.js": {
+      "maxDuration": 60
+    },
+    "api/groundwater.js": {
+      "maxDuration": 60,
+      "regions": [
+        "bom1"
+      ]
+    },
+    "api/osm.js": {
+      "maxDuration": 60
+    },
+    "api/place.js": {
+      "maxDuration": 30
+    },
+    "api/research.js": {
+      "maxDuration": 300
+    },
+    "api/refresh.js": {
+      "maxDuration": 60,
+      "regions": [
+        "bom1"
+      ]
+    },
+    "api/config.js": {
+      "maxDuration": 10
+    }
   },
   "headers": [
-    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }] }
+    {
+      "source": "/data/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, must-revalidate"
+        }
+      ]
+    }
   ]
 }

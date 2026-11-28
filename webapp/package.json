@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "data": "node scripts/build-data.mjs",
     "geocode": "node scripts/geocode.mjs",
-    "deploy": "npx vercel --prod"
+    "deploy": "npx vercel --prod",
+    "test": "node --test test/*.test.js",
+    "refresh-data": "node scripts/refresh-data.mjs"
   },
   "dependencies": {
     "geotiff": "^2.1.3",

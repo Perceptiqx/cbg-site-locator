@@ -17,15 +17,18 @@ const body = () => $('#panel-body');
 export function initPanel() {
   $('#panel-close').addEventListener('click', closePanel);
   body().addEventListener('click', onBodyClick);
+  document.addEventListener('site-data-refresh',()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);});
 }
 
 export function closePanel() {
+  document.getElementById('feas')?._dispose?.();
   panel().classList.remove('open');
   clearSelection(); resetFocus(); app.selected = null;
   pin?.remove(); pin = null;
 }
 
 function open(html) {
+  document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
 }
@@ -68,7 +71,7 @@ export function showFeature(lid, f, { fly = false } = {}) {
   const c = app.cfg[lid], p = f.properties;
   app.selected = { lid, f };
   pin?.remove(); pin = null;
-  if (lid !== 'sites') resetFocus();
+  resetFocus();
   const isPoint = f.geometry.type === 'Point';
   const pt = isPoint ? f.geometry.coordinates : null;
   if (fly && lid === 'ipsv') {
@@ -110,8 +113,8 @@ export function showFeature(lid, f, { fly = false } = {}) {
   `);
   if (pt && lid === 'sites') {
     const a = analyse(pt, p.ga_code);
-    const reanalyse = p.ga_code ? null : (code, how) => { const b = analyse(pt, code, how); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
-    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse }); // analysisHTML sets the selection lines
+    const reanalyse = (code, how,place,excludePlantId) => { const b = analyse(pt, code, how,excludePlantId); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
+    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.id }); // analysisHTML sets the selection lines
     return;
   }
   setSelection(sel);
@@ -153,8 +156,8 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
     <div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>
     <div id="feas"></div>
   `);
-  const reanalyse = ga ? null : (code, how, place) => {
-    const b = analyse(pt, code, how);
+  const reanalyse = (code, how, place,excludePlantId) => {
+    const b = analyse(pt, code, how,excludePlantId);
     const kind = document.querySelector('#panel .card-head .kind');
     if (kind && app.selected?.point === pt) kind.textContent = `${place?.state || b.state || 'Outside AP/TG'}${b.ga ? ` · GA ${b.ga.code} ${b.ga.name || ''}` : ''}`;
     return { analysis: b, offtakeHTML: analysisHTML(b) };
@@ -178,7 +181,7 @@ function analysisHTML(a, base = {}) {
   return `
     <div class="score-card">
       <div class="gauge" style="--v:${a.score};--c:${scoreColor(a.score)}"><span>${a.score}</span><small>/100</small></div>
-      <div><b>Gas-offtake score</b><p class="hint">How well this spot can sell gas: nearness to GAIL tap-offs, CNG demand and city gate stations. It is 35% of the Site score.</p></div>
+      <div><b>Gas-offtake score</b><p class="hint">Network access indicator: proximity to listed tap-offs, CNG stations and city gates. Counts are not measured demand or buyer acceptance. Offtake and feedstock each carry 35%.</p></div>
     </div>
     ${bar('Nearness to GAIL tap-off', a.P, WEIGHTS.tapoff, `0 at ${LIMITS.tapoffKm} km`)}
     ${bar('CNG stations within 25 km', a.C, WEIGHTS.cng, `${a.n25} of ${LIMITS.cngFull} for full`)}
@@ -191,7 +194,7 @@ function analysisHTML(a, base = {}) {
       ${near('cng', a.cng, 'Operational CNG station', '#1a73e8')}
       ${near('plants', a.plant, 'Nearest registered CBG plant', '#188038')}
     </div>
-    <h3>CGD area intake (GOBARdhan)</h3>
+    <h3>CGD area intake · information only</h3><p class="hint">GA residual capacity is shown for context. It does not affect the score or recommendation and is not a project-specific offtake commitment.</p>
     ${ga ? `<table class="fields">
       <tr><th>Geographical area</th><td>${esc(ga.code)} ${esc(ga.name || '')}</td></tr>
       ${ga.cgd ? `<tr><th>CGD entity</th><td>${esc(ga.cgd)}</td></tr>` : ''}
@@ -227,7 +230,7 @@ function onBodyClick(e) {
     case 'ring': addRing(pt, +b.dataset.r); toast(`${b.dataset.r} km ring added. Clear it from Layers.`); break;
     case 'save-site': {
       const name = prompt('Name this candidate site', `Site ${app.raw.sites.features.filter(f => f.properties.user).length + 1}`);
-      if (name) { const f = addUserSite(pt, name); pin?.remove(); pin = null; showFeature('sites', f); }
+      if (name) { const f = addUserSite(pt, name); if(f){pin?.remove(); pin = null; showFeature('sites', f);} }
       break;
     }
     case 'rename-site': { const n = prompt('New name'); if (n) { const f = renameUserSite(b.dataset.id, n); if (f) showFeature('sites', f); } break; }

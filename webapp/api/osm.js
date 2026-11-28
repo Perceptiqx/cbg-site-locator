@@ -12,20 +12,21 @@ const MIRRORS = [
 // Four small queries run in parallel so one slow part cannot sink the rest.
 function queries([lon, lat]) {
   const a = (r) => `(around:${r},${lat},${lon})`;
-  const head = '[out:json][timeout:45];';
+  const head = '[out:json][timeout:22];';
   return {
-    power: `${head}nwr${a(30000)}[power~"^(substation|plant)$"];out center;way${a(12000)}[power=line];out geom;way${a(4000)}[power=minor_line];out geom;`,
+    power: `${head}nwr${a(30000)}[power~"^(substation|plant)$"];out center;way${a(12000)}[power~"^(line|minor_line|cable)$"];out geom;`,
     places: `${head}node${a(6000)}[place~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"];out;way${a(3000)}[landuse=residential];out geom;`,
+    water: `${head}(way${a(12000)}[waterway~"^(river|canal|stream)$"];nwr${a(12000)}[natural=water][name];);out geom;`,
     roads: `${head}way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
     industry: `${head}(nwr${a(50000)}[industrial];nwr${a(50000)}[man_made=works];nwr${a(50000)}[landuse=industrial][name];nwr${a(50000)}[craft~"^(sugar|oil_mill|rice|dairy|mill)"];);out center;`,
   };
 }
 
 // Race every mirror and keep the first good answer; one mirror alone rate-limits parallel queries.
-async function overpass(q, budgetMs = 50000) {
+async function overpass(q, budgetMs = 25000) {
   const t0 = Date.now();
   const stop = new AbortController();
-  const tries = MIRRORS.map(async url => {
+  const tries = MIRRORS.slice(0, 2).map(async url => {
     const host = new URL(url).host;
     try {
       const r = await fetchT(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { accept: 'application/json' }, signal: stop.signal }, budgetMs);
@@ -93,7 +94,7 @@ export async function GET(request) {
   if (!results.some(r => r.status === 'fulfilled')) return fail(`Overpass unavailable: ${status[parts[0][0]].error}`, 502);
   const els = results.flatMap(r => (r.status === 'fulfilled' ? r.value.data.elements || [] : []));
 
-  const substations = [], lines = [], places = [], roads = [], industries = [];
+  const substations = [], lines = [], places = [], roads = [], industries = [], water = [];
   let residential = { d: Infinity, at: null, name: null };
   const seen = new Set();
   for (const el of els) {
@@ -104,7 +105,9 @@ export async function GET(request) {
       substations.push({ id, kind: t.power, name: t.name || t.operator || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage_kv: kv(t.voltage), operator: t.operator || '', sub_type: t.substation || t['plant:source'] || '', at: c, d: +km(pt, c).toFixed(2) });
     } else if (t.power === 'line' || t.power === 'minor_line') {
       const n = nearestOnWay(pt, el); if (!n.at) continue;
-      lines.push({ id, kind: t.power, voltage_kv: kv(t.voltage) ?? (t.power === 'minor_line' ? 11 : null), name: t.name || t.ref || '', operator: t.operator || '', at: n.at, d: +n.d.toFixed(2) });
+      lines.push({ id, kind: t.power, voltage_kv: kv(t.voltage), voltage_inferred: false, name: t.name || t.ref || '', operator: t.operator || '', geometry: (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]), at: n.at, d: +n.d.toFixed(2) });
+    } else if (t.waterway || t.natural === 'water') {
+      const n = nearestOnWay(pt, el), c = n.at || centre(el); if (c) water.push({name:t.name || t.waterway || 'Water body',kind:t.waterway || 'water',at:c,d:+(n.at?n.d:km(pt,c)).toFixed(2),geometry:(el.geometry||[]).filter(Boolean).map(n=>[n.lon,n.lat])});
     } else if (t.place) {
       const c = centre(el); if (!c || km(pt, c) > 6.5) continue;
       places.push({ id, name: t.name || t['name:en'] || '(unnamed)', place: t.place, population: t.population || '', at: c, d: +km(pt, c).toFixed(2) });
@@ -138,6 +141,8 @@ export async function GET(request) {
   return json({
     source: 'OpenStreetMap contributors via Overpass API', parts: status, fetched: new Date().toISOString(),
     substations: substations.sort(byD).slice(0, 12),
+    water: water.sort(byD).slice(0,20),
+    powerLines: lines.sort(byD).slice(0,50),
     lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(lines, fn) })).filter(x => x.nearest),
     places: places.sort(byD).slice(0, 10),
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,

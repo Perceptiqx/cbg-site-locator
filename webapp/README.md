@@ -1,6 +1,9 @@
 # CBG Siting Atlas (web app)
 
-An interactive map of gas buyers, GAIL injection points and registered CBG plants across Andhra Pradesh and Telangana. Pin any point, analyse it and save it as a potential site. The app is not centred on any one location. It is a static site: Vite + MapLibre GL JS, no backend, no API keys.
+**Updated 29 November 2026:** see [current behaviour, setup, refresh workflow and limits](docs/IMPLEMENTATION_STATUS.md). No Harivi sites are bundled. Sites and scenarios are explicitly saved in each visitor’s browser. GA residual is information only; offtake/feedstock weights are equal.
+
+
+An interactive map of gas buyers, GAIL injection points and registered CBG plants across Andhra Pradesh and Telangana. Pin any point, analyse it and save it as a potential site. The app is not centred on any one location. It is a static site: Vite + MapLibre GL JS, with Vercel API functions for public source lookups and optional server-key research.
 
 ## Run it
 
@@ -95,13 +98,11 @@ It gets a toggle, filters, search, hover, a detail card and export automatically
 
 To score sites against a new layer, add it in `buildIndex()` / `analyse()` in `src/analysis.js`.
 
-## Scoring (same as the research map)
+## Scoring and decisions
 
-`score = 45% × max(0, 1 − tap-off km / 25) + 35% × min(1, operational CNG within 25 km / 6) + 20% × max(0, 1 − CGS km / 50)`
+Full site score: offtake 35%, feedstock 35%, plant water 20%, power 10%. Missing parts remain unknown; there is no renormalisation. GA residual capacity is displayed but excluded from scores and decisions. Evidence readiness is separate from the numerical screening score; the detailed rules live in `src/sitescore.js`.
 
-The weights and limits are `WEIGHTS` and `LIMITS` in `src/analysis.js`. Feedstock, land, access and the distance rules for villages are not scored. Distances are straight-line.
-
-The GA for a dropped pin is first inferred from the nearest station or plant carrying a GA code, then corrected from the district once the place name loads (see the Feasibility section). Candidate sites use the GA recorded on the site.
+The gas-access sub-indicator retains the earlier distance/count heuristic. Entered buyer coverage and delivery costs refine it. It is not a demand measurement or acceptance guarantee.
 
 ## Notes and limits
 
@@ -114,13 +115,7 @@ The GA for a dropped pin is first inferred from the nearest station or plant car
 
 Every dropped pin and saved site gets a **Feasibility** section. It covers plant size → Napier tonnage and acres; land cover within 10/15/20/25/50 km (ESA WorldCover via Planetary Computer, live); the 1.5 km village check; power, water, rain and soil; nearby mills and industries; and revenue at ₹2,110/mmBtu. Inputs are editable and the numbers recalculate instantly. Live sources are all free and key-less. OpenStreetMap (Overpass) servers are sometimes busy, so the panel retries automatically.
 
-The section opens with the **Site score** (`src/sitescore.js`, 0–100): gas offtake 35%; Napier land and residue 30% (Napier-able land within 25 km against the need, reduced for cash-crop competition and lease rate from the AI research, plus press mud from registered sugar mills within 50 km); water 20% (dry-season depth at the best groundwater station blended with rainfall, scaled by the official CGWB mandal category; the AI's category is used only if the official one is missing); power 15%. Parts still loading are left out and the weights re-normalise. Caps apply after weighting: GA residual intake below the plant size (50), a village within 1.5 km (40), dry-season groundwater deeper than 30 m (50), over-exploited or saline groundwater (50). The card shows the raw score before caps.
-
-Card layout, top to bottom: verdict (score, decision, confidence, blockers, data gaps), four part tiles, AI research button, "On the map" controls, then collapsible sections. `decide()` in `sitescore.js` turns the score into the verdict and the verification checklist. On the map (`src/sitemap.js` → `setFocus` in `mapcore.js`) the analysis radius is drawn with the outside dimmed. Farmland and convertible land are shaded from the land-cover grid, and gas points, mills, substations, CBG plants and groundwater wells are labelled with distance or depth.
-
-GA for a dropped pin: the state outlines are coarse, so the nearest-station guess can pick the wrong GA near borders. Once `/api/place` returns the district, `gaFromPlace()` in `analysis.js` looks the GA up from the district (`DISTRICT_GA`; for city GAs inside a district GA, the nearer GA station decides) and the card re-runs the offtake analysis. A GA stored on a saved site is kept.
-
-Groundwater: the "best station" is the one with the lowest distance + age/15 (15 days of age count like 1 km), skipping stations whose readings fail the clean-up. Telemetry is cleaned in `api/_lib/gwsources.js`: values above ground or deeper than 150 m are dropped, as are readings far from the station median; "now" is the median of the last 3 days. Dry and wet season are the 95th and 5th percentiles of the year's readings.
+The full assessment now includes local per-site scenarios, evidence, delivery costs, seasonal supply, farm parcels, separate plant/farm water and economics. Read `docs/IMPLEMENTATION_STATUS.md` for current rules. Detailed monitoring wells remain regional evidence, never bore-depth predictions at the pin.
 
 ### Serverless functions (`api/`)
 
@@ -136,9 +131,9 @@ Vercel functions in Web-standard form (`export async function GET/POST(request)`
 
 Set the secrets with `npx vercel env add ANTHROPIC_API_KEY production` (and `preview`). `ANTHROPIC_MODEL` is optional. Without a key the research button shows a clear error. `vercel.json` holds the per-function time limits and regions.
 
-## Next: the rest of the feasibility engine
+## Earlier feasibility specification
 
-The full build spec for feedstock supply, competition, mix optimisation, ₹/kg economics, water, power and the live AI agent is in **`docs/FEASIBILITY_SPEC.md`**. The default feedstock values (with sources) are in `public/data/feedstock_library.json`, and the seed reference data is in `../data/feasibility/`.
+The earlier aspirational build spec for feedstock supply, competition, mix optimisation, ₹/kg economics, water, power and the live AI agent is in **`docs/FEASIBILITY_SPEC.md`**. The default feedstock values (with sources) are in `public/data/feedstock_library.json`, and the seed reference data is in `../data/feasibility/`.
 
 ```bash
 npm run geocode   # fills coordinates for ../data/feasibility/local_sources.csv (run on your machine)
@@ -157,3 +152,14 @@ Earth Engine is free only for noncommercial and research use. A company using it
 6. Set a budget alert (Billing → Budgets) at, say, $20/month.
 
 Key-free alternatives work for Phase 1 and 2: Sentinel-2 and ESA WorldCover from Microsoft Planetary Computer or Copernicus Data Space.
+
+
+## Tests and maintainer refresh
+
+```bash
+npm test
+npm run build
+npm run refresh-data -- --locator /absolute/path/to/public-locator.json
+```
+
+See `server-settings.example` for server-key configuration. Settings reports missing configuration; no secret keys are compiled into the browser.

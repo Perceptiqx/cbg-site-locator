@@ -1,5 +1,7 @@
 # CBG Site Feasibility Engine: build spec (v1.1, 28 Nov 2026)
 
+> Implementation update (29 Nov 2026): current behaviour and limitations are in `IMPLEMENTATION_STATUS.md`. GA residual is display-only; no bundled private sites; corrected Napier storage-loss gross-up uses division by (1 − loss), not multiplication by (1 + loss). This earlier specification remains a roadmap, not a claim that all phases are implemented.
+
 ## Decisions and what's already built (read first)
 
 **Decisions (28 Nov 2026):**

@@ -47,7 +47,7 @@ export const LAYERS = [
   {
     id: 'ipsv', label: 'GAIL injection points (IP/SV)', group: 'Gas grid', file: 'ipsv.geojson',
     geom: 'point', render: 'icon', color: '#0b8043', visible: true,
-    legend: [['Tap-off available (can take gas)', '#0b8043'], ['No tap-off', '#9aa0a6']],
+    legend: [['Tap-off listed (acceptance unconfirmed)', '#0b8043'], ['No tap-off', '#9aa0a6']],
     icon: p => ({ shape: 'diamond', color: p.tapoff ? '#0b8043' : '#9aa0a6', glyph: p.tapoff ? 'T' : '×' }),
     labelField: 'name', labelMinzoom: 10, role: 'tapoff', kind: 'GAIL cluster IP/SV',
     facets: [{ field: 'tapoff_label', label: 'Tap-off' }, { field: 'network', label: 'Pipeline network' }, { field: 'state', label: 'State' }],
