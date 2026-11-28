@@ -74,7 +74,7 @@ test('one feedstock surplus never offsets another feedstock shortage',()=>{
 });
 test('summer irrigation deficits are retained even if annual rainfall exceeds ET0',()=>{
  const rain={mean:1800,et0:1500,monthly:[0,0,0,0,0,0,300,300,300,300,300,300],monthlyEt0:Array(12).fill(125)};
- const w=waterPlan({tpd:1},rain);assert.ok(w.monthly[0].grossM3>0);assert.ok(w.irrigationYr>0);
+ const w=waterPlan({tpd:1},rain);assert.ok(w.monthly[0].grossM3>0);assert.ok(w.irrigationYr>0);assert.ok(w.irrigationMm>0);assert.ok(Math.abs(w.irrigationYr-w.irrigationMm*4.046856*needs({tpd:1}).acres)<.001);
 });
 test('unselected pipeline capital is excluded from cascade upfront funding',()=>{
  const e=economics({deliveryMode:'cascade',pipelineKm:10,pipelineRateLakhKm:50,injectionSkidLakh:100});assert.equal(e.upfrontCr,0);

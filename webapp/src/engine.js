@@ -97,7 +97,7 @@ export function waterPlan(raw,rain) {
   const testedDaily=I.boreYieldLpm*60*I.pumpHours*I.seasonalFactor/1000;
   const plantAvailable=I.waterSupplyM3Day||testedDaily;
   const farmAcres=I.farmParcels.reduce((s,p)=>s+p.irrigableAcres,0);
-  const irrigationMm=rain?Math.max(0,rain.et0-0.7*rain.mean)/I.irrigationEfficiency:null;
+  const irrigationMm=rain?Array.from({length:12},(_,m)=>Math.max(0,(rain.monthlyEt0?.[m]??rain.et0/12)-.7*(rain.monthly?.[m]??rain.mean/12))/I.irrigationEfficiency).reduce((a,b)=>a+b,0):null;
   const irrigationYr=irrigationMm==null?null:irrigationMm*4.046856*N.acres;
   const monthly=rain?Array.from({length:12},(_,m)=>{const rainMm=rain.monthly?.[m]??rain.mean/12,et0=rain.monthlyEt0?.[m]??rain.et0/12;const grossMm=Math.max(0,et0-0.7*rainMm)/I.irrigationEfficiency;return {month:m+1,rainMm,et0,grossM3:grossMm*4.046856*N.acres,canalAvailable:I.canalMonths.includes(m+1)};}):[];
   return {monthly,demand:N.waterM3Day,available:plantAvailable,deficit:Math.max(0,N.waterM3Day-plantAvailable),bores:testedDaily>0?Math.ceil(N.waterM3Day/testedDaily):null,

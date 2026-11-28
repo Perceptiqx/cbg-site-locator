@@ -161,14 +161,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   function mapCtlHTML(N) {
     const r = I.radius, la = landAcres(live.land, r);
     const counts = {}; for (const f of lastPts) counts[f.properties.group] = (counts[f.properties.group] || 0) + 1;
-    const cover = la ? candidate(live.land, r, I.conv) / N.acres : null;
+    const cover = estimates?.procurement.selected.coverage;
     return `<div class="mapctl">
       <div class="mc-h"><b>On the map</b><span class="seg">${RADII.map(x => `<button class="${x === r ? 'on' : ''}" data-rad="${x}">${x} km</button>`).join('')}</span></div>
       <div class="mc-land">
         <button class="lg ${view.land ? 'on' : ''}" data-land><i style="background:${LAND_STYLE.farm.hex}"></i>Farmland <b>${la ? n0(la.farm) : '…'}</b> ac</button>
         <button class="lg ${view.land ? 'on' : ''}" data-land><i style="background:${LAND_STYLE.open.hex}"></i>Grass, scrub, fallow <b>${la ? n0(la.open) : '…'}</b> ac</button>
       </div>
-      ${la ? `<p class="hint">Within ${r} km: Napier needs <b>${n0(N.acres)} acres</b>, ${n1(N.acres / la.farm * 100)}% of the farmland. ${cover != null ? `Napier-able land covers the need ${n1(cover)}×.` : ''}</p>` : ''}
+      ${la ? `<p class="hint">Within ${r} km: Napier needs <b>${n0(N.acres)} acres</b>, ${n1(N.acres / la.farm * 100)}% of the farmland. ${cover != null ? `Water/competition-adjusted supply after reserve covers procurement need ${n1(cover)}×; ownership and farmer availability remain unconfirmed.` : ''}</p>` : ''}
       <div class="mc-pts">${Object.entries(GROUPS).map(([g, m]) => `<button class="lg ${view.groups.has(g) ? 'on' : ''}" data-grp="${g}"><i class="dot" style="background:${m.hex}"></i>${m.label} <b>${counts[g] || 0}</b></button>`).join('')}</div>
       ${wellsStrip()}
     </div>`;
@@ -296,9 +296,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   function waterHTML(N) {
     const out = [`<p>Plant process water ≈ <b>${n0(N.waterM3Day)} m³/day</b> (general value, ${I.waterPerTpd} m³ per TPD).</p>`];
     if (live.rain) {
-      const R = live.rain, need = Math.max(0, R.et0 - 0.7 * R.mean); // mm/yr, Kc≈1 for Napier
+      const R=live.rain,need=waterPlan(I,R).irrigationMm; // Sum dry-month deficits and include irrigation efficiency.
       out.push(`<p>Rainfall ${esc(R.years)}: <b>${n0(R.mean)} mm/yr</b> (range ${n0(R.min)}–${n0(R.max)}); reference evapotranspiration ≈ ${n0(R.et0)} mm/yr.
-        Napier irrigation ≈ <b>${n0(need)} mm/yr</b> ≈ ${n0(need * 4.0469)} m³ per acre per year, so ${n0(need * 4.0469 * N.acres / 1e6 * 1000)} thousand m³/yr for ${n0(N.acres)} acres.</p>
+        Gross Napier irrigation (monthly balance) ≈ <b>${n0(need)} mm/yr</b> ≈ ${n0(need * 4.0469)} m³ per acre per year, so ${n0(need * 4.0469 * N.acres / 1e6 * 1000)} thousand m³/yr for ${n0(N.acres)} acres.</p>
         <div class="bars12">${R.monthly.map((m, i) => `<i style="height:${Math.min(100, m / 3)}%" title="${'JFMAMJJASOND'[i]}: ${n0(m)} mm"></i>`).join('')}</div>`);
     } else if (live.err.rain) out.push(`<p class="muted">Rainfall unavailable: ${esc(live.err.rain)}</p>`);
     else out.push(spin('Fetching 10 years of rainfall (Open-Meteo)…'));
@@ -350,13 +350,13 @@ export function mountFeasibility(el, pt, opts = {}) {
     const color = { safe: '#188038', 'semi-critical': '#f9ab00', critical: '#e8710a', 'over-exploited': '#d93025', saline: '#8e24aa' }[k] || '#5f6368';
     const unused = (c.available_ham ?? 0) - (c.draft_ham ?? 0);
     const plantHam = N.waterM3Day * I.days / 1e4;
-    const irrHam = live.rain ? Math.max(0, live.rain.et0 - 0.7 * live.rain.mean) / 1000 * N.acres * 0.4047 : null; // mm → m × ha
+    const irrHam=live.rain?waterPlan(I,live.rain).irrigationYr/1e4:null; // m³ → hectare-metres, using the same monthly balance.
     return `<div class="gwcat" style="--c:${color}">
       <div class="gc-h"><span class="gc-badge">${esc(c.category)}</span><span>${c.from_district ? `<b>Every unit in ${esc(c.district)} district</b> is safe, so this mandal is too` : `<b>${esc(c.unit)}</b> mandal, ${esc(c.district)}`} · CGWB ${c.year} assessment</span></div>
       <div class="gc-bar" title="Stage of extraction: draft ÷ available. Safe ≤70%, semi-critical ≤90%, critical ≤100%, over-exploited >100%"><i style="width:${Math.min(100, c.stage_pct || 0)}%"></i><s style="left:70%"></s><s style="left:90%"></s></div>
       <div class="gc-n"><span><b>${n1(c.stage_pct)}%</b> of available groundwater is extracted${c.from_district ? ' (district)' : ''}</span><span class="muted">70% · 90% · 100%</span></div>
       ${ds && !c.from_district ? `<p class="hint">${distTxt}</p>` : ''}
-      ${unused > 0 ? `<p>Assessment resource minus reported extraction (not allocatable supply) in the mandal ≈ <b>${n0(unused)} ham/yr</b>. The plant's ${n0(N.waterM3Day)} m³/day is ≈ ${n1(plantHam)} ham/yr (<b>${n1(plantHam / unused * 100)}%</b>).${irrHam != null ? ` Irrigating all ${n0(N.acres)} acres of Napier from groundwater would take ≈ ${n0(irrHam)} ham/yr (${n0(irrHam / unused * 100)}% of one mandal's unused water), spread over the mandals in the radius and partly replacing water already used by the crops it displaces.` : ''}</p>` : ''}
+      ${unused > 0 ? `<p>Assessment resource minus reported extraction (not allocatable supply) in the ${c.from_district?'district':'mandal'} ≈ <b>${n0(unused)} ham/yr</b>. The plant's ${n0(N.waterM3Day)} m³/day is ≈ ${n1(plantHam)} ham/yr (<b>${n1(plantHam / unused * 100)}%</b>).${irrHam != null ? ` Estimated farm irrigation totals ${n0(irrHam)} ham/yr across the agricultural radius. This spans multiple assessment areas and is not subtracted from one mandal's resource or treated as an abstraction entitlement.` : ''}</p>` : ''}
       <p class="hint">1 ham = 10,000 m³. Industrial groundwater use needs a no-objection certificate (CGWA 2020 guidelines, or the state authority under WALTA in AP and Telangana): confirm eligibility, permissions and abstraction conditions with the competent authority for this site. <a class="src" href="${esc(c.source_url)}" target="_blank" rel="noopener">${esc(c.source)} ↗</a></p>
     </div>`;
   }
