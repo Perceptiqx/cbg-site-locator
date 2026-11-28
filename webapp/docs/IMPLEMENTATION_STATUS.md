@@ -4,7 +4,7 @@ Implemented in the existing Vite / MapLibre / Vercel application. No accounts or
 
 ## Capacity, inventory and finance update — model 5.0
 
-The pin now offers 10/12/15/20 TPD × cascade/CGD/trunk comparison from the existing source snapshot, with costs, margins/downside, indicative DSCR, funding, supply gaps and an apply-to-draft action. Size-specific and route-specific quote reuse is prevented. Work is lazy, cancelable and yields between capacities. Site evaluation is shared by the live card and comparisons.
+The pin now offers 10/12/15/20 TPD × cascade/CGD/trunk comparison from the existing source snapshot, with costs, margins/downside, indicative DSCR, funding, supply gaps and an apply-to-draft action. Size-specific and route-specific quote reuse is prevented. Work is lazy, cancelable and yields between capacities. Site evaluation is shared by the live card and comparisons. Closing comparison invalidates pending work; saving/exporting during an input debounce first recalculates to prevent mismatched input/assessment snapshots.
 
 Fixed defects: unused potential supply counted as inventory; permanent shortages masked by opening stock; explicit Napier supply caps overridden by satellite potential; confirmed zero water replaced by a discharge assumption; invalid recipes still showing profit; CGD and trunk distances conflated; variable water/procurement finance not scaling correctly with output; pipeline capital recovery counted in cash opex while connection assets were omitted from debt. Break-even now solves full fixed-design profit. Model documentation specifies approximations.
 

@@ -36,3 +36,23 @@ test('a failed source refresh keeps last good public layers and private sites',(
  ui.applyPublicSnapshot({layers:{},sources:[{id:'gobardhan',status:'failed'}]},{persist:true});
  assert.equal(ui.app.raw.plants.features[0].properties.name,'Last good');assert.equal(ui.app.raw.sites.features[0].properties.id,'private');
 });
+test('saving immediately after a numeric edit uses a matching new assessment',()=>{
+ setup();const toast={classList:{add(){},remove(){}}};document.querySelector=s=>s==='#toast'?toast:null;
+ data.set('cbg-atlas:userSites',JSON.stringify([{id:'quick',lat:17.1,lon:80.1,inputs:{tpd:15}}]));
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[80.1,17.1],{siteId:'quick',analysis:{score:80}});
+ const target={dataset:{k:'tpd'},type:'number',value:'12',min:'1',max:'100',hasAttribute(){return false;}};
+ e.oninput({target});const button={dataset:{},hasAttribute:k=>k==='data-save-scenario'};e.onclick({target:{closest:()=>button}});
+ const saved=JSON.parse(data.get('cbg-atlas:userSites'))[0];assert.equal(saved.inputs.tpd,12);assert.equal(saved.snapshot.inputs.tpd,12);assert.ok(saved.snapshot.economics.costKg>0);e._dispose();
+});
+test('the mounted workbench renders and applies a capacity/route without saving',async()=>{
+ setup();const toast={classList:{add(){},remove(){}}};document.querySelector=s=>s==='#toast'?toast:null;
+ data.set('cbg-atlas:feasOpen',JSON.stringify(['workbench']));let box={innerHTML:''};
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='[data-workbench]'?box:null};
+ ui.mountFeasibility(e,[80.2,17.2],{analysis:{pt:[80.2,17.2],score:80,cng:{d:10},cgs:{d:20},tapoff:{d:5}}});
+ try{for(let i=0;i<80&&!box.innerHTML.includes('data-apply-scenario="12:cgd"');i++)await new Promise(r=>setTimeout(r,25));
+ assert.match(box.innerHTML,/data-apply-scenario="12:cgd"/);assert.match(box.innerHTML,/Gross funding/);
+ const button={dataset:{applyScenario:'12:cgd'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
+ assert.equal(e._scenario.inputs.tpd,12);assert.equal(e._scenario.inputs.deliveryMode,'cgd');assert.equal(data.has('cbg-atlas:userSites'),false);
+ }finally{e._dispose();}
+});

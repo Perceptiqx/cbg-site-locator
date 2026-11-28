@@ -79,6 +79,7 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const render = () => {
     if (!isActive()) return;
+    clearTimeout(renderTimer);renderTimer=null;
     estimateFarms();
     const activeKey=document.activeElement?.dataset?.k;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
@@ -399,7 +400,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     let v=t.type==='checkbox'?t.checked:t.hasAttribute('data-months')?t.value.split(',').map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=12):t.type==='number'?Number(t.value):t.value;
     if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
     if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
-    setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,el._scenario?.snapshot);
+    setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,null);
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
   el.oninput=changeInput;
@@ -408,10 +409,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     const d = e.target.closest?.('details[data-sec]'); if (!d) return;
     d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec);
     store.set('feasOpen', [...open]);
-    if(d.dataset.sec==='workbench'&&d.open)scheduleWorkbench();
+    if(d.dataset.sec==='workbench'){if(d.open)scheduleWorkbench();else{clearTimeout(workbenchTimer);workbenchEpoch++;}}
   }, true);
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.act) return;
+    if(renderTimer&&(b.hasAttribute('data-save-scenario')||b.hasAttribute('data-export-report')))render();
     if (b.hasAttribute('data-save-scenario')) {if(persistScenario(opts.siteId,I,el._scenario?.snapshot)){refreshUserSites();toast('Scenario saved in this browser');}else toast('Scenario could not be saved');}
     else if(b.dataset.applyScenario){const row=workbenchRows?.find(r=>r.id===b.dataset.applyScenario);if(!row)return;I=normaliseInputs(structuredClone(row.inputs));render();toast(`Applied ${row.tpd} TPD / ${row.mode}; save explicitly to keep it.`);}
     else if(b.hasAttribute('data-export-scenarios')){if(!workbenchRows)return;const rows=workbenchRows.map(({inputs,warnings,resetQuotes,...r})=>({...r,warnings:warnings.join('; '),resetQuotes:resetQuotes.join('; ')}));downloadCSV('cbg-capacity-delivery-scenarios.csv',toCSV(rows,Object.keys(rows[0])));}
