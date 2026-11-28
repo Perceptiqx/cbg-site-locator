@@ -64,7 +64,7 @@ test('annual land provider pins imagery year and fetches rings sequentially',asy
  try{const response=await landcover(new Request('https://atlas.test/api/landcover?lat=17.123&lon=80.567'));assert.equal(response.status,200);const data=await response.json();assert.equal(data.year,2025);assert.equal(Object.keys(data.byRadius).length,5);assert.equal(max,1);assert.equal(calls,6);}finally{globalThis.fetch=original;}
 });
 test('route matrix makes one provider call and validates destinations before fetching',async()=>{
- const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({code:'Ok',distances:[[14000]],durations:[[1800]]});};
+ const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({code:'Ok',distances:[[14000]],durations:[[1800]],sources:[{distance:0}],destinations:[{distance:0}]});};
  const req=body=>new Request('https://atlas.test/api/routes',{method:'POST',body:JSON.stringify(body)});
  try{assert.equal((await routes(req({origin:[80,17],destinations:[{id:'x',at:[180,90]}]}))).status,400);const r=await routes(req({origin:[80,17],destinations:[{id:'x',at:[80.1,17.1]}]}));const d=await r.json();assert.equal(d.routes[0].roadKm,14);assert.equal(calls,1);}finally{globalThis.fetch=original;}
 });
@@ -72,4 +72,9 @@ test('route matrix makes one provider call and validates destinations before fet
 test('cost sensitivity includes the selected annual procurement budget rather than freezing it',()=>{
  const E=analyse(),base=economics(E.inputs),range=costSensitivity(E);assert.ok(range.costLow<base.costKg);assert.ok(range.costHigh>base.costKg);
  const kg=E.inputs.tpd*1000*E.inputs.days;assert.ok(Math.abs(base.costs.feedstock-E.procurement.selected.annualCost/kg)<.001);
+});
+
+test('one unmatched catchment point does not discard other valid road routes',async()=>{
+ const original=globalThis.fetch;globalThis.fetch=async url=>{assert.equal(String(url).includes('radiuses='),false);return Response.json({code:'Ok',distances:[[12000,13000]],durations:[[1000,1100]],sources:[{distance:100}],destinations:[{distance:200},{distance:3000}]});};
+ try{const r=await routes(new Request('https://atlas.test/api/routes',{method:'POST',body:JSON.stringify({origin:[80.01,17.01],destinations:[{id:'near',at:[80.1,17.1]},{id:'off-road',at:[80.2,17.2]}]})}));const d=await r.json();assert.equal(d.routes[0].roadKm,12.3);assert.equal(d.routes[1].roadKm,null);}finally{globalThis.fetch=original;}
 });

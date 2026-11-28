@@ -94,7 +94,7 @@ async function boot() {
 
   // ---- keyboard ----
   document.addEventListener('keydown', e => {
-    if (e.target.closest('input, textarea, select')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable || e.target.closest('input, textarea, select')) return;
     const k = e.key.toLowerCase();
     if (k === '/') { e.preventDefault(); $('#q').focus(); }
     else if (k === 'l') toggleLayers();
