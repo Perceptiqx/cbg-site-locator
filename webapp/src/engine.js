@@ -121,9 +121,10 @@ export function economics(raw) {
   const downsideMargin=N.priceKg*0.9+netManure-(known+costs.feedstock*0.2+costs.power*0.2);
   const capitalAnnual=(plantCapital+powerCapital)*factor;
   const operatingMargin=N.priceKg+netManure-cashCost;
-  return {costs,partialCost:known,costKg:complete?known:null,marginKg:complete?N.priceKg+netManure-known:null,complete,gaps,annualCash,debtService,
-    dscr:complete&&debtService>0?annualCash/debtService:null,downsideMargin:complete?downsideMargin:null,
-    breakEvenUtilPct:complete&&operatingMargin>0?100*capitalAnnual/(I.tpd*1000*I.days*operatingMargin):null,
+  const estimated=I.planningEstimate===true,displayable=complete||estimated;
+  return {costs,partialCost:known,costKg:displayable?known:null,marginKg:displayable?N.priceKg+netManure-known:null,estimated,complete,gaps,annualCash,debtService,
+    dscr:displayable&&debtService>0?annualCash/debtService:null,downsideMargin:displayable?downsideMargin:null,
+    breakEvenUtilPct:displayable&&operatingMargin>0?100*capitalAnnual/(I.tpd*1000*I.days*operatingMargin):null,
     upfrontCr:(plantCapital+powerCapital+I.waterCapexLakh*1e5+(I.deliveryMode==='cascade'?0:D.pipelineCapital)+I.workingCapitalCr*1e7)/1e7,
     subsidyBridgeCr:Math.min(I.grantsCr,(plantCapital/1e7)),priceKg:N.priceKg};
 }

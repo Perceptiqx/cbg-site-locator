@@ -14,9 +14,9 @@ function setup(){
 }
 before(async()=>{await build({logLevel:'silent',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
-test('site panel renders incomplete state and does not force a saved site',()=>{
+test('site panel renders automatic estimates and does not force a saved site',()=>{
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
- ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
+ ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/4\/4 parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
 });
 test('a late place response cannot repaint a closed selection',async()=>{
  setup();let resolvePlace;

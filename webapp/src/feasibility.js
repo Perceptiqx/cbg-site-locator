@@ -13,7 +13,9 @@ import { km, fmtKm } from './lib/geo.js';
 import { landStats, toAcres, WC_CLASSES } from './live/landcover.js';
 import { osmAround, kvLabel } from './live/osm.js';
 import { rainfall, soil } from './live/env.js';
-import { load, researchCached } from './live.js';
+import { load, researchCached, researchReady, researchStatus } from './live.js';
+import {estimateSite,groundwaterEstimate} from './estimation.js';
+import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS } from './sitescore.js';
 import { showFocus, setFocusView, resetFocus, LAND_STYLE, GROUPS, landAcres, depthColor } from './sitemap.js';
@@ -55,63 +57,72 @@ const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]
 export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
-  const farmResults={};
-  let renderTimer;
+  const farmResults={},farmQueries=new Set();
+  let renderTimer, aiTimer;
+  let estimates, mapFingerprint='', autoKey='';
+  const history=[];
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const live = { land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
-  el._dispose=()=>{controller.abort();clearTimeout(renderTimer);el._token=null;document.removeEventListener('research-provider-changed',render);};
+  el._dispose=()=>{controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
   const open = new Set(store.get('feasOpen', ['verify']));
   const view = { land: true, groups: new Set(Object.keys(GROUPS)) };
   let fitDone = false;
 
   const render = () => {
     if (!isActive()) return;
+    estimateFarms();
     const activeKey=document.activeElement?.dataset?.k;
+    estimates=estimateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd));I=estimates.inputs;
     const N = needs(I);
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const SI = scoreInputs(N), S = siteScore(SI), D = decide(S, SI, { acres: N.acres, kva: N.kva });
+    const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
+    if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${Math.round(S.parts[k].v * 100)}</span>` : '';
     el.innerHTML = `
       <div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin. Use Save site to keep this scenario in your browser.</span>'}<button class="chip" data-export-report>Export assessment</button><button class="chip" data-fit-site>Show analysis radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div>
+      <div class="inputs">${inp('tpd','Plant size, TPD CBG',I.tpd,1,1,100)}</div>
       ${verdictHTML(S, D)}
+      ${estimationHTML(estimates,S,I,history)}
       ${tilesHTML(S)}
       ${aiCtaHTML()}
       ${mapCtlHTML(N)}
-      ${sec('evidence', 'Confirmations and evidence', '', evidenceHTML(I))}
+      ${sec('evidence', 'Confirmations and evidence', '', automaticSection(evidenceHTML(I),'Optional verification records; not needed for a screening estimate.'))}
       ${sec('verify', 'What to verify before deciding', `<span class="sec-s">${D.verify.filter(v => v.bad).length} flagged</span>`, verifyHTML(D))}
       ${opts.offtakeHTML ? sec('offtake', 'Gas offtake and injection', partBadge('offtake'), opts.offtakeHTML) : ''}
       ${sec('feed', 'Napier feedstock and land', partBadge('feedstock'), feedHTML(N))}
-      ${sec('mix', 'Feedstock mix, supply and seasonality', '', supplyHTML(I))}
+      ${sec('mix', 'Feedstock mix, supply and seasonality', '', automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
       ${sec('farms','Napier farm parcels','',farmsHTML(I,farmResults))}
-      ${sec('delivery','Cascade and pipeline delivery costs','',deliveryHTML(I))}
-      ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), pinWaterHTML(I,live.rain)+waterHTML(N))}
-      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). 11/33 kV suitability depends on local supply rules, feeder capacity and DISCOM sanction. Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}${powerCostsHTML(I)}`)}
+      ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
+      ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
+      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). 11/33 kV suitability depends on local supply rules, feeder capacity and DISCOM sanction. Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
       ${sec('sources', 'Feedstock sources nearby', '', sourcesHTML())}
       ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(null, SI.villageKm >= I.setbackKm ? 'Centre outside buffer; verify edge' : 'Potential conflict') : '', setbackHTML())}
       ${sec('ai', 'AI field research findings', researchCached(pt, I.tpd) ? '<span class="sec-s">done</span>' : '', `<div data-ai-box>${researchHTML(pt, I.tpd, live.place, aiErr)}</div>`)}
-      ${sec('economics','Project cost, margin and risk','',economicsHTML(I))}
-      ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, moneyHTML(N))}
+      ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and show sensitivities; quotes are optional overrides.'))}
+      ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, automaticSection(moneyHTML(N),'Revenue and operating assumptions are prefilled.'))}
       <p class="hint">${methodText}</p>`;
-    const snapshot={version:2,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched},gaps:D.gaps};
+    const snapshot={estimation:{version:estimates.version,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range},version:3,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched},gaps:D.gaps};
     setDraft(pt,I,snapshot);
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
     updateMap();
+    scheduleAI();
   };
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const methodText = 'Offtake and feedstock each carry 35%, plant water 20%, power 10%. Missing parts stay unknown. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. AI findings do not automatically change calculations.';
+  const methodText = 'Offtake and feedstock each carry 35%, plant water 20%, power 10%. Automatic estimates include planning ranges and source coverage. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
 
   function verdictHTML(S, D) {
     const c = TONE[D.tone];
     return `<div class="verdict" style="--c:${c}">
       <div class="gauge big" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100</small></div>
       <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${D.title}</div><div class="v-sub">${D.summary}</div>
-        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.have}/${S.of} parts · ${S.score==null?'score pending':'screening score'}</span></div></div>
+        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} parts · ${S.score==null?'score pending':'screening score'}</span></div></div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
@@ -137,9 +148,9 @@ export function mountFeasibility(el, pt, opts = {}) {
     const busy = isRunning(pt, I.tpd);
     if (hit && !busy) {
       const si = hit.result?.score_inputs;
-      return `<div class="ai-cta done"><div><b>Unconfirmed research findings</b><small>${esc(new Date(hit.searched_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))} · ${hit.sources?.length || 0} sources${si ? ` · cash crops: ${esc(si.competing_cash_crops || '–')}` : ' · review sources before using'}</small></div><button class="chip" data-goto="ai">View</button><button class="chip" data-ai>Run again</button></div>`;
+      return `<div class="ai-cta done"><div><b>AI research and cited estimates</b><small>${esc(new Date(hit.searched_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))} · ${hit.sources?.length || 0} sources${si ? ` · cash crops: ${esc(si.competing_cash_crops || '–')}` : ' · review sources before using'}</small></div><button class="chip" data-goto="ai">View</button><button class="chip" data-ai>Run again</button></div>`;
     }
-    return `<div class="ai-cta ${busy ? 'busy' : ''}"><div><b>${busy ? 'AI research running…' : 'Run AI field research'}</b><small>${busy ? 'Searching government and news sources, 1–2 minutes.' : 'Crops and competing cash crops, local lease rates, substations, mills. Does not change the score. API charges depend on provider and usage.'}</small></div>${busy ? '<span class="spinner sm"></span>' : `<button class="btn-primary" data-ai>✦ Run</button>`}</div>`;
+    return `<div class="ai-cta ${busy ? 'busy' : ''}"><div><b>${busy ? 'AI research running…' : 'Enable automatic AI research'}</b><small>${busy ? 'Searching government and news sources, 1–2 minutes.' : 'Estimates are already filled. Unlock research once to enrich new pins automatically; validated cited parameters update calculations. API charges apply.'}</small></div>${aiErr?`<p class="err">${esc(aiErr)}</p>`:researchStatus()?`<p class="hint">${esc(researchStatus())}</p>`:''}${busy ? '<span class="spinner sm"></span>' : `<button class="btn-primary" data-ai>✦ Run</button>`}</div>`;
   }
 
   function mapCtlHTML(N) {
@@ -171,13 +182,13 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function feedHTML(N) {
-    return `<div class="inputs">
+    return `<details><summary>Optional Napier assumptions</summary><div class="inputs">
         ${inp('tpd', 'Plant size, TPD CBG', I.tpd, 1, 1, 100)}
         <p class="hint">Napier contributes ${I.napierShare}% of gas output. Edit all shares in Feedstock mix.</p>
         ${inp('napierYield', 'Napier yield, t/acre/yr', I.napierYield, 5, 20, 250)}
         ${inp('napierRatio', 'Napier t per TPD', I.napierRatio, 1, 10, 40)}
       </div>
-      <div class="need">
+      </details><div class="need">
         <div><b>${n0(N.tDay)} t/day</b><small>Napier needed</small></div>
         <div><b>${n0(N.tYr)} t/yr</b><small>${I.days} operating days</small></div>
         <div><b>${n0(N.acres)} acres</b><small>incl. ${I.loss}% storage loss</small></div>
@@ -209,6 +220,8 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   let lastPts = [];
   function updateMap() {
+    const fingerprint=[live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
+    if(mapFingerprint&&fingerprint.every((v,i)=>v===mapFingerprint[i]))return;mapFingerprint=fingerprint;
     const fit = false; fitDone = true;
     showFocus(pt, I.radius, { land: live.land, gw: live.gw, osm: live.osm,farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
@@ -223,7 +236,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const powerOptions=[...(live.osm?.lines||[]).map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:x.voltage_kv===11||x.voltage_kv===33})),...(live.osm?.substations||[]).filter(x=>x.kind==='substation').map(x=>({d:x.d,voltageKv:x.voltage?String(x.voltage).split(';').map(Number).filter(v=>v===11000||v===33000)[0]/1000:null,suitable:String(x.voltage).split(';').some(v=>+v===11000||+v===33000)}))];
     const W=waterPlan(I,live.rain),F=supplyPlan(I),deliveryCost=delivery(I).selected;
     const habitation=live.osm?.parts?.places?.ok?Math.min(live.osm.villages[0]?.d??Infinity,live.osm.residential[0]?.d??Infinity):Infinity;
-    return {analysis:opts.analysis||{},tpd:I.tpd,needAcres:N.acres,napierAble25:live.land?candidate(live.land,25,I.conv):null,
+    return {analysis:opts.analysis||{},tpd:I.tpd,needAcres:N.acres,napierAble25:estimates.potentialAcres,estimates,
       gw:nearestGW(live.gw),gwCat:live.gw?.category||null,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
       villageKm:Number.isFinite(habitation)?habitation:null,setbackKm:I.setbackKm,
       deliveryCostKg:deliveryCost,priceKg:N.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),
@@ -334,7 +347,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (st.length) out.push(`<table class="cmp mini gwt"><thead><tr><th>Station</th><th>km</th><th>Now, m</th><th>Date</th><th title="▼ deeper (falling water table), ▲ shallower; over 30 days, or against the same date last year (1 y)">Change</th></tr></thead><tbody>
       ${st.map(s => s.latest ? `<tr class="${s === best ? 'sel' : ''} ${s.age_days > 120 || s.qc ? 'stale' : ''}" title="${esc(s.qc || (s.shallowest ? `Range ${n1(s.shallowest.depth)}–${n1(s.deepest.depth)} m over ${s.monthly?.length || 0} months` : ''))}"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)}${s.qc ? ' · ⚠ noisy' : ''}</small></th><td>${n1(s.d)}</td><td><b style="color:${depthColor(s.latest.depth)}">${n1(s.latest.depth)}</b></td><td>${fmtDate(s.latest.t, true)}</td><td>${chg(s)}</td></tr>`
         : `<tr class="stale"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)} · ⚠ ${esc(s.qc)}</small></th><td>${n1(s.d)}</td><td colspan="3">readings rejected</td></tr>`).join('')}</tbody></table>`);
-    out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(live.gw.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The highlighted station is selected by distance and age. It does not establish the water level, bore depth or supply at this pin and is not substituted into the plant water score. Monitoring-well depth is not borewell yield: confirm with a test bore.</p>`);
+    out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(live.gw.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The highlighted station is selected by distance and age. It feeds a regional screening estimate with a distance/age allowance; it does not establish measured water level, bore depth or supply at this pin. Monitoring-well depth is not borewell yield: confirm with a test bore.</p>`);
     return out.join('');
   }
 
@@ -400,7 +413,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     let v=t.type==='checkbox'?t.checked:t.hasAttribute('data-months')?t.value.split(',').map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=12):t.type==='number'?Number(t.value):t.value;
     if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
     if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
-    setPath(k,v);I=normaliseInputs(I);setDraft(pt,I,el._scenario?.snapshot);
+    setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,el._scenario?.snapshot);
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
   el.oninput=changeInput;
@@ -428,6 +441,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     }
     else if (b.hasAttribute('data-land')) { view.land = !view.land; render(); }
     else if (b.dataset.grp) { const g = b.dataset.grp; view.groups.has(g) ? view.groups.delete(g) : view.groups.add(g); render(); }
+    else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}
     else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(); }
     else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); }); }
@@ -443,6 +457,27 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
   el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const j=JSON.parse(await file.text());const fs=j.type==='FeatureCollection'?j.features:[j];const parcels=fs.map(f=>{const g=f.geometry,p=f.properties||{};let c;if(g?.type==='Point')c=g.coordinates;else if(g?.type==='Polygon'){const ring=g.coordinates[0];c=ring.reduce((s,c)=>[s[0]+c[0]/ring.length,s[1]+c[1]/ring.length],[0,0]);}else return null;return {name:p.name||'Farm parcel',lat:+c[1],lon:+c[0],acres:+p.acres||0,irrigableAcres:+p.irrigableAcres||0,geometry:g};}).filter(Boolean);I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});
   document.addEventListener('research-provider-changed',render);
+  document.addEventListener('research-unlocked',render);
+  function estimateFarms(){
+    for(const p of I.farmParcels){
+      const key=`${p.lon},${p.lat}`;if(farmQueries.has(key))continue;farmQueries.add(key);
+      const apply=(g,label)=>{if(!isActive())return;const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index<0)return;
+        const current=I.farmParcels[index],G=groundwaterEstimate(g);
+        if(!I.manualOverrides?.[`farmParcels.${index}.waterLevelM`])current.waterLevelM=G.depth;
+        if(!I.manualOverrides?.[`farmParcels.${index}.boreYieldLpm`])current.boreYieldLpm=100;
+        if(!I.manualOverrides?.[`farmParcels.${index}.irrigableAcres`]&&!current.irrigableAcres)current.irrigableAcres=Math.round(current.acres*.65);
+        current.waterEstimate={...G,scope:label};farmResults[index]=`${label}: estimated level ${G.depth} m (${G.low}–${G.high}), ${G.n} wells. Irrigable area and 100 L/min discharge are untested planning scenarios.`;
+      };
+      apply({stations:(live.gw?.stations||[]).filter(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)).map(s=>({...s,d:km([+p.lon,+p.lat],[s.lon,s.lat])}))},'Regional fallback at farm coordinates');
+      load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{apply(g,'Farm-coordinate monitoring estimate');if(isActive())render();}).catch(e=>{if(isActive()){const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index>=0)farmResults[index]+=` Lookup unavailable: ${e.message}`;render();}});
+    }
+  }
+  function scheduleAI(){
+    const key=String(I.tpd)+':'+store.get('researchProvider','openai');
+    if(!researchReady()||!live.place||autoKey===key||researchCached(pt,I.tpd)||isRunning(pt,I.tpd))return;
+    clearTimeout(aiTimer);aiTimer=setTimeout(()=>{if(!isActive())return;autoKey=key;runResearch(pt,I.tpd,live.place,context(),(e='')=>{aiErr=e;if(isActive())render();});},1500);
+  }
+  fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
   render();
   done('land', landStats(pt, { radii: RADII,signal }));

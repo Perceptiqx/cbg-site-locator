@@ -2,7 +2,15 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
-## Behaviour changes
+## Automatic estimation update — 29 November 2026
+
+The latest user instruction supersedes the manual-entry behaviour described below. See `public/docs/ESTIMATION_MODEL.md` and `src/estimation.js` for formulas, explicit numerical priors, applicability and limits. A pin immediately shows water/power/irrigation/cost estimates, source coverage, a complete screening score and planning bands. Live monitoring/climate/OSM/land evidence replaces priors; engineering forms are optional advanced overrides. Local weighted-neighbour groundwater regression reports spatial held-out error where possible. Bore discharge, productivity, power capacity and quotes are never invented as observations. A demand-sized bore count does not self-confirm water availability. Farm parcels start coordinate-specific groundwater requests automatically.
+
+Source ledger, weighted score proof, score-update history and versioned JSON export expose the reasoning. The economics view shows planning costs even with missing quotes and keeps evidence completeness separate. Primary sources, quoted values and explicit manual zeros take precedence over AI. AI unlock lasts eight hours; after unlock, research runs automatically for new pins. Citation/age/unit/range/locality/primary-source validation gates automatic parameter updates. Provider billing errors pause retry loops. No supervised power/drilling-success model or calibrated accuracy is claimed; a validated outcomes dataset is still required.
+
+The model assumptions page is also published at `/docs/ESTIMATION_MODEL.md`. Tests cover offline complete scores, spatial diagnostics, stressed aquifers, unit conversion, multi-voltage substations, price/route effects, manual precedence, AI input validation and session security.
+
+## Earlier behaviour changes (superseded where stated above)
 
 - No bundled Harivi A/B/C candidate sites. Explicit browser-only site saving, with per-site inputs, evidence confirmations and a versioned assessment snapshot. Browser GeoJSON export/import includes scenarios.
 - Equal weights: offtake 35%, feedstock 35%, plant water 20%, power 10%. Missing parts do not renormalise. Attractiveness and evidence readiness are separate. GA residual capacity is contextual only in cards/comparisons, never a decision gate or score input.

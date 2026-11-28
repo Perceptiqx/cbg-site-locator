@@ -6,7 +6,7 @@ export function rainfall([lon, lat],{signal}={}) {
   return (signal?(_k,f)=>f():memo)(`rain:${lon.toFixed(2)},${lat.toFixed(2)}`, async () => {
     const end = new Date().getFullYear() - 1, start = end - 9;
     const u = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}-01-01&end_date=${end}-12-31&daily=precipitation_sum,et0_fao_evapotranspiration&timezone=Asia%2FKolkata`;
-    const j = await fetch(u,{signal}).then(r => { if (!r.ok) throw new Error('Open-Meteo HTTP ' + r.status); return r.json(); });
+    const j = await fetch(u,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000)}).then(r => { if (!r.ok) throw new Error('Open-Meteo HTTP ' + r.status); return r.json(); });
     const byYear = {}, et = {}, mon = Array(12).fill(0), etMon = Array(12).fill(0);
     j.daily.time.forEach((d, i) => {
       const y = d.slice(0, 4), m = +d.slice(5, 7) - 1, p = j.daily.precipitation_sum[i] || 0;
@@ -22,7 +22,7 @@ export function soil([lon, lat],{signal}={}) {
   return (signal?(_k,f)=>f():memo)(`soil:${lon.toFixed(3)},${lat.toFixed(3)}`, async () => {
     const props = ['clay', 'sand', 'silt', 'phh2o', 'soc'].map(p => `property=${p}`).join('&');
     const u = `https://rest.isric.org/soilgrids/v2.0/properties/query?lon=${lon}&lat=${lat}&${props}&depth=0-5cm&depth=15-30cm&value=mean`;
-    const j = await fetch(u,{signal}).then(r => { if (!r.ok) throw new Error('SoilGrids HTTP ' + r.status); return r.json(); });
+    const j = await fetch(u,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000)}).then(r => { if (!r.ok) throw new Error('SoilGrids HTTP ' + r.status); return r.json(); });
     const o = {};
     for (const l of j.properties.layers) {
       const d = l.unit_measure?.d_factor || 1;

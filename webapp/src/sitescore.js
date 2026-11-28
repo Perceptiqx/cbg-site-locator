@@ -32,14 +32,21 @@ export function siteScore(I) {
     const b = options.sort((a, b) => a.d - b.d)[0];
     parts.power = { v: 0.7 * lin(b.d, 0.2, 12), short: `${b.voltageKv} kV candidate ${b.d.toFixed(1)} km`, note: 'Capacity, ownership, route and DISCOM sanction unconfirmed.' };
   }
+  if (I.estimates) {
+    const E=I.estimates;
+    if(!I.evidence?.water)parts.water={v:E.water.value,low:E.water.low,high:E.water.high,short:`Regional water suitability; ${E.groundwater.n} wells`,note:`65% extraction-category suitability + 35% summer-depth suitability. ${E.groundwater.method}. Bore count does not establish supply.`};
+    if(!I.powerConfirmed)parts.power={v:E.power.value,low:E.power.low,high:E.power.high,short:E.power.lead?`${E.power.lead.name} ${E.power.lead.d.toFixed(1)} km`:'Unverified connection scenario',note:'Mapped 11/33 kV access: 85% × (1 − route km / 15). Industry lead capped at 40%; unmapped prior 22%. Multiplied by a connection-capital burden factor (0.7–1). No capacity is assumed.'};
+    if(parts.feedstock){const ratio=I.needAcres>0?E.landLow/I.needAcres:0;parts.feedstock.low=Math.min(parts.feedstock.v,Math.min(1,ratio/1.5));parts.feedstock.high=Math.max(parts.feedstock.v,Math.min(1,E.landHigh/Math.max(1,I.needAcres)/1.5));}
+  }
   if (I.villageKm != null) gates.push({ ok: I.villageKm >= (I.setbackKm ?? 1.5), text: `Mapped habitation ${I.villageKm.toFixed(2)} km; setback ${I.setbackKm ?? 1.5} km. Verify boundaries.` });
   else gates.push({ ok: null, text: 'Habitation / setback verification pending.' });
   if(I.evidence?.offtake && !(I.offtakeCoverage>=1))gates.push({ok:false,text:'Entered buyer acceptance does not cover full planned output.'});
-  if (I.waterSupplyM3Day > 0 && I.waterSupplyM3Day < I.waterM3Day) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
+  if ((!I.estimates||I.evidence?.water) && I.waterSupplyM3Day > 0 && I.waterSupplyM3Day < I.waterM3Day) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
   if (E.flood === 'fail' || E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land, flood or protected-area check fails.' });
   const have = Object.keys(parts).length;
   const raw = have ? Math.round(Object.entries(parts).reduce((s, [k, p]) => s + SITE_WEIGHTS[k] * p.v, 0)) : null;
-  return { score: have === 4 ? raw : null, provisional: raw, raw, parts, gates, caps, have, of: 4, ai: false };
+  const bounds=side=>Math.round(Object.entries(parts).reduce((s,[k,p])=>s+SITE_WEIGHTS[k]*(p[side]??Math.max(0,Math.min(1,p.v+(side==='low'?-.12:.12)))),0));
+  return { score: have === 4 ? raw : null, range:have===4?[Math.min(raw,bounds('low')),Math.max(raw,bounds('high'))]:null, provisional: raw, raw, parts, gates, caps, have, of: 4, ai: !!I.estimates?.coverage.ai };
 }
 export function decide(S, I, extra = {}) {
   const E = I.evidence || {}, gaps = [];
@@ -56,6 +63,7 @@ export function decide(S, I, extra = {}) {
   if (failed.length) { title = 'Constraint to resolve'; tone = 'red'; summary = failed.map(g => g.text).join(' '); }
   else if (S.score == null) { title = 'Assessment incomplete'; tone = 'grey'; summary = 'Results arrive independently. Missing data stays unknown.'; }
   else if (!gaps.length) { title = S.score >= 70 ? 'Candidate for detailed DPR' : 'Compare alternatives'; tone = S.score >= 70 ? 'green' : 'amber'; summary = 'Entered checks confirmed; economics and engineering still need review.'; }
+  else if (I.estimates) {title=S.score>=70?'Promising screening candidate':S.score>=45?'Compare and investigate':'Weak screening candidate';tone=S.score>=70?'lime':'amber';summary='Automatic planning estimate; live evidence updates the score. Commercial and field verification remain separate.';}
   const verify = [
     { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },
     { k: 'feedstock', bad: !E.feedstock, text: `Confirm monthly supply, irrigation and contracts; Napier needs about ${Math.round(extra.acres || 0).toLocaleString('en-IN')} acres before supply reserve.` },

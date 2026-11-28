@@ -5,7 +5,7 @@ Read this first, then `reports/AP_TG_Gas_Network_CBG_Research.md` (full findings
 
 ## Current application upgrade (29 Nov 2026)
 
-Read `webapp/docs/IMPLEMENTATION_STATUS.md` before continuing app work. It supersedes earlier scoring and saved-site descriptions below. Public defaults contain no A/B/C candidate sites. Sites/scenarios are explicitly browser-local. Offtake and feedstock weights are equal (35% each); GA residual capacity is information only and never affects scoring or decisions. Plant-pin water and farm irrigation are assessed separately. Settings has source-specific public refresh and OpenAI/Anthropic research configuration status. Run `cd webapp && npm test && npm run build`.
+Read `webapp/docs/IMPLEMENTATION_STATUS.md` before continuing app work. It supersedes earlier scoring and saved-site descriptions below. Public defaults contain no A/B/C candidate sites. Sites/scenarios are explicitly browser-local. Offtake and feedstock weights are equal (35% each); GA residual capacity is information only and never affects scoring or decisions. Plant-pin water and farm irrigation are assessed separately. The latest user instruction requires automatic estimates instead of empty/manual engineering inputs: read `webapp/public/docs/ESTIMATION_MODEL.md` for the versioned local groundwater model, explicit planning priors, ranges and AI validation. Do not restore manual-input requirements or claim calibrated drilling/power ML accuracy. Settings has source-specific public refresh and OpenAI/Anthropic research configuration status. Run `cd webapp && npm test && npm run build`.
 
 ## 1. Who and what
 

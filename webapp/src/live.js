@@ -97,29 +97,39 @@ async function rainfall([lon, lat]) {
 }
 
 // ---------- research agent ----------
-export const researchKey = (pt, tpd) => `research:v2:${store.get('researchProvider','openai')}:${keyOf(pt)}:${tpd}`;
+export const researchKey = (pt, tpd) => `research:v3:${store.get('researchProvider','openai')}:${keyOf(pt)}:${tpd}`;
 export const researchCached = (pt, tpd) => {const h=store.get('live:' + researchKey(pt,tpd));return h && Date.now()-Date.parse(h.searched_at)<7*864e5?h:null;};
 let sessionPass = '';
 store.del('researchPass');
-export const setResearchPass = value => {sessionPass=value;};
+let unlocked=false, pausedUntil=0, lastResearchError='';
+if(typeof document!=='undefined')document.addEventListener('research-unlocked',e=>{if(e.detail===true)unlocked=true;});
+export const researchReady=()=>unlocked&&Date.now()>=pausedUntil;
+export const researchStatus=()=>Date.now()<pausedUntil?lastResearchError:unlocked?'Automatic AI enrichment enabled for this session.':'AI enrichment locked. Basic estimates do not require a passcode.';
+export const setResearchPass = async value => {
+  const d=await getJSON(`${API}research-session`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({passcode:value})});
+  sessionPass='';unlocked=d.unlocked;pausedUntil=0;lastResearchError='';document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));
+};
 export function clearLiveCache(){mem.clear();refreshEpoch=Date.now();try{for(const k of Object.keys(localStorage))if(k.startsWith('cbg-atlas:live:')&&!k.includes('research:'))localStorage.removeItem(k);}catch{/* Browser storage can be unavailable. */}}
 
 export async function research(pt, tpd, place, context) {
   let pass = sessionPass;
-  if (!pass) {
+  if (!pass && !unlocked) {
     pass = prompt('Passcode for the AI research agent (ask the site owner):');
     if (!pass) throw new Error('Passcode needed.');
   }
+  if(Date.now()<pausedUntil)throw new Error(lastResearchError);
   try {
+    if(pass&&!unlocked)await setResearchPass(pass);
     const d = await getJSON(`${API}research`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-research-passcode': pass },
       body: JSON.stringify({ lat: pt[1], lon: pt[0], tpd, place, context,provider:store.get('researchProvider','openai') }),
     });
-    sessionPass=pass;
+    unlocked=true;
     store.set('live:' + researchKey(pt, tpd), d);
     return d;
   } catch (e) {
-    if (/passcode/i.test(e.message)) sessionPass='';
+    if (/passcode/i.test(e.message)){sessionPass='';unlocked=false;}
+    if(/credit|billing|quota|limit|429|502|unavailable/i.test(e.message)){pausedUntil=Date.now()+10*60000;lastResearchError='Automatic AI paused: '+e.message+' Planning estimates remain available.';}
     throw e;
   }
 }

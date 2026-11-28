@@ -102,10 +102,10 @@ export async function GET(request) {
     if (seen.has(id)) continue; seen.add(id);
     if (t.power === 'substation' || t.power === 'plant') {
       const c = centre(el); if (!c) continue;
-      substations.push({ id, kind: t.power, name: t.name || t.operator || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage_kv: kv(t.voltage), operator: t.operator || '', sub_type: t.substation || t['plant:source'] || '', at: c, d: +km(pt, c).toFixed(2) });
-    } else if (t.power === 'line' || t.power === 'minor_line') {
+      substations.push({ id, kind: t.power, name: t.name || t.operator || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage_kv: kv(t.voltage), voltages_kv: String(t.voltage||'').split(';').map(Number).filter(v=>v>0).map(v=>v/1000), operator: t.operator || '', sub_type: t.substation || t['plant:source'] || '', at: c, d: +km(pt, c).toFixed(2) });
+    } else if (t.power === 'line' || t.power === 'minor_line' || t.power === 'cable') {
       const n = nearestOnWay(pt, el); if (!n.at) continue;
-      lines.push({ id, kind: t.power, voltage_kv: kv(t.voltage), voltage_inferred: false, name: t.name || t.ref || '', operator: t.operator || '', geometry: (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]), at: n.at, d: +n.d.toFixed(2) });
+      lines.push({ id, kind: t.power, voltage_kv: kv(t.voltage), voltages_kv: String(t.voltage||'').split(';').map(Number).filter(v=>v>0).map(v=>v/1000), voltage_inferred: false, name: t.name || t.ref || '', operator: t.operator || '', geometry: (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]), at: n.at, d: +n.d.toFixed(2) });
     } else if (t.waterway || t.natural === 'water') {
       const n = nearestOnWay(pt, el), c = n.at || centre(el); if (c) water.push({name:t.name || t.waterway || 'Water body',kind:t.waterway || 'water',at:c,d:+(n.at?n.d:km(pt,c)).toFixed(2),geometry:(el.geometry||[]).filter(Boolean).map(n=>[n.lon,n.lat])});
     } else if (t.place) {

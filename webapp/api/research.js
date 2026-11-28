@@ -2,6 +2,8 @@
 // POST /api/research  { lat, lon, tpd, place: {village, mandal, district, state}, context }
 // Needs ANTHROPIC_API_KEY and RESEARCH_PASSCODE (sent by the browser as x-research-passcode).
 import { json, fail, fetchT } from './_lib/util.js';
+import {authenticated} from './_lib/research-auth.js';
+import {createHash} from 'node:crypto';
 
 const API = 'https://api.anthropic.com/v1';
 const HEADERS = () => ({ 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' });
@@ -39,11 +41,13 @@ Research, focusing on the mandal and district, within 25 km and 50 km of the sit
 4. Feedstock sources within 50 km: sugar mills (crushing capacity TCD; press mud is about 4% of cane crushed), distilleries, rice mills clusters, oil palm mills, dairies, poultry clusters, other agri-industries. Give capacity and an estimated residue tonnes per day where possible.
 5. Land: availability of fallow, barren or government land, and typical lease rates for farmland near the site.
 6. Risks or opportunities: other CBG or biogas projects nearby, Napier cultivation programmes, floods, local issues.
-7. Score inputs (judgements from what you found, with one source): the groundwater category from point 2; how much of the cropland within 25 km is high-value cash crops that would out-compete Napier (chilli, cotton, sugarcane, banana, horticulture): low, medium or high; the typical annual lease rate for farmland in the mandal or district, in rupees per acre per year (number only). Use null if you only found a state-wide average.
+7. Engineering planning estimates: provide only source-supported local or DISCOM values for these fields and exact units: tariff (INR/kWh), lineLakhKm (lakh INR/km), powerFixedLakh (lakh INR), demandChargeKvaMonth (INR/kVA/month), waterPriceM3 (INR/m3), boreDepthM (m), boreYieldLpm (L/min), napierYield (t/acre/year), pipelineRateLakhKm (lakh INR/km), truckKmRate (INR/km). Include a plausible planning low/high, a dated official/reference source actually retrieved by web search, scope (site, mandal, district, discom), locality name (include the applicable district for DISCOM tariffs), and formula/basis. Values refer to planning assumptions, not measurements at this pin. Do not fill any estimate you cannot substantiate. Use an empty estimates array when no local evidence exists. Do not transfer another district's yield or construction depths without stating uncertainty. A bare proximity statement never supports well yield or power capacity. No invented or future data dates.
+8. Score inputs (judgements from what you found, with one source): the groundwater category from point 2; how much of the cropland within 25 km is high-value cash crops that would out-compete Napier (chilli, cotton, sugarcane, banana, horticulture): low, medium or high; the typical annual lease rate for farmland in the mandal or district, in rupees per acre per year (number only). Use null if you only found a state-wide average.
 
 JSON schema:
 {
   "summary": "3-5 sentences for the developer",
+  "estimates": [{"field":"tariff","value":7,"low":6,"high":9,"unit":"INR/kWh","data_date":"YYYY-MM-DD","scope":"discom","locality":"applicable DISCOM or district","basis":"calculation and applicability, not an instruction","source":"URL actually retrieved; omit entry if no evidence"}],
   "crops": [{"crop": "", "season": "", "area": "", "year": "", "source": "url"}],
   "irrigation": {"summary": "", "source": "url"},
   "score_inputs": {"groundwater_category": "safe | semi-critical | critical | over-exploited | not found", "competing_cash_crops": "low | medium | high | not found", "lease_rate_inr_per_acre_yr": null, "source": "url"},
@@ -71,10 +75,10 @@ export function parseJSON(text) {
   try { return JSON.parse(m[1]); } catch { return null; }
 }
 
-export async function POST(request) {
+async function researchRequest(request) {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fail('Research needs OPENAI_API_KEY or ANTHROPIC_API_KEY in server settings.', 503);
   if (!process.env.RESEARCH_PASSCODE) return fail('The research agent is not set up: RESEARCH_PASSCODE is missing on the server.', 503);
-  if (request.headers.get('x-research-passcode') !== process.env.RESEARCH_PASSCODE) return fail('Wrong or missing passcode.', 401);
+  if (!authenticated(request)) return fail('Wrong or missing passcode.', 401);
 
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return fail('Same-origin research required', 403);
@@ -123,7 +127,7 @@ export async function POST(request) {
 
 export function validateResult(r) {
   if (!r || typeof r !== 'object' || typeof r.summary !== 'string') return null;
-  for (const k of ['crops','power','feedstock_sources','risks','opportunities']) if (r[k] != null && !Array.isArray(r[k])) return null;
+  for (const k of ['crops','power','feedstock_sources','risks','opportunities','estimates']) if (r[k] != null && !Array.isArray(r[k])) return null;
   return r;
 }
 const budget = new Map();
@@ -147,5 +151,22 @@ export async function openaiResearch(input) {
     for(const m of messages)for(const a of m.annotations||[])if(a.type==='url_citation'&&/^https?:\/\//.test(a.url))sources.set(a.url,{url:a.url,title:a.title||a.url});
     for(const item of d.output||[])for(const a of item.action?.sources||[])if(/^https?:\/\//.test(a.url))sources.set(a.url,{url:a.url,title:a.title||a.url});
     return json({provider:'openai',model,result,verified:false,sources:[...sources.values()],searched_at:new Date().toISOString(),seconds:Math.round((Date.now()-started)/1000),usage:d.usage});
-  } catch(e){return fail(`OpenAI research failed: ${e.message}`,502);}
+  } catch(e){return fail(`OpenAI research failed: ${e.message}`,/credit|billing|quota/i.test(e.message)?402:502);}
+}
+
+// Per-instance cache/in-flight deduplication; context hash prevents cross-context reuse.
+const researchCache=new Map(),researchInflight=new Map(),providerCooldown=new Map();
+export async function POST(request) {
+  if(!authenticated(request))return researchRequest(request);
+  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return fail('Same-origin research required',403);
+  let input;try{input=await request.clone().json();}catch{return researchRequest(request);}
+  if(!input||typeof input!=='object'||Array.isArray(input)||JSON.stringify(input).length>15000||!Number.isFinite(+input.lat)||!Number.isFinite(+input.lon))return researchRequest(request);
+  const provider=input.provider||(process.env.OPENAI_API_KEY?'openai':'anthropic');
+  if((providerCooldown.get(provider)||0)>Date.now())return fail('Research provider temporarily paused after an API billing failure. Planning estimates remain available.',402);
+  const key=createHash('sha256').update(JSON.stringify({provider,model:process.env.OPENAI_RESEARCH_MODEL,lat:input.lat,lon:input.lon,tpd:input.tpd,place:input.place,context:input.context})).digest('hex');
+  const hit=researchCache.get(key);if(hit&&Date.now()-hit.t<7*864e5)return json({...hit.value,cache_hit:true});
+  if(researchInflight.has(key))return (await researchInflight.get(key)).clone();
+  if(researchInflight.size>=3)return fail('Research busy; planning estimates remain available.',429);
+  const job=researchRequest(request).then(async r=>{if(r.ok){const value=await r.clone().json();researchCache.set(key,{value,t:Date.now()});if(researchCache.size>128)researchCache.delete(researchCache.keys().next().value);}else if(r.status===402)providerCooldown.set(provider,Date.now()+10*60000);return r;}).finally(()=>researchInflight.delete(key));
+  researchInflight.set(key,job);return (await job).clone();
 }
