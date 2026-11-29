@@ -62,13 +62,13 @@ export async function osmAround(pt, { signal, force = false } = {}) {
   const q=new URLSearchParams({lat:pt[1],lon:pt[0],parts:'power,places,industry,water',...(force||refreshEpoch?{refresh:force?Date.now():refreshEpoch}: {})});
   const r=await fetch(`${import.meta.env.BASE_URL}api/osm?${q}`,{signal,cache:force?'no-store':'default'});
   const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||`OSM HTTP ${r.status}`);
-  const out={fetched:d.fetched,parts:d.parts,errors:Object.entries(d.parts||{}).filter(([,v])=>!v.ok).map(([k,v])=>`${k}: ${v.error}`),
+  const out={fetched:d.fetched,parts:d.parts,errors:Object.entries(d.parts||{}).filter(([,v])=>!v.ok||v.limited).map(([k,v])=>`${k}: ${v.error||'Reduced search radius after fallback'}`),
     villages:(d.places||[]).map(x=>({...x,c:x.at,kind:x.place})),residential:d.residential?[{...d.residential,c:d.residential.at}]:[],
     substations:(d.substations||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
     industries:(d.industries||[]).map(x=>({...x,c:x.at,...classify({name:x.name,industrial:x.type,product:x.product})})),
     lines:(d.powerLines||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
     water:(d.water||[]).map(x=>({...x,c:x.at}))};
-  if(!out.errors.length)cache.set(key,{t:Date.now(),v:out});return out;
+  cache.set(key,{t:Date.now(),v:out});return out;
 }
 export const clearOsmCache=()=>{cache.clear();refreshEpoch=Date.now();};
 

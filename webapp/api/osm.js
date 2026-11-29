@@ -1,6 +1,7 @@
 // Live OpenStreetMap context around a point via Overpass: power, settlements, roads, agro-industries.
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry]
 import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
+import {withRequestBudget} from './_lib/upstream.js';
 
 const MIRRORS = [
   'https://overpass-api.de/api/interpreter',
@@ -22,27 +23,20 @@ function queries([lon, lat]) {
   };
 }
 
-// Race every mirror and keep the first good answer; one mirror alone rate-limits parallel queries.
-async function overpass(q, budgetMs = 25000) {
-  const t0 = Date.now();
-  const stop = new AbortController();
-  const tries = MIRRORS.slice(0, 2).map(async url => {
-    const host = new URL(url).host;
-    try {
-      const r = await fetchT(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { accept: 'application/json' }, signal: stop.signal }, budgetMs);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const data = await r.json();
-      if (data.remark && !data.elements?.length) throw new Error(data.remark.slice(0, 80));
-      return { data, mirror: host, ms: Date.now() - t0 };
-    } catch (e) { throw new Error(`${host}: ${e.message}`); }
-  });
-  try {
-    const win = await Promise.any(tries);
-    stop.abort();
-    return win;
-  } catch (e) {
-    throw new Error(`Overpass failed (${e.errors.map(x => x.message).join('; ')})`);
-  }
+// Independent parts, bounded failover and last-good data; never mark a timeout complete.
+const partCache=new Map();
+async function overpass(q,seed=0){
+ const errors=[],t0=Date.now();
+ for(let n=0;n<3;n++){
+  const hostURL=MIRRORS[(seed+n)%MIRRORS.length],host=new URL(hostURL).host;
+  const query=n===2?q.replaceAll('around:50000','around:15000').replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000'):q;
+  try{const r=await fetchT(hostURL,{method:'POST',body:new URLSearchParams({data:query.replace('[timeout:22]','[timeout:5]')}),headers:{accept:'application/json'}},6500);
+   if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();
+   if(data.remark||!Array.isArray(data.elements))throw Error(data.remark||'Malformed Overpass response');
+   return {data,mirror:host,ms:Date.now()-t0,limited:n===2,fetched:new Date().toISOString()};
+  }catch(e){errors.push(host+': '+e.message);}
+ }
+ throw Error(errors.join('; '));
 }
 
 const kv = v => {
@@ -83,19 +77,25 @@ function industryType(t) {
   return 'Other industry';
 }
 
-export async function GET(request) {
+export const GET=request=>withRequestBudget(()=>handle(request),42000);
+async function handle(request) {
   const pt = pointFrom(request.url);
   if (!pt) return fail('lat and lon are required');
   const want = new URL(request.url).searchParams.get('parts')?.split(',');
   const parts = Object.entries(queries(pt)).filter(([k]) => !want || want.includes(k));
   if (!parts.length) return fail('unknown parts');
-  // One batched query, raced across two mirrors: at most two external requests.
-  const combined='[out:json][timeout:22];'+parts.map(([,q])=>q.replace(/^\[out:json\]\[timeout:22\];/,'')).join('');
-  let shared;try{shared={status:'fulfilled',value:await overpass(combined)};}catch(e){shared={status:'rejected',reason:e};}
-  const results=parts.map(()=>shared);
-  const status = Object.fromEntries(parts.map(([k], i) => [k, results[i].status === 'fulfilled' ? { ok: true, ms: results[i].value.ms, mirror: results[i].value.mirror } : { ok: false, error: results[i].reason.message }]));
-  if (!results.some(r => r.status === 'fulfilled')) return fail(`Overpass unavailable: ${status[parts[0][0]].error}`, 502);
-  const els = results.flatMap(r => (r.status === 'fulfilled' ? r.value.data.elements || [] : []));
+  const force=new URL(request.url).searchParams.has('refresh');
+  const runPart=async([part,q],i)=>{
+   const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
+   if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
+   try{const value=await overpass(q,i);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
+   catch(e){if(old&&Date.now()-old.t<864e5)return {status:'fulfilled',value:{...old.value,stale:true,error:e.message}};return {status:'rejected',reason:e};}
+  };
+  const results=new Array(parts.length);let cursor=0;
+  await Promise.all([0,1].map(async()=>{while(cursor<parts.length){const i=cursor++;results[i]=await runPart(parts[i],i);}}));
+  const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,...results[i].value,data:undefined}:{ok:false,error:results[i].reason.message}]));
+  if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason.message).join('; '),502);
+  const els=results.flatMap(r=>r.status==='fulfilled'?r.value.data.elements:[]);
 
   const substations = [], lines = [], places = [], roads = [], industries = [], water = [];
   let residential = { d: Infinity, at: null, name: null };

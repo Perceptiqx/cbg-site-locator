@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Fetching repairs and manual research — 29 November 2026
+
+Fixed the annual provider success path returning grid:null: it now downloads unrendered U8 TIFF pixels from exportImage, pins the same imagery year as acreage histograms, validates a single numeric band and crosswalks actual classes. Client API requests use a new spatial cache key. Land Intelligence defaults on in observed-cover mode, opens beside radius controls and retries layer installation on map idle without a setData/idle loop. Explicit radius changes fit the analysis extent once. Soil uses a new /api/soil WCS numeric raster (phh2o_0-5cm_mean, scaled /10, nodata preserved) with spatial coordinates and native cell dimensions, rather than the paused REST service. Other texture/nutrient properties are labelled unavailable. Live validation at 16.912,80.401 returned 2025 land pixels and all five acreage rings; WCS returned a 415×393 pH grid with 6.5 at the pin. These checks establish data retrieval, not soil fertility or field-level accuracy.
+
+OSM requests now use independent parts, two workers, all mirror options with bounded retries, and a labelled smaller-radius fallback. Per-part last-good cache can preserve geometry during failure but reports stale/ok:false; one failed part cannot erase successful water/power/settlement results. Partial provider remarks are not accepted as complete. Public OSM still cannot guarantee mapped feeder capacity or irrigation rights.
+
+Paid AI research is manual after unlock; opening/changing pins and source updates no longer start a search. Engineering screening calculations remain automatic. The user's sample write-up is still pending review.
+
 ## Land Intelligence — initial environmental layer
 
 Selected-pin analysis now includes an opt-in Land Intelligence overlay: groundwater context, point-local soil pH, observed raster class, conservative Napier screening and ownership-record coverage. A radius-clipped adaptive screening grid uses 0.5 km cells through 10 km, 1 km through 25 km and 2.5 km beyond, keeping the layer under 2,000 cells. These are not legal parcels, satellite-delineated fields or available acres. Imported parcel polygons retain full recorded outlines when their representative point is within radius; they are not clipped or summed as radius acreage.

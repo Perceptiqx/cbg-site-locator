@@ -18,23 +18,7 @@ export function rainfall([lon, lat],{signal}={}) {
   });
 }
 
-export function soil([lon, lat],{signal}={}) {
-  return (signal?(_k,f)=>f():memo)(`soil:${lon.toFixed(3)},${lat.toFixed(3)}`, async () => {
-    const props = ['clay', 'sand', 'silt', 'phh2o', 'soc'].map(p => `property=${p}`).join('&');
-    const u = `https://rest.isric.org/soilgrids/v2.0/properties/query?lon=${lon}&lat=${lat}&${props}&depth=0-5cm&depth=15-30cm&value=mean`;
-    const j = await fetch(u,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000)}).then(r => { if (!r.ok) throw new Error('SoilGrids HTTP ' + r.status); return r.json(); });
-    const o = {};
-    for (const l of j.properties.layers) {
-      const d = l.unit_measure?.d_factor || 1;
-      const v = l.depths.map(x => x.values.mean).filter(x => x != null);
-      o[l.name] = v.length ? v.reduce((a, b) => a + b, 0) / v.length / d : null;
-    }
-    // after dividing by d_factor: clay/sand/silt are in %, phh2o is pH, soc is g/kg
-    if (o.clay == null && o.sand == null) throw new Error('no SoilGrids values at this point');
-    o.texture = texture(o.sand, o.clay);
-    return o;
-  });
-}
+export function soil([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('soil:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/soil?'+new URLSearchParams({lon,lat}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Soil raster failed');return d;});}
 
 function texture(sand, clay) {
   if (sand == null || clay == null) return 'unknown';

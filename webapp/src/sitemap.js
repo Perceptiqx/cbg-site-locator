@@ -78,7 +78,7 @@ async function landImage(center, r, grid) {
   const [lon0, lat0] = center, kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57, r2 = r * r;
   for (let y = 0; y < H; y++) {
     if(y%32===0){await new Promise(resolve=>setTimeout(resolve,0));if(job!==shadeJob)return null;}
-    const dy = (n - (y + 0.5) * res - lat0) * ky, dy2 = dy * dy;
+    const dy = (n - (y + 0.5) * (grid.resY||res) - lat0) * ky, dy2 = dy * dy;
     if (dy2 > r2) continue;
     for (let x = 0; x < W; x++) {
       const dx = (w + (x + 0.5) * res - lon0) * kx;

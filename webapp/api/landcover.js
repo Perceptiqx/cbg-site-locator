@@ -1,3 +1,4 @@
+import {readRaster} from './_lib/raster.js';
 // Same-origin, dated annual statistics. No browser SAS token or cross-origin TIFF needed.
 import {json,fail,fetchJSON,pointFrom,circleRing} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
@@ -24,7 +25,10 @@ async function year(){
  yearCache={year:value,t:Date.now()};return value;
 }
 async function build(pt){
- const vintage=await year(),byRadius={},failures=[];let near1500Builtup=null;
+ const vintage=await year(),byRadius={},failures=[];
+ const d=50/(111.32*Math.cos(pt[1]*Math.PI/180));
+ const rq=new URLSearchParams({bbox:[pt[0]-d,pt[1]-d,pt[0]+d,pt[1]+d].join(','),bboxSR:'4326',imageSR:'4326',size:'512,512',format:'tiff',pixelType:'U8',interpolation:'RSP_NearestNeighbor',mosaicRule:JSON.stringify({where:`Year = ${vintage}`}),renderingRule:JSON.stringify({rasterFunction:'None'}),f:'image'});
+ let grid=null;try{grid=await readRaster(SVC+'/exportImage?'+rq,{crosswalk:CROSSWALK});}catch(e){failures.push('Spatial pixels: '+e.message);}let near1500Builtup=null;
  for(const r of RADII){
   const px=r<=1.5?30:r<=25?120:200;
   try{
@@ -34,14 +38,14 @@ async function build(pt){
   }catch(e){failures.push(`${r} km: ${e.message}`);}
  }
  if(!Object.keys(byRadius).length)throw new Error(failures.join('; '));
- return {schema:2,source:'Esri / Impact Observatory / Microsoft Sentinel-2 annual land cover',source_url:SVC,year:vintage,checked_at:new Date().toISOString(),byRadius,near1500Builtup,resM:200,grid:null,providerFailures:failures,class_note:'Rangeland includes grass and shrub; wetlands, trees, buildings and water excluded from candidate agriculture.',radii:Object.keys(byRadius).map(Number)};
+ return {schema:2,source:'Esri / Impact Observatory / Microsoft Sentinel-2 annual land cover',source_url:SVC,year:vintage,checked_at:new Date().toISOString(),byRadius,near1500Builtup,resM:200,grid,providerFailures:failures,class_note:'Rangeland includes grass and shrub; wetlands, trees, buildings and water excluded from candidate agriculture.',radii:Object.keys(byRadius).map(Number)};
 }
 export async function GET(request){
  const pt=pointFrom(request.url);if(!pt)return fail('Valid India lat/lon required');
  const key=pt.map(v=>v.toFixed(3)).join(','),force=new URL(request.url).searchParams.has('refresh'),old=cache.get(key);
  if(!force&&old&&Date.now()-old.t<864e5)return json(old.value,{cache:86400});
  try{
-  if(!inflight.has(key))inflight.set(key,withRequestBudget(()=>build(pt),47000).then(value=>{cache.set(key,{value,t:Date.now()});if(cache.size>80)cache.delete(cache.keys().next().value);return value;}).finally(()=>inflight.delete(key)));
+  if(!inflight.has(key))inflight.set(key,withRequestBudget(()=>build(pt),47000).then(value=>{cache.set(key,{value,t:Date.now()});if(cache.size>16)cache.delete(cache.keys().next().value);return value;}).finally(()=>inflight.delete(key)));
   return json(await inflight.get(key),{cache:86400});
  }catch(e){if(old)return json({...old.value,stale:true,providerFailures:[e.message]});return fail(`Annual land statistics failed: ${e.message}`,502);}
 }

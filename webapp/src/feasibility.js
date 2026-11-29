@@ -67,7 +67,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
   const farmResults={},farmQueries=new Set();
-  const landView={enabled:false,mode:'water',selected:null};
+  const landView={enabled:true,mode:'cover',selected:null};
   const landExplorer=createLandExplorer(app.map,pt,d=>{landView.selected=d;const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(d);});
   let renderTimer,aiTimer,workbenchTimer,workbenchEpoch=0,workbenchRows=null;
   let routeKey='';
@@ -78,9 +78,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   let aiErr = '';
   const token = Symbol(); el._token = token;
   el._dispose=()=>{landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
-  const open = new Set(store.get('feasOpen', ['verify']));
+  const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: true, groups: new Set(Object.keys(GROUPS)) };
-  let fitDone = false;
+  let fitDone = true;
 
   const render = () => {
     if (!isActive()) return;
@@ -106,13 +106,13 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${estimationHTML(estimates,S,I,history)}
       ${aiCtaHTML()}
       ${mapCtlHTML(N)}
+      ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
       ${sec('evidence', 'Confirmations and evidence', '', automaticSection(evidenceHTML(I),'Optional verification records; not needed for a screening estimate.'))}
       ${sec('verify', 'What to verify before deciding', `<span class="sec-s">${D.verify.filter(v => v.bad).length} flagged</span>`, verifyHTML(D))}
       ${opts.offtakeHTML ? sec('offtake', 'Gas offtake and injection', partBadge('offtake'), opts.offtakeHTML) : ''}
       ${sec('feed', 'Napier feedstock and land', partBadge('feedstock'), feedHTML(N))}
       ${sec('mix', 'Feedstock mix, supply and seasonality', '', automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
-      ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
-      ${sec('farms','Optional survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
+            ${sec('farms','Optional survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
       ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
       ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
       ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). 11/33 kV suitability depends on local supply rules, feeder capacity and DISCOM sanction. Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
@@ -129,7 +129,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
     restoreReadingPosition(el,reading);
     const landResult=landExplorer.update({gw:live.gw,land:live.land,soil:live.soil,osm:live.osm,farms:I.farmParcels},I.radius,landView.enabled,landView.mode);
-    const landBox=el.querySelector('[data-land-summary]');if(landBox&&landResult&&landView.enabled)landBox.textContent=landResult.geojson.features.length+' screening cells / imported polygons · '+landResult.cellKm+' km grid · not available agricultural acreage';
+    const landBox=el.querySelector('[data-land-summary]');if(landBox&&landResult&&landView.enabled)landBox.textContent=landResult.geojson.features.length+' screening cells / imported polygons · '+landResult.cellKm+' km grid · not available agricultural acreage. Land pixels: '+(live.land?.grid?'ready':live.err.land?'unavailable':live.land?'unavailable from provider':'loading')+'; soil pH: '+(live.soil?.phGrid?'ready':live.err.soil?'unavailable':'loading')+'; monitoring wells: '+(live.gw?.stations?.length||0)+'.';
     if(landView.selected)landView.selected=landResult?.details.get(landView.selected.id)||null;
     if(landView.selected){const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(landView.selected);}
     updateMap();
@@ -181,7 +181,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const si = hit.result?.score_inputs;
       return `<div class="ai-cta done"><div><b>AI research and cited estimates</b><small>${esc(new Date(hit.searched_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))} · ${hit.sources?.length || 0} sources${si ? ` · cash crops: ${esc(si.competing_cash_crops || '–')}` : ' · review sources before using'}</small></div><button class="chip" data-goto="ai">View</button><button class="chip" data-ai>Run again</button></div>`;
     }
-    return `<div class="ai-cta ${busy ? 'busy' : ''}"><div><b>${busy ? 'AI research running…' : 'Enable automatic AI research'}</b><small>${busy ? 'Searching government and news sources, 1–2 minutes.' : 'Estimates are already filled. Unlock research once to enrich new pins automatically; validated cited parameters update calculations. API charges apply.'}</small></div>${aiErr?`<p class="err">${esc(aiErr)}</p>`:researchStatus()?`<p class="hint">${esc(researchStatus())}</p>`:''}${busy ? '<span class="spinner sm"></span>' : `<button class="btn-primary" data-ai>✦ Run</button>`}</div>`;
+    return `<div class="ai-cta ${busy ? 'busy' : ''}"><div><b>${busy ? 'AI research running…' : 'AI research · run when needed'}</b><small>${busy ? 'Searching government and news sources, 1–2 minutes.' : 'Estimates are already filled. Unlock research, then click Run to research this pin; validated cited parameters update calculations. API charges apply.'}</small></div>${aiErr?`<p class="err">${esc(aiErr)}</p>`:researchStatus()?`<p class="hint">${esc(researchStatus())}</p>`:''}${busy ? '<span class="spinner sm"></span>' : `<button class="btn-primary" data-ai>✦ Run</button>`}</div>`;
   }
 
   function mapCtlHTML(N) {
@@ -253,7 +253,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   function updateMap() {
     const fingerprint=[live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
     if(mapFingerprint&&fingerprint.every((v,i)=>v===mapFingerprint[i]))return;mapFingerprint=fingerprint;
-    const fit = false; fitDone = true;
+    const fit = !fitDone; fitDone = true;
     showFocus(pt, I.radius, { land: live.land, gw: live.gw, osm: live.osm,farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
@@ -318,9 +318,9 @@ export function mountFeasibility(el, pt, opts = {}) {
         <div class="bars12">${R.monthly.map((m, i) => `<i style="height:${Math.min(100, m / 3)}%" title="${'JFMAMJJASOND'[i]}: ${n0(m)} mm"></i>`).join('')}</div>`);
     } else if (live.err.rain) out.push(`<p class="muted">Rainfall unavailable: ${esc(live.err.rain)}</p>`);
     else out.push(spin('Fetching 10 years of rainfall (Open-Meteo)…'));
-    if (live.soil) out.push(`<p>Soil (SoilGrids sampled depths 0–5 and 15–30 cm): <b>${esc(live.soil.texture)}</b>; clay ${n0(live.soil.clay)}%, sand ${n0(live.soil.sand)}%, pH ${n1(live.soil.phh2o)}.</p>`);
+    if (live.soil) out.push(`<p>Soil (SoilGrids modelled pH, 0–5 cm): <b>${esc(live.soil.texture)}</b>; clay ${Number.isFinite(live.soil.clay)?n0(live.soil.clay)+'%':'not fetched'}, sand ${Number.isFinite(live.soil.sand)?n0(live.soil.sand)+'%':'not fetched'}, pH ${Number.isFinite(live.soil.phh2o)?n1(live.soil.phh2o):'not covered'}.</p>`);
     else if (live.err.soil) out.push(`<p class="muted">Soil data not available here (${esc(live.err.soil)}).</p>`);
-    else out.push(spin('Fetching soil (ISRIC SoilGrids)…'));
+    else out.push(live.err.soil?`<p class="validation">Soil source unavailable: ${esc(live.err.soil)}. Unknown soil is not scored as fertile.</p>`:spin('Fetching spatial soil pH (ISRIC WCS)…'));
     if (live.osm?.water?.length) out.push(`<p>Nearest mapped water: ${live.osm.water.slice(0, 3).map(w => `${esc(w.name)} (${esc(w.kind)}, ${fmtKm(w.d)})`).join(' · ')}</p>`);
     out.push(gwHTML());
     return out.join('');
@@ -456,14 +456,14 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}
     else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
     else if (b.hasAttribute('data-retry-land')) {delete live.err.land;done('land',siteJob(()=>landStats(pt,{radii:RADII,signal,force:true}),signal));render();}
-    else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(); }
+    else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(true); }
     else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
   };
 
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v; render(); }).catch(e => { if(!isActive())return;live.err[k] = e.message || String(e); render(); });
   // One bounded server query reports partial failures; retry is user-controlled.
-  const loadOsm = () => siteJob(()=>osmAround(pt,{signal}),signal).then(v=>{if(!isActive())return;live.osm=v;delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
+  const loadOsm = (force=false) => siteJob(()=>osmAround(pt,{signal,force}),signal).then(v=>{if(!isActive())return;live.osm=v;delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
   function exportReport(){
     const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity is informational only.'};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -507,11 +507,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const key=JSON.stringify(destinations);if(key===routeKey)return;routeKey=key;
     siteJob(async()=>{const r=await fetch('api/routes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:pt,destinations}),signal});const d=await r.json();if(!r.ok)throw new Error(d.error||'Route matrix unavailable');return d;},signal).then(d=>{if(isActive()&&routeKey===key){live.routes=d;render();}}).catch(e=>{if(isActive()){live.err.routes=e.message;render();}});
   }
-  function scheduleAI(){
-    const key=String(I.tpd)+':'+store.get('researchProvider','openai');
-    if(!researchReady()||!live.place||autoKey===key||researchCached(pt,I.tpd)||isRunning(pt,I.tpd))return;
-    clearTimeout(aiTimer);aiTimer=setTimeout(()=>{if(!isActive())return;autoKey=key;runResearch(pt,I.tpd,live.place,context(),(e='')=>{aiErr=e;if(isActive())render();},signal);},1500);
-  }
+  function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
   render();

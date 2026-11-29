@@ -111,7 +111,7 @@
       "url": "https://docs.isric.org/globaldata/soilgrids/",
       "provides": "Modelled soil texture, pH and carbon",
       "access": "Open 250 m modelled rasters; official documentation reports REST API paused",
-      "integration": "Existing point lookup is best effort. Spatial WCS/download adapter remains pending; no point soil value copied across farms."
+      "integration": "Live same-origin WCS pH raster at 250 m model resolution (0–5 cm); REST is not used. Texture and lab measurements remain unavailable."
     },
     {
       "id": "osm",

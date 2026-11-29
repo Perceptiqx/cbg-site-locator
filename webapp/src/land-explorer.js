@@ -7,7 +7,7 @@ export function landExplorerHTML(state={}){
 }
 export function landDetailHTML(d){
  const r=d.record||{};
- return '<article class="source-card"><h4>'+esc(d.name||d.kind)+'</h4><p>'+esc(d.kind)+' · '+esc(d.status)+'</p><table class="fields"><tr><th>Groundwater context</th><td>'+n(d.water.depth)+' m below ground · '+d.water.n+' usable wells</td></tr><tr><th>Nearest observation</th><td>'+n(d.water.nearestKm)+' km</td></tr><tr><th>Mapped water feature</th><td>'+esc(d.mappedWater?.name||'Not mapped')+' · '+n(d.mappedWater?.km)+' km; irrigation rights unknown</td></tr><tr><th>Soil pH</th><td>'+n(d.ph)+(d.ph==null?' — no local sample':' · modelled at the pin')+'</td></tr><tr><th>Raster class</th><td>'+n(d.cover)+' · centre sample only</td></tr><tr><th>Crop</th><td>Not identified; no crop API connected</td></tr><tr><th>Ownership</th><td>'+esc(d.ownership)+'</td></tr>'+[['Owner in imported record',r.owner_name],['Survey number',r.survey_number],['Record date',r.record_date]].filter(([,v])=>v).map(([k,v])=>'<tr><th>'+k+'</th><td>'+esc(v)+'</td></tr>').join('')+'</table><p>'+esc(d.notes)+'</p>'+d.water.wells.map(w=>'<p class="hint">'+esc(w.name||w.source)+' · '+n(w.depth)+' m · '+n(w.km)+' km · '+esc(w.date||'undated')+'</p>').join('')+'<p class="hint">Groundwater: government monitoring observations from the site water panel. Land cover: dated source shown in feedstock analysis. Soil: point evidence shown in the water/soil panel. No owner data is sent to a provider.</p></article>';
+ return '<article class="source-card"><h4>'+esc(d.name||d.kind)+'</h4><p>'+esc(d.kind)+' · '+esc(d.status)+'</p><table class="fields"><tr><th>Groundwater context</th><td>'+n(d.water.depth)+' m below ground · '+d.water.n+' usable wells</td></tr><tr><th>Nearest observation</th><td>'+n(d.water.nearestKm)+' km</td></tr><tr><th>Mapped water feature</th><td>'+esc(d.mappedWater?.name||'Not mapped')+' · '+n(d.mappedWater?.km)+' km; irrigation rights unknown</td></tr><tr><th>Soil pH</th><td>'+n(d.ph)+(d.ph==null?' — no local sample':' · modelled soil pH')+'</td></tr><tr><th>Raster class</th><td>'+esc(({10:'Trees',30:'Grass / rangeland',40:'Observed cropland',50:'Built area',60:'Bare ground',70:'Snow / ice',80:'Water',90:'Wetland'})[d.cover]||'Unknown')+' · centre sample only</td></tr><tr><th>Crop</th><td>Not identified; no crop API connected</td></tr><tr><th>Ownership</th><td>'+esc(d.ownership)+'</td></tr>'+[['Owner in imported record',r.owner_name],['Survey number',r.survey_number],['Record date',r.record_date]].filter(([,v])=>v).map(([k,v])=>'<tr><th>'+k+'</th><td>'+esc(v)+'</td></tr>').join('')+'</table><p>'+esc(d.notes)+'</p>'+d.water.wells.map(w=>'<p class="hint">'+esc(w.name||w.source)+' · '+n(w.depth)+' m · '+n(w.km)+' km · '+esc(w.date||'undated')+'</p>').join('')+'<p class="hint">Groundwater: government monitoring observations from the site water panel. Land cover: dated source shown in feedstock analysis. Soil: point evidence shown in the water/soil panel. No owner data is sent to a provider.</p></article>';
 }
 export function handleLandClick(e){
  if(!active?.enabled||!active.map.getLayer('li-fill'))return false;
@@ -19,13 +19,15 @@ export function createLandExplorer(map,center,select){
  const state={map,enabled:false,result:null,select,disposed:false};
  const install=()=>{
   if(state.disposed||!state.result||!map?.isStyleLoaded?.())return;
+  if(state.installedResult===state.result&&state.installedEnabled===state.enabled&&map.getLayer('li-fill')&&map.getLayer('li-outline'))return;
   if(!map.getSource('li-cells'))map.addSource('li-cells',{type:'geojson',data:state.result.geojson});else map.getSource('li-cells').setData(state.result.geojson);
-  const before=map.getLayer('ov-focus-ring')?'ov-focus-ring':undefined;
+  const before=map.getLayer('ov-focus-pts')?'ov-focus-pts':map.getLayer('ov-focus-ring')?'ov-focus-ring':undefined;
   if(!map.getLayer('li-fill'))map.addLayer({id:'li-fill',type:'fill',source:'li-cells',paint:{'fill-color':['get','color'],'fill-opacity':.34}},before);
   if(!map.getLayer('li-outline'))map.addLayer({id:'li-outline',type:'line',source:'li-cells',paint:{'line-color':['get','color'],'line-width':['case',['boolean',['get','parcel'],false],2,.5]}},before);
   for(const id of ['li-fill','li-outline'])map.setLayoutProperty(id,'visibility',state.enabled?'visible':'none');
+  state.installedResult=state.result;state.installedEnabled=state.enabled;
  };
- map?.on?.('style.load',install);
+ map?.on?.('style.load',install);map?.on?.('idle',install);
  return {
   update(live,radius,enabled,mode){
    state.enabled=enabled;
@@ -33,6 +35,6 @@ export function createLandExplorer(map,center,select){
    if(enabled&&(!fingerprint||key.some((v,i)=>v!==fingerprint[i]))){state.result=landGrid(center,radius,live,mode);fingerprint=key;}
    active=state;install();return state.result;
   },
-  dispose(){state.disposed=true;map?.off?.('style.load',install);if(active===state)active=null;for(const id of ['li-outline','li-fill'])if(map?.getLayer?.(id))map.removeLayer(id);if(map?.getSource?.('li-cells')&&map.removeSource)map.removeSource('li-cells');}
+  dispose(){state.disposed=true;map?.off?.('style.load',install);map?.off?.('idle',install);if(active===state)active=null;for(const id of ['li-outline','li-fill'])if(map?.getLayer?.(id))map.removeLayer(id);if(map?.getSource?.('li-cells')&&map.removeSource)map.removeSource('li-cells');}
  };
 }

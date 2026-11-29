@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {writeArrayBuffer} from 'geotiff';
+import {readRaster} from '../api/_lib/raster.js';
+import {GET as osm} from '../api/osm.js';
+import {assessLand} from '../src/land-intelligence.js';
+test('numeric TIFF preserves spatial extents and crosswalks actual classes',async()=>{
+ const fetch=globalThis.fetch;
+ const tif=writeArrayBuffer(new Uint8Array([5,1,7,2]),{width:2,height:2,GeographicTypeGeoKey:4326,ModelTiepoint:[0,0,0,80,17,0],ModelPixelScale:[.01,.01,0]});
+ globalThis.fetch=async()=>new Response(tif,{headers:{'content-type':'image/tiff'}});
+ try{const g=await readRaster('https://example.test/raster',{crosswalk:{5:40,1:80,7:50,2:10}});assert.deepEqual(g.data,[40,80,50,10]);assert.equal(g.W,2);assert.equal(g.n,17);assert.ok(Math.abs(g.resY-.01)<1e-9);}finally{globalThis.fetch=fetch;}
+});
+test('raster rejects rendered images and malformed provider responses',async()=>{
+ const fetch=globalThis.fetch;globalThis.fetch=async()=>new Response('{}',{headers:{'content-type':'application/json'}});
+ try{await assert.rejects(()=>readRaster('https://example.test/raster'),/numeric TIFF/);}finally{globalThis.fetch=fetch;}
+});
+test('spatial soil grid samples each location instead of copying pin pH',()=>{
+ const phGrid={w:80,n:17,W:2,H:2,res:.1,resY:.2,data:[6.5,8.8,null,7]};
+ assert.equal(assessLand([80.15,16.9],{soil:{phGrid,phh2o:6.5}},[80,17],'soil').ph,8.8);
+ assert.equal(assessLand([80.05,16.7],{soil:{phGrid,phh2o:6.5}},[80,17],'soil').ph,null);
+});
+test('one OSM part failing does not discard another successful part',async()=>{
+ const fetch=globalThis.fetch;
+ globalThis.fetch=async(_url,opts)=>String(opts.body).includes('power')?new Response('Busy',{status:503}):Response.json({elements:[{type:'node',id:5,lon:80.8,lat:17.8,tags:{natural:'water',name:'Tank'}}]});
+ try{const r=await osm(new Request('https://local/api/osm?lat=17.8&lon=80.8&parts=power,water&refresh=1'));const d=await r.json();assert.equal(r.status,200);assert.equal(d.parts.power.ok,false);assert.equal(d.parts.water.ok,true);assert.equal(d.water[0].name,'Tank');}finally{globalThis.fetch=fetch;}
+});
+test('OSM refresh failure retains last-good geometry but marks it stale',async()=>{
+ const fetch=globalThis.fetch;
+ globalThis.fetch=async()=>Response.json({elements:[{type:'node',id:8,lon:81,lat:18,tags:{power:'substation',voltage:'33000'}}]});
+ try{await osm(new Request('https://local/api/osm?lat=18&lon=81&parts=power&refresh=1'));globalThis.fetch=async()=>new Response('Busy',{status:503});const r=await osm(new Request('https://local/api/osm?lat=18&lon=81&parts=power&refresh=2'));const d=await r.json();assert.equal(d.parts.power.stale,true);assert.equal(d.parts.power.ok,false);assert.equal(d.substations[0].voltage_kv,33);}finally{globalThis.fetch=fetch;}
+});

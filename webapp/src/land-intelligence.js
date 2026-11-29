@@ -17,12 +17,13 @@ export function waterAt(at,gw){
 }
 export function coverAt(at,land){
  const g=land?.grid;if(!g?.data||!g.res)return null;
- const x=Math.floor((at[0]-g.w)/g.res),y=Math.floor((g.n-at[1])/g.res);
+ const x=Math.floor((at[0]-g.w)/g.res),y=Math.floor((g.n-at[1])/(g.resY||g.res));
  return x>=0&&y>=0&&x<g.W&&y<g.H?g.data[y*g.W+x]:null;
 }
 export function assessLand(at,live,origin,mode='water',record=null){
  const water=waterAt(at,live.gw),cover=coverAt(at,live.land),soilDistance=km(at,origin);
- const ph=soilDistance<=.25&&finite(live.soil?.phh2o)?live.soil.phh2o:null;
+ const pg=live.soil?.phGrid,px=pg?Math.floor((at[0]-pg.w)/pg.res):-1,py=pg?Math.floor((pg.n-at[1])/(pg.resY||pg.res)):-1;
+ const ph=pg?(px>=0&&py>=0&&px<pg.W&&py<pg.H?pg.data[py*pg.W+px]:null):soilDistance<=.25&&finite(live.soil?.phh2o)?live.soil.phh2o:null;
  const soil=ph==null?'unknown':ph>=6&&ph<=7.5?'favourable':ph>=5&&ph<=8.5?'caution':'constraint';
  const excluded=[10,50,70,80,90,95,100].includes(cover);
  const agricultural=cover===40;
@@ -30,7 +31,7 @@ export function assessLand(at,live,origin,mode='water',record=null){
  // Never fill unknown soil or irrigation rights from a site-wide prior.
  const suitability=excluded?'excluded':!agricultural||ph==null||water.depth==null?'unknown':soil==='constraint'||water.status==='constraint'?'constraint':'caution';
  const status=mode==='water'?water.status:mode==='soil'?soil:mode==='cover'?cover==null?'unknown':excluded?'excluded':agricultural?'favourable':'caution':mode==='ownership'?ownership:suitability;
- return {status,color:LAND_COLORS[status],water,mappedWater:waterDistance(at,live.osm),ph,cover,soilDistanceKm:soilDistance,ownership:ownership==='caution'?'Imported record — verify':'Unverified',record,notes:mode==='suitability'?'Screening only: irrigation entitlement, salinity, drainage and soil tests remain unverified. No green suitability award from proximity alone.':mode==='water'?'Interpolated monitoring depth; not bore yield, drilling depth or available irrigation supply.':mode==='soil'?'Only the sampled soil location (within 250 m) is shown. Site soil is not copied across the radius.':mode==='cover'?'Raster sample at cell centre, not parcel-wide crop identification.':'Owner records require a survey number, source and date. Farmer/operator and legal owner may differ.'};
+ return {status,color:LAND_COLORS[status],water,mappedWater:waterDistance(at,live.osm),ph,cover,soilDistanceKm:soilDistance,ownership:ownership==='caution'?'Imported record — verify':'Unverified',record,notes:mode==='suitability'?'Screening only: irrigation entitlement, salinity, drainage and soil tests remain unverified. No green suitability award from proximity alone.':mode==='water'?'Interpolated monitoring depth; not bore yield, drilling depth or available irrigation supply.':mode==='soil'?'Modelled 250 m soil raster where available; a point-only observation is limited to 250 m. Not a laboratory fertility test.':mode==='cover'?'Raster sample at cell centre, not parcel-wide crop identification.':'Owner records require a survey number, source and date. Farmer/operator and legal owner may differ.'};
 }
 function clip(poly,axis,value,greater){
  const inside=p=>greater?p[axis]>=value:p[axis]<=value,out=[];
