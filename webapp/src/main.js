@@ -2,6 +2,7 @@ import {handleLandClick} from './land-explorer.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import './product.css';
+import './clean-workspace.css';
 import {initProduct} from './product.js';
 import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';

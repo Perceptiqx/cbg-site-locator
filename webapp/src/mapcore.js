@@ -107,7 +107,7 @@ function addOverlays() {
 
   // site focus: dim outside the analysis radius, land shading inside it
   src('ov-focus-mask', overlay.focus.mask);
-  map.addLayer({ id: 'ov-focus-mask', type: 'fill', source: 'ov-focus-mask', paint: { 'fill-color': '#202124', 'fill-opacity': 0.32 } }, below);
+  map.addLayer({ id: 'ov-focus-mask', type: 'fill', source: 'ov-focus-mask', paint: { 'fill-color': '#202124', 'fill-opacity': 0 } }, below);
   addFocusImage(below);
   src('ov-focus-ring', overlay.focus.ring);
   map.addLayer({ id: 'ov-focus-ring', type: 'line', source: 'ov-focus-ring', paint: { 'line-color': '#d93025', 'line-width': 2, 'line-dasharray': [3, 2] } });
@@ -146,7 +146,7 @@ function addOverlays() {
   map.addLayer({ id: 'ov-focus-halo', type: 'circle', source: 'ov-focus-pts', paint: { 'circle-radius': ['coalesce', ['get', 'size'], 7], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-opacity': 0.95 } });
   map.addLayer({
     id: 'ov-focus-label', type: 'symbol', source: 'ov-focus-pts', layout: {
-      'text-field': ['get', 'label'], 'text-font': FONT_BOLD, 'text-size': 11, 'text-offset': [0.9, 0], 'text-anchor': 'left',
+      'text-field': ['get', 'label'], 'text-font': FONT_BOLD, 'text-size': 11, 'text-offset': [0.9, 0], 'text-allow-overlap': false, 'text-anchor': 'left',
       'text-optional': true, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 9], 'text-max-width': 14,
     }, paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
   });
@@ -311,7 +311,7 @@ function addFocusImage(before) {
   const map = app.map, f = overlay.focus;
   if (!f.img || map.getSource('ov-focus-img')) return;
   map.addSource('ov-focus-img', { type: 'image', url: f.img.url, coordinates: f.img.coordinates });
-  map.addLayer({ id: 'ov-focus-img', type: 'raster', source: 'ov-focus-img', layout: { visibility: f.land ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.72, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, before || firstLabelLayer());
+  map.addLayer({ id: 'ov-focus-img', type: 'raster', source: 'ov-focus-img', layout: { visibility: f.land ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.25, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, before || firstLabelLayer());
 }
 function applyFocusFilters() {
   const map = app.map, g = overlay.focus.groups;

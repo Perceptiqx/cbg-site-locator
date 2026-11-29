@@ -70,3 +70,11 @@ test('overview exposes model metrics and score clicks open their weighted eviden
  assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);
  }finally{e._dispose();}
 });
+
+test('typing a place shows remote suggestions without moving the map automatically',async()=>{
+ setup();const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',innerHTML:'',focus(){},handlers:{},classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(k,f){this.handlers[k]=f;}});return nodes.get(id);};
+ document.querySelector=s=>node(s);ui.app.order=[];ui.app.map.getCenter=()=>({toArray:()=>[80,17]});let moved=false;ui.app.map.flyTo=()=>moved=true;
+ globalThis.fetch=async()=>Response.json({results:[{type:'place',label:'Uppal',pt:[78.56,17.4],sub:'Hyderabad, Telangana'}]});
+ ui.initSearch();const q=node('#q');q.value='Uppal';q.handlers.input();await new Promise(r=>setTimeout(r,540));
+ assert.match(node('#results').innerHTML,/Places &amp; addresses|Places & addresses/);assert.match(node('#results').innerHTML,/Uppal/);assert.equal(moved,false);node('#q-clear').onclick();
+});

@@ -22,8 +22,8 @@ export function createLandExplorer(map,center,select){
   if(state.installedResult===state.result&&state.installedEnabled===state.enabled&&map.getLayer('li-fill')&&map.getLayer('li-outline'))return;
   if(!map.getSource('li-cells'))map.addSource('li-cells',{type:'geojson',data:state.result.geojson});else map.getSource('li-cells').setData(state.result.geojson);
   const before=map.getLayer('ov-focus-pts')?'ov-focus-pts':map.getLayer('ov-focus-ring')?'ov-focus-ring':undefined;
-  if(!map.getLayer('li-fill'))map.addLayer({id:'li-fill',type:'fill',source:'li-cells',paint:{'fill-color':['get','color'],'fill-opacity':.34}},before);
-  if(!map.getLayer('li-outline'))map.addLayer({id:'li-outline',type:'line',source:'li-cells',paint:{'line-color':['get','color'],'line-width':['case',['boolean',['get','parcel'],false],2,.5]}},before);
+  if(!map.getLayer('li-fill'))map.addLayer({id:'li-fill',type:'fill',source:'li-cells',paint:{'fill-color':['get','color'],'fill-opacity':['case',['==',['get','status'],'unknown'],0,['==',['get','status'],'excluded'],.06,.18]}},before);
+  if(!map.getLayer('li-outline'))map.addLayer({id:'li-outline',type:'line',source:'li-cells',paint:{'line-color':['get','color'],'line-width':['case',['boolean',['get','parcel'],false],1.5,0]}},before);
   for(const id of ['li-fill','li-outline'])map.setLayoutProperty(id,'visibility',state.enabled?'visible':'none');
   state.installedResult=state.result;state.installedEnabled=state.enabled;
  };

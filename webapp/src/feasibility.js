@@ -79,7 +79,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const token = Symbol(); el._token = token;
   el._dispose=()=>{landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
-  const view = { land: true, groups: new Set(Object.keys(GROUPS)) };
+  const view = { land: false, groups: new Set(['gas']) };
   let fitDone = true;
 
   const render = () => {

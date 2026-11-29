@@ -104,7 +104,7 @@ store.del('researchPass');
 let unlocked=false, pausedUntil=0, lastResearchError='';
 if(typeof document!=='undefined')document.addEventListener('research-unlocked',e=>{if(e.detail===true)unlocked=true;});
 export const researchReady=()=>unlocked&&Date.now()>=pausedUntil;
-export const researchStatus=()=>Date.now()<pausedUntil?lastResearchError:unlocked?'Automatic AI enrichment enabled for this session.':'AI enrichment locked. Basic estimates do not require a passcode.';
+export const researchStatus=()=>Date.now()<pausedUntil?lastResearchError:unlocked?'Research unlocked. Click Run to search this pin.':'AI enrichment locked. Basic estimates do not require a passcode.';
 export const setResearchPass = async value => {
   const d=await getJSON(`${API}research-session`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({passcode:value})});
   sessionPass='';unlocked=d.unlocked;pausedUntil=0;lastResearchError='';document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));
@@ -129,7 +129,7 @@ export async function research(pt, tpd, place, context, {signal}={}) {
     return d;
   } catch (e) {
     if (/passcode/i.test(e.message)){sessionPass='';unlocked=false;}
-    if(/credit|billing|quota|limit|429|502|unavailable/i.test(e.message)){pausedUntil=Date.now()+10*60000;lastResearchError='Automatic AI paused: '+e.message+' Planning estimates remain available.';}
+    if(/credit|billing|quota|limit|429|502|unavailable/i.test(e.message)){pausedUntil=Date.now()+10*60000;lastResearchError='AI research paused: '+e.message+' Planning estimates remain available.';}
     throw e;
   }
 }

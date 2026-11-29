@@ -10,10 +10,31 @@
 <body>
   <header class="product-header">
     <button class="product-brand" id="btn-home" aria-label="CBG Atlas home"><img src="/brand/perceptiqx.svg" alt="Perceptiqx"><span><b>CBG Atlas</b><small>Site intelligence</small></span></button>
-    <nav aria-label="Product navigation"><span class="region-pill">Andhra Pradesh &amp; Telangana</span><button id="btn-shortlist">My shortlist</button><button id="btn-product-help">How it works</button></nav>
+  <div class="searchbox">
+    <div class="sb">
+
+      <input id="q" type="search" placeholder="Search a place, village, address or coordinates" autocomplete="off" spellcheck="false" />
+      <button class="icon-btn" id="q-clear" title="Clear" aria-label="Clear search">✕</button>
+      <span class="sb-sep"></span>
+      <button class="icon-btn" id="btn-search" title="Search" aria-label="Search">⌕</button>
+    </div>
+    <div id="results"></div>
+    <div id="chips" hidden></div>
+  </div>
+<nav aria-label="Product navigation"><details id="quick-layers" class="header-menu"><summary>Map layers <small id="layer-badge"></small></summary>  <section class="map-layer-bar" aria-label="Quick map layers"><div id="map-toggles"></div><button id="btn-clear-layers" class="clear-layers">Clear layers</button><button class="chip" id="btn-layers">All layers &amp; filters</button><button id="btn-menu" hidden>Filters</button></section></details><details id="quick-tools" class="header-menu"><summary>Tools</summary>  <div class="toolbar">
+
+    <button class="tb" id="btn-measure" title="Measure distance (M)"><span>📏</span>Measure</button>
+    <button class="tb" id="btn-compare" title="Compare candidate sites (C)"><span>⇄</span>Compare</button>
+    <button class="tb" id="btn-import" title="Import CSV or GeoJSON"><span>⇪</span>Import</button>
+    <button class="tb" id="btn-export" title="Export visible data"><span>⇩</span>Export</button>
+    <button class="tb" id="btn-reset" title="Clear selection, rings and filters"><span>↺</span>Reset map</button>
+    <button class="tb" id="btn-settings" title="Refresh data and research settings"><span>⚙</span>Settings</button>
+    <button class="tb" id="btn-help" title="Help"><span>?</span>Help</button>
+  </div>
+</details><button id="btn-shortlist">Shortlist</button><button id="btn-product-help" hidden>Help</button></nav>
   </header>
   <div id="map" aria-label="Interactive site map"></div>
-  <section class="map-layer-bar" aria-label="Quick map layers"><span class="map-layer-label">Explore the map</span><div id="map-toggles"></div><button id="btn-clear-layers" class="clear-layers">Clear layers</button></section>
+
   <section id="welcome" class="welcome-card" aria-label="Plan your CBG plant">
     <div class="welcome-eyebrow"><span></span>A better start for your next plant</div>
     <h1>Good energy starts<br>with the <em>right site.</em></h1>
@@ -25,17 +46,6 @@
   </section>
   <div class="map-caption"><span id="map-layer-status">Clean map · choose layers above</span><div id="map-legend"></div></div>
 
-  <div class="searchbox">
-    <div class="sb">
-      <button class="icon-btn" id="btn-menu" title="Layers and filters (L)" aria-label="Layers">☰</button>
-      <input id="q" type="search" placeholder="Search stations, IP/SVs, plants, places or lat, lon" autocomplete="off" spellcheck="false" />
-      <button class="icon-btn" id="q-clear" title="Clear" aria-label="Clear search">✕</button>
-      <span class="sb-sep"></span>
-      <button class="icon-btn" id="btn-search" title="Search" aria-label="Search">⌕</button>
-    </div>
-    <div id="results"></div>
-    <div id="chips" hidden></div>
-  </div>
 
   <aside id="panel" aria-label="Details">
     <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
@@ -44,16 +54,6 @@
     <div id="panel-body" tabindex="0" aria-label="Scrollable site analysis"></div><footer class="panel-footer"><button id="panel-top">Back to top</button><span>Screening estimate · verify before investing</span></footer>
   </aside>
 
-  <div class="toolbar">
-    <button class="tb" id="btn-layers" title="Layers and filters (L)"><span>◧</span>Layers</button>
-    <button class="tb" id="btn-measure" title="Measure distance (M)"><span>📏</span>Measure</button>
-    <button class="tb" id="btn-compare" title="Compare candidate sites (C)"><span>⇄</span>Compare</button>
-    <button class="tb" id="btn-import" title="Import CSV or GeoJSON"><span>⇪</span>Import</button>
-    <button class="tb" id="btn-export" title="Export visible data"><span>⇩</span>Export</button>
-    <button class="tb" id="btn-reset" title="Clear selection, rings and filters"><span>↺</span>Reset map</button>
-    <button class="tb" id="btn-settings" title="Refresh data and research settings"><span>⚙</span>Settings</button>
-    <button class="tb" id="btn-help" title="Help"><span>?</span>Help</button>
-  </div>
 
   <aside id="layers" aria-label="Layers">
     <header><b>Layers</b><button class="icon-btn" id="layers-close" aria-label="Close">✕</button></header>

@@ -1,98 +1,46 @@
-// Search box: data features, coordinates, and places (Photon / OpenStreetMap).
-import { app, $, esc } from './app.js';
-import { parseLatLon, fmtKm, km } from './lib/geo.js';
-import { iconURL } from './lib/icons.js';
-import { showFeature, showPoint } from './panel.js';
-
-let INDEX = [], results = [], active = -1, placeTimer, placeCtl;
-const norm = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s.-]/g, ' ');
-
-export function buildSearchIndex() {
-  INDEX = [];
-  for (const id of app.order) {
-    const c = app.cfg[id];
-    for (const f of app.raw[id]?.features || []) {
-      const p = f.properties;
-      const text = norm((c.search || ['name']).map(k => p[k]).join(' '));
-      INDEX.push({ id, f, text, name: norm(p.name) });
-    }
-  }
+import {app,$,esc} from './app.js';
+import {parseLatLon,fmtKm,km} from './lib/geo.js';
+import {iconURL} from './lib/icons.js';
+import {showFeature,showPoint} from './panel.js';
+let INDEX=[],results=[],local=[],places=[],active=-1,timer,ctl,epoch=0,pending=null,pendingQuery='',busy=false,message='';
+const norm=s=>String(s??'').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s.,-]/gu,' ');
+export function buildSearchIndex(){INDEX=[];for(const id of app.order){const c=app.cfg[id];for(const f of app.raw[id]?.features||[]){const p=f.properties;INDEX.push({id,f,text:norm((c.search||['name']).map(k=>p[k]).join(' ')),name:norm(p.name)});}}}
+function match(q){const toks=norm(q).split(/\s+/).filter(Boolean);if(!toks.length)return [];const center=app.map.getCenter().toArray();return INDEX.filter(x=>toks.every(t=>x.text.includes(t))).map(x=>({...x,s:(x.name.startsWith(toks[0])?0:1)+(x.f.geometry.type==='Point'?km(center,x.f.geometry.coordinates)/1000:.5)})).sort((a,b)=>a.s-b.s).slice(0,5);}
+function render(){
+ results=[...places,...local];const box=$('#results');const q=$('#q');q.setAttribute('aria-expanded',String(!!(results.length||busy||message)));q.setAttribute('aria-busy',String(busy));
+ if(!results.length&&!busy&&!message){box.classList.remove('show');box.innerHTML='';return;}
+ let html=busy?'<div class="search-note" role="status">Searching places and addresses…</div>':message?'<div class="search-note" role="status">'+esc(message)+'</div>':'';
+ html+=results.map((r,i)=>{let row='';
+ if((i===0&&r.type==='place')||(i===places.length&&r.type!=='place'))row+='<div class="res-h">'+(r.type==='place'?'Places & addresses':r.type==='coord'?'Coordinates':'CBG map records')+'</div>';
+ if(r.type==='place'||r.type==='coord')return row+'<button class="res '+(i===active?'on':'')+'" role="option" aria-selected="'+(i===active)+'" data-i="'+i+'"><span class="res-i">⌖</span><span><b>'+esc(r.label)+'</b><small>'+esc(r.sub||'Latitude, longitude')+'</small></span></button>';
+ const p=r.f.properties,c=app.cfg[r.id],src=iconURL(c.render==='icon'?c.icon(p):{shape:'circle',color:c.color,glyph:''});
+ return row+'<button class="res '+(i===active?'on':'')+'" role="option" aria-selected="'+(i===active)+'" data-i="'+i+'"><img class="res-i" src="'+src+'" alt=""><span><b>'+esc(p.name)+'</b><small>'+esc(c.kind||c.label)+'</small></span></button>';
+ }).join('');
+ if(places.length)html+='<div class="search-attribution">Place data: OpenStreetMap / GeoNames</div>';
+ box.innerHTML=html;box.classList.add('show');
 }
-
-function match(q) {
-  const toks = norm(q).split(/\s+/).filter(Boolean);
-  if (!toks.length) return [];
-  const center = app.map.getCenter().toArray();
-  return INDEX.filter(x => toks.every(t => x.text.includes(t)))
-    .map(x => ({ ...x, s: (x.name.startsWith(toks[0]) ? 0 : x.name.includes(toks[0]) ? 1 : 2) + (x.f.geometry.type === 'Point' ? km(center, x.f.geometry.coordinates) / 1000 : 0.5) }))
-    .sort((a, b) => a.s - b.s).slice(0, 8);
+function cancel(){clearTimeout(timer);ctl?.abort();epoch++;busy=false;pending=null;pendingQuery='';}
+function choose(r){if(!r)return;cancel();$('#results').classList.remove('show');$('#q').setAttribute('aria-expanded','false');$('#q').value=r.label||r.f.properties.name;
+ if(r.type==='coord'||r.type==='place'){app.map.flyTo({center:r.pt,zoom:14});showPoint(r.pt,r.label);return;}showFeature(r.id,r.f,{fly:true});
 }
-
-const icon = (id, p) => { const c = app.cfg[id]; return iconURL(c.render === 'icon' ? c.icon(p) : { shape: 'circle', color: c.color, glyph: '' }); };
-
-function render() {
-  const box = $('#results');
-  if (!results.length) { box.classList.remove('show'); box.innerHTML = ''; return; }
-  box.innerHTML = results.map((r, i) => {
-    if (r.type === 'coord') return `<button class="res ${i === active ? 'on' : ''}" data-i="${i}"><span class="res-i">📍</span><span><b>${esc(r.label)}</b><small>Go to coordinates</small></span></button>`;
-    if (r.type === 'place') return `<button class="res ${i === active ? 'on' : ''}" data-i="${i}"><span class="res-i">⌖</span><span><b>${esc(r.label)}</b><small>${esc(r.sub)}</small></span></button>`;
-    if (r.type === 'head') return `<div class="res-h">${esc(r.label)}</div>`;
-    const p = r.f.properties, c = app.cfg[r.id];
-    const d = r.f.geometry.type === 'Point' ? fmtKm(km(app.map.getCenter().toArray(), r.f.geometry.coordinates)) : '';
-    return `<button class="res ${i === active ? 'on' : ''}" data-i="${i}"><img class="res-i" src="${icon(r.id, p)}" alt=""><span><b>${esc(p.name)}</b><small>${esc(c.kind || c.label)}${p.operator ? ' · ' + esc(p.operator) : p.district ? ' · ' + esc(p.district) : ''}</small></span><em>${d}</em></button>`;
-  }).join('');
-  box.classList.add('show');
+async function fetchPlaces(q){
+ if(pendingQuery===q&&pending)return pending;
+ ctl?.abort();ctl=new AbortController();const current=++epoch;pendingQuery=q;busy=true;message='';render();
+ pending=(async()=>{try{const r=await fetch(import.meta.env.BASE_URL+'api/search?'+new URLSearchParams({q}),{signal:ctl.signal});const j=await r.json();if(!r.ok)throw Error(j.error||'Place search failed');if(current!==epoch||$('#q').value.trim()!==q)return;
+ places=j.results||[];message=places.length?'':local.length?'No place matches. CBG records below.':'No places found. Add the district or try coordinates.';
+ }catch(e){if(current===epoch&&e.name!=='AbortError')message=e.message;}finally{if(current===epoch){busy=false;pending=null;pendingQuery='';render();}}})();return pending;
 }
-
-function choose(r) {
-  if (!r || r.type === 'head') return;
-  $('#results').classList.remove('show');
-  if (r.type === 'coord') { app.map.flyTo({ center: r.pt, zoom: Math.max(12, app.map.getZoom()) }); showPoint(r.pt); return; }
-  if (r.type === 'place') { if (r.bbox) app.map.fitBounds(r.bbox, { padding: 60, maxZoom: 14 }); else app.map.flyTo({ center: r.pt, zoom: 13 }); showPoint(r.pt, r.label); return; }
-  $('#q').value = r.f.properties.name;
-  showFeature(r.id, r.f, { fly: true });
-}
-
-async function places(q) {
-  placeCtl?.abort(); placeCtl = new AbortController();
-  try {
-    const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=en&bbox=76.0,12.4,85.0,20.0&lat=17.0&lon=79.5`;
-    const j = await (await fetch(u, { signal: placeCtl.signal })).json();
-    const got = (j.features || []).map(f => {
-      const p = f.properties;
-      return { type: 'place', pt: f.geometry.coordinates, label: p.name || p.city || q, sub: [p.city, p.county, p.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i && v !== p.name).join(', '), bbox: p.extent ? [[p.extent[0], p.extent[3]], [p.extent[2], p.extent[1]]] : null };
-    });
-    if (got.length && $('#q').value.trim() === q) {
-      results = [...results.filter(r => r.type !== 'place' && !(r.type === 'head' && r.label === 'Places')), { type: 'head', label: 'Places' }, ...got];
-      render();
-    }
-  } catch { /* offline or blocked: data results still work */ }
-}
-
-export function initSearch() {
-  const q = $('#q');
-  q.addEventListener('input', () => {
-    const v = q.value.trim(); active = -1;
-    $('#q-clear').classList.toggle('show', !!v);
-    const ll = parseLatLon(v);
-    const data = match(v).map(x => ({ type: 'feature', ...x }));
-    results = [...(ll ? [{ type: 'coord', pt: ll, label: `${ll[1]}, ${ll[0]}` }] : []), ...data];
-    render();
-    clearTimeout(placeTimer);
-    if (v.length >= 3 && !ll) placeTimer = setTimeout(() => places(v), 350);
-  });
-  q.addEventListener('keydown', e => {
-    const n = results.length; if (!n) return;
-    const step = d => { do active = (active + d + n) % n; while (results[active].type === 'head'); render(); };
-    if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
-    else if (e.key === 'Enter') { e.preventDefault(); choose(results[active < 0 ? results.findIndex(r => r.type !== 'head') : active]); }
-    else if (e.key === 'Escape') { $('#results').classList.remove('show'); q.blur(); }
-  });
-  q.addEventListener('focus', () => results.length && render());
-  $('#results').addEventListener('mousedown', e => { const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); choose(results[+b.dataset.i]); } });
-  document.addEventListener('click', e => { if (!e.target.closest('.searchbox')) $('#results').classList.remove('show'); });
-  $('#q-clear').onclick = () => { q.value = ''; results = []; render(); $('#q-clear').classList.remove('show'); q.focus(); };
-  document.addEventListener('data-changed', buildSearchIndex);
-  buildSearchIndex();
+export function initSearch(){
+ const q=$('#q');q.setAttribute('role','combobox');q.setAttribute('aria-autocomplete','list');q.setAttribute('aria-controls','results');$('#results').setAttribute('role','listbox');
+ q.addEventListener('input',()=>{cancel();const v=q.value.trim();active=-1;places=[];message='';$('#q-clear').classList.toggle('show',!!v);const ll=parseLatLon(v);local=ll?[{type:'coord',pt:ll,label:ll[1]+', '+ll[0]}]:match(v).map(x=>({type:'feature',...x}));render();if(v.length>=3&&!ll){busy=true;render();timer=setTimeout(()=>fetchPlaces(v),500);}});
+ q.addEventListener('keydown',async e=>{
+ if(e.key==='Escape'){cancel();$('#results').classList.remove('show');q.setAttribute('aria-expanded','false');return;}
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!results.length)return;e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;render();}
+ else if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);const value=q.value.trim();if(active>=0){choose(results[active]);return;}if(local[0]?.type==='coord'){choose(local[0]);return;}if(value.length<2)return;await fetchPlaces(value);if(q.value.trim()===value&&places[0])choose(places[0]);}
+ });
+ q.addEventListener('focus',()=>{if(results.length||message)render();});
+ $('#results').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)choose(results[+b.dataset.i]);});
+ document.addEventListener('click',e=>{if(!e.target.closest('.searchbox')){cancel();$('#results').classList.remove('show');q.setAttribute('aria-expanded','false');}});
+ $('#q-clear').onclick=()=>{cancel();q.value='';places=[];local=[];message='';active=-1;render();$('#q-clear').classList.remove('show');q.focus();};
+ document.addEventListener('data-changed',buildSearchIndex);buildSearchIndex();
 }
