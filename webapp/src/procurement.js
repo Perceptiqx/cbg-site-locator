@@ -1,5 +1,6 @@
 // Procurement catchment model: representative zones are NOT cadastral parcels or farmer listings.
-import {needs,normaliseInputs} from './engine.js';
+import {needs,normaliseInputs,competingPct} from './engine.js';
+import {DAIRY_FODDER} from './config/model-config.js';
 import {km,destination} from './lib/geo.js';
 const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const PROCUREMENT_WEIGHTS={land:25,irrigation:25,affordability:20,logistics:15,seasonality:10,evidence:5};
@@ -8,7 +9,8 @@ export function procurementPlan(raw,live={},base={}) {
  const rain=base.weather||{},annualIrrMm=base.irrigationMm||1200;
  const monthlyMm=Array.from({length:12},(_,m)=>Math.max(0,(rain.monthlyEt0?.[m]??(rain.et0||1600)/12)-.7*(rain.monthly?.[m]??(rain.mean||900)/12))/I.irrigationEfficiency);
  const peakMm=Math.max(...monthlyMm),radii=[10,15,20,25,50],allRadii=[...new Set([...radii,I.radius])].sort((a,b)=>a-b),zones=[];
- const competition=base.competition||'unknown',switchFactor={low:1,medium:.75,high:.5,unknown:.65}[competition]??.65;
+ const competition=base.competition||'unknown',cropSwitch={low:1,medium:.75,high:.5,unknown:.65}[competition]??.65;
+ const dairyFactor=I.dairyDensityPerKm2>0?clip(1-I.dairyDensityPerKm2/DAIRY_FODDER.densityZeroPerKm2,DAIRY_FODDER.minFactor,1):1,switchFactor=cropSwitch*dairyFactor,napierCompetition=competingPct(I,'napier');
  let prev=0,priorPotential=0;
  for(const radius of allRadii){
   const area=live.land?.byRadius?.[radius];
@@ -36,13 +38,13 @@ export function procurementPlan(raw,live={},base={}) {
    const route=live.routes?.routes?.find(r=>r.id===id),routed=route?.roadKm!=null;
    const roadKm=I.manualOverrides?.['feedstockRates.napier.km']?(+I.feedstockRates.napier?.km||0):routed?route.roadKm:distance*1.35;
    const haul=I.manualOverrides?.['feedstockRates.napier.haul']?roadKm*(+I.feedstockRates.napier?.haul||0):2*roadKm*I.farmTruckKmRate/Math.max(1,I.farmPayloadT),cost=price+haul;
-   const available=usable*yieldT/I.safetyFactor*(1-I.competingSupplyPct/100);
+   const available=usable*yieldT/I.safetyFactor*(1-napierCompetition/100);
    zones.push({id,radius,innerRadius:prev,sector,at,distance,roadKm,routed,usableAcres:usable,potentialAcres:annular/4,yieldT,water,groundwater:G,canalLead:!!canalLead,annualIrrM3:annualIrrMm*4.046856*usable,peakIrrM3Day:peakMm*4.046856*usable/30.4,pumpingPrice,irrigationCostAcreYr:irrCost,growingCostAcreYr:fixed,exFarmPerT:price,haulPerT:haul,deliveredPerT:cost,availableT:available,observedLand:!!area,geometryKind:'representative catchment zone; not a surveyed parcel'});
   }
   prev=radius;
  }
  const manualSupply=I.manualOverrides?.['supply.napier.annualT']===true;
- const explicitLimit=manualSupply?Math.max(0,+I.supply.napier?.annualT||0)*(1-I.competingSupplyPct/100)/I.safetyFactor:null;
+ const explicitLimit=manualSupply?Math.max(0,+I.supply.napier?.annualT||0)*(1-napierCompetition/100)/I.safetyFactor:null;
  // A local supply statement is a ceiling, never an extra supply added to satellite potential.
  // Apply the ceiling to each radius during allocation, keeping representative spatial water evidence.
  const requiredT=N.tYr/(1-I.loss/100);
@@ -67,6 +69,6 @@ export function procurementPlan(raw,live={},base={}) {
  const byRadius=allRadii.map(allocation),selected=byRadius.find(x=>x.radius===I.radius),supported=selected.shortfallT>1?'Supply gap inside selected radius':'Potential supply; farmer agreements unconfirmed';
  const viable=byRadius.filter(r=>r.coverage>=1),bestCost=viable.length?Math.min(...viable.map(r=>r.deliveredPerT)):null;
  const recommended=viable.filter(r=>r.deliveredPerT<=bestCost*1.05).sort((a,b)=>a.radius-b.radius)[0]||null;
- return {monthlyMm,recommended,version:'procurement-5.0',selected,byRadius,zones,competition,weights:PROCUREMENT_WEIGHTS,annualIrrMm,peakMm,supported,
+ return {monthlyMm,recommended,version:'procurement-5.0',selected,byRadius,zones,competition,switchFactor,dairyFactor,napierCompetitionPct:napierCompetition,weights:PROCUREMENT_WEIGHTS,annualIrrMm,peakMm,supported,
   assumptions:'Lease/growing/haul rates are planning allowances unless a cited local source or quote replaces them. Sample zones are not ownership parcels. Canal proximity is only a lead.'};
 }

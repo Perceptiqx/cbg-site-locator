@@ -2,6 +2,12 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3b: data-driven additions — 29 November 2026
+
+Phase B of `docs/SCORING_REVIEW_7.3.md`. Version `screening-7.3b`.
+
+- **B1 feedstock competition** (`src/competition.js`): registered plants reduce each feed's supply by status × feed match × circle overlap, capped at 60%. Per-feed `competingByFeed`; your entry wins only if larger. Optional dairy-density switching factor. A "Competing plants" table is in Supply. Tests: `test/competition.test.js` (11). At MLV-7, Napier competition is 1.6%.
+
 ## Model 7.3a: correctness fixes — 29 November 2026
 
 Phase A of `docs/SCORING_REVIEW_7.3.md`. Version `screening-7.3a` (`SCORE_MODEL_VERSION` and `ESTIMATION_VERSION`); saved 7.2 sites show "Older model — reassess". Weights unchanged; GA residual still has no effect.

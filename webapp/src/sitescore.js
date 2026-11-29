@@ -1,4 +1,4 @@
-// screening-7.3a. Three separate outputs:
+// screening-7.3b. Three separate outputs:
 //   A. strategic site score (weighted parts; cost & margin uses the site's cheapest available route),
 //   B. evidence completeness and confidence,
 //   C. critical constraints and commercial viability.
@@ -11,7 +11,7 @@ export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Cost & margin', offtake: 'Gas offtake & route access', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD pipeline', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline' };
-export const SCORE_MODEL_VERSION = 'screening-7.3a';
+export const SCORE_MODEL_VERSION = 'screening-7.3b';
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));
@@ -88,7 +88,7 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
     { label: 'Cascade market depth', weight: 15, value: depth, basis: plan && fin(plan.weightedKm) ? `${plan.outletsUsed} outlets absorb the output at ${plan.weightedKm.toFixed(1)} km volume-weighted road distance${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% has no outlet within ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.` : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.` },
     { label: 'Accepted buyer quantity', weight: 25, value: quantity, known: quantityKnown, basis: quantityKnown ? `${Math.round(quantity * 100)}% of planned output accepted${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : 'No buyer acceptance recorded: unresolved 0.5 midpoint, 0–1 band. Not a demand estimate.' },
     { label: 'Commissioning timing, best route', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : `${months}-month ${ROUTE_NAMES[mode]} lead time; 6 months scores 100, 30 months scores 0.` },
-    { label: 'GAIL cluster potential', weight: 10, value: cluster, known: clusterKnown, basis: !clusterKnown ? 'No listed tap-off or plant data.' : tap > 25 ? 'Nearest tap-off beyond 25 km.' : `${TC.plants} registered plant(s), ${Math.round(TC.tpd)} TPD, within ${TC.radiusKm} km of the nearest tap-off; with this plant ${Math.round(combined)} TPD (cluster model prefers 2+ plants and 20 TPD or more). Proximity is not approved membership; nearby plants may also compete for feedstock.` },
+    { label: 'GAIL cluster potential', weight: 10, value: cluster, known: clusterKnown, basis: !clusterKnown ? 'No listed tap-off or plant data.' : tap > 25 ? 'Nearest tap-off beyond 25 km.' : `${TC.plants} registered plant(s), ${Math.round(TC.tpd)} TPD, within ${TC.radiusKm} km of the nearest tap-off; with this plant ${Math.round(combined)} TPD (cluster model prefers 2+ plants and 20 TPD or more). Proximity is not approved membership. The same plants also reduce feedstock supply in Feedstock & land (registered-plant competition), so they count both ways.` },
     { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : mode === 'cascade' ? 'Cascade at 250 bar to the CBG quality specification; buyer test protocol unconfirmed.' : 'Operator injection pressure, gas-quality and metering specification unconfirmed.' },
   ];
 }

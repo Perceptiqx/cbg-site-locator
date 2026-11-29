@@ -27,7 +27,7 @@ import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explore
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition} from './panel-navigation.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
-import {procurementHTML,landSourcesHTML} from './procurement-ui.js';
+import {procurementHTML,landSourcesHTML,competitionHTML} from './procurement-ui.js';
 import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
@@ -308,7 +308,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   function landHTML(N) {
     let status=live.land?`<p class="hint">Observed land source: ${esc(live.land.source)} · imagery ${esc(live.land.year||'2021')} · ${live.land.stale?'cached last-good data':'source checked'} ${esc(live.land.checked_at||'this session')}. Class statistics identify cover, not legal parcel boundaries.</p>`:`<p class="hint">${live.err.land?'Land observations could not be refreshed; the catchment calculation below uses conservative, labelled priors.':'Loading annual land statistics; a conservative catchment estimate is already calculated.'}</p>`;
     if(live.err.land||live.land?.providerFailures?.length)status+=`<details><summary>Land-source diagnostics and retry</summary><p>${esc(live.err.land||(live.land.providerFailures||[]).join('; '))}</p><button class="chip" data-retry-land>Retry land sources</button></details>`;
-    return status+procurementHTML(estimates,I);
+    return status+procurementHTML(estimates,I)+competitionHTML(estimates.competition,I);
   }
 
   function setbackHTML() {

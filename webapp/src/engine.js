@@ -26,9 +26,9 @@ export const DEFAULTS = {
   labourLakhYr: 0, maintenanceLakhYr: 0, otherOpexLakhYr: 0, manureNetLakhYr: 0,
   interestPct: 10, years: 15, debtSharePct: 70, loanYears: 10, utilisationPct: 100,
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
-  competingSupplyPct: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
+  competingSupplyPct: 0, dairyDensityPerKm2: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
 };
-const BOUNDS = {farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
+const BOUNDS = {farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],dairyDensityPerKm2:[0,5000],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
 export function normaliseInputs(raw = {}) {
   const I = {...DEFAULTS, ...raw};
   for (const [k,v] of Object.entries(DEFAULTS)) if (typeof v === 'number') {
@@ -42,6 +42,7 @@ export function normaliseInputs(raw = {}) {
   I.feedstockRates = raw.feedstockRates && typeof raw.feedstockRates === 'object' ? {...raw.feedstockRates} : {};
   I.supply = Object.fromEntries(FEEDSTOCKS.map(f=>{const q=raw.supply?.[f.id];return [f.id,q&&typeof q==='object'?{...q,...(Array.isArray(q.months)?{months:[...new Set(q.months.map(Number).filter(m=>Number.isInteger(m)&&m>=1&&m<=12))].sort((a,b)=>a-b)}:{}),...(Array.isArray(q.monthlyWeights)&&q.monthlyWeights.length===12?{monthlyWeights:q.monthlyWeights.map(v=>Number.isFinite(+v)?Math.max(0,+v):0)}:{})}:{}];}));
   I.farmParcels = Array.isArray(raw.farmParcels) ? raw.farmParcels.slice(0,30).filter(p=>Number.isFinite(+p.lat)&&Number.isFinite(+p.lon)&&Math.abs(+p.lat)<=90&&Math.abs(+p.lon)<=180).map(p=>({...p,acres:Math.max(0,+p.acres||0),irrigableAcres:Math.max(0,Math.min(+p.acres||0,+p.irrigableAcres||0))})) : [];
+  I.competingByFeed = raw.competingByFeed && typeof raw.competingByFeed === 'object' ? Object.fromEntries(Object.entries(raw.competingByFeed).filter(([,v]) => Number.isFinite(+v)).map(([k,v]) => [k, Math.max(0, Math.min(100, +v))])) : {};
   I.canalMonths = Array.isArray(raw.canalMonths) ? raw.canalMonths.filter(x=>Number.isInteger(+x)&&+x>=1&&+x<=12).map(Number) : [];
   I.powerConfirmed = raw.powerConfirmed === true;
   I.waterLevelKnown = raw.waterLevelKnown === true;
@@ -64,6 +65,8 @@ export function normaliseInputs(raw = {}) {
   if (!mo.deliveryCreditKg) I.deliveryCreditKg = routeCredits(I).selected;
   return I;
 }
+/** Competition allocation for one feed, %: its own automatic value, else the global input. */
+export const competingPct = (I, feedId) => Number.isFinite(I.competingByFeed?.[feedId]) ? I.competingByFeed[feedId] : I.competingSupplyPct;
 /** Compression/transport payment per route, ₹/kg. A user-entered credit applies to every route. */
 export function routeCredits(I) {
   const manual = I.manualOverrides?.deliveryCreditKg === true;
@@ -123,7 +126,7 @@ export function supplyPlan(raw) {
     const gasShare=I.mix[f.id]/100, ratio=f.id==='napier'?I.napierRatio:f.t_per_tpd_cbg, loss=f.id==='napier'?I.loss:(f.storage_loss_pct||0), netT=I.tpd*gasShare*ratio*I.days;
     const purchaseT=netT/(1-loss/100), quote=I.feedstockRates[f.id]||{};
     const price=quote.price==null?f.price_inr_per_t:Math.max(0,+quote.price||0), haul=Math.max(0,+quote.haul||0), km=Math.max(0,+quote.km||0);
-    const gross=Math.max(0,Number.isFinite(+I.supply[f.id]?.annualT)?+I.supply[f.id].annualT:0), available=gross*(1-I.competingSupplyPct/100)/I.safetyFactor;
+    const gross=Math.max(0,Number.isFinite(+I.supply[f.id]?.annualT)?+I.supply[f.id].annualT:0), available=gross*(1-competingPct(I,f.id)/100)/I.safetyFactor;
     const own=f.id==='napier'?I.ownFarmSharePct/100:0;
     const derivedCost=purchaseT*(price+haul*km)*(1-own)+(f.id==='napier'?N.acres*own*I.farmCostAcreYr:0);
     const cost=f.id==='napier'&&I.planningEstimate&&own===0&&Number.isFinite(I.procurementSummary?.annualNapierCost)?I.procurementSummary.annualNapierCost:derivedCost;
@@ -224,7 +227,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
 export function suggestMix(raw) {
   const I=normaliseInputs(raw),target=I.tpd*I.days;
   let remaining=target;const mix={},used=[];
-  const choices=FEEDSTOCKS.map(f=>{const q=I.feedstockRates[f.id]||{},ratio=f.id==='napier'?I.napierRatio:f.t_per_tpd_cbg,loss=f.id==='napier'?I.loss:(f.storage_loss_pct||0),tonnes=(+I.supply[f.id]?.annualT||0)*(1-I.competingSupplyPct/100)/I.safetyFactor;
+  const choices=FEEDSTOCKS.map(f=>{const q=I.feedstockRates[f.id]||{},ratio=f.id==='napier'?I.napierRatio:f.t_per_tpd_cbg,loss=f.id==='napier'?I.loss:(f.storage_loss_pct||0),tonnes=(+I.supply[f.id]?.annualT||0)*(1-competingPct(I,f.id)/100)/I.safetyFactor;
     const gas=tonnes*(1-loss/100)/ratio,cost=(q.price==null?f.price_inr_per_t:+q.price||0)+(+q.haul||0)*(+q.km||0);
     return {f,gas,cost:cost*ratio/(1-loss/100)};}).filter(x=>x.gas>0).sort((a,b)=>a.cost-b.cost);
   for(const x of choices){const take=Math.min(remaining,x.gas,target*(x.f.max_share_of_mix??1));if(take<=0)continue;mix[x.f.id]=+(100*take/target).toFixed(2);remaining-=take;used.push(x.f.id);}

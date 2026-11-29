@@ -1,3 +1,31 @@
+# Model 7.3b: feedstock competition, offtake firmness, flood gate, digestate and downside (29 November 2026)
+
+## B1. Feedstock competition from registered plants (`src/competition.js`)
+
+Registered GOBARdhan plants (`plants.geojson`: TPD, status, feedstock code) now reduce available feedstock. Your own registration is excluded once selected (`ownPlantId`).
+
+```
+competingT(feed) = Σ plants  TPD × t per TPD(feed) × operating days × statusWeight × feedMatch × lensOverlap(R_supply, 25 km, d)
+autoPct(feed)    = min(60, 100 × competingT / gross supply(feed))
+applied(feed)    = max(your competition entry, autoPct(feed))
+```
+
+- **Status weight:** operational and commissioned 1.0, under construction 0.7, planned, registered or unknown 0.3.
+- **Feed match** (regular expressions in `competitor_feed_keywords`):
+  - 1 when the code matches the feed and 0 when it states another feed.
+  - 0.5 when the code is missing or generic (`OTHERS`, `MIXED`).
+  - The portal uses coarse codes. Napier projects (including Harivi) are registered as `OTHERS`, so they count at 0.5. `AGR RES` competes for paddy straw, maize stover and cane trash, not Napier.
+- **Overlap:** the circle–circle intersection area as a share of our supply circle. Each competitor is assumed to buy within 25 km.
+- **Gross supply:**
+  - Napier: catchment supply before reserve and competition, from a procurement run with zero competition. Procurement then re-runs with the allocation.
+  - Other feeds: only when quantified (an override or confirmed evidence); otherwise "not calculable" and the feed stays unresolved.
+- **Per feed:** `competingByFeed[feed]` replaces the single global allocation in `supplyPlan`, `suggestMix`, `procurementPlan` and the non-Napier coverage. The global input remains the fallback and is shown as the highest automatic value.
+- **Dairy fodder:** optional district bovine density (Livestock Census 2019). Napier switching × clamp(1 − density/400, 0.6, 1); no adjustment when not entered.
+- **Double role:** the same plants still raise "GAIL cluster potential" in Gas offtake (unchanged); the basis text says so.
+- **UI:** Supply → land and procurement → "Competing plants" lists each plant's distance, TPD, status weight, feed match, overlap and t/yr, plus the resulting % per feed.
+- **Constants** (status estimated): `competitor_radius_km` 25, `max_competition_pct` 60, `competitor_status_weights`, `competitor_feed_keywords`, `dairy_fodder_competition`.
+- **MLV-7 (16.887, 80.243):** 10 plants overlap. Napier competition is 21,775 t/yr against 1.39 Mt/yr gross = 1.6%, so the score is unchanged at 68.
+
 # Model 7.3a: price basis, delivery payments, capital prior and capital assistance (29 November 2026)
 
 **Why it changed.** Four input errors partly offset each other in 7.2 (see `docs/SCORING_REVIEW_7.3.md` §3): the gas price per kg was overstated, the plant capital prior was about half the real figure, and capital assistance and compression/transport payments were missing. They are fixed together. Part weights (30/25/25/12/8) are unchanged and no weighted part was added. GA residual still has no effect on score, gates, constraints or verdict. Every constant below is in `public/data/feedstock_library.json` with value, unit, source, confidence and status, read through `src/config/model-config.js`.

@@ -26,6 +26,16 @@
       "unit": "share of fixed capital investment; crore INR per TPD cap; payout years", "confidence": "low", "status": "verify",
       "source": "AP ICE Policy: 20% capital subsidy on FCI; TG Clean & Green Energy Policy 2025 assumed equivalent (no published TG CBG terms found). Caps, payout years and minimum size to verify on the state portals"
     },
+    "competitor_radius_km": { "value": 25, "unit": "km", "confidence": "low", "status": "estimated", "source": "Scoring review 7.3 B1: assumed procurement radius of each registered CBG plant (same as the default supply radius)" },
+    "max_competition_pct": { "value": 60, "unit": "% of gross supply", "confidence": "low", "status": "estimated", "source": "Scoring review 7.3 B1: cap on the automatic competition allocation so overlapping registrations cannot remove all supply" },
+    "competitor_status_weights": { "value": { "operational": 1.0, "commissioned": 1.0, "under_construction": 0.7, "planned": 0.3, "registered": 0.3, "unknown": 0.3 }, "unit": "share of registered TPD expected to buy feedstock", "confidence": "low", "status": "estimated", "source": "Scoring review 7.3 B1: many GOBARdhan registrations do not proceed; weights are judgement, not observed completion rates" },
+    "competitor_feed_keywords": {
+      "value": { "napier": "napier|grass|energy crop", "paddy_straw": "paddy|straw|agri.?residue|agr ?res", "maize_stover": "maize|stover|agri.?residue|agr ?res", "cane_trash": "cane trash|sugarcane|agri.?residue|agr ?res", "cattle_dung": "dung|cattle|gobar|manure", "press_mud": "press ?mud|sugar", "pome": "palm|pome|efb", "efb": "palm|pome|efb", "poultry_litter": "poultry|litter", "msw_organic": "municipal|msw|solid waste" },
+      "generic_codes": "^(others?|mixed)$",
+      "unit": "case-insensitive regular expressions on the GOBARdhan feedstock field", "confidence": "low", "status": "estimated",
+      "source": "GOBARdhan locator feedstock codes (AGR RES, OTHERS, MIXED, PRESS MUD, MUNICIPAL WASTE, IND EFFL). Match = 1, text present but no match = 0, missing or generic OTHERS/MIXED = 0.5 (unknown). Napier projects such as Harivi are registered as OTHERS"
+    },
+    "dairy_fodder_competition": { "value": { "densityZeroPerKm2": 400, "minFactor": 0.6 }, "unit": "bovines per km2; switching-factor multiplier", "confidence": "low", "status": "estimated", "source": "Livestock Census 2019 (DAHD) district bovine density, entered by the user. Napier switching factor x clamp(1 - density / 400, 0.6, 1); no adjustment when density is not entered" },
     "machinery_capex_share": { "value": 0.1, "low": 0.05, "high": 0.5, "unit": "share of plant EPC capital", "confidence": "low", "status": "estimated", "source": "Planning prior for approved machinery cost used only in the central-assistance calculation; replace with the EPC's approved machinery schedule" },
     "village_setback_km": { "value": 1.5, "confidence": "high", "source": "User decision 28 Nov 2026" },
     "power_kwh_per_kg_cbg": { "value": 0.9, "confidence": "medium", "source": "General value: ~6,000 kWh/day for a ~6.6 TPD plant (biogas plant calculator); industrial tariff ~Rs 7/kWh (IBA 2025)" },

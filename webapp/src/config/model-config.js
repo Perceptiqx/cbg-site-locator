@@ -17,6 +17,11 @@ export const CENTRAL_AID = cfg('central_capital_assistance');
 export const STATE_INCENTIVE = cfg('state_incentive');
 export const CAPEX_CR_PER_TPD = { ...GLOBALS.capex_inr_cr_per_tpd, value: cfg('capex_inr_cr_per_tpd') };
 export const MACHINERY_SHARE = GLOBALS.machinery_capex_share;
+export const COMPETITION = {
+  competitorRadiusKm: cfg('competitor_radius_km'), maxCompetitionPct: cfg('max_competition_pct'), statusWeights: cfg('competitor_status_weights'),
+  feedKeywords: cfg('competitor_feed_keywords'), genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
+};
+export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

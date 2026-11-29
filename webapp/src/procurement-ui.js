@@ -1,5 +1,6 @@
 import {esc} from './app.js';
 import {input} from './scenario-ui.js';
+import {FEEDSTOCKS} from './engine.js';
 import CATALOG from '../public/data/source_catalog.json' with {type:'json'};
 const n=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('en-IN',{maximumFractionDigits:d}):'Not observed';
 export function procurementHTML(E,I){
@@ -16,4 +17,14 @@ export function landSourcesHTML(place={}){
  const state=String(place.state||'');
  const list=CATALOG.sources.filter(s=>!s.states||s.states.some(x=>state.includes(x))||!state);
  return `<h4>Land records and source coverage</h4><p>Satellite zones show growing potential, not ownership. Authorised parcel records can add owner and survey details. Your imported records stay in this browser.</p><div class="source-cards">${list.map(s=>`<details class="source-card"><summary><span>${esc(s.name)}</span><small>${esc(s.integration)}</small></summary><p>${esc(s.provides)}</p><p><b>Access:</b> ${esc(s.access)}</p><a href="${esc(s.url)}" target="_blank" rel="noopener">Open official source</a></details>`).join('')}</div><p class="hint">Source catalog reviewed ${CATALOG.reviewed_on}. Restricted portals require official access or a licensed agreement. A generic pin cannot reliably identify a legal survey number.</p>`;
+}
+
+export function competitionHTML(C,I){
+ if(!C)return '';
+ const feeds=Object.keys(C.byFeed),name=id=>FEEDSTOCKS.find(f=>f.id===id)?.name||id,pct=v=>v==null?'Not calculable':`${n(v,1)}%`;
+ const rows=C.plants.slice(0,40).map(p=>`<tr><th>${esc(p.name)}<small>${esc(p.id)}</small></th><td>${n(p.d,1)}</td><td>${n(p.tpd,1)}</td><td>${esc(p.status||'unknown')} <small>×${n(p.rows[0]?.statusWeight,1)}</small></td><td>${esc(p.feedstock||'not stated')}<small>${p.rows.map(r=>`${esc(name(r.feedId))}: ${r.match}`).join(' · ')}</small></td><td>${n(100*(p.rows[0]?.overlap||0))}%</td><td>${n(p.rows.reduce((s,r)=>s+r.tonnes,0))}</td></tr>`).join('');
+ return `<h4>Competing plants</h4><p>Registered GOBARdhan plants whose assumed ${C.competitorRadiusKm} km buying area overlaps the ${C.radiusKm} km supply radius. Tonnes = TPD × feed per TPD × operating days × status weight × feed match × overlap. Your own registration is excluded once selected under Habitation and site access.</p>
+ ${rows?`<div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Plant</th><th>km</th><th>TPD</th><th>Status</th><th>Feed match</th><th>Overlap</th><th>t/yr</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="hint">No registered plant overlaps the supply radius.</p>'}
+ <table class="fields">${feeds.map(id=>{const x=C.byFeed[id];return `<tr><th>${esc(name(id))}</th><td>${n(x.competingT)} t/yr of ${x.grossT==null?'unquantified':n(x.grossT)+' t/yr'} gross → automatic ${pct(x.autoPct)}; applied ${C.applied?.[id]==null?`global ${n(I.competingSupplyPct,1)}%`:`${n(C.applied[id],1)}%`}</td></tr>`;}).join('')}${C.userPct>0?`<tr><th>Your entry</th><td>${n(C.userPct,1)}%: used where it is larger than the automatic value</td></tr>`:''}</table>
+ <p class="hint">Portal feedstock codes are coarse: OTHERS and MIXED count as 0.5 (unknown); AGR RES competes for crop residues, not Napier. The same plants raise GAIL cluster potential in Gas offtake, so they count both ways. Capped at ${C.maxPct}% of gross supply.</p>`;
 }
