@@ -9,8 +9,8 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR} from './config/model-config.js';
-export const ESTIMATION_VERSION = 'screening-7.3b';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY} from './config/model-config.js';
+export const ESTIMATION_VERSION = 'screening-7.3c';
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
 export function plantCapexPrior(I) {
   const rates=CAPEX_CR_PER_TPD.value,rows=Object.entries(I.mix||{}).filter(([,v])=>v>0),total=rows.reduce((s,[,v])=>s+v,0);
@@ -203,6 +203,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
   put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
   put('landCapexCr',2,0,6,'crore INR','Generic land/access budget; no valuation');
+  {const base=I.plantCapexCr+I.landCapexCr;put('availableEquityCr',base*AVAILABLE_EQUITY.value,base*AVAILABLE_EQUITY.low,base*AVAILABLE_EQUITY.high,'crore INR',`Planning prior: ${Math.round(AVAILABLE_EQUITY.value*100)}% of plant capital plus land. Replace with actual promoter equity`);}
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');
   put('labourLakhYr',I.tpd*4,I.tpd*2.5,I.tpd*6,'lakh INR/year','Staffing planning allowance');
   put('maintenanceLakhYr',I.plantCapexCr*2,I.plantCapexCr,I.plantCapexCr*4,'lakh INR/year','2% of EPC/civil capital per year');

@@ -1,7 +1,7 @@
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors } from './sitescore.js';
-import { PRICE_SCHEMES, DOWNSIDE_TEXT } from './config/model-config.js';
+import { PRICE_SCHEMES, DOWNSIDE_TEXT, CASHFLOW, BANK_GUARANTEE } from './config/model-config.js';
 const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -73,6 +73,17 @@ export function strategyHTML(S) {
   return `<div class="tbl-wrap"><table class="cmp mini strategy-table"><thead><tr><th>Route</th><th>Distance</th><th>Delivery</th><th>Feedstock</th><th>Electricity</th><th>Plant capital</th><th>Full cost</th><th>Base / downside margin</th><th>Lead</th><th>Cost & margin score</th></tr></thead><tbody>${T.routes.map(r => `<tr class="${r.mode === T.bestRoute ? 'selected-row' : ''}"><th>${ROUTE_NAMES[r.mode] || r.mode}${r.mode === T.bestRoute ? ' <small>score basis</small>' : ''}${r.mode === T.selectedRoute ? ' <small>your plan</small>' : ''}</th><td>${n(r.distanceKm, 1)} km${r.worksCr ? `<small>₹${n(r.worksCr, 2)} cr works</small>` : ''}</td><td>${rs(r.deliveryKg)}${r.creditKg > 0 ? `<small>+₹${n(r.creditKg, 2)}/kg compression/transport payment (unverified under ACP)</small>` : ''}</td><td>${rs(r.feedKg)}</td><td>${rs(r.powerKg)}</td><td>${rs(r.capitalKg)}</td><td>${rs(r.costKg)}</td><td>${rs(r.marginKg)} / ${rs(r.downsideMargin)}</td><td>${r.leadMonths ? `${n(r.leadMonths)} months` : 'with plant'}</td><td><b>${n(value(r))}</b>/100</td></tr>`).join('')}</tbody></table></div>
     <div class="factor-subrows">${part.factors.map(f => `<p><span>${esc(f.label)}</span>: ${f.known === false ? '<b>unresolved</b>' : `<b>${Math.round(f.value * 100)}/100</b>`} × ${f.weight}% · ${esc(f.basis)}</p>`).join('')}</div>
     <p class="hint">Basis: ${esc(T.basis)}. ₹/kg CBG at the same capacity, price and recipe. Benchmarks: margin ${ECONOMICS_SCALE.margin.map(x => Math.round(x * 100) + '%').join(' → ')} of net price, delivery ₹${ECONOMICS_SCALE.delivery.join(' → ₹')}, feedstock ₹${ECONOMICS_SCALE.feedstock.join(' → ₹')}, electricity ₹${ECONOMICS_SCALE.power.join(' → ₹')}, plant capital ₹${ECONOMICS_SCALE.capital.join(' → ₹')} per kg (100 → 0). Pipeline routes still need operator acceptance; the score rewards the cost advantage, while timing and acceptance stay in Gas offtake.</p>`;
+}
+
+export function investmentHTML(V) {
+  if (!V?.ok) return `<p class="hint">Investment case not available: ${esc(V?.reason || 'economics incomplete')}.</p>`;
+  const pc = x => x == null ? '–' : `${(x * 100).toFixed(1)}%`, cr = x => x == null ? '–' : `${x < 0 ? '−' : ''}₹${Math.abs(x).toFixed(1)} Cr`, r2 = x => x == null ? '–' : x.toFixed(2);
+  const B = V.breakEven;
+  return `<div class="tbl-wrap"><table class="fields investment-case"><thead><tr><th>Scenario</th><th>Project IRR</th><th>Equity IRR</th><th>Equity NPV @${V.discountRatePct}%</th><th>Min / avg DSCR</th><th>Peak equity</th><th>Payback from build start</th></tr></thead>
+    <tbody>${Object.entries(V.scenarios).map(([k, r]) => `<tr class="${k === 'p90' ? 'emph' : ''}"><th>${esc(r.label || k)}</th>${r.ok ? `<td>${pc(r.projectIrr)}</td><td>${pc(r.equityIrr)}</td><td class="${r.equityNpvCr < 0 ? 'neg' : ''}">${cr(r.equityNpvCr)}</td><td class="${r.minDscr != null && r.minDscr < V.minDscrRequired ? 'neg' : ''}">${r2(r.minDscr)} / ${r2(r.avgDscr)}</td><td>${cr(r.peakEquityCr)}</td><td>${r.paybackYears == null ? 'beyond term' : r.paybackYears.toFixed(1) + ' yr'}</td>` : `<td colspan="6">${esc(r.reason)}</td>`}</tr>`).join('')}</tbody></table></div>
+    <p><b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.decision)}</b>${V.reasons.length ? `: ${esc(V.reasons.join('; '))}` : ''}. Test: P90 minimum DSCR ≥ ${V.minDscrRequired} and base peak equity ≤ available equity ${cr(V.availableEquityCr)}.</p>
+    <p>Base break-even at equity NPV 0: feedstock ${B.feedPriceInrT == null ? 'not found' : `₹${Math.round(B.feedPriceInrT).toLocaleString('en-IN')}/t delivered (now ₹${Math.round(B.avgFeedPriceInrT).toLocaleString('en-IN')}/t)`}; utilisation ${B.utilisationPct == null ? 'not found in 5–100%' : B.utilisationPct.toFixed(0) + '%'}.</p>
+    <p class="hint">Monthly, pre-tax, ${CASHFLOW.constructionMonths}-month build drawn ${CASHFLOW.drawByQuarter.map(x => x * 100).join('/')}% by quarter with capitalised construction interest. Ramp ${CASHFLOW.rampByQuarter.map(x => x * 100).join('/')}% by quarter, then planned utilisation. Receivables at buyer payment days; feed inventory and payables at buffer and farmer days. Central assistance by tranche with the final tranche scaled to first-year PLF; unreceived aid bridged at interest + ${CASHFLOW.bridgeSpreadPct}%; early tranches under a bank guarantee (${BANK_GUARANTEE.feePctYr}%/yr, ${BANK_GUARANTEE.cashMarginShare * 100}% cash margin, unverified). Debt: ${CASHFLOW.moratoriumMonths}-month moratorium, equal principal. P90 = ${CASHFLOW.p90.map(k => esc(V.scenarios[k]?.label || k)).join(' + ')}.</p>`;
 }
 
 export function costBreakdownHTML(C) {

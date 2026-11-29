@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3c: investment case — 29 November 2026
+
+- `src/cashflow.js`: a monthly 15-year cash flow with construction S-curve, capitalised interest during construction, ramp-up, working capital, aid tranches with PLF scaling, bridge loan and bank guarantee, state incentive, and debt with a moratorium.
+- Outputs: project/equity IRR, NPV at 12%, DSCR, peak equity, payback and break-evens.
+- Six scenarios, including P90 combined. Decision: "Bankable on screening" when P90 minimum DSCR ≥ 1.2 and peak equity ≤ available equity (prior 15%).
+- UI: Costs → Investment case. The saved snapshot stores the investment summary, and Compare ranks by equity NPV.
+- Version `screening-7.3c`. Tests: `test/cashflow.test.js` (11).
+
 ## Model 7.3b: data-driven additions — 29 November 2026
 
 Phase B of `docs/SCORING_REVIEW_7.3.md`. Version `screening-7.3b`.

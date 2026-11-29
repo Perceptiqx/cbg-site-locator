@@ -1,3 +1,43 @@
+# Model 7.3c: monthly investment case (29 November 2026)
+
+`src/cashflow.js` is a pre-tax monthly cash flow over the project life (15 years) after a 12-month build. Constants are in `cashflow`, `bank_guarantee` and `available_equity_share`.
+
+**Construction and operations**
+- **Construction:** capital (plant, power, water and pipeline when the route needs it) is drawn 20/30/30/20% by quarter. Debt is drawn pro rata, with interest during construction capitalised. The aid share of each draw is funded from aid already received, otherwise by a bridge loan at interest + 1%.
+- **Operations:**
+  - Output ramps 50/70/85% over the first three quarters, then runs at planned utilisation.
+  - Revenue = kg × net price + manure.
+  - Costs:
+    - Fixed: labour, maintenance, other and demand charges.
+    - Per kg: energy, water, delivery and credit allowance.
+    - Feed and disposal: scale with throughput.
+  - Working capital: receivables at buyer payment days; feed inventory at buffer days; payables at farmer payment days. Working capital is released in the last month.
+
+**Aid, guarantee and debt**
+- **Central assistance:** tranches 25/25/50% at COD−6, COD and COD+12. The final tranche scales with the first-year plant load factor (full at ≥ 75%, zero at ≤ 50%). Tranches received before the final release are under a bank guarantee: 1.5%/yr fee and a 10% cash margin, returned at release (status verify). Any bridge left when the final tranche lands is repaid by equity.
+- **State incentive:** monthly over its payout years (5).
+- **Debt:** sized on capital less aid × debt share, plus capitalised interest. 6-month interest-only moratorium after COD, then equal principal over the remaining loan term.
+
+**Outputs, scenarios and decision**
+- **Outputs:**
+  - Project and equity IRR (monthly, annualised) and NPV at 12%.
+  - Minimum and average DSCR by operating year (CFADS ÷ interest + principal).
+  - Peak cumulative equity and payback from build start.
+  - Break-even feed price and steady utilisation at equity NPV 0.
+- **Scenarios:**
+  - Base.
+  - Downside: price −10%, feed and power +20%, yield −15%, pipeline 6 months late, no delivery payments, no state incentive.
+  - ACP not active (sync price).
+  - Subsidy delayed 12 months.
+  - No FOM sales, with all digestate disposed at ₹150/t.
+  - P90: downside + subsidy delay + no FOM. ACP not active is shown separately.
+- **Decision:** "Bankable on screening" only if the P90 minimum DSCR ≥ 1.2 and base peak equity ≤ available equity. Available equity defaults to 15% of plant capital plus land (10–25%); enter the real figure.
+- **Ranking:** saved sites are ranked by base equity NPV in Compare.
+
+**Limits:** pre-tax, with no depreciation, MAT or GST timing. No major-overhaul reserve. Debt is not re-sized for the ramp-up. P90 is a combined stress, not a statistical percentile.
+
+**MLV-7 (16.887, 80.243), 15 TPD, cascade:** project IRR 23.5%, equity IRR 38.5%, equity NPV ₹59.8 Cr, minimum DSCR 1.24 (ramp year), peak equity ₹28.7 Cr, payback 3.9 years. ACP not active: NPV −₹0.7 Cr. P90: NPV −₹78.2 Cr, minimum DSCR −0.78. Break-evens: feed ₹2,384/t (now ₹1,618/t), utilisation 61%. Result: not bankable on screening (P90 DSCR, and equity above the 15% prior).
+
 # Model 7.3b: feedstock competition, offtake firmness, flood gate, digestate and downside (29 November 2026)
 
 ## B1. Feedstock competition from registered plants (`src/competition.js`)

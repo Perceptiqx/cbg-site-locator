@@ -4,6 +4,7 @@ import {needs,supplyPlan,waterPlan,delivery,economics} from './engine.js';
 import {siteScore,decide,nearestGW} from './sitescore.js';
 import {sensitivity} from './sensitivity.js';
 import {routeInputs} from './saved-assessments.js';
+import {investmentCase} from './cashflow.js';
 export const ROUTES=['cascade','cgd','trunk'];
 /** Full economics on each delivery route with that route's own distance, works, lead time and compression load. */
 export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
@@ -22,6 +23,6 @@ export function evaluateSite(raw,live={},analysis={},research=null,{withSensitiv
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,flood:live.flood||(live.err?.flood?{error:live.err.flood}:null)};
  const score=siteScore(scoreInputs),decision=decide(score,scoreInputs,{acres:N.acres,kva:N.kva});
  const A={estimate,inputs:I,needs:N,supply:F,water:W,economics:C,scoreInputs,score,decision};
- if(withSensitivity)A.sensitivity=sensitivity(A);
+ if(withSensitivity){A.sensitivity=sensitivity(A);A.investment=investmentCase(I);}
  return A;
 }

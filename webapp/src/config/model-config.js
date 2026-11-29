@@ -29,6 +29,9 @@ export const FOM_MARKET = cfg('fom_market');
 export const FOM_CROPLAND_PRIOR = { ...GLOBALS.fom_cropland_share_prior };
 export const DISPOSAL_INR_T = cfg('digestate_disposal_inr_per_t');
 export const DOWNSIDE = cfg('downside');
+export const CASHFLOW = cfg('cashflow');
+export const BANK_GUARANTEE = cfg('bank_guarantee');
+export const AVAILABLE_EQUITY = { ...GLOBALS.available_equity_share };
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
 export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late, delivery payments excluded`;
 
