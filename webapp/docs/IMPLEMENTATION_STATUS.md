@@ -2,11 +2,19 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3g: GA residual caps CGD-route GAIL offtake — 29 November 2026
+
+**User decision.** Apply GOBARdhan handbook cl. 5.3.1. A CGD-route firm request may not exceed the residual intake capacity of the primary GA or adjacent secondary GAs (cl. 5.1.1: GAs sharing a boundary), and one request may select several GAs (process step 1). The trunk route has no such cap (cl. 7). This replaces the earlier rule that GA residual was information only.
+
+**Change.** `gaCapacity()` sums the residual TPD of the pin's GA and adjacent GAs. `gailRoute()` multiplies the CGD and cascade credit by min(1, summed residual / plant TPD). Trunk is uncapped. If no GA capacity is known on a CGD-route pin, the factor is unresolved (0.5 midpoint, 0–1 band), never full. GA polygons are not published, so adjacent GAs are approximated as the GAs of registered plants and gas stations within `gail_offtake.gaNeighbourKm` (60 km, judgement); `analyse()` returns them as `gaOptions`. `ga.json` and the public refresh now carry all 312 GAs in India, not 20 AP/TG GAs. Wording in the panel, summary, compare table and report updated. Version `screening-7.3g`. Tests: `test/model73e-gail.test.js` (trunk uncapped; 5.38 / 15 cap with own GA only; full with an adjacent 13.92 TPD GA; zero residual gives zero; unknown stays unresolved).
+
+**Effect.** No change where the GAIL route is trunk: tap-off within 25 km and positive trunk margin. That covers all current top pins, Dendukuru (16.3 km) and Khammam town (24.3 km). Pins that fall back to CGD or cascade are capped. A Khammam GA 9.68 pin with only its own 5.38 TPD scores 36% on the 25% factor; with Krishna 5.06 (13.92 TPD) adjacent it is 100%.
+
 ## Model 7.3f: GAIL tripartite offtake per the GOBARdhan handbook — 29 November 2026
 
 Checked against the GOBARdhan Handbook (Assured Offtake guidelines). Firm offtake on both the CGD route and the trunk route is a Tripartite Agreement with GAIL as Synchro Operator, party to every agreement and responsible for payment (cl. 4.2, 7.1, 8.3.2). Assured offtake covers up to 100% of CBG available for sale at the producer's option (cl. 2.3.1). The CGD entity chooses the delivery mode, and cascade at a retail outlet is one of the listed modes (cl. 3.2 vi, 4.3). `gail_offtake.credit` is therefore 1.0 for trunk, CGD and cascade (status verified); the cascade value was 0.8 in 7.3e. Route preference (trunk, then CGD DC unit, then cascade) still sets the GAIL route for timing. A user-selected reasonable-endeavours arrangement still credits 0.4: the handbook says it is not a firm commitment (cl. 3.8, 5.4.2) and does not apply to trunk (cl. 7.2). Offtaker take-or-pay is 90% of nominated quantity from year 2, none in year 1 (App. I 1.6).
 
-**Open conflict, not applied.** Cl. 5.3.1 caps a CGD-route firm request at the lower of the maximum DCQ and the residual intake capacity of the primary or adjacent secondary GA. The standing user rule keeps GA residual as information only, so it does not affect the score. The trunk route has no such cap.
+**GA cap.** Applied in 7.3g (see above).
 
 **Effect.** Pins whose GAIL route is cascade gain about 1 point (offtake factor 0.8 → 1.0). The top pins in the 7.3e table use trunk and are unchanged (77, 77, 76, 76).
 

@@ -200,7 +200,7 @@ function analysisHTML(a, base = {}) {
       ${near('cng', a.cng, 'Operational CNG station', '#1a73e8')}
       ${near('plants', a.plant, 'Nearest registered CBG plant', '#188038')}
     </div>
-    <h3>CGD area intake · information only</h3><p class="hint">GA residual capacity is shown for context. It does not affect the score or recommendation and is not a project-specific offtake commitment.</p>
+    <h3>CGD area intake · caps CGD-route offtake</h3><p class="hint">GA residual capacity, summed with adjacent GAs, caps the GAIL offtake credit on the CGD and cascade routes (GOBARdhan handbook cl. 5.3.1). Trunk injection is not capped. It is not a project-specific offtake commitment.</p>
     ${ga ? `<table class="fields">
       <tr><th>Geographical area</th><td>${esc(ga.code)} ${esc(ga.name || '')}</td></tr>
       ${ga.cgd ? `<tr><th>CGD entity</th><td>${esc(ga.cgd)}</td></tr>` : ''}

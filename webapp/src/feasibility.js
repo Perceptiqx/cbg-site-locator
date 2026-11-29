@@ -173,7 +173,7 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const methodText = 'Cost & margin 30% (best of cascade, CGD and trunk), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
+  const methodText = 'Cost & margin 30% (best of cascade, CGD and trunk), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
 
   function verdictHTML(S, D) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
@@ -563,7 +563,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='cbg-feasibility-brief.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
   function exportReport(){
-    const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity is informational only.'};
+    const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity caps GAIL offtake on the CGD and cascade routes only.'};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
   el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const parcels=parseFarmRecords(JSON.parse(await file.text()));I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});

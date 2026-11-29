@@ -29,11 +29,29 @@ test('a loss-making preferred route falls through to the next one', () => {
   assert.equal(none.mode, 'cascade'); assert.equal(none.qualified, false);
 });
 
-test('offtake quantity: firm tripartite credits 100% on every route; entered quantity overrides', () => {
-  const q = (I, r) => offtakeFactors(I, r).find(f => f.label === 'GAIL offtake quantity');
-  assert.equal(q(site(3, 5), R()).value, 1);
-  assert.equal(q(site(30, 5), R()).value, 1);
-  assert.equal(q(site(30, 50), R()).value, GAIL_OFFTAKE.credit.cascade);
+const q = (I, r) => offtakeFactors(I, r).find(f => f.label === 'GAIL offtake quantity');
+const withGa = (I, gaOptions) => ({ ...I, tpd: 15, analysis: { ...I.analysis, gaOptions } });
+
+test('trunk credits 100% whatever the GA residual', () => {
+  for (const residual_tpd of [0, 5, 100]) assert.equal(q(withGa(site(3, 5), [{ code: '9.68', own: true, residual_tpd }]), R()).value, 1);
+});
+
+test('CGD and cascade credit = residual in own + adjacent GAs / request, capped at 100% (handbook 5.3.1)', () => {
+  const own = { code: '9.68', own: true, residual_tpd: 5.38 }, adj = { code: '5.06', residual_tpd: 13.92 };
+  assert.ok(Math.abs(q(withGa(site(30, 5), [own]), R()).value - 5.38 / 15) < 1e-9);
+  assert.equal(q(withGa(site(30, 5), [own, adj]), R()).value, 1);
+  assert.ok(Math.abs(q(withGa(site(30, 50), [own]), R()).value - 5.38 / 15) < 1e-9);
+  assert.equal(q(withGa(site(30, 5), [{ ...own, residual_tpd: 0 }]), R()).value, 0);
+  assert.match(q(withGa(site(30, 5), [own, adj]), R()).basis, /9\.68 own 5\.38 TPD, 5\.06 13\.92 TPD/);
+});
+
+test('unknown GA capacity on a CGD route stays unresolved, never full', () => {
+  const f = q(withGa(site(30, 5), [{ code: 'x', own: true }]), R());
+  assert.equal(f.value, 0.5); assert.equal(f.known, false);
+  assert.equal(gailRoute(withGa(site(30, 5), []), R()).credit, null);
+});
+
+test('an entered quantity overrides the GAIL default', () => {
   assert.equal(q({ ...site(3, 5), offtakeCoverage: 0.6 }, R()).value, 0.6);
 });
 

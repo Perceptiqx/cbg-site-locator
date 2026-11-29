@@ -32,7 +32,7 @@ export function locatorLayers(raw) {
   }));
   const pf=fc(plants.map(p=>{const n=nearest(p);return pt([+p.lng,+p.lat],{id:p.plantId,code:p.plantId,name:String(p.name||'Unnamed plant').replace(/^P-[A-Z0-9]+-/,''),state:p.state,district:p.district,tehsil:p.tehsil,village:p.village,status:String(p.status||'unknown').replace(/_/g,' '),tpd:num(p.capacityTpd),feedstock:p.feedstockCategory,ga_code:String(p.gaId||''),ga:p.gaName,cluster_status:p.clusterStatus,
     nearest_tapoff:n?.c.name,nearest_tapoff_code:n?.c.code,nearest_tapoff_pipeline:n?.c.pipelineNetwork,nearest_tapoff_km:n?+n.d.toFixed(2):null,precision:'GOBARdhan public locator',source:LOCATOR_URL,source_date:j.generatedAt||null});}));
-  const ga=Object.fromEntries(j.gaResidualCapacities.filter(g=>aptg(g.stateName)).map(g=>[g.gaId,{id:g.gaId,name:g.gaName,state:g.stateName,cgd:g.cgdEntityName,intake_tpd:num(g.intakeCapacityTpd),committed_tpd:num(g.committedOfftakeTpd),residual_tpd:num(g.residualCapacityTpd),category:g.category,source:LOCATOR_URL,source_date:j.generatedAt||null}]));
+  const ga=Object.fromEntries(j.gaResidualCapacities.filter(g=>g.gaId).map(g=>[g.gaId,{id:g.gaId,name:g.gaName,state:g.stateName,cgd:g.cgdEntityName,intake_tpd:num(g.intakeCapacityTpd),committed_tpd:num(g.committedOfftakeTpd),residual_tpd:num(g.residualCapacityTpd),category:g.category,source:LOCATOR_URL,source_date:j.generatedAt||null}]));
   return {ipsv,plants:pf,links:fc(links),ga,generatedAt:j.generatedAt||null};
 }
 const GA={cgd_krishna:'5.06',cgd_khammam:'9.68',cgd_nalgonda:'9.73',cgd_rangareddy:'9.72',cgd_warangal:'9.70',cgd_mahabubnagar:'11.55'};

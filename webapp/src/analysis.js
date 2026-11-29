@@ -5,6 +5,7 @@
 // Feedstock, land, village-distance rules and road access are NOT in the score.
 import { km, inPolygonFeature } from './lib/geo.js';
 import { CLUSTER_RADIUS_KM } from './config/layers.js';
+import { GAIL_OFFTAKE } from './config/model-config.js';
 
 export const WEIGHTS = { tapoff: 0.45, cng: 0.35, cgs: 0.2 };
 export const LIMITS = { tapoffKm: 25, cngKm: 25, cngFull: 6, cgsKm: 50 };
@@ -83,6 +84,12 @@ export function gaFromPlace(place, pt) {
   return { code, how: `district: ${place.district}${cands.length > 1 ? ` (GA ${cands.join(' or ')}, nearest station decides)` : ''}` };
 }
 
+/** The pin's GA plus adjacent GAs, approximated by the GAs of registered plants and gas stations within gaNeighbourKm. */
+export function gaOptions(pt, gaCode, R = GAIL_OFFTAKE.gaNeighbourKm) {
+  const codes = new Set([gaCode, ...IDX.gaPts.filter(g => km(pt, g.c) <= R).map(g => g.ga)].filter(Boolean));
+  return [...codes].map(code => ({ code, own: code === gaCode, ...(IDX.ga?.[code] || {}) }));
+}
+
 export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
   if (!IDX) throw new Error('index not built');
   const s = score(pt);
@@ -100,6 +107,7 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
   return {
     pt, state, ...s,
     ga: gaCode ? { code: gaCode, how: gaHow, ...(IDX.ga[gaCode] || {}) } : null,
+    gaOptions: gaOptions(pt, gaCode),
     tapoff: nearest(IDX.tapoff, pt),
     ipsvNoTap: nearest(IDX.ipsv.filter(f => !f.properties.tapoff), pt),
     tapoff75: within(IDX.tapoff, pt, CLUSTER_RADIUS_KM),

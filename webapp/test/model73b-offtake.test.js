@@ -13,7 +13,7 @@ test('offtake arrangement defaults to none and rejects unknown values', () => {
 });
 
 test('no entered quantity defaults to GAIL offtake on the preferred route', () => {
-  const f = qty({ offtakeCoverage: null });
+  const f = qty({ offtakeCoverage: null, tpd: 15, analysis: { score: 80, ga: { code: '5.06', residual_tpd: 30 } } });
   assert.equal(f.value, GAIL_OFFTAKE.credit.cascade); assert.notEqual(f.known, false);
   assert.match(f.basis, /Tripartite Agreement with GAIL/);
 });

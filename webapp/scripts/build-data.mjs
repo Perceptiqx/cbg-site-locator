@@ -111,7 +111,7 @@ counts.links = write('links.geojson', fc(links.filter(l => num(l.cluster_lat) &&
 }))));
 
 const ga = {};
-for (const g of readCSV(path.join(GB, 'gobardhan_ga_capacity_aptg.csv'))) ga[g.gaId] = clean({
+for (const g of readCSV(path.join(GB, 'gobardhan_ga_capacity_india.csv'))) ga[g.gaId] = clean({
   id: g.gaId, name: g.gaName, state: g.stateName, cgd: g.cgdEntityName, ga_tpd: num(g.gaCapacityTpd),
   intake_tpd: num(g.intakeCapacityTpd), committed_tpd: num(g.committedOfftakeTpd), residual_tpd: num(g.residualCapacityTpd),
   category: g.category,
