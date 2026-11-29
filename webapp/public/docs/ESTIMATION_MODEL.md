@@ -3,33 +3,44 @@
 **Cascade.** A single CNG outlet cannot absorb a whole plant's output, so the model shares the daily output across the nearest operational outlets.
 
 - **Absorption per outlet (planning value):**
-  - CNG station: 1,000 kg/day (range 500–2,000).
-  - Mother station: 2,000 kg/day.
+  - CNG station: 1,000 kg/day (range 500–1,500). For reference, BGL's AP/TG stations averaged about 1,430 kg/day of total CNG sales in FY25 (BGL annual report 2024-25).
+  - Mother station: 2,000 kg/day (range 1,000–2,700). About 2,700 kg/day is roughly what one decant point can handle.
 - **Allocation:** outlets are taken nearest first, out to 100 km by road.
-- **Road distance:** straight-line distance × a detour factor. The factor is calibrated from the routed distance to the nearest outlet (clamped to 1.1–2.0), or is 1.35 when no route is available.
-- **Distance used in costing:** the volume-weighted mean one-way road distance. Trip cost and truck hours are linear in distance, so this gives the same total as costing each outlet separately.
-- **Shortfall:** output with no outlet inside 100 km is costed at the far end of the range and flagged.
-- **Payload:** 3,000 water-litre Type-I cascade × 0.16 kg/L usable ≈ 480 kg per trip.
-  - 0.16 kg/L comes from methane at 183 kg/m³ (250 bar, 30 °C) minus 13 kg/m³ left at about 20 bar residual (CoolProp), less an allowance for warm fills.
-  - A 4,500 L cascade (about 720 kg) is the high case.
+- **Road distance:** straight-line distance × a detour factor. The factor is calibrated from the routed distance to the nearest outlet (clamped to 1.1–2.0), or is 1.35 when no route is available. IIT Bombay rural-road ratios are 1.30 for village to town and 1.40–1.52 for village to village.
+- **Distance used in costing:** the volume-weighted mean one-way road distance, which gives the same total as costing each outlet separately. Output with no outlet inside 100 km is costed at the far end of the range and flagged.
+- **Payload:** 3,000 water-litre Type-I cascade × 0.16 kg/L usable ≈ 480 kg per trip (range 400–720).
+  - The 0.16 kg/L comes from methane density: 183–199 kg/m³ at 250 bar, minus about 13 kg/m³ left at the booster's ~20 bar residual (NIST, CoolProp).
+  - MGL reports about 400 kg actual per trip and vendors quote 510 kg.
+  - A 4,500 L cascade carries about 720 kg; a PESO-approved Type-IV 9,360 L cascade about 1,450 kg.
+- **Trip cycle:** 2 × distance ÷ 30 km/h (range 25–36) + 2 hours, assuming a drop-and-swap cascade. Waiting for a 3.5–4 hour decant (BGL tender 629) is the high case.
 - **Fleet:** trips × cycle hours ÷ 20 working hours, plus 10% spare.
-  - Cycle hours = 2 × distance ÷ 30 km/h + 2 h handling.
-  - Each vehicle costs ₹12 lakh/year (truck, two cascade sets, crew, insurance), plus ₹40/vehicle-km running cost and ₹300 per trip.
+- **Vehicle costs:**
+  - Running cost: ₹15/km for fuel, tyres, maintenance and tolls (Tata 712 LPT running-cost sheet).
+  - Fixed cost: ₹14 lakh per vehicle per year. This covers a ₹15 lakh LCV, two 3,000 L cascades at ₹12.3 lakh each (HPCL GeM award), two-shift crew and insurance.
+  - Plus ₹300 per trip.
+- **Compression:** compression to 250 bar is counted in plant electricity and capital, not again in delivery.
 
-Worked example at 15 TPD, Krishna GA, using the mapped stations: a site 1.6 km from MLV-7 and a site 10.3 km from MLV-7 both need about 14 outlets. Their weighted distances are about 43–45 km, so cascade cost is nearly the same for both, even though one has a station 3.6 km away and the other 10.5 km.
+At 15 TPD near MLV-7, two sites 1.6 km and 10.3 km from the tap-off both need about 14 outlets at a weighted 43–45 km. Their cascade delivery cost is about ₹6/kg for both. CSE (2026) reports ₹2–9.5/kg for cascade transport.
 
-**Pipeline routes.** Each site stores two pipeline options, one for the trunk and one for CGD, each built from its own lead:
+**Pipeline routes.** Each site stores two pipeline options, one for the trunk and one for CGD:
 
 | Route | Route length | Installed cost | Connection works | Lead time |
 | --- | --- | --- | --- | --- |
-| Trunk tap-off spur | Straight line × 1.3 (range 1.1–1.8) | ₹80 lakh/km (50–150) | ₹3 cr (1.5–6): hot-tap/valve, metering, gas chromatograph and analysers, odorisation | 18 months |
-| CGD network spur | Straight line × 1.3 (range 1.1–1.8) | ₹60 lakh/km (35–110) | ₹1.5 cr | 9 months |
+| Trunk tap-off spur | Straight line × 1.15 (range 1.1–1.3) | ₹1.0 cr/km steel (0.6–2.0) | ₹1.75 cr (0.75–3.5): skid plus hot tap (about ₹12 lakh, GeM 2024) and high-pressure valve works | 18 months |
+| CGD network spur | Straight line × 1.15 (range 1.1–1.3) | ₹1.0 cr/km steel (0.6–2.0) | ₹1.5 cr (0.6–3): metering, gas chromatograph, H₂S/moisture analysers, pressure reduction, odorant | 9 months |
 
-Operations cost 2% of the pipeline capital per year.
+- The ₹1 cr/km steel rate is the GOBARdhan DPI costing norm. The route-factor range and the skid costs are inferences.
+- Operations cost 2% of the pipeline capital per year.
+- Delivery pressures: CGD steel 26 bar (16–49); PIL trunk 70 bar (45–98 barg published entry range).
 
-When the compare table recalculates on a common route, it uses that route's own distance, unit costs and lead time. It also recomputes the compression energy for the route's delivery pressure: cascade 250 bar, CGD 26 bar, trunk 70 bar. Values you entered yourself are kept. Sites saved with an older model reuse their saved distance until they are reopened and saved again.
+**What the model does not apply automatically:**
+- **DPI grant:** 50%, capped at ₹50 lakh/km steel, within 75 km of effective length.
+- **GAIL cluster model:** GAIL builds the gathering lines and shared injection works for clusters of two or more plants, preferably 20 TPD or more combined. The producer pays for its own compressor, gas chromatograph, SCADA and any length beyond 75 km.
+- **Transport compensation:** SATAT ended on 1 Sep 2026. Under GOBARdhan the administered price is paid at the custody-transfer point, and cascade transport to a CGD entity is compensated separately at an unpublished rate. The synchronisation scheme pays ₹0/1.5/2.5 per kg for 0–50, 50–75 and >75 km.
 
-All of these are planning allowances. They are not buyer offtake agreements, operator approvals or EPC quotations.
+Enter any confirmed grant or compensation as an override; the model does not assume eligibility.
+
+When the compare table recalculates on a common route, it uses that route's own distance, unit costs, lead time and compression energy (cascade 250 bar, CGD 26 bar, trunk 70 bar). Values you entered yourself are kept.
 
 # Model 7.0: screening-7.0 (29 November 2026)
 

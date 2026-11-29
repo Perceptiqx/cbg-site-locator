@@ -36,9 +36,9 @@ export function importSiteRecords(fc,existing=[]){
 }
 
 export const DELIVERY_SCOPE={
- cascade:'Cascade: plant compresses to 250 bar and trucks to CNG stations or industrial buyers. Needs PESO cascade and station approvals, buyer agreement per station; no pipeline approval.',
- cgd:'CGD network: injection into the local city-gas grid at 19–49 bar. Needs the CGD entity’s written acceptance, injection point, metering and gas-quality terms; volume limited by local demand.',
- trunk:'Trunk pipeline: injection into a GAIL/PIL transmission line at 49–92 bar via a tap-off. Needs operator connectivity approval, tap-off works, PNGRB/PESO compliance; longest lead time.',
+ cascade:'Cascade: plant compresses to 250 bar and trucks to CNG stations or industrial buyers. Needs PESO cascade and station approvals and a buyer agreement per station; no pipeline approval. A rural station sells about 1.5 t/day of CNG in total, so 15 TPD needs 10–15 stations. Under GOBARdhan (from 1 Sep 2026) transport to a CGD entity is compensated separately; the rate is not published.',
+ cgd:'CGD network: injection into the local city-gas steel grid at 16–49 bar (MDPE 3–5 bar). Needs the CGD entity’s written acceptance, injection point, metering and gas-quality terms; volume limited by local demand.',
+ trunk:'Trunk pipeline: injection into a GAIL/PIL transmission line (PIL entry 45–98 barg) via a tap-off. Under the GOBARdhan cluster model GAIL builds gathering lines and shared injection works for clusters of 2+ plants (preferably 20 TPD or more); the producer pays its own compressor, GC, SCADA and any length beyond 75 km. Needs operator approval; longest lead time.',
  interim:'Interim cascade then pipeline: cascade until the pipeline connection is commissioned; both approval paths apply.',
 };
 /** Saved inputs switched to another route: that route's own pipeline distance, costs and lead time, and the

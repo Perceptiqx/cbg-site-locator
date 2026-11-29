@@ -7,7 +7,9 @@
 // residual (CoolProp, pure methane) ≈ 0.17; 0.16 allows for warm fills settling below 250 bar.
 export const USABLE_KG_PER_WATER_LITRE = { base: 0.16, low: 0.14, high: 0.17 };
 export const CASCADE_WATER_LITRES = { base: 3000, low: 3000, high: 4500 };
-export const OUTLET_ABSORPTION_KG_DAY = { cng: { base: 1000, low: 500, high: 2000 }, mother: { base: 2000, low: 1000, high: 4000 } };
+// BGL (AP/TG) averaged 1,430 kg/day CNG per station in FY25 (annual report); CBG can displace only part of it.
+// One decant point handles about 2,700 kg/day, which bounds a mother/booster station.
+export const OUTLET_ABSORPTION_KG_DAY = { cng: { base: 1000, low: 500, high: 1500 }, mother: { base: 2000, low: 1000, high: 2700 } };
 export const CASCADE_LIMITS = { maxOneWayKm: 100, outletsConsidered: 80 };
 export const DETOUR = { base: 1.35, min: 1.1, max: 2 };
 
@@ -51,9 +53,12 @@ export function cascadeFleet({ dayKg, payloadKg, oneWayKm, speedKmh = 30, handli
 // Pipeline connection planning values by target. Trunk tap-offs need high-pressure hot-tap / valve works
 // and longer approvals than a CGD steel-network tie-in. Unit costs are planning allowances, not quotes.
 export const PIPELINE = {
-  routeFactor: { base: 1.3, low: 1.1, high: 1.8 },
-  cgd: { rateLakhKm: [60, 35, 110], skidLakh: [150, 75, 300], leadMonths: [9, 6, 18], label: 'nearest city gate (network lead only)' },
-  trunk: { rateLakhKm: [80, 50, 150], skidLakh: [300, 150, 600], leadMonths: [18, 12, 30], label: 'nearest listed trunk tap-off' },
+  // Pipelines follow the shortest justifiable route (DPI asks for justification otherwise).
+  routeFactor: { base: 1.15, low: 1.1, high: 1.3 },
+  // Steel spur ₹1 cr/km is the GOBARdhan DPI costing norm; skid covers metering, GC, H₂S/moisture analysers, PRS and odorant.
+  cgd: { rateLakhKm: [100, 60, 200], skidLakh: [150, 60, 300], leadMonths: [9, 6, 18], label: 'nearest city gate (network lead only)' },
+  // Trunk adds a hot tap (≈ ₹12 lakh service, GeM 2024) and higher-pressure valve works.
+  trunk: { rateLakhKm: [100, 60, 200], skidLakh: [175, 75, 350], leadMonths: [18, 12, 30], label: 'nearest listed trunk tap-off' },
 };
 /** Planning pipeline option for one target from the straight-line distance to its lead. */
 export function pipelineOption(target, straightKm) {

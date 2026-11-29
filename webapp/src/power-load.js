@@ -7,7 +7,7 @@ const FEEDS = Object.fromEntries(LIBRARY.feedstocks.map(f => [f.id, f]));
 // kWh per tonne of fresh feed: [base, low, high]. Planning assumptions by feed handling type.
 const PREP = { napier: [6, 3, 10], paddy_straw: [15, 8, 25], maize_stover: [15, 8, 25], cane_trash: [15, 8, 25], efb: [15, 8, 25], press_mud: [3, 1, 6], cattle_dung: [2, 1, 4], poultry_litter: [3, 1, 6], pome: [1, 0.5, 2], msw_organic: [10, 5, 18] };
 const DIGESTION = { pome: [3, 2, 5] }, DIGESTION_DEFAULT = [7, 4, 10];
-export const DELIVERY_PRESSURE_BAR = { cascade: [250, 200, 250], cgd: [26, 19, 49], trunk: [70, 49, 92] };
+export const DELIVERY_PRESSURE_BAR = { cascade: [250, 200, 250], cgd: [26, 16, 49], trunk: [70, 45, 98] };
 export const STANDARD_TRANSFORMERS_KVA = [100, 160, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000];
 const CBG_NM3_PER_KG = 1.297, CBG_CH4_FRACTION = 0.95;
 
