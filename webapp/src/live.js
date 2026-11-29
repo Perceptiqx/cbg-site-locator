@@ -45,15 +45,12 @@ async function getJSON(url, opts) {
 
 const q = ([lon, lat]) => `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
 const FETCHERS = {
-  place: pt => getJSON(`${API}place?${q(pt)}`),
-  landcover: pt => getJSON(`${API}landcover?${q(pt)}`),
-  groundwater: pt => getJSON(`${API}groundwater?${q(pt)}&r=50&v=${VER.groundwater}`),
-  osm: async pt => {
-    const d = await getJSON(`${API}osm?${q(pt)}`);
+  osm: async (pt, signal) => {
+    const d = await fetchWithPolicy(`${API}osm?${q(pt)}`, { signal }, { timeout: TIMEOUT_MS.osm });
     const failed = Object.keys(d.parts || {}).filter(k => !d.parts[k].ok);
     if (!failed.length) return d;
     try {
-      const r = await getJSON(`${API}osm?${q(pt)}&parts=${failed.join(',')}`);
+      const r = await fetchWithPolicy(`${API}osm?${q(pt)}&parts=${failed.join(',')}`, { signal }, { timeout: TIMEOUT_MS.osm, retries: 0 });
       for (const k of failed) {
         if (!r.parts[k]?.ok) continue;
         d.parts[k] = r.parts[k];
@@ -64,28 +61,67 @@ const FETCHERS = {
   },
   rain: rainfall,
 };
-export const KINDS = Object.keys(FETCHERS);
+export const KINDS = ['place', 'landcover', 'groundwater', ...Object.keys(FETCHERS)];
 
+// One shared request per kind/point. Each caller can abort its own wait; the upstream request is
+// aborted only when every waiting caller has gone. Forced refreshes never join an older request.
 const inflight = new Map();
+const TIMEOUT_MS = { place: 30000, landcover: 75000, groundwater: 75000, osm: 75000, rain: 30000 };
+const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
+const pause = (ms, signal) => new Promise((resolve, reject) => { const t = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true }); });
+export async function fetchWithPolicy(url, opts = {}, { timeout = 60000, retries = 1 } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(new DOMException('Source check timed out', 'TimeoutError')), timeout);
+    const onAbort = () => ctl.abort(opts.signal.reason);
+    opts.signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      const r = await fetch(url, { ...opts, signal: ctl.signal });
+      let d; try { d = await r.json(); } catch { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; }
+      if (!r.ok || d.error) { const e = new Error(d.error || `HTTP ${r.status}`); e.status = r.status; throw e; }
+      return d;
+    } catch (e) {
+      const err = ctl.signal.aborted && !opts.signal?.aborted ? Object.assign(new Error('Source check timed out'), { name: 'TimeoutError' }) : e;
+      if (opts.signal?.aborted || !transient(err) || attempt >= retries) throw err;
+      await pause(1000 * 2 ** attempt + Math.random() * 400, opts.signal);
+    } finally { clearTimeout(timer); opts.signal?.removeEventListener('abort', onAbort); }
+  }
+}
+function joinShared(key, start, signal) {
+  let entry = inflight.get(key);
+  if (!entry) {
+    const ctl = new AbortController();
+    entry = { ctl, users: 0, promise: start(ctl.signal).finally(() => { if (inflight.get(key) === entry) inflight.delete(key); }) };
+    inflight.set(key, entry);
+  }
+  entry.users++;
+  if (!signal) return entry.promise.finally(() => entry.users--);
+  return new Promise((resolve, reject) => {
+    const leave = () => { entry.users--; if (entry.users <= 0) { entry.ctl.abort(signal.reason); if (inflight.get(key) === entry) inflight.delete(key); } };
+    if (signal.aborted) { leave(); return reject(signal.reason); }
+    const onAbort = () => { leave(); reject(signal.reason); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    entry.promise.then(v => { signal.removeEventListener('abort', onAbort); entry.users--; resolve(v); }, e => { signal.removeEventListener('abort', onAbort); entry.users--; reject(e); });
+  });
+}
+let forceSeq = 0;
+export const inflightCount = () => inflight.size;
 export function load(kind, pt, { force = false, signal } = {}) {
   const hit = !force && cached(kind, pt);
   if (hit) return Promise.resolve(hit);
-  const k = `${kind}:${keyOf(pt)}${force||signal?":"+Date.now()+":"+Math.random():""}`;
-  if (!inflight.has(k)) {
-    const partial = v => v?.parts && Object.values(v.parts).some(p => !p.ok); // retry partial OSM answers next time
-    const fetcher = force || signal ? getJSON(`${API}${kind}?${q(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`,{signal,cache:force?'no-store':'default'}) : FETCHERS[kind](pt);
-    inflight.set(k, fetcher.then(v => { if (!partial(v)) remember(kind, pt, v); return v; }).finally(() => inflight.delete(k)));
-  }
-  return inflight.get(k);
+  const partial = v => v?.parts && Object.values(v.parts).some(p => !p.ok); // retry partial OSM answers next time
+  const url = s => `${API}${kind}?${q(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`;
+  const start = s => (kind !== 'rain' && (force || !FETCHERS[kind]) ? fetchWithPolicy(url(), { signal: s, cache: force ? 'no-store' : 'default' }, { timeout: TIMEOUT_MS[kind] || 60000 }) : FETCHERS[kind](pt, s))
+    .then(v => { if (!partial(v)) remember(kind, pt, v); return v; });
+  return joinShared(`${kind}:${keyOf(pt)}${force ? ':force:' + (++forceSeq) : ''}`, start, signal);
 }
 export const peek = (kind, pt) => cached(kind, pt);
 
-async function rainfall([lon, lat]) {
+async function rainfall([lon, lat], signal) {
   const end = new Date(Date.now() - 6 * 864e5), start = new Date(end);
   start.setFullYear(end.getFullYear() - 10);
   const day = d => d.toISOString().slice(0, 10);
   const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&start_date=${day(start)}&end_date=${day(end)}&daily=precipitation_sum&timezone=Asia%2FKolkata`;
-  const d = await getJSON(url);
+  const d = await fetchWithPolicy(url, { signal }, { timeout: TIMEOUT_MS.rain });
   const t = d.daily?.time || [], p = d.daily?.precipitation_sum || [];
   const cut = day(new Date(end - 365 * 864e5));
   let last12 = 0, total = 0, n = 0;

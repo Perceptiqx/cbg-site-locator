@@ -2,6 +2,8 @@ import {GET as utilityGET} from './_lib/industry-utilities.js';
 import {json,fail,pointFrom} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {connector} from './_lib/industry-connectors.js';
+import {checkDataGov} from './_lib/datagov.js';
+import {authenticated} from './_lib/research-auth.js';
 import {SOURCE_IDS,normalizeIndustry,selectIndustries,industrySummary} from '../shared/industry-model.js';
 import SNAPSHOT from '../public/data/industry_snapshot.json' with {type:'json'};
 const cache=new Map(),inflight=new Map(),TTL=6*3600000;
@@ -21,7 +23,17 @@ export async function fetchIndustries(ctx,{refresh=false,parts=SOURCE_IDS}={}){
  const selected=selectIndustries(records,ctx.pt,ctx.radius),mapped=selected.filter(x=>x.point),addressOnly=selected.filter(x=>!x.point&&ctx.district&&x.district.toLowerCase()===ctx.district.toLowerCase());
  return {version:1,checkedAt:new Date().toISOString(),snapshotAt:SNAPSHOT.generatedAt,point:ctx.pt,radiusKm:ctx.radius,records:[...mapped.slice(0,1200),...addressOnly.slice(0,300)],summary:industrySummary([...mapped,...addressOnly]),truncated:mapped.length>1200||addressOnly.length>300,sources:sources.sort((a,b)=>SOURCE_IDS.indexOf(a.id)-SOURCE_IDS.indexOf(b.id)),notes:['Address-only records are district discovery leads, not factories proven inside the radius.','Business classification is an inference; available residue and buyer acceptance remain unconfirmed.']};
 }
-export const GET=request=>new URL(request.url).searchParams.get('kind')==='utilities'?utilityGET(request):withRequestBudget(async()=>{
+// Admin-only integration check. Results are summaries (status, fields, dates); never records or the key.
+let datagovCheck=null,datagovFlight=null;
+export async function datagovGET(request,{now=Date.now(),check=checkDataGov}={}){
+ if(!authenticated(request))return fail('Unlock with the research passcode to run the data.gov.in integration check.',401);
+ const force=new URL(request.url).searchParams.has('refresh');
+ if(!force&&datagovCheck&&now-datagovCheck.t<600000)return json({...datagovCheck.value,cached:true},{cache:0});
+ if(!datagovFlight)datagovFlight=check().then(value=>{datagovCheck={t:Date.now(),value};return value;}).finally(()=>{datagovFlight=null;});
+ try{return json(await datagovFlight,{cache:0});}catch{return fail('data.gov.in integration check failed to run.',502);}
+}
+export const GET=request=>{const kind=new URL(request.url).searchParams.get('kind');return kind==='utilities'?utilityGET(request):kind==='datagov'?datagovGET(request):industriesGET(request);};
+const industriesGET=request=>withRequestBudget(async()=>{
  const u=new URL(request.url),pt=pointFrom(request.url),radius=Number(u.searchParams.get('r')||25);
  if(!pt||!Number.isFinite(radius)||radius<1||radius>50)return fail('Valid India coordinates and radius 1–50 km required');
  const state=(u.searchParams.get('state')||'').trim(),district=(u.searchParams.get('district')||'').trim();

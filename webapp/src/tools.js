@@ -1,7 +1,7 @@
 // Tools: saved candidate sites, import, export, measure, compare, context menu, help.
 import { app, $, esc, copy, toast, gdir, gstreet } from './app.js';
 import {toCSV} from './lib/csv.js';
-import {savedAssessment,comparisonStatus,importSiteRecords} from './saved-assessments.js';
+import {savedAssessment,comparisonStatus,importSiteRecords,commonBasis,DELIVERY_SCOPE} from './saved-assessments.js';
 import { store } from './lib/store.js';
 import { km, fmtKm, fmtLL, lineLength } from './lib/geo.js';
 import { analyse } from './analysis.js';
@@ -165,7 +165,7 @@ function compareRows() {
     const distance=(v,d=1)=>Number.isFinite(v)?+v.toFixed(d):null;
     return {
       f,a,saved,row:{
-        full_site_score:saved.score,score_range:saved.scoreRange?.join('–')||'',decision:saved.decision,evidence:saved.confidence,assessment_status:saved.status,model:saved.model,observed_sources:`${saved.observed}/4`,plant_tpd:saved.inputs?.tpd??null,cost_kg:saved.costKg,margin_kg:saved.marginKg,downside_margin_kg:saved.downsideMargin,dscr:saved.dscr,upfront_cr:saved.upfrontCr,feed_coverage:saved.feedCoverage,assessed_at:saved.assessedAt,
+        full_site_score:saved.score,score_range:saved.scoreRange?.join('–')||'',decision:saved.decision,evidence:saved.confidence,assessment_status:saved.status,model:saved.model,observed_sources:`${saved.observed}/4`,plant_tpd:saved.inputs?.tpd??null,cost_kg:saved.costKg,margin_kg:saved.marginKg,downside_margin_kg:saved.downsideMargin,dscr:saved.dscr,upfront_cr:saved.upfrontCr,feed_coverage:saved.feedCoverage,assessed_at:saved.assessedAt,investigate:saved.investigate,evidence_index:saved.evidenceIndex,unresolved_range:saved.unresolvedRange?.join('–')||'',cash_kg:saved.cashKg,financing_kg:saved.financingKg,capital_kg:saved.capitalKg,working_capital_cr:saved.workingCapitalCr,delivery_mode:saved.deliveryMode,
         site: f.properties.label || f.properties.name, name: f.properties.name, latitude: f.geometry.coordinates[1], longitude: f.geometry.coordinates[0],
         score: a.score, tapoff_km: distance(a.tapoff.d,2), tapoff: a.tapoff.f?.properties.name, cgs_km: distance(a.cgs.d), cgs: a.cgs.f?.properties.name,
         nearest_cng_km: distance(a.cng.d), cng_25km: a.n25, cng_50km: a.cng50, ga: a.ga?.code, ga_residual_tpd: a.ga?.residual_tpd,
@@ -178,7 +178,7 @@ function showCompare() {
   const rows=compareRows(),cohort=comparisonStatus(rows.map(r=>r.saved));
   const best = (k, hi) => { const v = rows.filter(r=>r.saved.rankable).map(r => r.row[k]).filter(x => typeof x === 'number' && Number.isFinite(x)); return hi ? Math.max(...v) : Math.min(...v); };
   const metrics = [
-    ['Site score /100 (saved assessment)','full_site_score',true],['Score planning range','score_range',null],['Assessment status','assessment_status',null],['Model version','model',null],['Observed source groups','observed_sources',null],['Plant size, TPD','plant_tpd',null], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Downside margin, ₹/kg','downside_margin_kg',true],['DSCR','dscr',true],['Gross funding, ₹cr','upfront_cr',false],['Feedstock coverage','feed_coverage',null],['Decision','decision',null], ['Evidence','evidence',null], ['Assessed at','assessed_at',null], ['Current gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
+    ['Site score /100 (saved assessment)','full_site_score',true],['Score planning range','score_range',null],['Assessment status','assessment_status',null],['Model version','model',null],['Observed source groups','observed_sources',null],['Plant size, TPD','plant_tpd',null], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Downside margin, ₹/kg','downside_margin_kg',true],['Cash operating cost, ₹/kg','cash_kg',false],['Financing (seasonal stock), ₹/kg','financing_kg',false],['Annualised capital, ₹/kg','capital_kg',false],['Working capital, ₹cr','working_capital_cr',null],['Delivery route','delivery_mode',null],['DSCR','dscr',true],['Worth investigating?','investigate',null],['Evidence index /100','evidence_index',null],['Score range from unresolved inputs','unresolved_range',null],['Gross funding, ₹cr','upfront_cr',false],['Feedstock coverage','feed_coverage',null],['Decision','decision',null], ['Evidence','evidence',null], ['Assessed at','assessed_at',null], ['Current gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
     ['Nearest operational CNG, km', 'nearest_cng_km', false], ['Operational CNG ≤ 25 km', 'cng_25km', true], ['Operational CNG ≤ 50 km', 'cng_50km', true],
     ['GA residual intake, TPD (context only)', 'ga_residual_tpd', null], ['Registered plants ≤ 75 km', 'plants_75km', false], ['Their capacity, TPD', 'plants_75km_tpd', false],
   ];
@@ -188,7 +188,19 @@ function showCompare() {
     <tbody>${metrics.map(([label, k, hi]) => { const b = hi==null?null:best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${cohort.canRank && r.saved.rankable && hi!=null && typeof r.row[k]==='number' && r.row[k] === b ? 'best' : ''}">${esc(typeof r.row[k]==='number'?r.row[k].toLocaleString('en-IN',{maximumFractionDigits:2}):r.row[k]??'–')}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
     <tr><th>Nearest tap-off</th>${rows.map(r => `<td><small>${esc(r.row.tapoff)}</small></td>`).join('')}</tr></tbody></table></div>
     <p class="hint">Green highlights comparable, recent snapshots only. Cost, profit and decision come from the same saved assessment; current gas-network proximity is separate. Different scenarios, old models and missing evidence are flagged. Click a site name to rerun its live assessment, then explicitly save the updated snapshot. Saved sites remain in this browser.</p>
+    <details class="cmp-basis"><summary>Recalculate on a common price and delivery route</summary>
+      <div class="inputs"><label class="inp"><span>CBG price, ₹/MMBtu</span><input type="number" id="cmp-price" min="500" max="4000" step="10" value="${esc(rows.find(r=>r.saved.inputs)?.saved.inputs.priceMmbtu??'')}"></label>
+      <label class="inp"><span>Delivery route</span><select id="cmp-mode"><option value="">Keep each saved route</option><option value="cascade">Cascade</option><option value="cgd">CGD network</option><option value="trunk">Trunk pipeline</option></select></label><button class="chip" id="cmp-run">Recalculate</button></div>
+      <div id="cmp-basis-out"></div>
+      <ul class="hint">${Object.values(DELIVERY_SCOPE).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+    </details>
     <div class="row-btns"><button class="chip" id="cmp-csv">Download CSV</button></div>`);
+  $('#cmp-run').onclick=()=>{
+    const price=+$('#cmp-price').value||null,mode=$('#cmp-mode').value||null,res=commonBasis(rows.map(r=>r.saved),{priceMmbtu:price,deliveryMode:mode});
+    const val=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('en-IN',{maximumFractionDigits:2}):'–';
+    const bestMargin=res.canRank?Math.max(...res.rows.filter(r=>r.ok).map(r=>r.marginKg)):null;
+    $('#cmp-basis-out').innerHTML=`<p class="hint">${esc(res.message)}${res.canRank?'':' No winner is highlighted.'}</p><table class="cmp mini"><thead><tr><th></th>${rows.map(r=>`<th>${esc(r.row.site)}</th>`).join('')}</tr></thead><tbody>${[['Route','deliveryMode'],['Full cost, ₹/kg','costKg'],['Cash operating, ₹/kg','cashKg'],['Financing, ₹/kg','financingKg'],['Annualised capital, ₹/kg','capitalKg'],['Base margin, ₹/kg','marginKg'],['Downside margin, ₹/kg','downsideMargin']].map(([label,k])=>`<tr><th>${label}</th>${res.rows.map(r=>`<td class="${k==='marginKg'&&bestMargin!=null&&r.marginKg===bestMargin?'best':''}">${r.ok||k==='deliveryMode'?esc(typeof r[k]==='string'?r[k]:val(r[k])):esc(r.reason||'–')}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hint">Recalculated from each site's saved inputs; scores are not recalculated here. Pipeline routes use each site's saved pipeline distance and lead time; acceptance by the operator is still required.</p>`;
+  };
   $('#modal-body').onclick = e => {
     const b = e.target.closest('[data-cmp]'); if (b) { closeModal(); showFeature('sites', rows[+b.dataset.cmp].f, { fly: true }); }
   };

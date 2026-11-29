@@ -2,6 +2,33 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.0: audit, power, decision summary and data.gov registry — 29 November 2026
+
+Audit fixes (each covered by a test in `test/model7.test.js` or `test/ui-state.test.js`):
+
+- "Other auxiliaries" electricity was added twice to the process load. It is now counted once (15 TPD cascade ≈ 1.09 kWh/kg, not ≈ 1.17).
+- The "unresolved inputs" score range mixed in the spread of known factors. It now varies only unresolved factors between 0 and 1, so it matches the sensitivity table.
+- Water assessment returned NaN when groundwater data was partial. Missing values now stay unresolved instead of being treated as zero.
+- Concurrent forced reloads shared a `Date.now()` cache key, and one caller's abort cancelled other callers' shared request. Shared requests are now reference-counted, forced reloads are distinct, and each source has its own timeout, epoch, cancel and retry. Superseded responses are discarded, and renders are coalesced (60 ms).
+- Switching tabs reset the scroll position. Each view now keeps its own scroll position, and open sections survive re-renders.
+- After a cancel, the progress header said "Analysis updated". It now says the checks were cancelled and the score uses planning ranges until they are retried.
+- Saved/compared assessments did not carry cash, financing and capital per kg, delivery route, evidence index or unresolved range. Snapshot v4 stores them. Older v3 saves still load.
+
+Added:
+
+- A component electrical load table covering feed preparation, digestion, upgrading, compression (counted once), water pumping and auxiliaries. Average, peak, kVA and transformer sizes are disclosed.
+- Verified supply-voltage rules: Telangana TGSPDCL GTCS cl. 3.2.2 and AP APERC FY2025-26 order cl. 6.1(1). The 11/33 kV candidate table includes permitted alternatives, rule exclusions with reasons, and overhead/underground options. Development charges and security deposit are shown as separate rows.
+- The verified Telangana HT-I(A) FY2026-27 tariff, with kVAh converted to kWh at the power factor and the ToD effect averaged over a flat load. The AP energy rate is **not verified**: a planning rate is used and labelled, and only the AP demand charge (₹475/kVA/month) is verified.
+- A Summary decision card answering: worth investigating, main advantages, main constraints, delivered cost and margin, dependable supply and buyers, unresolved facts with their score effect, and next actions. Every metric links to its evidence.
+- A delivered-cost breakdown (cash, financing, annualised capital) and a one-at-a-time sensitivity table with decision-changing flags.
+- Compare: a common-basis recalculation (price and delivery route only, no ranking across different capacity, days or recipe). Scope notes explain the cascade, CGD and trunk options.
+- "Export feasibility brief" (Markdown).
+- data.gov.in registry (`shared/datagov-registry.js`) and client (`api/_lib/datagov.js`): pagination, dedupe, schema validation, 6-hour cache, last-good fallback, and status classes (unconfigured, unauthorised, unavailable, rate-limited, empty, schema-mismatch, partial, outdated). An authentication failure is never retried, and the key is scrubbed from errors. The integration check at `/api/industries?kind=datagov` requires the research passcode session. A dataset counts as operational only when authentication succeeds, fields match and records are returned; HTTP 200 alone is not enough. Every registry entry is `verified:false` until checked with a real key.
+
+Not done in this release: land and industry import validation beyond the existing pipelines (sections 4–5 of the brief), calibrated ML, and automatic paid research.
+
+Validation: 150 tests and the production build pass. A browser check at 16.912, 80.401 covered all nine source checks (OSM power timed out and was shown as a gap), the radius change (25 km → 10 km updates the Napier share and delivered cost), tab scroll memory, the sensitivity table, cancel/retry and the brief export.
+
 ## Model 6.0 and analysis workspace — 29 November 2026
 
 Added an actual nine-source progress tracker plus calculation step, five keyboard-accessible views, expandable panel, clickable summary metrics, commercial base/downside summary and retained full evidence/quote/workbench details. The progress bar completes with explicit source gaps and cancels cleanly when a pin is closed. No automatic paid research was added.

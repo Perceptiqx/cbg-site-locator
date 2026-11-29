@@ -1,0 +1,145 @@
+// Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
+// sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
+import { SITE_WEIGHTS } from './sitescore.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fin = v => Number.isFinite(v);
+const n = (v, d = 0) => fin(v) ? v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+const rs = (v, d = 2) => fin(v) ? `${v < 0 ? '−' : ''}₹${n(Math.abs(v), d)}` : '–';
+const bound = (r, v) => r.path === 'napierDelivered' ? `×${n(v, 2)}` : n(v, Math.abs(v) < 10 ? 2 : 0);
+const PART = { offtake: ['Gas buyers & delivery', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
+
+export const COST_LABELS = {
+  cash: { feedstock: 'Feedstock (purchase, haul, own farming)', powerEnergy: 'Electricity energy', powerDemand: 'Electricity demand charges', delivery: 'Delivery operating cost', water: 'Water operating cost', labour: 'Labour', maintenance: 'Maintenance', other: 'Other operating cost', creditAllowance: 'Buyer credit-loss allowance' },
+  financing: { procurementWorkingCapital: 'Seasonal procurement working capital' },
+  capital: { plantAndPower: 'Plant, land and power connection', waterWorks: 'Water works', pipelineAndInjection: 'Pipeline and injection' },
+};
+
+/** Ordered next actions: unresolved inputs with the largest score or margin effect first. */
+export function nextActions(A, limit = 3) {
+  const D = A.decision, S = A.score, sens = A.sensitivity, out = [];
+  const effect = {};
+  for (const u of sens?.unresolved || []) effect[u.part] = (effect[u.part] || 0) + u.points * 4;
+  for (const r of sens?.rows || []) {
+    const k = /price|utilisation|road|pipeline/i.test(r.path) ? 'offtake' : /napier/i.test(r.path) ? 'feedstock' : /kwh|tariff|connection/i.test(r.path) ? 'power' : null;
+    if (k) effect[k] = (effect[k] || 0) + r.swing;
+  }
+  for (const c of D.constraints || []) out.push({ weight: 1000, text: c.kind === 'economics' ? 'Rework price, feedstock cost or delivery route; the base or downside margin is negative.' : c.text, go: c.kind === 'supply' ? 'feed' : 'economics' });
+  for (const v of D.verify.filter(v => v.bad)) out.push({ weight: (effect[v.k] || 0) + (S.parts[v.k]?.status === 'unknown' ? 50 : 0) + (SITE_WEIGHTS[v.k] || 2), text: v.text, go: PART[v.k]?.[1] || 'checks' });
+  return out.sort((a, b) => b.weight - a.weight).slice(0, limit);
+}
+
+export function decisionSummaryHTML(A, { pending = false } = {}) {
+  const S = A.score, D = A.decision, C = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock;
+  const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * SITE_WEIGHTS[b[0]] - a[1].v * SITE_WEIGHTS[a[0]]);
+  const weak = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v < 0.5);
+  const unresolved = Object.entries(S.parts).filter(([, p]) => p.status === 'unknown' || (p.unresolvedWeight || 0) >= 30);
+  const part = ([k, p]) => `<li><button class="text-action" data-breakdown="${k}">${PART[k][0]} <b>${Math.round(p.v * 100)}/100</b></button> ${esc(p.short || '')}</li>`;
+  const accepted = A.scoreInputs.offtakeCoverage;
+  const actions = nextActions(A);
+  return `<section class="decision-summary" aria-label="Decision summary">
+    <div class="ds-answer ${D.tone}"><span>Worth investigating?</span><b>${pending ? 'Provisional: source checks running' : esc(D.investigate)}</b></div>
+    <div class="ds-grid">
+      <article><h4>Main advantages</h4>${strengths.length ? `<ul>${strengths.map(part).join('')}</ul>` : '<p class="hint">No part scores 65 or more on current evidence.</p>'}</article>
+      <article><h4>Main constraints</h4><ul>${(D.constraints || []).map(c => `<li class="${c.severity}"><b>${c.severity === 'critical' ? 'Critical' : 'Material'}:</b> ${esc(c.text)}</li>`).join('')}${weak.map(part).join('')}</ul>${!(D.constraints || []).length && !weak.length ? '<p class="hint">No critical or material constraint found in the modelled inputs.</p>' : ''}</article>
+      <article><h4>Delivered cost and margin</h4><dl class="ds-dl">
+        <div><dt><button class="text-action" data-goto="economics">Full cost</button></dt><dd>${rs(C.costKg)}/kg</dd></div>
+        <div><dt>Net gas price</dt><dd>${rs(C.priceKg)}/kg</dd></div>
+        <div><dt><button class="text-action" data-goto="economics">Base margin</button></dt><dd class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</dd></div>
+        <div><dt><button class="text-action" data-goto="economics">Downside margin</button></dt><dd class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</dd></div>
+      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: price −10%, feedstock and power +20%.</p></article>
+      <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
+        <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
+        <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>
+        <div><dt><button class="text-action" data-goto="offtake">Buyer quantity accepted</button></dt><dd>${accepted == null ? 'Unresolved' : n(accepted * 100) + '%'}</dd></div>
+      </dl><p class="hint">Screened land and mapped buyers are leads, not contracts. Unquantified shares stay unresolved and widen the score range instead of counting as zero or full.</p></article>
+    </div>
+    <article class="ds-unresolved"><h4>Unresolved facts (${unresolved.length + D.verify.filter(v => v.bad).length})</h4>
+      ${unresolved.length ? `<p>Score effect: unresolved inputs alone could move the score between <b>${S.unresolvedRange?.join(' and ') ?? '–'}</b>${S.tierChangePossible ? ', which crosses a decision tier' : ''}.</p>` : ''}
+      <ul>${unresolved.map(([k, p]) => `<li><button class="text-action" data-breakdown="${k}">${PART[k][0]}</button>: ${p.unresolvedWeight || 100}% of this part has no observed value; planning band ${Math.round((p.ulow ?? p.low ?? 0) * 100)}–${Math.round((p.uhigh ?? p.high ?? 1) * 100)}.</li>`).join('')}${D.verify.filter(v => v.bad).map(v => `<li>${esc(v.text)}</li>`).join('')}</ul></article>
+    <article class="ds-actions"><h4>Next three actions</h4><ol>${actions.map(a => `<li><button class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('')}</ol></article>
+    <p class="hint">Evidence confidence <b>${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : esc(D.confidence)}</b>, scored separately from site attractiveness. Model ${esc(S.modelVersion || X.version)}.</p>
+  </section>`;
+}
+
+export function costBreakdownHTML(C) {
+  if (!C?.breakdown) return '';
+  const group = (k, title) => {
+    const rows = Object.entries(C.breakdown[k]).filter(([, v]) => fin(v) && Math.abs(v) > 0.005);
+    const total = rows.reduce((s, [, v]) => s + v, 0);
+    return `<tbody><tr class="grp"><th>${title}</th><td><b>${rs(total)}</b></td><td>${C.costKg ? n(100 * total / C.costKg) + '%' : ''}</td></tr>${rows.map(([id, v]) => `<tr><th>${COST_LABELS[k][id] || id}</th><td>${rs(v)}</td><td>${C.costKg ? n(100 * v / C.costKg) + '%' : ''}</td></tr>`).join('')}</tbody>`;
+  };
+  return `<table class="cmp mini cost-breakdown"><thead><tr><th>Per kg CBG</th><th>₹/kg</th><th>Share</th></tr></thead>${group('cash', 'Cash operating cost')}${group('financing', 'Financing cost')}${group('capital', 'Annualised capital recovery')}<tfoot><tr><th>Full delivered cost</th><td><b>${rs(C.costKg)}</b></td><td></td></tr><tr><th>Net gas price</th><td>${rs(C.priceKg)}</td><td></td></tr><tr><th>Base margin / downside</th><td>${rs(C.marginKg)} / ${rs(C.downsideMargin)}</td><td></td></tr></tfoot></table>
+  <p class="hint">Cash operating cost is what the plant pays each year. Financing is the interest on seasonal feedstock stock and farmer payments made ahead of buyer receipts. Capital recovery spreads EPC, connection, water works and any pipeline over the loan term at the entered interest rate. Annual cash operating cost ₹${n(C.cashOpexAnnual / 1e7, 2)} cr; annualised capital ₹${n(C.capitalRecoveryAnnual / 1e7, 2)} cr.</p>`;
+}
+
+export function loadTableHTML(L) {
+  if (!L) return '';
+  return `<table class="cmp mini load-table"><thead><tr><th>Electrical load</th><th>kWh/day</th><th>kWh/kg</th><th>Basis</th></tr></thead><tbody>${L.components.map(c => `<tr><th>${esc(c.label)}</th><td>${n(c.kwhDay)}</td><td>${n(c.kwhKg, 3)}</td><td><small>${esc(c.basis)}</small></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th>Total${L.scaledToOverride ? ' (scaled to your kWh/kg override)' : ''}</th><td><b>${n(L.kwhDay)}</b></td><td><b>${n(L.kwhKg, 3)}</b></td><td><small>Modelled range ${n(L.lowKwhKg, 2)}–${n(L.highKwhKg, 2)} kWh/kg</small></td></tr></tfoot></table>
+    <div class="power-facts"><div><span>Average load</span><b>${n(L.averageKw)} kW</b><small>kWh/day ÷ 24</small></div><div><span>Peak load</span><b>${n(L.peakKw)} kW</b><small>average ÷ ${n(L.loadFactor * 100)}% load factor</small></div><div><span>Contract demand</span><b>${n(L.kva)} kVA</b><small>peak ÷ ${L.powerFactor} power factor</small></div><div><span>Consumer transformer</span><b>${n(L.transformerKva)} kVA</b><small>next standard size</small></div></div>
+    <p class="hint">Compression is counted once, for the selected delivery pressure only. Component intensities are screening benchmarks, not an EPC load list.</p>`;
+}
+
+export function connectionTableHTML(options, { selectedOnly = false } = {}) {
+  if (!options?.rows?.length) return '<p class="hint">No eligible 11/33 kV candidate in the plant jurisdiction. Connection cost uses a labelled 5 km 11 kV planning scenario until the DISCOM confirms a route.</p>' + (options?.ruleExclusions?.length ? `<p class="hint">Excluded by the verified voltage rule: ${options.ruleExclusions.map(x => `${esc(x.name)} (${esc(x.reason)})`).join('; ')}.</p>` : '');
+  const rows = selectedOnly ? options.rows.filter(r => r.selected) : options.rows;
+  return `<table class="cmp mini conn-table"><thead><tr><th>Candidate</th><th>kV</th><th>Route</th><th>Capital, ₹ lakh</th><th>Lead</th><th>Evidence</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.selected ? 'sel' : ''}"><th>${esc(r.name)}<small> ${esc(r.assetType || '')} · ${esc(r.jurisdiction || '')}</small><small>${esc(r.voltageBasis || '')}</small><small>${esc(r.why || '')}</small></th><td>${r.kv}</td><td>${n(r.routeKm, 1)} km ${r.method}<small>${n(r.straightKm, 1)} km straight × 1.35</small></td><td>${n(r.capitalLakh)}<small>${n(r.lowLakh)}–${n(r.highLakh)}</small></td><td>${r.leadMonths ? r.leadMonths.join('–') + ' months' : '–'}</td><td>${esc(r.evidence?.label || '')}${r.evidence?.ageYears != null ? `<small>${n(r.evidence.ageYears, 1)} years old</small>` : ''}${r.sourceUrl ? `<small><a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener noreferrer">source</a></small>` : ''}</td></tr>`).join('')}</tbody></table>
+    ${options.rule ? `<p class="hint">Supply voltage set by verified rule: ${options.rule.kv} kV (<a href="${esc(options.rule.url)}" target="_blank" rel="noopener noreferrer">${esc(options.rule.source)}</a>).</p>` : '<p class="hint">The DISCOM supply-voltage threshold for this load is not verified in this app, so both offered voltages are compared and the choice stays open until the DISCOM feasibility letter.</p>'}
+    ${options.ruleExclusions?.length ? `<p class="hint">Excluded by the voltage rule: ${options.ruleExclusions.map(x => `${esc(x.name)} (${esc(x.reason)})`).join('; ')}.</p>` : ''}`;
+}
+
+export function connectionCostDetailHTML(r) {
+  if (!r) return '';
+  const items = [[`${r.kv} kV ${r.method} line`, r.lineLakh, `${n(r.routeKm, 1)} km × ₹${n(r.lineLakhKm, 1)} lakh/km`], [r.assetType === 'substation' ? 'Substation bay / breaker' : 'Line tap and protection', r.terminalLakh, 'Utility-side termination allowance'], ['Consumer substation, transformer and metering', r.consumerLakh, 'Fixed allowance + per-kVA allowance'], ...(r.developmentLakh != null ? [['Development charges (non-refundable)', r.developmentLakh, r.chargesSource?.name || 'State regulation'], ['Initial security deposit (refundable)', r.securityDepositLakh, '₹500/kVA per shift × 3 shifts (shift count assumed)']] : [['Development charges and security deposit', r.depositLakh, 'Per-kVA planning allowance; plant state unresolved']]), [`Road/rail/canal crossings (${r.crossings})`, r.crossingLakh, '0.5 per route km assumed']];
+  return `<details><summary>Selected scenario cost build-up</summary><table class="cmp mini"><tbody>${items.map(([label, lakh, basis]) => `<tr><th>${esc(label)}</th><td>₹${n(lakh, 1)} lakh</td><td><small>${esc(basis)}</small></td></tr>`).join('')}</tbody></table><p class="hint">Reinforcement up to ₹${n(r.reinforcementLakh?.[2] || 0)} lakh is included in the high case only; the DISCOM decides whether it applies. Feeder headroom, route rights and sanction are never inferred.</p></details>`;
+}
+
+export function waterFactorsHTML(W) {
+  if (!W?.factors?.length) return '';
+  return `<div class="factor-subrows water-factors">${W.factors.map(f => `<p><span>${esc(f.label)}</span>: ${f.known === false ? '<b>unresolved</b> (planning midpoint 50)' : `<b>${Math.round(f.value * 100)}/100</b>`} × ${f.weight}% · ${esc(f.basis)}</p>`).join('')}</div>`;
+}
+
+export function sensitivityHTML(sens, S) {
+  if (!sens?.rows?.length) return '<p class="hint">Sensitivity is calculated once the economics are complete.</p>';
+  const max = Math.max(...sens.rows.map(r => r.swing), 0.01);
+  return `<table class="cmp mini sens-table"><thead><tr><th>Input (tested range)</th><th>Margin worst → best, ₹/kg</th><th>Swing</th></tr></thead><tbody>${sens.rows.slice(0, 10).map(r => `<tr class="${r.changesDecision ? 'flip' : ''}"><th>${esc(r.label)}<small>${bound(r, r.low)} → ${bound(r, r.high)} · ${esc(r.basis)}</small></th><td>${rs(r.marginLow)} → ${rs(r.marginHigh)}</td><td><span class="swing"><i style="width:${Math.round(100 * r.swing / max)}%"></i></span>${n(r.swing, 1)}${r.changesDecision ? ' <b>sign change</b>' : ''}</td></tr>`).join('')}</tbody></table>
+    ${sens.unresolved?.length ? `<p>Unresolved score inputs: ${sens.unresolved.map(u => `${PART[u.part][0]} could move the score ${u.lowScore}–${u.highScore}${u.changesDecision ? ' (crosses a tier)' : ''}`).join('; ')}. Base score ${S.score ?? '–'}.</p>` : ''}
+    <p class="hint">One input at a time, others held at the base case. "Sign change" means the margin turns negative or positive within the tested range.</p>`;
+}
+
+/** Readable Markdown brief for export. */
+export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Date().toISOString(), live = {} } = {}) {
+  const S = A.score, D = A.decision, C = A.economics, I = A.inputs, X = A.estimate, L = X.load, P = X.power;
+  const lines = [];
+  const row = (...c) => lines.push(`| ${c.join(' | ')} |`);
+  lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, `Generated: ${generatedAt} · Model ${S.modelVersion} · Estimation ${X.version}`, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${I.deliveryMode}`, '');
+  lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
+  lines.push('| Part | Weight | Score | Status | Basis |', '| --- | --- | --- | --- | --- |');
+  for (const [k, p] of Object.entries(S.parts)) row(PART[k][0], `${SITE_WEIGHTS[k]}%`, `${Math.round(p.v * 100)}`, p.status || '', (p.short || '').replace(/\|/g, '/'));
+  if (D.constraints?.length) lines.push('', '### Constraints', '', ...D.constraints.map(c => `- **${c.severity}**: ${c.text}`));
+  lines.push('', '## Delivered cost (₹/kg CBG)', '', '| Item | ₹/kg |', '| --- | --- |');
+  for (const [g, title] of [['cash', 'Cash operating'], ['financing', 'Financing'], ['capital', 'Annualised capital']]) {
+    const items = Object.entries(C.breakdown?.[g] || {}).filter(([, v]) => fin(v) && Math.abs(v) > 0.005);
+    row(`**${title}**`, `**${n(items.reduce((s, [, v]) => s + v, 0), 2)}**`);
+    for (const [id, v] of items) row(COST_LABELS[g][id] || id, n(v, 2));
+  }
+  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Net gas price', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row('Downside margin (price −10%, feed and power +20%)', n(C.downsideMargin, 2));
+  if (A.sensitivity?.rows?.length) {
+    lines.push('', '## Sensitivity (margin, ₹/kg)', '', '| Input | Low → high | Margin | Swing |', '| --- | --- | --- | --- |');
+    for (const r of A.sensitivity.rows.slice(0, 8)) row(r.label, `${bound(r, r.low)} → ${bound(r, r.high)}`, `${n(r.marginLow, 2)} → ${n(r.marginHigh, 2)}`, `${n(r.swing, 1)}${r.changesDecision ? ' (sign change)' : ''}`);
+  }
+  if (L) {
+    lines.push('', '## Power', '', `Load ${n(L.kwhDay)} kWh/day (${n(L.kwhKg, 3)} kWh/kg), average ${n(L.averageKw)} kW, peak ${n(L.peakKw)} kW, ${n(L.kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
+    for (const c of L.components) lines.push(`- ${c.label}: ${n(c.kwhDay)} kWh/day (${n(c.kwhKg, 3)} kWh/kg)`);
+    const sel = P?.options?.selected;
+    lines.push('', sel ? `Selected planning connection: ${sel.name}, ${sel.kv} kV ${sel.method}, ${n(sel.routeKm, 1)} km route, ₹${n(sel.capitalLakh)} lakh (₹${n(sel.lowLakh)}–${n(sel.highLakh)} lakh), ${sel.leadMonths?.join('–')} months. ${sel.why}.` : 'No eligible connection candidate; a labelled 5 km 11 kV planning scenario is used.', `Tariff basis: ${X.tariffVerified ? 'verified official order' : 'planning rate; official order not verified in this app'}.`);
+  }
+  lines.push('', '## Unresolved checks', '', ...D.verify.filter(v => v.bad).map(v => `- ${v.text}`), ...(D.gaps || []).map(g => `- ${g}`));
+  lines.push('', '## Next actions', '', ...nextActions(A).map((a, i) => `${i + 1}. ${a.text}`));
+  lines.push('', '## Sources and dates', '');
+  for (const [k, v] of Object.entries(sources)) if (v) lines.push(`- ${k}: ${typeof v === 'string' ? v : JSON.stringify(v).slice(0, 300)}`);
+  if (live.gw?.category) lines.push(`- Groundwater category: ${live.gw.category.category} (${live.gw.category.year || 'year unknown'}), ${live.gw.category.source || ''}`);
+  lines.push('', '---', 'Screening assessment. Mapped assets, land cover and monitoring wells are leads, not approvals, entitlements or contracts. GA residual capacity is informational and contributes zero points.');
+  return lines.join('\n');
+}
