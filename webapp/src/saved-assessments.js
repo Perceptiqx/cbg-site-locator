@@ -1,5 +1,5 @@
 import {ESTIMATION_VERSION} from './estimation.js';
-import {normaliseInputs} from './engine.js';
+import {normaliseInputs,economics} from './engine.js';
 const finite=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 export function scenarioProfile(raw){
  const I=normaliseInputs(raw);
@@ -14,6 +14,8 @@ export function savedAssessment(site,now=Date.now()){
  const status=!validDate?'No dated assessment':!modelCurrent?'Older model — reassess':!fresh?'Over 24 hours — refresh':failed.length?'Constraint in saved assessment':'Current screening snapshot';
  const coverage=snap.estimation?.coverage||{},observed=['land','groundwater','power','weather'].filter(k=>coverage[k]===true).length;
  return {score:finite(snap.score),scoreRange:Array.isArray(snap.estimation?.scoreRange)?snap.estimation.scoreRange:null,costKg:finite(C.costKg),marginKg:finite(C.marginKg),downsideMargin:finite(C.downsideMargin),dscr:finite(C.dscr),upfrontCr:finite(C.upfrontCr),feedCoverage:finite(I?.procurementSummary?.coverage),
+  cashKg:finite(C.cashOperatingKg),financingKg:finite(C.financingKg),capitalKg:finite(C.capitalKg),priceKg:finite(C.priceKg),workingCapitalCr:finite(I?.workingCapitalCr),deliveryMode:I?.deliveryMode||null,
+  investigate:snap.investigate||null,evidenceIndex:finite(snap.evidenceIndex?.value),unresolvedRange:Array.isArray(snap.estimation?.unresolvedRange)?snap.estimation.unresolvedRange:null,
   confidence:snap.confidence||'Unknown',decision:snap.decision||'Reassess site',assessedAt:snap.assessedAt||'',model:version,ageHours,status,observed,failed,current:modelCurrent&&fresh,rankable:modelCurrent&&fresh&&!failed.length&&finite(snap.score)!=null,profile:I?scenarioProfile(I):null,inputs:I};
 }
 export function comparisonStatus(assessments){
@@ -30,4 +32,23 @@ export function importSiteRecords(fc,existing=[]){
   sites.push({id,name:typeof p.name==='string'?p.name.slice(0,240):'Imported site',notes:typeof p.notes==='string'?p.notes.slice(0,6000):'',inputs:p.inputs&&typeof p.inputs==='object'?normaliseInputs(p.inputs):undefined,snapshot:p.snapshot&&typeof p.snapshot==='object'?p.snapshot:undefined,updatedAt:p.updatedAt,lon:c[0],lat:c[1]});
  }
  return {sites,skipped};
+}
+
+export const DELIVERY_SCOPE={
+ cascade:'Cascade: plant compresses to 250 bar and trucks to CNG stations or industrial buyers. Needs PESO cascade and station approvals, buyer agreement per station; no pipeline approval.',
+ cgd:'CGD network: injection into the local city-gas grid at 19–49 bar. Needs the CGD entity’s written acceptance, injection point, metering and gas-quality terms; volume limited by local demand.',
+ trunk:'Trunk pipeline: injection into a GAIL/PIL transmission line at 49–92 bar via a tap-off. Needs operator connectivity approval, tap-off works, PNGRB/PESO compliance; longest lead time.',
+ interim:'Interim cascade then pipeline: cascade until the pipeline connection is commissioned; both approval paths apply.',
+};
+/** Recalculate saved economics on a shared price and delivery route. Capacity and recipe are not changed here because they need fresh land and supply data. */
+export function commonBasis(assessments,{priceMmbtu=null,deliveryMode=null}={}){
+ const profileOf=a=>a.inputs?JSON.stringify([a.inputs.tpd,a.inputs.days,Object.entries(a.inputs.mix||{}).filter(([,v])=>v>0).sort(([x],[y])=>x.localeCompare(y))]):null;
+ const profiles=new Set(assessments.map(profileOf).filter(Boolean)),sameDesign=profiles.size===1&&assessments.every(a=>a.inputs);
+ const rows=assessments.map(a=>{
+  if(!a.inputs)return {ok:false,reason:'No saved inputs'};
+  const I=normaliseInputs({...a.inputs,...(priceMmbtu?{priceMmbtu}:{}),...(deliveryMode?{deliveryMode}:{})});
+  const C=economics(I,{computeBreakEven:false});
+  return {ok:C.marginKg!=null,costKg:C.costKg,marginKg:C.marginKg,downsideMargin:C.downsideMargin,cashKg:C.cashOperatingKg,financingKg:C.financingKg,capitalKg:C.capitalKg,deliveryMode:I.deliveryMode,priceMmbtu:I.priceMmbtu};
+ });
+ return {sameDesign,rows,canRank:sameDesign&&assessments.every(a=>a.current),message:sameDesign?'Same capacity, operating days and recipe; price and delivery route set to a common basis.':'Capacity, operating days or recipe differ. Reopen each site at the same design before ranking; values below are shown for reference only.'};
 }

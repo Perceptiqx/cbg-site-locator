@@ -1,3 +1,57 @@
+# Model 7.0: screening-7.0 (29 November 2026)
+
+**Electrical load.** The process load is built from components:
+
+| Component | Basis |
+| --- | --- |
+| Feed preparation | Recipe-specific kWh per tonne of fresh feed: Napier 6, straw/EFB 15, dung 2, POME 1 |
+| Digestion auxiliaries | 7 kWh/t (range 4–10) |
+| Biogas upgrading | 0.22 kWh/Nm³ of raw biogas (range 0.16–0.30) |
+| Compression | Isothermal work from 7 bar to the selected delivery pressure, divided by 65% machine efficiency. Counted once and not repeated in delivery cost |
+| Water pumping | Pumping only; treatment and RO are excluded |
+| Other auxiliaries | 8% of process load (range 5–12%) |
+
+A manual kWh/kg value is an override. Average kW = kWh/day ÷ 24. Peak kW = average ÷ 0.70 load factor. kVA = peak ÷ 0.9 power factor. The transformer is the next standard size.
+
+**Supply voltage.**
+- Telangana (TGSPDCL GTCS cl. 3.2.2.1–3.2.2.3): up to 1,500 kVA at 11 kV. Up to 5,000 kVA at 33 kV, or 11 kV up to 2,500 kVA only on an exclusive feeder from a substation.
+- Andhra Pradesh (APERC FY2025-26 tariff order cl. 6.1(1)): up to 1,500 kVA at 11 kV, with 33 kV allowed. Up to 2,500 kVA at 11 kV where technically feasible, otherwise 33 kV. Up to 5,000 kVA at 33 kV.
+- A candidate on the wrong voltage, or across the state border, is listed with the reason it was excluded.
+- Capital = line route × overhead or underground unit cost + bay, metering and transformer + development charges + security deposit:
+  - TG development charge: ₹1,200/kVA plus 18% GST.
+  - AP development charge: ₹1,800/kVA at 11 kV, ₹1,500/kVA at 33 kV.
+  - Security deposit: ₹500/kVA per shift × 3. The three-shift count is an inference.
+
+**Tariff.**
+- Telangana HT-I(A), FY2026-27 order dated 30.03.2026, verified:
+
+  | Voltage | Energy | Demand | Customer charge |
+  | --- | --- | --- | --- |
+  | 11 kV | ₹7.65/kVAh | ₹500/kVA/month | ₹2,000/month |
+  | 33 kV | ₹7.15/kVAh | ₹500/kVA/month | ₹3,500/month |
+
+  - ₹/kWh = (energy + ToD average) ÷ power factor + customer charge per kWh.
+  - ToD average for a flat 24-hour load = (+1.5 × 8 h − 0.5 × 8 h) ÷ 24.
+  - The high case adds ₹0.30/kWh for fuel and power purchase cost adjustments.
+- Andhra Pradesh HT-III(A): only the ₹475/kVA/month demand charge is verified. Energy uses a labelled planning rate of ₹7/kWh until the order text is confirmed.
+
+**Score, evidence and constraints.** These are reported separately:
+- **Attractiveness** is the weighted site score (weights unchanged).
+- **Evidence confidence** is a 0–100 index of how much of each weighted part rests on observed or confirmed inputs.
+- **Constraints** are listed, for example a negative base margin or an unresolved buyer quantity.
+- The **unresolved range** varies only unresolved parts between 0 and 1, with known parts held at their values. If that range crosses a decision tier, the summary says so.
+
+**Sensitivity.** One input is varied at a time with the others held at the base case: price, procurement cost, EPC capital, electricity intensity, utilisation, interest, staffing and route distance. The table reports the margin range, the swing, and whether the margin changes sign. These are planning ranges, not probability intervals.
+
+**Audit fixes.**
+- "Other auxiliaries" load was double counted.
+- The unresolved range included the spread of known factors.
+- Partial groundwater data produced NaN in the water assessment.
+- Forced reloads shared one cache key, and one caller's abort cancelled the request for everyone.
+- Switching tabs lost the scroll position.
+
+Saved snapshot v4 stores the model version, economics, evidence index, constraints, sensitivity and load/power/water summaries. Older v3 saves still load.
+
 # Model 6.0 — decision workspace (29 November 2026)
 
 The five workspace views are Summary, Supply, Utilities, Costs and Evidence. Expanding the panel changes its width; switching views retains the underlying detail, sources, optional overrides and quotes. Score tiles open the relevant calculation.

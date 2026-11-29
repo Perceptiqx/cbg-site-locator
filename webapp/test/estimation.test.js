@@ -31,8 +31,11 @@ test('km² land raster areas are converted to acres, not hectares',()=>{
  const E=estimateSite({},fixtures);assert.ok(Math.abs(E.potentialAcres-1235.5269)<.01);
 });
 test('multi-voltage substations are eligible, unknown voltages are not fabricated',()=>{
- const E=estimateSite({},{...fixtures,osm:{substations:[{kind:'substation',d:.5,voltage_kv:132,voltages_kv:[132,33],name:'132/33 kV'}]}});
+ const sub={kind:'substation',d:.5,voltage_kv:132,voltages_kv:[132,33],name:'132/33 kV'};
+ const E=estimateSite({},{...fixtures,place:{},osm:{substations:[sub]}});
  assert.equal(E.power.lead.name,'132/33 kV');assert.equal(E.inputs.connectionKm,.68);
+ const TG=estimateSite({},{...fixtures,place:{state:'Telangana'},osm:{substations:[sub]}});
+ assert.ok(TG.load.kva<=1500);assert.equal(TG.power.lead,null);assert.match(TG.power.options.ruleExclusions[0].reason,/11 kV/);
  const U=estimateSite({},{osm:{lines:[{d:.01,voltage_kv:null}]}});assert.equal(U.power.lead,null);assert.equal(U.inputs.connectionKm,5);
 });
 test('farther power route and higher connection burden lower power score',()=>{

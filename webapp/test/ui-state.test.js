@@ -64,7 +64,7 @@ test('overview exposes model metrics and score clicks open their weighted eviden
  const root={scrollTop:0,getBoundingClientRect:()=>({top:200}),scrollTo:o=>scrolled=o,querySelector:()=>proof};
  document.getElementById=id=>id==='panel-body'?root:null;
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='details[data-score-proof]'?proof:null,querySelectorAll:()=>parts};
- ui.mountFeasibility(e,[80.3,17.3],{analysis:{score:80}});
+ ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
  try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/35% weight/);
  const button={dataset:{breakdown:'feedstock'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);
@@ -90,7 +90,7 @@ test('power panel excludes unrelated industry failures and uses preliminary sizi
  try{
   for(let i=0;i<50&&!e.innerHTML.includes('Industry-only timeout');i++)await new Promise(r=>setTimeout(r,20));
   const power=e.innerHTML.split('data-sec="power"')[1].split('data-sec="sources"')[0];
-  assert.match(power,/Preliminary connection sizing/);assert.match(power,/indicative demand charges/);
+  assert.match(power,/Contract demand/);assert.match(power,/demand charges at planning rates/);assert.match(power,/Compression is counted once/);
   assert.match(power,/33 kV fixture/);assert.doesNotMatch(power,/Industry-only timeout|Power map lookup unavailable/);
   assert.match(e.innerHTML,/Industry source diagnostics/);
  }finally{e._dispose();}
@@ -98,8 +98,25 @@ test('power panel excludes unrelated industry failures and uses preliminary sizi
 
 test('government industry leads appear with source precision and cannot auto-confirm supply',async()=>{
  setup();
- const record={id:'gov:fixture',name:'Fixture Dairy',activity:'Milk processing',address:'',district:'Khammam',state:'Telangana',point:[80.3,17.3],locationPrecision:'industrial plot boundary point',status:'Allotted',statusKind:'allotted',sourceId:'apiic',sourceUrl:'https://gisviewer.apiic.in/',sourceDate:null,checkedAt:'2026-11-29',profile:{category:'dairy',label:'Dairy processing',role:'feedstock',residues:'Whey / effluent; no dung',caution:'Verify surplus'},capacityTpd:null,procurableTpd:null,supplyConfirmed:false,evidence:[{sourceId:'apiic',id:'fixture',url:'https://gisviewer.apiic.in/'}]};
+ const record={id:'gov:fixture',name:'Fixture Dairy',activity:'Milk processing',address:'',district:'Khammam',state:'Telangana',point:[80.3131,17.3131],locationPrecision:'industrial plot boundary point',status:'Allotted',statusKind:'allotted',sourceId:'apiic',sourceUrl:'https://gisviewer.apiic.in/',sourceDate:null,checkedAt:'2026-11-29',profile:{category:'dairy',label:'Dairy processing',role:'feedstock',residues:'Whey / effluent; no dung',caution:'Verify surplus'},capacityTpd:null,procurableTpd:null,supplyConfirmed:false,evidence:[{sourceId:'apiic',id:'fixture',url:'https://gisviewer.apiic.in/'}]};
  globalThis.fetch=async url=>{const u=String(url);if(u.includes('/api/place?'))return Response.json({district:'Khammam',state:'Telangana'});if(u.includes('/api/industries?')&&!u.includes('kind=utilities'))return Response.json({records:[record],sources:[{id:'apiic',status:'updated',records:1}],summary:{mapped:1}});if(u.includes('/api/industry-utilities?')||u.includes('kind=utilities'))return Response.json({substations:[],lines:[],gas:[],water:[],sources:[]});throw Error('Fixture offline');};
- const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};ui.mountFeasibility(e,[80.3,17.3],{analysis:{score:80}});
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
  try{for(let i=0;i<60&&!e.innerHTML.includes('Fixture Dairy');i++)await new Promise(r=>setTimeout(r,20));assert.match(e.innerHTML,/Fixture Dairy/);assert.match(e.innerHTML,/industrial plot boundary point/);assert.match(e.innerHTML,/Procurable surplus: unquantified/);assert.match(e.innerHTML,/data-industry-category/);assert.equal(e._scenario.inputs.evidence.feedstock,undefined);}finally{e._dispose();}
+});
+test('live loads share one request across callers, honour per-caller aborts, and retry transient failures once',async()=>{
+ setup();let calls=0,upstream=null,release;
+ globalThis.fetch=async(url,opts)=>{if(!String(url).includes('/api/place?'))throw new Error('Fixture offline');calls++;upstream=opts.signal;await new Promise((r,j)=>{release=r;opts.signal.addEventListener('abort',()=>j(opts.signal.reason),{once:true});});return Response.json({district:'Khammam',state:'Telangana'});};
+ const a=new AbortController(),b=new AbortController(),pt=[80.123,17.456];
+ const pa=ui.load('place',pt,{signal:a.signal}),pb=ui.load('place',pt,{signal:b.signal});
+ await new Promise(r=>setTimeout(r,5));assert.equal(calls,1,'second caller joins the in-flight request');
+ a.abort();await assert.rejects(pa);assert.equal(upstream.aborted,false,'one caller leaving does not cancel the other');
+ release();assert.equal((await pb).district,'Khammam');
+ const c=new AbortController(),pt2=[80.2121,17.2121];calls=0;
+ const pc=ui.load('place',pt2,{signal:c.signal});await new Promise(r=>setTimeout(r,5));c.abort();await assert.rejects(pc);assert.equal(upstream.aborted,true,'last caller leaving cancels upstream');assert.equal(ui.inflightCount(),0);
+ let n=0;globalThis.fetch=async url=>{if(!String(url).includes('/api/place?'))throw new Error('Fixture offline');n++;return n===1?new Response('{"error":"busy"}',{status:503}):Response.json({district:'Retry',state:'Telangana'});};
+ assert.equal((await ui.load('place',[80.6767,17.6767])).district,'Retry');assert.equal(n,2,'one bounded retry');
+ n=0;globalThis.fetch=async url=>{n++;return new Response('{"error":"bad"}',{status:400});};
+ await assert.rejects(ui.load('place',[80.4141,17.4141]));assert.equal(n,1,'client errors are not retried');
+ n=0;globalThis.fetch=async()=>{n++;return Response.json({district:'Forced',state:'Telangana'});};
+ await Promise.all([ui.load('place',[80.6767,17.6767],{force:true}),ui.load('place',[80.6767,17.6767],{force:true})]);assert.equal(n,2,'forced refreshes never join older requests');
 });

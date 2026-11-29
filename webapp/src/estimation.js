@@ -1,11 +1,13 @@
-import {powerCandidates,assessPower} from './power-model.js';
+import {powerCandidates,assessPower,connectionOptions,tariffFor} from './power-model.js';
+import {processLoad} from './power-load.js';
+import {CONNECTION_COSTS} from './config/utility-rules.js';
 // Explainable screening model. No trained ML or calibrated probability claims.
 // Predictions are planning ranges, never field measurements or sanctioned capacity.
 import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS} from './engine.js';
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
-export const ESTIMATION_VERSION = 'screening-6.0';
+export const ESTIMATION_VERSION = 'screening-7.0';
 export const SOURCES = {
   assumptions: {title:'Versioned project planning assumptions (not surveyed rates)',url:'docs/ESTIMATION_MODEL.md',date:'2026-11-29'},
   groundwater: {title:'CGWB monitoring and source-linked wells returned by groundwater API',url:'https://cgwb.gov.in/en/ground-water-level-monitoring'},
@@ -45,12 +47,33 @@ export function groundwaterEstimate(gw) {
   const stress={'safe':.8,'semi-critical':.6,'critical':.4,'over-exploited':.2,'saline':.15}[category]??.45;
   const summer=wells.length?Math.max(depth,weightedQuantile(wells.map(s=>({v:Math.max(s.latest.depth,s.dry_est??s.latest.depth,s.deepest?.depth??0),w:s.w})),.5)):depth+10;
   const v=clamp(.65*stress+.35*(1-clamp(summer/60)));
-  return {depth:round(depth),low:round(Math.max(0,depth-error)),high:round(depth+error),summer:round(summer),bore:round(bore),boreAnalogueN:boreRows.length,boreLow:round(Math.min(bore,Math.max(depth+5,bore*.5))),boreHigh:round(Math.max(depth+50,bore*2)),
+  // Year-on-year change at wells with a same-season reading; positive = deeper (declining water table).
+  const trendRows=wells.filter(s=>Number.isFinite(s.last_year?.depth)).map(s=>({v:s.latest.depth-s.last_year.depth,w:s.w}));
+  const trend=trendRows.length>=2?round(weightedQuantile(trendRows,.5)):null;
+  return {depth:round(depth),trendMYr:trend,trendN:trendRows.length,stress,low:round(Math.max(0,depth-error)),high:round(depth+error),summer:round(summer),bore:round(bore),boreAnalogueN:boreRows.length,boreLow:round(Math.min(bore,Math.max(depth+5,bore*.5))),boreHigh:round(Math.max(depth+50,bore*2)),
     score:v,scoreLow:clamp(v-(wells.length?.15:.3)),scoreHigh:clamp(v+(wells.length?.12:.25)),category,nearestKm:nearest,n:wells.length,
     confidence:wells.length>=3&&nearest<10&&age<120?'Medium':'Low',validation,
     wells:wells.map(s=>({name:s.name,d:s.d,depth:s.latest.depth,date:s.latest.t,age_days:s.age_days,source:s.source_url||s.source||s.src||'Government monitoring API'})),
     method:wells.length?'Local weighted k-nearest-neighbour median (up to 8 wells); spread + validation error + distance + age allowance':'Broad planning prior; no usable recent well observations',
     note:'Groundwater level and drilled depth differ. Bore construction analogue and discharge prior do not establish a productive fracture, water quality or sustainable supply.'};
+}
+
+// Plant water suitability: extraction category 40%, dry-season depth 25%, year-on-year trend 15%,
+// plant demand share of the assessed unused resource 20%. Missing factors stay unresolved (0–1 band).
+export function waterAssessment(G,category,plantHamYr,I={}) {
+  if(I.evidence?.water){const v=clamp((I.waterSupplyM3Day||0)/Math.max(1,I.tpd*I.waterPerTpd));return {value:v,low:v,high:v,status:'confirmed',factors:[{label:'Tested supply / demand',weight:100,value:v,basis:'User-confirmed tested supply at the pin'}]};}
+  const known=!!G.category&&G.category!=='unknown'&&Number.isFinite(G.stress),unused=Number.isFinite(category?.available_ham)&&Number.isFinite(category?.draft_ham)?category.available_ham-category.draft_ham:null;
+  const demandShare=unused>0&&Number.isFinite(plantHamYr)?plantHamYr/unused:null;
+  const f=[
+    {label:'Extraction category',weight:40,value:G.stress,known,basis:known?`${G.category} (${category?.from_district?'district fallback':'assessment unit'}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15`:'Category unavailable'},
+    {label:'Dry-season depth',weight:25,value:1-clamp(G.summer/60),known:G.n>0&&Number.isFinite(G.summer),basis:G.n?`${G.summer} m weighted dry-season level from ${G.n} wells; 0 at 60 m`:'No usable wells'},
+    {label:'Year-on-year trend',weight:15,value:G.trendMYr==null?.5:clamp(.5-G.trendMYr/2),known:G.trendMYr!=null,basis:G.trendMYr==null?'Fewer than two wells with a same-season reading last year':`${G.trendMYr>0?'Deeper':'Shallower'} by ${Math.abs(G.trendMYr)} m year-on-year (weighted median of ${G.trendN} wells); 1 m/yr decline scores 0`},
+    {label:'Demand vs assessed unused resource',weight:20,value:demandShare==null?.5:clamp(1-demandShare/.1),known:demandShare!=null,basis:demandShare==null?'Assessment resource figures unavailable':`Plant ${round(plantHamYr)} ham/yr is ${round(demandShare*100)}% of ${round(unused)} ham/yr unused in the ${category?.from_district?'district':'assessment unit'}; 10% scores 0. Not an allocation`},
+  ];
+  const sum=side=>f.reduce((s,x)=>s+x.weight/100*(x.known?clamp(x.value+(side==='low'?-.12:side==='high'?.1:0)):side==='low'?0:side==='high'?1:.5),0);
+  const unresolved=f.filter(x=>!x.known).reduce((s,x)=>s+x.weight,0);
+  const only=k=>f.reduce((s,x)=>s+x.weight/100*(x.known?clamp(x.value):k),0);
+  return {value:clamp(sum('mid')),low:clamp(sum('low')),high:clamp(sum('high')),ulow:clamp(only(0)),uhigh:clamp(only(1)),status:!(G.n>0)&&!known?'unknown':'modelled',unresolvedWeight:unresolved,factors:f,quality:'Water quality (TDS, hardness, fluoride, iron) is unmeasured and not scored.'};
 }
 
 // Only explicitly cited, current, local, bounded engineering estimates may prefill.
@@ -94,16 +117,38 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   // Yield responds conservatively to observed regional stress; no automatic claim of irrigation entitlement.
   put('napierYield',100*(.7+.3*G.score),45,125,'t/acre/year','100 t/acre/yr irrigated planning baseline × (0.7 + 0.3 × water suitability)');
   put('waterPerTpd',10,6,15,'m3/day/TPD','Project makeup-water benchmark; EPC recycle balance unconfirmed');
-  put('kwhPerKg',.9,.65,1.2,'kWh/kg','Project whole-plant electricity planning benchmark');
-  put('tariff',7,5.5,10,'INR/kWh','Planning blended energy rate, not a published tariff');
-  put('waterPriceM3',8,3,25,'INR/m3','Pumping/treatment planning cost, not a supplier quote');
-  const candidates=powerCandidates(live),lead=candidates.eligible[0],industry=(live.osm?.industries||[]).filter(x=>Number.isFinite(x.d)&&x.d<=12).sort((a,b)=>a.d-b.d)[0];
-  const extension=lead?Math.max(.1,lead.d*1.35):5;
-  const suitable33=lead?.connectionVoltageKv===33;
-  put('connectionKm',extension,lead?Math.max(.1,lead.d):.5,lead?extension*1.7:15,'km',lead?'Mapped 11/33 kV feature distance × 1.35 route allowance':industry?'No voltage-tagged eligible utility; 5 km budget scenario. Nearby industry is a research lead only':'Unmapped-network planning scenario; no local line asserted',lead?.sourceUrl||(lead?'osm':'assumptions'),lead?'Medium':'Low');
-  put('lineLakhKm',suitable33?18:10,suitable33?12:6,suitable33?35:20,'lakh INR/km','Project overhead-line allowance; scope checked against AP cost-data reference; transferred benchmark in TG','power');
-  put('powerFixedLakh',25+needs(I).kva*.025,20,100+needs(I).kva*.04,'lakh INR','Transformer/protection/bay/deposit allowance, excluding network reinforcement');
-  put('demandChargeKvaMonth',450,250,700,'INR/kVA/month','HT demand-charge planning allowance; DISCOM tariff unconfirmed');
+  put('loadFactor',.7,.6,.8,'fraction','Planning daily load factor (average ÷ peak); EPC duty cycle unconfirmed');
+  put('powerFactor',.9,.85,.95,'fraction','Planning power factor; DISCOM minimum and correction equipment unconfirmed');
+  const L0=processLoad({...I,manualOverrides:{...I.manualOverrides,kwhPerKg:false}});
+  put('kwhPerKg',L0.modelledKwhKg,L0.lowKwhKg,L0.highKwhKg,'kWh/kg','Component load model: feed preparation, digestion, upgrading, compression to the selected delivery pressure, water pumping and auxiliaries');
+  put('compressionKwhKg',0,0,.05,'kWh/kg','Off-site booster beyond the plant boundary only; plant compression is already in the load model');
+  const load=processLoad(I);
+  put('waterPriceM3',8,3,25,'INR/m3','Water treatment, handling and maintenance planning cost; pumping electricity is in the power load; not a supplier quote');
+  const plantState=/telangana/i.test(live.place?.state||'')?'Telangana':/andhra/i.test(live.place?.state||'')?'Andhra Pradesh':'';
+  const candidates=powerCandidates(live),options=connectionOptions(candidates,load.kva,plantState),option=options.selected;
+  const industry=(live.osm?.industries||[]).filter(x=>Number.isFinite(x.d)&&x.d<=12).sort((a,b)=>a.d-b.d)[0];
+  const C11=CONNECTION_COSTS[11],fallbackFixed=C11.lineTapLakh[0]+C11.consumerFixedLakh+load.kva*C11.consumerPerKvaLakh+CONNECTION_COSTS.depositPerKvaInr[0]*load.kva/1e5;
+  if(option){
+    const K=CONNECTION_COSTS[option.kv];
+    put('connectionKm',option.routeKm,Math.max(.1,option.straightKm),option.routeKm*1.7,'km',`${option.name}: ${option.assetType}, ${option.kv} kV, straight-line ${round(option.straightKm)} km × ${CONNECTION_COSTS.routeFactor} route allowance; unsurveyed`,option.sourceUrl||'osm','Medium');
+    put('lineLakhKm',K.overheadLakhKm[0],K.overheadLakhKm[1],K.overheadLakhKm[2],'lakh INR/km',`${option.kv} kV overhead-line planning allowance; not a DISCOM estimate`,'power');
+    put('powerFixedLakh',option.fixedLakh,option.lowLakh-option.lineLakh*.6,option.highLakh-option.lineLakh,'lakh INR','Bay/tap + consumer substation sized to kVA + deposit allowance + crossings; reinforcement excluded from base');
+  } else {
+    put('connectionKm',5,.5,15,'km',industry?'No eligible voltage-tagged utility; 5 km budget scenario. Nearby industry is a research lead only, never a connection point':'Unmapped-network planning scenario; no local line asserted');
+    put('lineLakhKm',C11.overheadLakhKm[0],C11.overheadLakhKm[1],CONNECTION_COSTS[33].overheadLakhKm[2],'lakh INR/km','11 kV overhead planning allowance; the high bound covers a 33 kV requirement','power');
+    put('powerFixedLakh',fallbackFixed,fallbackFixed*.7,fallbackFixed*2.2,'lakh INR','11 kV tap + consumer substation sized to kVA + deposit allowance; voltage and reinforcement unconfirmed');
+  }
+  const tariff=tariffFor(plantState,option?.kv||11);
+  if(tariff?.energy!=null){
+    const perKvah=tariff.energy+(tariff.todAdjust||0),annualKwh=load.kwhDay*I.days,customer=tariff.customerChargeMonth&&annualKwh>0?tariff.customerChargeMonth*12/annualKwh:0;
+    const effective=perKvah/(tariff.unit==='kVAh'?I.powerFactor:1)+customer;
+    put('tariff',effective,effective*.97,effective+.3,'INR/kWh',`${tariff.state} ${tariff.category} ${tariff.kv} kV: ₹${tariff.energy}/${tariff.unit}${tariff.todAdjust?` + ₹${tariff.todAdjust.toFixed(2)} flat-24-hour time-of-day average`:''}${tariff.unit==='kVAh'?` ÷ ${I.powerFactor} power factor`:''}${customer?` + customer charge ₹${tariff.customerChargeMonth}/month`:''}. ${tariff.order}; ${tariff.effective}. ${tariff.excluded} High bound adds ₹0.30/kWh fuel adjustment`,tariff.url,'Medium');
+    put('demandChargeKvaMonth',tariff.demand,tariff.demand,tariff.demand*1.1,'INR/kVA/month',`${tariff.state} ${tariff.category} demand charge on billing demand (higher of recorded maximum and 80% of contracted demand). ${tariff.order}`,tariff.url,'Medium');
+  } else {
+    put('tariff',7,5.5,10,'INR/kWh',tariff?.partial?`Planning blended energy rate. ${tariff.state} ${tariff.category} current energy rates not verified in the official text. ${tariff.reference}`:plantState?`Planning blended energy rate; ${plantState} HT schedule not verified in this model`:'Planning blended energy rate; plant state unresolved');
+    if(tariff?.partial)put('demandChargeKvaMonth',tariff.demand,tariff.demand,tariff.demand*1.1,'INR/kVA/month',`${tariff.state} ${tariff.category} demand charge confirmed in ${tariff.order}`,tariff.url,'Medium');
+    else put('demandChargeKvaMonth',450,250,700,'INR/kVA/month','HT demand-charge planning allowance; DISCOM tariff unconfirmed');
+  }
   for(const e of acceptedAIEstimates(hit,Date.now(),live.place||{})) {
     // Actual monitoring analogue wins over an AI bore construction estimate.
     if(e.field==='boreDepthM'&&G.boreAnalogueN)continue;
@@ -127,7 +172,6 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('truckKmRate',40,25,65,'INR/km','Vehicle-km planning allowance');
   put('tripFixedCost',300,100,800,'INR/trip','Handling allowance');
   put('cascadeAnnualCost',Math.ceil(I.tpd*1000/I.cascadePayloadKg*I.cascadeCycleHours/24)*12e5,12e5,Math.max(24e5,I.tpd*12e5),'INR/year','Estimated working fleet × ₹12 lakh/year; all-in fleet allowance excludes km charge');
-  put('compressionKwhKg',.1,.05,.2,'kWh/kg','Additional delivery compression beyond plant benchmark; check EPC boundary');
   put('pipelineKm',Math.max(.1,(dist(pipelineLead)??25)*1.4),Math.max(.1,dist(pipelineLead)??10),(dist(pipelineLead)??25)*2,'km',`${pipelineTarget==='cgd'?'Nearest city gate (network lead only)':'Nearest listed trunk tap-off'} × 1.4; operator route/pressure/eligibility unconfirmed`,'Network dataset');
   put('pipelineRateLakhKm',60,30,120,'lakh INR/km','Pipeline installed planning allowance; pressure, diameter and crossings unverified');
   put('injectionSkidLakh',150,75,300,'lakh INR','Metering/quality/skid/tie-in planning allowance');
@@ -147,7 +191,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     put(`feedstockRates.${f.id}.haul`,4,2,7,'INR/t-km','Feedstock road-haul planning allowance');
     put(`feedstockRates.${f.id}.km`,I.radius*.65,I.radius*.3,I.radius,'km','Area catchment planning distance');
     // No mill-specific surplus is invented: zero scenario means unproven supply for non-Napier.
-    put(`supply.${f.id}.annualT`,f.id==='napier'?potential*I.napierYield:0,f.id==='napier'?landLow*45:0,f.id==='napier'?landHigh*125:0,'t/year',f.id==='napier'?'Potential convertible acres × estimated Napier yield; not contracted':'No quantified surplus evidence; zero available supply assumed',area?'land':'assumptions');
+    put(`supply.${f.id}.annualT`,f.id==='napier'?potential*I.napierYield:0,f.id==='napier'?landLow*45:0,f.id==='napier'?landHigh*125:0,'t/year',f.id==='napier'?'Potential convertible acres × estimated Napier yield; not contracted':'Unquantified: no surplus evidence. Not counted as available; the score treats it as unresolved, not as zero',area?'land':'assumptions');
   }
   const validHit=hit&&Date.now()-Date.parse(hit.searched_at)<7*864e5;
   const si=validHit?hit.result?.score_inputs:null;
@@ -167,17 +211,26 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const inventoryDays=dailyIntake>0?inventory.openingStockT/dailyIntake:0;
   put('seasonalBufferDays',Math.max(30,Math.ceil(inventoryDays)),Math.max(30,Math.ceil(inventoryDays*.8)),Math.min(365,Math.max(45,Math.ceil(inventoryDays*1.3))),'operating days','Seasonal opening stock / nameplate daily intake, with a 30-day working-stock minimum');
   I.inventorySummary={openingStockT:inventory.openingStockT,peakStockT:inventory.peakStockT,annualShortfallT:inventory.annualShortfallT,stockDays:inventoryDays};
-  const powerAssessment=assessPower(I,{lead,industry,candidates});
+  const powerAssessment=assessPower(I,{option,options,industry,candidates});
   const napierFraction=I.napierShare/100;
-  const otherFeedScore=FEEDSTOCKS.filter(f=>f.id!=='napier'&&(I.mix[f.id]||0)>0).reduce((sum,f)=>{const required=I.tpd*(I.mix[f.id]/100)*f.t_per_tpd_cbg*I.days/(1-(f.storage_loss_pct||0)/100);const available=(+I.supply[f.id]?.annualT||0)*(1-I.competingSupplyPct/100)/I.safetyFactor;return sum+I.mix[f.id]/100*clamp(available/Math.max(1,required));},0);
-  const feedstock={value:P.score*napierFraction+otherFeedScore,low:P.low*napierFraction+otherFeedScore*.8,high:P.high*napierFraction+otherFeedScore,napierFraction,otherFeedScore};
+  // Unquantified non-Napier supply is unresolved (0–1 band), never scored as zero or as available.
+  const others=FEEDSTOCKS.filter(f=>f.id!=='napier'&&(I.mix[f.id]||0)>0).map(f=>{
+    const share=I.mix[f.id]/100,quantified=overrides[`supply.${f.id}.annualT`]===true||I.evidence.feedstock===true;
+    const required=I.tpd*share*f.t_per_tpd_cbg*I.days/(1-(f.storage_loss_pct||0)/100),available=(+I.supply[f.id]?.annualT||0)*(1-I.competingSupplyPct/100)/I.safetyFactor;
+    return {id:f.id,name:f.name,share,quantified,coverage:quantified?available/Math.max(1,required):null};
+  });
+  const otherFeedScore=others.reduce((s,o)=>s+o.share*(o.quantified?clamp(o.coverage):.5),0);
+  const unresolvedShare=others.filter(o=>!o.quantified).reduce((s,o)=>s+o.share,0);
+  const otherLow=others.reduce((s,o)=>s+(o.quantified?o.share*clamp(o.coverage)*.8:0),0),otherHigh=others.reduce((s,o)=>s+(o.quantified?o.share*clamp(o.coverage):o.share),0);
+  const feedstock={value:P.score*napierFraction+otherFeedScore,low:P.low*napierFraction+otherLow,high:P.high*napierFraction+otherHigh,napierFraction,otherFeedScore,others,unresolvedShare};
+  const water=waterAssessment(G,live.gw?.category,N.waterM3Day*I.days/1e4,I);
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=ESTIMATION_VERSION;I.planningEstimate=true;
   return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,inputs:I,version:ESTIMATION_VERSION,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
-    power:powerAssessment,
-    water:{value:I.evidence.water?clamp(I.waterSupplyM3Day/N.waterM3Day):G.score,low:G.scoreLow,high:G.scoreHigh},
-    coverage:{land:!!area,groundwater:G.n>0,power:!!lead,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
-    warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!lead&&'No mapped 11/33 kV candidate: connection budget is a fallback scenario.',!area&&'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.',!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
+    power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.energy!=null,tariff:tariff||null,plantState,
+    water,
+    coverage:{land:!!area,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
+    warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!option&&'No eligible mapped 11/33 kV candidate: connection budget is a fallback scenario.',unresolvedShare>0&&`${Math.round(unresolvedShare*100)}% of gas output relies on feedstock with no quantified surplus; treated as unresolved.`,!area&&'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.',!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
 }
 
 // Sensitivity uses cost-input bounds with unchanged output/mix, not probabilistic simulation.

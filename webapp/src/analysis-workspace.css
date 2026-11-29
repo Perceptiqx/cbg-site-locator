@@ -49,3 +49,37 @@
 @container (min-width:720px){.tiles{grid-template-columns:repeat(4,1fr);}.site-metrics{grid-template-columns:repeat(3,1fr);}.summary-explore{grid-template-columns:repeat(3,1fr);}.commercial-summary{grid-template-columns:2fr 1fr 1fr;align-items:center;}.commercial-summary>div{grid-column:auto;}.commercial-summary>p{grid-column:1/-1;}.view-heading{padding:16px 0;}.sec-b .inputs{grid-template-columns:repeat(3,minmax(0,1fr));}.progress-sources{grid-template-columns:repeat(3,1fr);}}
 @media(max-width:760px){#panel{width:calc(100vw - 24px);}#panel.expanded{width:calc(100vw - 24px);}#panel-body{padding:4px 12px 20px;}.panel-nav button{font-size:11px;}.scenario-toolbar{gap:6px;padding:8px;}.scenario-toolbar>label{font-size:11px;}.scenario-toolbar label span{display:none;}.metric-card>b{font-size:18px;}.progress-heading{font-size:11px;}}
 @media(prefers-reduced-motion:reduce){.progress-track i{transition:none;}}
+
+/* screening-7.0 decision summary, cost and power tables */
+.decision-summary { display: grid; gap: 10px; margin: 10px 0 14px; }
+.decision-summary h4 { margin: 0 0 6px; font-size: 13px; }
+.decision-summary ul, .decision-summary ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.ds-answer { border: 1px solid var(--line); border-left: 4px solid var(--c, #5f6368); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.ds-answer.green { --c: #188038; } .ds-answer.lime { --c: #689f38; } .ds-answer.amber { --c: #e37400; } .ds-answer.red { --c: #d93025; } .ds-answer.grey { --c: #5f6368; }
+.ds-answer span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); }
+.ds-answer b { font-size: 15px; }
+.ds-answer small { color: var(--ink2); font-size: 12px; }
+.ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.ds-grid article, .ds-unresolved, .ds-actions { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.ds-grid li.critical { color: #b3261e; } .ds-grid li.material { color: #8a5300; }
+.ds-dl { margin: 0; display: grid; gap: 4px; }
+.ds-dl div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.ds-dl dt { color: var(--ink2); } .ds-dl dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-dl dd.neg { color: #b3261e; }
+.ds-actions ol li button { text-align: left; }
+.decision-summary .text-action { background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; font: inherit; text-align: left; }
+table.cost-breakdown tr.grp th, table.cost-breakdown tr.grp td { background: var(--soft); }
+table.cost-breakdown tfoot th, table.cost-breakdown tfoot td { font-weight: 600; }
+table.conn-table tr.sel th, table.conn-table tr.sel td { background: #e8f5e9; }
+table.conn-table th small, table.sens-table th small, table.conn-table td small { display: block; color: var(--ink2); font-weight: normal; font-size: 11px; }
+table.sens-table tr.flip td { color: #b3261e; }
+.swing { display: inline-block; width: 60px; height: 6px; background: var(--soft); border-radius: 3px; margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.swing i { display: block; height: 100%; background: #e37400; }
+.progress-sources span button.link { margin-left: 6px; font-size: 11px; }
+.progress-gaps { margin: 8px 0; padding-left: 18px; font-size: 12px; color: var(--ink2); display: grid; gap: 2px; }
+.water-factors p { margin: 2px 0; font-size: 12px; }
+@media (max-width: 640px) { .ds-grid { grid-template-columns: 1fr; } table.conn-table, table.sens-table { font-size: 12px; } }
+table.load-table thead th, table.conn-table thead th, table.sens-table thead th { white-space: nowrap; }
+table.load-table td:last-child, table.conn-table th, table.sens-table th, table.cost-breakdown th { text-align: left; }
+table.load-table td:last-child small { display: block; text-align: left; }
+.decision-summary p { font-size: 13px; margin: 0 0 6px; }

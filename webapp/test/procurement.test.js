@@ -32,8 +32,9 @@ test('outside-radius supply shortfall has an explicit cost, not imaginary volume
  const E=analyse({tpd:50,radius:10}),P=E.procurement.selected;assert.ok(P.shortfallT>0);assert.ok(P.shortfallPricePerT>0);assert.ok(P.volumeTpd<50);assert.ok(P.annualCost>P.sourcedT*P.exFarmPerT);assert.ok(P.coverage<1);
 });
 test('Napier surplus does not hide missing supply for another selected feedstock',()=>{
- const E=analyse({mix:{napier:50,cattle_dung:50}});assert.ok(E.feedstock.value<=E.procurement.selected.score*.5+.001);
- const allDung=analyse({mix:{cattle_dung:100}});assert.equal(score(allDung).parts.feedstock.v,0);
+ const E=analyse({mix:{napier:50,cattle_dung:50}});assert.ok(E.feedstock.low<=E.procurement.selected.low*.5+.001);assert.equal(E.feedstock.unresolvedShare,.5);
+ const allDung=analyse({mix:{cattle_dung:100}}),part=score(allDung).parts.feedstock;assert.equal(part.status,'unknown');assert.equal(part.low,0);assert.ok(part.v<=.5);
+ const noDung=analyse({mix:{cattle_dung:100},supply:{cattle_dung:{annualT:0}},manualOverrides:{'supply.cattle_dung.annualT':true}});assert.equal(score(noDung).parts.feedstock.v,0);
 });
 test('unobserved land has a conservative ceiling and never claims survey parcels',()=>{
  const E=analyse({},{});assert.ok(E.feedstock.value<=.5);assert.equal(E.procurement.selected.observed,false);assert.equal(E.inputs.farmParcels.length,0);

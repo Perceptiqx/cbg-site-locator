@@ -2,6 +2,7 @@ import {fetchJSON,fetchT} from './util.js';
 import {bounds,normalizeIndustry,field,text,safeURL} from '../../shared/industry-model.js';
 export const TGRAC='https://tgrac.telangana.gov.in/arcgis/rest/services/TGIIC_Folder/Industrial_Infrastructure_Layers/MapServer/4';
 export const APIIC='https://gisviewer.apiic.in/geoserver/apiic/ows';
+import {fetchDataset} from './datagov.js';
 export const UDYAM_RESOURCE='8b68ae56-84cf-4728-a0a6-1be11028dea7';
 const env=k=>globalThis.process?.env?.[k];
 export async function arcgisPlots(pt,r){
@@ -50,20 +51,15 @@ export async function ocmms(state,district){
  throw Error('OCMMS public report unavailable: '+last.message);
 }
 export async function udyam(state,district){
- const key=env('DATA_GOV_API_KEY');if(!key)return {records:[],status:'needs-key',message:'DATA_GOV_API_KEY required; no sample data is presented as a district inventory.'};
+ if(!env('DATA_GOV_API_KEY'))return {records:[],status:'needs-key',message:'DATA_GOV_API_KEY required; no sample data is presented as a district inventory.'};
  if(!district||!state)return {records:[],status:'needs-district',message:'District resolution needed'};
- const records=[],seen=new Set();let total;
- for(let page=0,offset=0;page<3;page++){
-  const q=new URLSearchParams({'api-key':key,format:'json',limit:'1000',offset:String(offset),'filters[State]':state.toUpperCase(),'filters[District]':district.toUpperCase()});
-  const j=await fetchJSON('https://api.data.gov.in/resource/'+UDYAM_RESOURCE+'?'+q,{},9000);
-  if(!Array.isArray(j.records))throw Error('Udyam unit-list schema unavailable');
-  total=Number(j.total);let added=0;
-  for(const r of j.records){if(text(field(r,'State')).toLowerCase()!==state.toLowerCase()||text(field(r,'District')).toLowerCase()!==district.toLowerCase())continue;const id=JSON.stringify([r.EnterpriseName,r.CommunicationAddress]);if(seen.has(id))continue;seen.add(id);records.push(r);added++;}
-  offset+=j.records.length;
-  if(!j.records.length||(Number.isFinite(total)?offset>=total:j.records.length<1000))return {records,limited:false,matched:total};
-  if(!added)throw Error('Udyam pagination/filter validation failed');
- }
- return {records,limited:true,matched:total};
+ let d;
+ try{d=await fetchDataset('udyam-units',{filters:{State:state.toUpperCase(),District:district.toUpperCase()},pageSize:1000,maxPages:3,refresh:true});}
+ catch(e){throw Error(e.status==='unauthorised'?'data.gov.in rejected DATA_GOV_API_KEY (unauthorised); generate a new personal key':e.status==='unavailable'||e.status==='rate-limited'?e.message:'Udyam unit-list schema unavailable: '+e.message);}
+ const records=d.records.filter(r=>text(field(r,'State')).toLowerCase()===state.toLowerCase()&&text(field(r,'District')).toLowerCase()===district.toLowerCase());
+ if(d.records.length&&!records.length)throw Error('Udyam pagination/filter validation failed: rows are outside the requested district');
+ const status=d.stale?'stale':d.status==='empty'?'updated':d.status==='partial'||d.truncated?'limited':'updated';
+ return {records,limited:d.truncated||d.status==='partial',matched:d.total,status,message:d.status==='schema-mismatch'?'Udyam columns changed: missing '+d.missingFields.join(', '):d.updatedAt?'Dataset updated '+d.updatedAt.slice(0,10)+'; addresses are not map pins.':'Addresses are not map pins.'};
 }
 // Admin-configured authorised JSON exports, including FSSAI and operator disclosures.
 // URLs never come from visitors. No CAPTCHA/session/restricted API is circumvented.

@@ -14,6 +14,20 @@ The industry pipeline separates public factory/plot leads from confirmed residue
 
 At most two source jobs and two upstream operations execute per instance. Each API request has a 40–42 second budget. Successful per-source context caches last six hours; stale recovery is labelled. In-flight deduplication prevents identical jobs. Source timestamps and fetch timestamps are distinct; a successful fetch never becomes a claimed survey date.
 
+### data.gov.in registry and integration check
+
+`shared/datagov-registry.js` lists the candidate resources: Udyam units, Udyam district totals, crop production, irrigated area by source, classified land use, daily district rainfall and Groundwater Resources 2025. Each entry has its expected fields, dedupe key, units, maximum age and spatial resolution. All entries are `verified:false` until a real key confirms them.
+
+`api/_lib/datagov.js` handles every call. It uses the server-side `DATA_GOV_API_KEY` only and never retries an authentication failure. It scrubs the key from errors and logs, and applies bounded retries with backoff for 429 and 5xx responses. Results are cached for six hours, and a last-good copy is returned as `outdated` when the source fails.
+
+Admins can open `/api/industries?kind=datagov` (research passcode session required) to see configuration, authentication, schema, date and pagination checks for each resource. It never returns records or the key. A connector is reported operational only when authentication passes, the expected fields are present and records come back. HTTP 200 alone does not count.
+
+As of 29 November 2026 there is no `DATA_GOV_API_KEY` in this project, and the earlier screenshot credential returned 403. An unverified third-party report says `api.data.gov.in` stopped accepting connections on 30 September 2026. Verify this with a real key before relying on it.
+
+### Concurrency
+
+The "two jobs and two upstream operations" limit applies **per serverless instance**. It is not a deployment-wide limit: Vercel can run several instances at once, and each has its own cache and limiter. A deployment-wide limit would need a shared store such as Redis or Upstash. The project uses all 12 Hobby-plan functions, so new checks reuse existing routes (`kind=` parameters).
+
 ## Maintainer snapshot pipeline
 
 Run from webapp, with Node 22+:

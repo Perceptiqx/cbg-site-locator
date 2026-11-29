@@ -32,12 +32,12 @@ test('secondary connection voltage is retained instead of scoring a 132 kV termi
  const c=powerCandidates({osm:{substations:[{name:'132/33 kV',kind:'substation',d:1,voltage_kv:132,voltages_kv:[132,33]}]}});
  assert.equal(c.eligible[0].connectionVoltageKv,33);
  const dual=powerCandidates({osm:{substations:[{name:'33/11 kV',kind:'substation',d:1,voltages_kv:[33,11]}]}});
- assert.equal(dual.eligible[0].connectionVoltageKv,11);
+ assert.deepEqual(dual.eligible[0].offeredKv,[11,33]);
 });
 test('route and connection capital affect mapped power; confirmation is not an automatic 100',()=>{
- const lead={name:'11 kV line',d:.2,connectionVoltageKv:11,kind:'line'},near=assessPower({...budget,connectionKm:.3},{lead}),far=assessPower({...budget,connectionKm:18},{lead});
+ const option={name:'11 kV line',straightKm:.2,kv:11,assetType:'line',evidence:{value:.7,label:'OpenStreetMap, voltage tagged',ageYears:null}},near=assessPower({...budget,connectionKm:.3},{option}),far=assessPower({...budget,connectionKm:18},{option});
  assert.ok(near.value>far.value);assert.ok(near.value<=.8);
- const confirmed=assessPower({...budget,connectionKm:18,powerConfirmed:true},{lead});assert.ok(confirmed.value<1);assert.equal(confirmed.status,'confirmed');
+ const confirmed=assessPower({...budget,connectionKm:18,powerConfirmed:true},{option});assert.ok(confirmed.value<1);assert.equal(confirmed.status,'confirmed');
 });
 test('an industry alone does not change an invented power-extension distance',()=>{
  const a=estimateSite({},{}),b=estimateSite({},{osm:{industries:[{name:'Factory',d:.1}],lines:[],substations:[]}});

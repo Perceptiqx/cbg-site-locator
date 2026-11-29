@@ -20,9 +20,9 @@ export const DEFAULTS = {
   labourLakhYr: 0, maintenanceLakhYr: 0, otherOpexLakhYr: 0, manureNetLakhYr: 0,
   interestPct: 10, years: 15, debtSharePct: 70, loanYears: 10, utilisationPct: 100,
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
-  competingSupplyPct: 0, storageCostTMonth: 0,
+  competingSupplyPct: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
 };
-const BOUNDS = {farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100]};
+const BOUNDS = {farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
 export function normaliseInputs(raw = {}) {
   const I = {...DEFAULTS, ...raw};
   for (const [k,v] of Object.entries(DEFAULTS)) if (typeof v === 'number') {
@@ -47,8 +47,8 @@ export function normaliseInputs(raw = {}) {
 export function needs(raw) {
   const I=normaliseInputs(raw), napierTpd=I.tpd*I.napierShare/100, tDay=napierTpd*I.napierRatio, tYr=tDay*I.days;
   const acres=tYr/I.napierYield/(1-I.loss/100), priceKg=I.priceMmbtu*I.energyMmbtuKg;
-  const kwhDay=I.tpd*1000*I.kwhPerKg, averageKw=kwhDay/24, loadFactor=.7, powerFactor=.9, kva=averageKw/loadFactor/powerFactor;
-  return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*priceKg/1e7,kwhDay,kva,averageKw,loadFactor,powerFactor,
+  const kwhDay=I.tpd*1000*I.kwhPerKg, averageKw=kwhDay/24, loadFactor=I.loadFactor, powerFactor=I.powerFactor, peakKw=averageKw/loadFactor, kva=peakKw/powerFactor;
+  return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*priceKg/1e7,kwhDay,kva,averageKw,peakKw,loadFactor,powerFactor,
     powerCostCr:kwhDay*I.days*I.tariff/1e7,powerDemandCostCr:kva*I.demandChargeKvaMonth*12/1e7,waterM3Day:I.tpd*I.waterPerTpd,trucks:Math.ceil(tDay/10)};
 }
 export function crf(rate,years) {return rate===0 ? 1/years : rate*(1+rate)**years/((1+rate)**years-1);}
@@ -59,10 +59,13 @@ export function delivery(raw,N=needs(raw)) {
   const cascade=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg+I.compressionKwhKg*I.tariff-I.deliveryCreditKg : null;
   const pipelineCapital=I.pipelineKm*I.pipelineRateLakhKm*1e5+I.injectionSkidLakh*1e5;
   const pipelineKnown=I.pipelineKm>0&&I.pipelineRateLakhKm>0&&I.injectionSkidLakh>0;
-  const pipeline=pipelineKnown ? (pipelineCapital*capitalFactor+I.pipelineAnnualLakh*1e5)/annualKg+I.compressionKwhKg*I.tariff-I.deliveryCreditKg : null;
+  const pipelineCapitalKg=pipelineKnown?pipelineCapital*capitalFactor/annualKg:null;
+  const pipeline=pipelineKnown ? pipelineCapitalKg+I.pipelineAnnualLakh*1e5/annualKg+I.compressionKwhKg*I.tariff-I.deliveryCreditKg : null;
   const fraction=Math.min(1,I.interimDays/I.days);
   const selected=I.deliveryMode==='cascade'?cascade:I.deliveryMode==='interim'?(cascade!=null&&pipeline!=null?fraction*cascade+(1-fraction)*pipeline:null):pipeline;
-  return {cascade,pipeline,selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
+  const pipelineShare=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-fraction:1;
+  const selectedCapital=selected==null?null:pipelineShare*(pipelineCapitalKg||0);
+  return {cascade,pipeline,selected,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,pipelineShare,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
     warnings:['Road/pipeline routes and operator acceptance require verification.',!I.roadVerified&&'Road km are unverified.',I.deliveryMode==='trunk'&&'Cluster members, pressure, allocation and commissioning date require agreement.'].filter(Boolean)};
 }
 export function supplyPlan(raw) {
@@ -127,7 +130,14 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const capitalAnnual=(plantCapital+powerCapital+waterCapital)*factor+pipelineRecovery;
     const manureAnnual=I.manureNetLakhYr*1e5*u,netManure=manureAnnual/kg;
     const cashCost=known-capitalAnnual/kg,annualCash=kg*(netPriceKg+netManure-cashCost);
-    return {D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,annualProfit:kg*(netPriceKg+netManure-known)};
+    const waterCapitalKg=waterCapital*factor/kg,powerEnergyKg=I.kwhPerKg*I.tariff,powerDemandKg=N.kva*I.demandChargeKvaMonth*12/kg;
+    const breakdown={
+      cash:{feedstock:costs.feedstock,powerEnergy:powerEnergyKg,powerDemand:powerDemandKg,delivery:D.selectedCash,water:costs.water-waterCapitalKg,labour:costs.labour,maintenance:costs.maintenance,other:costs.other,creditAllowance:creditCostKg},
+      financing:{procurementWorkingCapital:costs.procurementFinance},
+      capital:{plantAndPower:costs.capital,waterWorks:waterCapitalKg,pipelineAndInjection:D.selectedCapital??0},
+    };
+    const total=g=>Object.values(g).reduce((s,v)=>s+(v??0),0);
+    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,annualProfit:kg*(netPriceKg+netManure-known)};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;
   const gaps=[];
@@ -144,7 +154,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     else for(let n=0;n<11;n++){const mid=(lo+hi)/2;if(at(mid).annualProfit>=0)hi=mid;else lo=mid;}
     breakEven=hi;
   }
-  return {costs,partialCost:known,costKg:displayable?known:null,marginKg:displayable?netPriceKg+netManure-known:null,estimated,complete,gaps,annualCash,debtService,
+  return {costs,breakdown:A.breakdown,cashOperatingKg:A.cashOperatingKg,financingKg:A.financingKg,capitalKg:A.capitalKg,partialCost:known,costKg:displayable?known:null,marginKg:displayable?netPriceKg+netManure-known:null,estimated,complete,gaps,annualCash,debtService,
     dscr:displayable&&debtService>0?annualCash/debtService:null,downsideMargin:displayable?netPriceKg*.9+netManure-(known+costs.feedstock*.2+costs.power*.2):null,
     breakEvenUtilPct:breakEven,capitalRecoveryAnnual:capitalAnnual,cashOpexAnnual:cashCost*kg,annualProfit:displayable?A.annualProfit:null,annualFeedstockCost:A.feedAnnual,annualKg:kg,
     upfrontCr:(projectCapital+I.workingCapitalCr*1e7)/1e7,fundedCapitalCr:projectCapital/1e7,subsidyBridgeCr:Math.min(I.grantsCr,plantCapital/1e7),
