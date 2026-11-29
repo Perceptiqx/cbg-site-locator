@@ -78,3 +78,20 @@ test('typing a place shows remote suggestions without moving the map automatical
  ui.initSearch();const q=node('#q');q.value='Uppal';q.handlers.input();await new Promise(r=>setTimeout(r,540));
  assert.match(node('#results').innerHTML,/Places &amp; addresses|Places & addresses/);assert.match(node('#results').innerHTML,/Uppal/);assert.equal(moved,false);node('#q-clear').onclick();
 });
+
+test('power panel excludes unrelated industry failures and uses preliminary sizing wording',async()=>{
+ setup();
+ globalThis.fetch=async url=>{
+  if(String(url).includes('/api/osm?'))return Response.json({fetched:new Date().toISOString(),parts:{power:{ok:true,stationRadiusKm:30,lineRadiusKm:12},industry:{ok:false,error:'Industry-only timeout'}},substations:[{kind:'substation',name:'33 kV fixture',voltage_kv:33,at:[80.8,17.8],d:1}],powerLines:[],industries:[],places:[],water:[]});
+  throw Error('Fixture offline');
+ };
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[80.81,17.81],{analysis:{score:80}});
+ try{
+  for(let i=0;i<50&&!e.innerHTML.includes('Industry-only timeout');i++)await new Promise(r=>setTimeout(r,20));
+  const power=e.innerHTML.split('data-sec="power"')[1].split('data-sec="sources"')[0];
+  assert.match(power,/Preliminary connection requirement/);assert.match(power,/indicative demand charges/);
+  assert.match(power,/33 kV fixture/);assert.doesNotMatch(power,/Industry-only timeout|Power map lookup unavailable/);
+  assert.match(e.innerHTML,/Industry source diagnostics/);
+ }finally{e._dispose();}
+});

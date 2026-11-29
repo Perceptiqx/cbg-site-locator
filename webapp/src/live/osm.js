@@ -28,22 +28,22 @@ async function overpass(q, ms = 35000) {
 // Industry classifier: what kind of feedstock or load each feature hints at.
 const KINDS = [
   ['sugar', /sugar|cane/i, 'Press mud, cane trash'],
-  ['distillery', /distill|ethanol|brew|spirit|alcohol/i, 'Spent wash'],
+  ['distillery', /distill|ethanol|brew|spirit|alcohol/i, 'Spent wash lead; check existing treatment and reuse'],
   ['palm', /palm|oil ?palm|oilfed/i, 'POME, EFB'],
-  ['dairy', /dairy|milk|creamer/i, 'Whey, effluent, dung nearby'],
+  ['dairy', /dairy|milk|creamer/i, 'Whey / organic effluent lead; processor does not prove dung supply'],
   ['poultry', /poultry|hatcher|broiler|layer|chicken|egg/i, 'Poultry litter'],
   ['rice', /rice|paddy|parboil|modern rice/i, 'Husk/bran (low biogas); paddy straw nearby'],
   ['food', /food|starch|agro|fruit|vegetable|pulp|cold storage|spice|chilli|chilly/i, 'Organic process waste'],
-  ['feed', /feed|fodder/i, 'Feed industry'],
+  ['feed', /feed|fodder/i, 'Feed processing losses lead; a feed mill does not prove poultry litter supply'],
   ['slaughter', /slaughter|abattoir|meat/i, 'Organic waste'],
-  ['cotton', /cotton|ginning|spinning|textile/i, 'Large HT load (33 kV likely)'],
-  ['minerals', /granite|cement|stone|crusher|quarry|lime|brick|steel|ferro/i, 'Large HT load (33 kV likely)'],
-  ['chemical', /pharma|chemical|drug|fertili|paper/i, 'Large HT load'],
+  ['cotton', /cotton|ginning|spinning|textile/i, 'Potential gas-buyer / utility lead; voltage and spare capacity unverified'],
+  ['minerals', /granite|cement|stone|crusher|quarry|lime|brick|steel|ferro/i, 'Potential gas-buyer / utility lead; no digestible residue assumed'],
+  ['chemical', /pharma|chemical|drug|fertili|paper/i, 'Potential buyer / utility lead; waste compatibility requires analysis'],
 ];
 export const classify = t => {
   const s = [t.name, t.industrial, t.product, t.craft, t.man_made, t.operator, t.description].filter(Boolean).join(' ');
   for (const [k, re, why] of KINDS) if (re.test(s)) return { kind: k, why };
-  return { kind: 'other', why: 'Industry (HT load possible)' };
+  return { kind: 'other', why: 'Activity, residues and utility connection unverified' };
 };
 
 function segDist(p, a, b) {
@@ -62,13 +62,13 @@ export async function osmAround(pt, { signal, force = false } = {}) {
   const q=new URLSearchParams({lat:pt[1],lon:pt[0],parts:'power,places,industry,water',...(force||refreshEpoch?{refresh:force?Date.now():refreshEpoch}: {})});
   const r=await fetch(`${import.meta.env.BASE_URL}api/osm?${q}`,{signal,cache:force?'no-store':'default'});
   const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||`OSM HTTP ${r.status}`);
-  const out={fetched:d.fetched,parts:d.parts,errors:Object.entries(d.parts||{}).filter(([,v])=>!v.ok||v.limited).map(([k,v])=>`${k}: ${v.error||'Reduced search radius after fallback'}`),
+  const out={fetched:d.fetched,parts:d.parts,industryCount:d.industryCount??d.industries?.length??0,industryTruncated:!!d.industryTruncated,errors:Object.entries(d.parts||{}).filter(([,v])=>!v.ok||v.limited).map(([k,v])=>`${k}: ${v.error||'Reduced search radius after fallback'}`),
     villages:(d.places||[]).map(x=>({...x,c:x.at,kind:x.place})),residential:d.residential?[{...d.residential,c:d.residential.at}]:[],
     substations:(d.substations||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
     industries:(d.industries||[]).map(x=>({...x,c:x.at,...classify({name:x.name,industrial:x.type,product:x.product})})),
     lines:(d.powerLines||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
     water:(d.water||[]).map(x=>({...x,c:x.at}))};
-  cache.set(key,{t:Date.now(),v:out});return out;
+  if(Object.values(d.parts||{}).every(p=>p.ok&&!p.limited))cache.set(key,{t:Date.now(),v:out});return out;
 }
 export const clearOsmCache=()=>{cache.clear();refreshEpoch=Date.now();};
 

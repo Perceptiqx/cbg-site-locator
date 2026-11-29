@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "reviewed_on": "2026-11-29",
   "sources": [
     {
@@ -179,6 +179,62 @@
       "provides": "Soil-test record integration",
       "access": "Authenticated integration; provider approval and scope must be established",
       "integration": "Not connected; no laboratory data invented"
+    },
+    {
+      "id": "udyam-units",
+      "name": "Udyam / data.gov.in MSME unit lists",
+      "url": "https://data.gov.in/resource/list-msme-registered-units-under-udyam",
+      "provides": "Registered enterprise/activity/address leads; neither a verified factory pin nor residue surplus",
+      "access": "Official district/product search and published unit-list dataset; resource-specific API/schema/access must be validated",
+      "integration": "Researched, not connected; district aggregate counts must never be plotted as individual factories"
+    },
+    {
+      "id": "ocmms-industry",
+      "name": "OCMMS / AP and Telangana pollution-control consents",
+      "url": "https://ocmms.nic.in/OCMMS_NEW/deshboard.jsp",
+      "provides": "Industry name, listed address, activity and consent application status; consent documents may add capacity and waste handling",
+      "access": "Public reports and orders where published; no documented bulk integration contract verified; service intermittent",
+      "integration": "Researched, not connected; de-duplicate applications by factory and preserve CTE/CTO dates/status; legal-office address is not a plant pin"
+    },
+    {
+      "id": "tg-industry-directory",
+      "name": "Telangana Industries Department directory",
+      "url": "https://ipass.telangana.gov.in/Industries/industrydirectory.aspx",
+      "provides": "Industrial unit and district/sector directory leads, including legacy EM-Part reports",
+      "access": "Published reports; no public geospatial API verified",
+      "integration": "Researched, not connected; historical registration is not proof of current operation"
+    },
+    {
+      "id": "fssai-industry",
+      "name": "FSSAI FoSCoS food-business search",
+      "url": "https://foscos.fssai.gov.in/",
+      "provides": "Food-business name, address, category/licence; capacity/production details where publicly available",
+      "access": "Search includes CAPTCHA; automated bulk/API access not verified",
+      "integration": "Researched, not connected; licensed export/approved access needed for automated import; no CAPTCHA bypass"
+    },
+    {
+      "id": "cpcb-cbg",
+      "name": "CPCB environmental guidelines for compressed biogas plants",
+      "url": "https://www.cpcb.nic.in/uploads/Environmental_Guidelines_Compressed_Biogas_26102023.pdf",
+      "provides": "Feedstock compatibility and environmental management reference",
+      "access": "Public primary-source guidelines",
+      "integration": "Reference only; sector-to-residue leads are not measurements of available supply"
+    },
+    {
+      "id": "tgrac-industry-gis",
+      "name": "TGRAC / TGIIC industrial plots GIS",
+      "url": "https://tgrac.telangana.gov.in/arcgis/rest/services/TGIIC_Folder/Industrial_Infrastructure_Layers/MapServer/4",
+      "provides": "Industrial plot polygons, park/survey/plot references, allotment status, entrepreneur and line-of-activity fields where populated",
+      "access": "Public ArcGIS REST query directory observed; reuse terms, field completeness and freshness need validation",
+      "integration": "Not connected; official industrial plots are not agricultural parcels or proof of current residue supply"
+    },
+    {
+      "id": "apiic-gis",
+      "name": "APIIC AGILE industrial-land GIS",
+      "url": "https://gisviewer.apiic.in/",
+      "provides": "AP industrial park/plot context; viewer exposes power substations/lines, gas pipelines and canal/tank layers",
+      "access": "Public map viewer; actual layer endpoints, reuse terms and operational coverage need validation",
+      "integration": "Not connected; viewer labels alone do not prove live 11/33 kV coverage or feeder spare capacity"
     }
   ]
 }

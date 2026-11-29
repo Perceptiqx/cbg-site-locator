@@ -47,9 +47,9 @@ export function normaliseInputs(raw = {}) {
 export function needs(raw) {
   const I=normaliseInputs(raw), napierTpd=I.tpd*I.napierShare/100, tDay=napierTpd*I.napierRatio, tYr=tDay*I.days;
   const acres=tYr/I.napierYield/(1-I.loss/100), priceKg=I.priceMmbtu*I.energyMmbtuKg;
-  const kwhDay=I.tpd*1000*I.kwhPerKg, kva=kwhDay/24/0.7/0.9;
-  return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*priceKg/1e7,kwhDay,kva,
-    powerCostCr:kwhDay*I.days*I.tariff/1e7,waterM3Day:I.tpd*I.waterPerTpd,trucks:Math.ceil(tDay/10)};
+  const kwhDay=I.tpd*1000*I.kwhPerKg, averageKw=kwhDay/24, loadFactor=.7, powerFactor=.9, kva=averageKw/loadFactor/powerFactor;
+  return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*priceKg/1e7,kwhDay,kva,averageKw,loadFactor,powerFactor,
+    powerCostCr:kwhDay*I.days*I.tariff/1e7,powerDemandCostCr:kva*I.demandChargeKvaMonth*12/1e7,waterM3Day:I.tpd*I.waterPerTpd,trucks:Math.ceil(tDay/10)};
 }
 export function crf(rate,years) {return rate===0 ? 1/years : rate*(1+rate)**years/((1+rate)**years-1);}
 export function delivery(raw,N=needs(raw)) {

@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Power diagnostics and industry discovery — 29 November 2026
+
+Industry lookup now uses bounding-box tag scans with final radial filtering, rather than four expensive 50 km around-geometry scans. It retains two workers, bounded retries and last-good data. A smaller fallback radius is explicit in metadata and final filtering. Counts disclose nearest-60 truncation. This remains incomplete OpenStreetMap coverage, not an MSME census. A live probe at 16.912/80.401 returned 72 raw bbox features in 3.6 seconds while the old query timed out; those raw features are not all inside the 50 km circle.
+
+Power-panel diagnostics refer only to the power query; industry failures appear in feedstock sources. Score badges say /100. Preliminary kVA sizing is distinguished from daily energy and sanctioned load, with 70% load factor / 0.9 power factor disclosed. Annual energy and demand budgets are separate; fixed demand cost is charged for twelve months in the existing model. No score formula or GA weighting changed.
+
+Official Udyam unit lists, OCMMS, Telangana Industries Directory, FSSAI, TGRAC/TGIIC ArcGIS, APIIC GIS and CPCB references are catalogued and linked in the industry panel. Their connectors are explicitly not connected; no government factory coordinates or surplus quantities are fabricated. Industry text no longer claims 33 kV from sector alone, dairy processing no longer implies dung, and feed mills do not imply poultry litter.
+
 ## Clean map controls and place search — 29 November 2026
 
 One product header contains a single search input plus Map layers and Tools menus. Public layer counts/toggles and Clear layers sit in the layer menu; advanced filters remain in the drawer. Mobile uses two compact header rows. The separate Explore strip, floating search card, bottom tools bar and duplicated map caption are removed from the visible layout. Radius masking opacity is zero. Automatic land-raster shading is off by default; evidence fill is light, unknown cells transparent and ordinary grid borders hidden. Analysis markers default to gas context, with other groups optional. These changes do not alter scores.

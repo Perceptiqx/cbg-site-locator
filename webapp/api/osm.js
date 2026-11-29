@@ -11,7 +11,14 @@ const MIRRORS = [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
-// Four small queries run in parallel so one slow part cannot sink the rest.
+// Industry bbox scans avoid four expensive repeated around-geometry searches.
+// Final results are distance-filtered back to the requested circle.
+export function industryQuery([lon,lat],radiusKm=50){
+ const dy=radiusKm/111.32,dx=radiusKm/(111.32*Math.max(.01,Math.cos(lat*Math.PI/180)));
+ const box=[Math.max(-90,lat-dy),Math.max(-180,lon-dx),Math.min(90,lat+dy),Math.min(180,lon+dx)].join(',');
+ return '[out:json][timeout:5];(nwr('+box+')[industrial];nwr('+box+')[man_made=works];nwr('+box+')[landuse=industrial][name];nwr('+box+')[craft~"^(sugar|oil_mill|rice|dairy|mill)$"];);out center;';
+}
+// Independent parts run with at most two upstream operations.
 function queries([lon, lat]) {
   const a = (r) => `(around:${r},${lat},${lon})`;
   const head = '[out:json][timeout:22];';
@@ -20,21 +27,21 @@ function queries([lon, lat]) {
     places: `${head}node${a(6000)}[place~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"];out;way${a(3000)}[landuse=residential];out geom;`,
     water: `${head}(way${a(12000)}[waterway~"^(river|canal|stream)$"];nwr${a(12000)}[natural=water][name];);out geom;`,
     roads: `${head}way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
-    industry: `${head}(nwr${a(50000)}[industrial];nwr${a(50000)}[man_made=works];nwr${a(50000)}[landuse=industrial][name];nwr${a(50000)}[craft~"^(sugar|oil_mill|rice|dairy|mill)"];);out center;`,
+    industry: industryQuery([lon,lat]),
   };
 }
 
 // Independent parts, bounded failover and last-good data; never mark a timeout complete.
 const partCache=new Map();
-async function overpass(q,seed=0){
+async function overpass(q,seed=0,part,pt){
  const errors=[],t0=Date.now();
  for(let n=0;n<3;n++){
   const hostURL=MIRRORS[n===0?0:1+((seed+n-1)%(MIRRORS.length-1))],host=new URL(hostURL).host;
-  const query=n===2?q.replaceAll('around:50000','around:15000').replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000'):q;
+  const query=n===2?(part==='industry'?industryQuery(pt,15):q.replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000')):q;
   try{const r=await fetchT(hostURL,{method:'POST',body:new URLSearchParams({data:query.replace('[timeout:22]','[timeout:5]')}),headers:{accept:'application/json'}},6500);
    if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();
    if(data.remark||!Array.isArray(data.elements))throw Error(data.remark||'Malformed Overpass response');
-   return {data,mirror:host,ms:Date.now()-t0,limited:n===2,fetched:new Date().toISOString()};
+   return {data,mirror:host,ms:Date.now()-t0,limited:n===2,...(part==='industry'?{radiusKm:n===2?15:50}:part==='power'?{stationRadiusKm:n===2?15:30,lineRadiusKm:n===2?6:12}:{}),fetched:new Date().toISOString()};
   }catch(e){errors.push(host+': '+e.message);}
  }
  throw Error(errors.join('; '));
@@ -69,8 +76,9 @@ function industryType(t) {
   if (/distiller|ethanol/.test(s)) return 'Distillery (spent wash)';
   if (/rice/.test(s)) return 'Rice mill (husk, bran)';
   if (/palm/.test(s)) return 'Oil palm mill (POME, EFB)';
-  if (/dairy|milk/.test(s)) return 'Dairy (effluent, dung)';
-  if (/poultry|hatcher|broiler|feed/.test(s)) return 'Poultry / feed (litter)';
+  if (/dairy|milk/.test(s)) return 'Dairy processing (organic effluent)';
+  if (/feed.?mill|animal.?feed|cattle.?feed/.test(s)) return 'Feed mill';
+  if (/poultry|hatcher|broiler/.test(s)) return 'Poultry';
   if (/oil ?mill|solvent/.test(s)) return 'Oil mill (de-oiled cake)';
   if (/starch|maize/.test(s)) return 'Starch / maize (cobs, effluent)';
   if (/cotton|ginning/.test(s)) return 'Cotton ginning (stalks, waste)';
@@ -89,7 +97,7 @@ async function handle(request) {
   const runPart=async([part,q],i)=>{
    const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
-   try{const value=await overpass(q,i);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
+   try{const value=await overpass(q,i,part,pt);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
    catch(e){if(old&&Date.now()-old.t<864e5)return {status:'fulfilled',value:{...old.value,stale:true,error:e.message}};return {status:'rejected',reason:e};}
   };
   const results=new Array(parts.length);let cursor=0;
@@ -128,7 +136,7 @@ async function handle(request) {
       continue; // name matches like "Food Court" or "Milk Booth" are not feedstock sources
     } else {
       const c = centre(el); if (!c) continue;
-      const d = km(pt, c); if (d > 50) continue;
+      const d = km(pt, c); if (d > (status.industry?.radiusKm||50)) continue;
       industries.push({ id, name: t.name || t.operator || '(unnamed works)', type: industryType(t), product: t.product || '', operator: t.operator || '', at: c, d: +d.toFixed(2) });
     }
   }
@@ -151,6 +159,7 @@ async function handle(request) {
     places: places.sort(byD).slice(0, 10),
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
     roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(roads, fn) })).filter(x => x.nearest),
+    industryCount: industries.length, industryTruncated: industries.length>60,
     industries: industries.sort(byD).slice(0, 60),
   }, { cache: !want && Object.values(status).every(s => s.ok) ? 43200 : 0 });
 }

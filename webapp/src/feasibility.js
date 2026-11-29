@@ -12,6 +12,7 @@ import { store } from './lib/store.js';
 import { km, fmtKm } from './lib/geo.js';
 import { landStats, toAcres, WC_CLASSES } from './live/landcover.js';
 import { osmAround, kvLabel } from './live/osm.js';
+import {osmDiagnostics} from './live/osm-diagnostics.js';
 import { rainfall, soil } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
 import {evaluateSite} from './assessment.js';
@@ -95,7 +96,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
-    const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${Math.round(S.parts[k].v * 100)}</span>` : '';
+    const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${Math.round(S.parts[k].v * 100)}/100</span>` : '';
     el.innerHTML = `
       <div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin. Use Save site to keep this scenario in your browser.</span>'}<button class="chip" data-export-report>Export assessment</button><button class="chip" data-fit-site>Show analysis radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div>
       <div class="inputs">${inp('tpd','Plant size, TPD CBG',I.tpd,1,1,100)}</div>
@@ -115,7 +116,7 @@ export function mountFeasibility(el, pt, opts = {}) {
             ${sec('farms','Optional survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
       ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
       ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
-      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated load: <b>${n0(N.kwhDay)} kWh/day</b>, about <b>${n0(N.kva)} kVA</b> connected (${I.kwhPerKg} kWh per kg CBG, general value). 11/33 kV suitability depends on local supply rules, feeder capacity and DISCOM sanction. Power cost about ₹${n1(N.powerCostCr)} cr/yr at ₹${I.tariff}/kWh.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
+      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated electricity use: <b>${n0(N.kwhDay)} kWh/day</b> (${I.kwhPerKg} kWh/kg CBG planning assumption), averaging <b>${n0(N.averageKw)} kW</b>. Preliminary connection requirement: <b>${n0(N.kva)} kVA</b> using ${n0(N.loadFactor*100)}% load factor and ${N.powerFactor} power factor; preliminary sizing is not a sanctioned connected load. Energy budget <b>₹${n2(N.powerCostCr)} cr/year</b> at ₹${I.tariff}/kWh for ${I.days} operating days, plus <b>₹${n2(N.powerDemandCostCr)} cr/year</b> indicative demand charges. 11/33 kV suitability, feeder capacity and sanctioned demand require DISCOM confirmation.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
       ${sec('sources', 'Feedstock sources nearby', '', sourcesHTML())}
       ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(null, SI.villageKm >= I.setbackKm ? 'Centre outside buffer; verify edge' : 'Potential conflict') : '', setbackHTML())}
       ${sec('ai', 'AI field research findings', researchCached(pt, I.tpd) ? '<span class="sec-s">done</span>' : '', `<div data-ai-box>${researchHTML(pt, I.tpd, live.place, aiErr)}</div>`)}
@@ -294,15 +295,18 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function powerHTML() {
-    if (live.err.osm) return '';
+    if (live.err.osm) return '<p class="validation">Power map lookup unavailable. The connection budget and score use unverified planning assumptions, not a finding of no electricity supply.</p>';
     if (!live.osm) return spin('Finding substations and power lines (OpenStreetMap)…');
-    const errors=live.osm.errors?.length?`<p class="validation">Some source queries failed: ${esc(live.osm.errors.join('; '))}. Missing mapped lines do not mean no supply exists.</p>`:'';
+    const P=osmDiagnostics(live.osm,'power');
+    const powerLabels={stale:'Power map refresh failed; showing the last successful geometry.',unavailable:'Power map lookup unavailable; connection estimate remains unverified.',limited:'Power search covers a reduced radius after a provider fallback.'};
+    const errors=P.issue?'<p class="validation">'+powerLabels[P.state]+' Missing mapped lines do not mean no supply exists.</p>'+ (P.detail?'<details><summary>Power source diagnostics</summary><p class="hint">'+esc(P.detail)+'</p></details>':''):'';
+
     const s = live.osm.substations.filter(x => x.kind === 'substation').slice(0, 4);
     const l = live.osm.lines.slice(0, 3);
     const hv = live.osm.lines.find(x => String(x.voltage).split(';').some(v => +v >= 33000));
     const researched = (app.raw.sources?.features || []).filter(f => f.properties.kind === 'substation').map(f => ({ f, d: km(pt, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0];
-    return `${errors}<div class="list tight">
-      ${s.map(x => `<div class="li"><span class="dot" style="background:#f9ab00"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(kvLabel(x.voltage))}${x.operator ? ' · ' + esc(x.operator) : ''}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('') || '<p class="muted">No substation mapped within 25 km on OpenStreetMap.</p>'}
+    return `${errors}${!estimates.power.lead&&!I.powerConfirmed?'<p class="hint">The power score uses a low-confidence connection scenario because no voltage-tagged 11/33 kV candidate was returned. It is not an electricity-outage or availability measurement.</p>':''}<div class="list tight">
+      ${s.map(x => `<div class="li"><span class="dot" style="background:#f9ab00"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(kvLabel(x.voltage))}${x.operator ? ' · ' + esc(x.operator) : ''}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('') || '<p class="muted">'+(P.state==='unavailable'?'Substation lookup is incomplete.':'No substation returned within '+(P.stationRadiusKm||30)+' km on OpenStreetMap.')+'</p>'}
       ${l.map(x => `<div class="li"><span class="dot" style="background:#5f6368"></span><span class="li-t"><b>${x.kind === 'line' ? 'Power line' : 'Distribution line'}</b><small>${esc(kvLabel(x.voltage))}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('')}
       ${hv ? `<p class="hint">Nearest mapped ≥33 kV line (capacity unverified): ${fmtKm(hv.d)}.</p>` : ''}
       ${researched ? `<p class="hint">Nearest researched substation: ${esc(researched.f.properties.name)} at ${fmtKm(researched.d)}.</p>` : ''}
@@ -404,12 +408,16 @@ export function mountFeasibility(el, pt, opts = {}) {
       return '';
     };
     let html = `<div class="list tight">${res.map(({ f, d }) => { const p = f.properties; return `<div class="li"><span class="dot" style="background:${SRC_COL[p.kind] || '#8d6e63'}"></span><span class="li-t"><b>${esc(p.name)}</b><small>${esc(p.kind.replace('_', ' '))} · ${esc(p.status || '')}${p.capacity ? ' · ' + esc(p.capacity) : ''}${est(p)}</small></span><span class="li-d">${fmtKm(d)}</span></div>`; }).join('') || '<p class="muted">No researched mills within 100 km.</p>'}</div>`;
+    html += '<p class="hint">The shared reference layer is a curated list, not a complete MSME census. Industry categories identify leads; available residue quantities are not inferred from a company name.</p>';
     if (live.osm) {
-      const ind = live.osm.industries.filter(x => x.kind !== 'other').slice(0, 12);
+      const status=osmDiagnostics(live.osm,'industry');
+      const ind = live.osm.industries.slice(0, 20);
       const other = live.osm.industries.filter(x => x.kind === 'other').length;
-      html += `<p class="hint">OpenStreetMap, within 25 km: ${live.osm.industries.length} industrial features (${other} unclassified).</p>
+      html += `${status.issue?'<p class="validation">'+(status.state==='stale'?'Industry refresh failed; showing last successful records.':status.state==='limited'?'Industry lookup used a smaller radius.':'Industry lookup unavailable; the list is incomplete.')+'</p>'+ (status.detail?'<details><summary>Industry source diagnostics</summary><p class="hint">'+esc(status.detail)+'</p></details>':''):''}<p class="hint">OpenStreetMap, search radius ${status.radiusKm||50} km: ${live.osm.industryCount??live.osm.industries.length} mapped industrial features; ${live.osm.industries.length} returned${live.osm.industryTruncated?' (nearest 60 limit)':''}, ${other} unclassified. Showing up to 20 below.</p>
         <div class="list tight">${ind.map(x => `<div class="li"><span class="dot" style="background:#795548"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(x.kind)} · ${esc(x.why)}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('')}</div>`;
     } else if (!live.err.osm) html += spin('Searching nearby industries (OpenStreetMap)…');
+    else html += '<p class="validation">Industry map lookup unavailable; reference points above are retained.</p>';
+    html += '<details><summary>Expand industry coverage: official sources</summary><p>Udyam unit lists, pollution-control consents and food-business records can add factories missed by OpenStreetMap. These connectors are not yet live; map points require a verified factory location.</p><p><a target="_blank" rel="noopener noreferrer" href="https://data.gov.in/resource/list-msme-registered-units-under-udyam">Udyam unit-list dataset</a> · <a target="_blank" rel="noopener noreferrer" href="https://ocmms.nic.in/OCMMS_NEW/deshboard.jsp">OCMMS industry and consent records</a> · <a target="_blank" rel="noopener noreferrer" href="https://ipass.telangana.gov.in/Industries/industrydirectory.aspx">Telangana Industries Directory</a> · <a target="_blank" rel="noopener noreferrer" href="https://foscos.fssai.gov.in/">FSSAI food-business search</a> · <a target="_blank" rel="noopener noreferrer" href="https://tgrac.telangana.gov.in/arcgis/rest/services/TGIIC_Folder/Industrial_Infrastructure_Layers/MapServer/4">TGRAC/TGIIC industrial-plot GIS</a> · <a target="_blank" rel="noopener noreferrer" href="https://gisviewer.apiic.in/">APIIC industrial and utility GIS</a></p><p>Needed per lead: activity, actual plant address, operating status, rated throughput, waste stream, existing use, monthly procurable surplus, delivered cost and source/date. Feedstock leads, gas-buyer leads and utility leads are assessed separately.</p></details>';
     return html;
   }
 
