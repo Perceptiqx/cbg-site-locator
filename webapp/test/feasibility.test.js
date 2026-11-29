@@ -69,7 +69,7 @@ test('mix suggestion reports shortage rather than filling imaginary supply',()=>
  const s=suggestMix({tpd:1,supply:{napier:{annualT:30000}}});assert.equal(s.feasible,true);assert.equal(s.mix.napier,100);
 });
 test('official locator rebuild covers public layers and never creates private sites',()=>{
- const d=locatorLayers(raw);assert.equal(d.plants.features.length,114);assert.equal(d.ipsv.features.length,123);assert.equal(d.ga['9.68'].residual_tpd,5.38);assert.ok(d.links.features.length>0);assert.equal(d.sites,undefined);
+ const d=locatorLayers(raw);assert.equal(d.plants.features.length,1167);assert.equal(d.plants.features.filter(f=>/Andhra|Telangana/.test(f.properties.state)).length,114);assert.equal(d.ipsv.features.length,123);assert.equal(d.ga['9.68'].residual_tpd,5.38);assert.ok(d.links.features.length>0);assert.equal(d.sites,undefined);
  assert.ok(d.ipsv.features.every(f=>!f.properties.tapoff_label.includes('can take gas')));
 });
 test('bad portal data is rejected before replacement',()=>{

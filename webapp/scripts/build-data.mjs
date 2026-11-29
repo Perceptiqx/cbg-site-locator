@@ -93,7 +93,7 @@ counts.ipsv = write('ipsv.geojson', fc(clusters.filter(c => num(c.lat) && num(c.
   cluster_id: c.clusterId, precision: 'GOBARdhan portal',
 })))));
 
-const plants = readCSV(path.join(GB, 'gobardhan_plants_aptg.csv'));
+const plants = readCSV(path.join(GB, 'gobardhan_plants_india.csv'));
 counts.plants = write('plants.geojson', fc(plants.filter(p => num(p.lat) && num(p.lng)).map(p => pt(p.lng, p.lat, clean({
   id: p.plantId, code: p.plantId, name: p.name.replace(/^P-[A-Z0-9]+-/, ''), state: p.state, district: p.district,
   tehsil: p.tehsil, village: p.village, pincode: p.pincode, address: p.address, status: p.status.replace(/_/g, ' '),

@@ -19,7 +19,7 @@ export function validateLocator(raw) {
 }
 export function locatorLayers(raw) {
   const j=validateLocator(raw), radius=num(j.clusterRadiusKm)||75;
-  const plants=j.plants.filter(p=>aptg(p.state)), clusters=j.clusters.filter(c=>aptg(c.state)||plants.some(p=>distance([+c.lng,+c.lat],[+p.lng,+p.lat])<=radius));
+  const plants=j.plants.filter(p=>Number.isFinite(+p.lat)&&Number.isFinite(+p.lng)&&+p.lat&&+p.lng), local=plants.filter(p=>aptg(p.state)), clusters=j.clusters.filter(c=>aptg(c.state)||local.some(p=>distance([+c.lng,+c.lat],[+p.lng,+p.lat])<=radius));
   const tap=j.clusters.filter(c=>c.tapOffAvailable===true||c.tapOffAvailable==='true');
   const nearest=p=>tap.map(c=>({c,d:distance([+p.lng,+p.lat],[+c.lng,+c.lat])})).sort((a,b)=>a.d-b.d)[0];
   const links=[];
