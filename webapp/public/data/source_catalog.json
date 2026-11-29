@@ -2,22 +2,183 @@
   "version": 1,
   "reviewed_on": "2026-11-29",
   "sources": [
-    {"id":"esri-annual","name":"Esri / Impact Observatory annual land cover","url":"https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer","provides":"Dated land-cover class area by radius; no ownership or lease availability","access":"Public ImageServer","integration":"Live same-origin statistics; latest available imagery year is pinned"},
-    {"id":"esa-aws","name":"ESA WorldCover / AWS Open Data","url":"https://esa-worldcover.org/en/data-access","provides":"2021 10 m crop/grass/tree/water/building classes","access":"Open raster data","integration":"Independent fallback using unsigned public S3, bounded serial range requests"},
-    {"id":"bhubharati","name":"Telangana Bhu Bharati","url":"https://bhubharati.telangana.gov.in/knowLandStatus","states":["Telangana"],"provides":"Survey/subdivision, pattadar/extent and land status through official search","access":"District/mandal/village/survey selection and CAPTCHA; some services require authentication","integration":"Official lookup link and authorised export import; no bulk scraping or inferred owner names"},
-    {"id":"bhubharati-lpm","name":"Bhu Bharati LPM / farmer services","url":"https://bhubharati.telangana.gov.in/pilot/getFarmerModulesBL","states":["Telangana"],"provides":"ROR-1B, ownership history and Land Parcel Maps where available","access":"Authenticated services; department authorisation required for integration","integration":"Partner/API agreement required; not described as an open coordinates-to-owner API"},
-    {"id":"meebhoomi","name":"Andhra Pradesh MeeBhoomi","url":"https://meebhoomi.ap.gov.in/","states":["Andhra Pradesh"],"provides":"Official 1B/Adangal and land record lookup","access":"Official portal lookup; requirements vary by service","integration":"Official lookup and authorised record import; no verified anonymous parcel-owner API"},
-    {"id":"ap-bhunaksha","name":"AP BhuNaksha / LPM","url":"https://bhunaksha.ap.gov.in/bhunakshalpm/28/index.jsp","states":["Andhra Pradesh"],"provides":"Cadastral survey/LPM boundaries and survey references","access":"Public map portal; parcel lookup needs administrative/survey identifiers","integration":"Official map link; exported GeoJSON supported; availability can be intermittent"},
-    {"id":"bhuvan","name":"ISRO NRSC Bhuvan","url":"https://bhuvan.nrsc.gov.in/","provides":"Land-use, water-body and thematic map context; not an ownership register","access":"Layer-specific access and reuse terms; WMS integration permission may be required","integration":"Reference portal; no restricted map content is silently redistributed"},
-    {"id":"cgwb","name":"CGWB / India-WRIS","url":"https://indiawris.gov.in/wris/#/groundWater","provides":"Monitoring-well levels and groundwater assessments","access":"Public government observations, source service availability varies","integration":"Live API; sample coordinates reweighted across the farming radius"},
-    {"id":"nwdp","name":"National Water Data Portal","url":"https://nwdp.nwic.gov.in/","provides":"CGWB and state groundwater telemetry","access":"Public government datasets","integration":"Live CKAN API; cached and bounded requests"},
-    {"id":"apwrims","name":"AP Water Resources / APWRIMS","url":"https://apwrims.ap.gov.in/","states":["Andhra Pradesh"],"provides":"Piezometer observations for water-level context","access":"Public telemetry where available","integration":"Live observations through groundwater API"},
-    {"id":"weather","name":"Open-Meteo historical weather","url":"https://open-meteo.com/en/docs/historical-weather-api","provides":"Monthly rainfall and reference evapotranspiration","access":"Public API; usage/hosting terms apply","integration":"Live ten-year reference climatology, not current field irrigation entitlement"},
-    {"id":"soil","name":"ISRIC SoilGrids","url":"https://rest.isric.org/soilgrids/v2.0/docs","provides":"Modelled soil texture, pH and carbon","access":"Public API; intermittent availability","integration":"Live point context with explicit fallback"},
-    {"id":"osm","name":"OpenStreetMap / OSRM","url":"https://project-osrm.org/docs/v26.5.0/http","provides":"Road distances, mapped canals, villages, lines and substations","access":"Public routing/OSM data; public demo has no service guarantee","integration":"Single cached route matrix per catchment; road feasibility and truck access unconfirmed"},
-    {"id":"tnau","name":"TNAU Cumbu Napier package of practices","url":"https://agritech.tnau.ac.in/agriculture/foragecrops_cumbunapier_package.html","provides":"Irrigated crop, harvesting and fertiliser reference; not local achieved yield","access":"Public agronomy reference","integration":"Reference evidence; local water/season/cost model remains conservative"},
-    {"id":"surepass","name":"Surepass Telangana land-record API","url":"https://surepass.io/telangana-land-record-check-api/","states":["Telangana"],"provides":"Commercial parcel/ownership checks; exact coverage and fields require vendor confirmation","access":"Licensed API credentials and approved contract required","integration":"Provider option documented; no credentials supplied and no API result fabricated"},
-    {"id":"apisetu","name":"Government API Setu directory","url":"https://directory.apisetu.gov.in/search","provides":"Government document/service APIs by publishing department","access":"Organisation onboarding, publisher authorisation and service-specific consent","integration":"Integration pathway; AP/TG land-service access must be approved before live use"},
-    {"id":"lease-listings","name":"Magicbricks agricultural land lease listings","url":"https://www.magicbricks.com/","provides":"Private asking lease offers; not actual lease transactions or parcel-title verification","access":"Published offers subject to website terms","integration":"Only dated, location-matched cited asking-rate ranges can inform AI lease assumptions"}
+    {
+      "id": "esri-annual",
+      "name": "Esri / Impact Observatory annual land cover",
+      "url": "https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer",
+      "provides": "Dated land-cover class area by radius; no ownership or lease availability",
+      "access": "Public ImageServer",
+      "integration": "Live same-origin statistics; latest available imagery year is pinned"
+    },
+    {
+      "id": "esa-aws",
+      "name": "ESA WorldCover / AWS Open Data",
+      "url": "https://esa-worldcover.org/en/data-access",
+      "provides": "2021 10 m crop/grass/tree/water/building classes",
+      "access": "Open raster data",
+      "integration": "Independent fallback using unsigned public S3, bounded serial range requests"
+    },
+    {
+      "id": "bhubharati",
+      "name": "Telangana Bhu Bharati",
+      "url": "https://bhubharati.telangana.gov.in/knowLandStatus",
+      "states": [
+        "Telangana"
+      ],
+      "provides": "Survey/subdivision, pattadar/extent and land status through official search",
+      "access": "District/mandal/village/survey selection and CAPTCHA; some services require authentication",
+      "integration": "Official lookup link and authorised export import; no bulk scraping or inferred owner names"
+    },
+    {
+      "id": "bhubharati-lpm",
+      "name": "Bhu Bharati LPM / farmer services",
+      "url": "https://bhubharati.telangana.gov.in/pilot/getFarmerModulesBL",
+      "states": [
+        "Telangana"
+      ],
+      "provides": "ROR-1B, ownership history and Land Parcel Maps where available",
+      "access": "Authenticated services; department authorisation required for integration",
+      "integration": "Partner/API agreement required; not described as an open coordinates-to-owner API"
+    },
+    {
+      "id": "meebhoomi",
+      "name": "Andhra Pradesh MeeBhoomi",
+      "url": "https://meebhoomi.ap.gov.in/",
+      "states": [
+        "Andhra Pradesh"
+      ],
+      "provides": "Official 1B/Adangal and land record lookup",
+      "access": "Official portal lookup; requirements vary by service",
+      "integration": "Official lookup and authorised record import; no verified anonymous parcel-owner API"
+    },
+    {
+      "id": "ap-bhunaksha",
+      "name": "AP BhuNaksha / LPM",
+      "url": "https://bhunaksha.ap.gov.in/bhunakshalpm/28/index.jsp",
+      "states": [
+        "Andhra Pradesh"
+      ],
+      "provides": "Cadastral survey/LPM boundaries and survey references",
+      "access": "Public map portal; parcel lookup needs administrative/survey identifiers",
+      "integration": "Official map link; exported GeoJSON supported; availability can be intermittent"
+    },
+    {
+      "id": "bhuvan",
+      "name": "ISRO NRSC Bhuvan",
+      "url": "https://bhuvan.nrsc.gov.in/",
+      "provides": "Land-use, water-body and thematic map context; not an ownership register",
+      "access": "Layer-specific access and reuse terms; WMS integration permission may be required",
+      "integration": "Reference portal; no restricted map content is silently redistributed"
+    },
+    {
+      "id": "cgwb",
+      "name": "CGWB / India-WRIS",
+      "url": "https://indiawris.gov.in/wris/#/groundWater",
+      "provides": "Monitoring-well levels and groundwater assessments",
+      "access": "Public government observations, source service availability varies",
+      "integration": "Live API; sample coordinates reweighted across the farming radius"
+    },
+    {
+      "id": "nwdp",
+      "name": "National Water Data Portal",
+      "url": "https://nwdp.nwic.gov.in/",
+      "provides": "CGWB and state groundwater telemetry",
+      "access": "Public government datasets",
+      "integration": "Live CKAN API; cached and bounded requests"
+    },
+    {
+      "id": "apwrims",
+      "name": "AP Water Resources / APWRIMS",
+      "url": "https://apwrims.ap.gov.in/",
+      "states": [
+        "Andhra Pradesh"
+      ],
+      "provides": "Piezometer observations for water-level context",
+      "access": "Public telemetry where available",
+      "integration": "Live observations through groundwater API"
+    },
+    {
+      "id": "weather",
+      "name": "Open-Meteo historical weather",
+      "url": "https://open-meteo.com/en/docs/historical-weather-api",
+      "provides": "Monthly rainfall and reference evapotranspiration",
+      "access": "Public API; usage/hosting terms apply",
+      "integration": "Live ten-year reference climatology, not current field irrigation entitlement"
+    },
+    {
+      "id": "soil",
+      "name": "ISRIC SoilGrids",
+      "url": "https://docs.isric.org/globaldata/soilgrids/",
+      "provides": "Modelled soil texture, pH and carbon",
+      "access": "Open 250 m modelled rasters; official documentation reports REST API paused",
+      "integration": "Existing point lookup is best effort. Spatial WCS/download adapter remains pending; no point soil value copied across farms."
+    },
+    {
+      "id": "osm",
+      "name": "OpenStreetMap / OSRM",
+      "url": "https://project-osrm.org/docs/v26.5.0/http",
+      "provides": "Road distances, mapped canals, villages, lines and substations",
+      "access": "Public routing/OSM data; public demo has no service guarantee",
+      "integration": "Single cached route matrix per catchment; road feasibility and truck access unconfirmed"
+    },
+    {
+      "id": "tnau",
+      "name": "TNAU Cumbu Napier package of practices",
+      "url": "https://agritech.tnau.ac.in/agriculture/foragecrops_cumbunapier_package.html",
+      "provides": "Irrigated crop, harvesting and fertiliser reference; not local achieved yield",
+      "access": "Public agronomy reference",
+      "integration": "Reference evidence; local water/season/cost model remains conservative"
+    },
+    {
+      "id": "surepass",
+      "name": "Surepass Telangana land-record API",
+      "url": "https://surepass.io/telangana-land-record-check-api/",
+      "states": [
+        "Telangana"
+      ],
+      "provides": "Commercial parcel/ownership checks; exact coverage and fields require vendor confirmation",
+      "access": "Licensed API credentials and approved contract required",
+      "integration": "Provider option documented; no credentials supplied and no API result fabricated"
+    },
+    {
+      "id": "apisetu",
+      "name": "Government API Setu directory",
+      "url": "https://directory.apisetu.gov.in/search",
+      "provides": "Government document/service APIs by publishing department",
+      "access": "Organisation onboarding, publisher authorisation and service-specific consent",
+      "integration": "Integration pathway; AP/TG land-service access must be approved before live use"
+    },
+    {
+      "id": "lease-listings",
+      "name": "Magicbricks agricultural land lease listings",
+      "url": "https://www.magicbricks.com/",
+      "provides": "Private asking lease offers; not actual lease transactions or parcel-title verification",
+      "access": "Published offers subject to website terms",
+      "integration": "Only dated, location-matched cited asking-rate ranges can inform AI lease assumptions"
+    },
+    {
+      "id": "google-agri",
+      "name": "Google Agricultural Understanding",
+      "url": "https://developers.google.com/agricultural-understanding/api",
+      "provides": "Inferred field, pond and dug-well polygons; supported crop predictions, not ownership. Napier is not a listed crop class.",
+      "access": "Google Cloud project allowlisting and restricted API key required",
+      "integration": "Not connected; environmental screening grid is used until an approved provider is configured"
+    },
+    {
+      "id": "agristack",
+      "name": "AgriStack UFSI",
+      "url": "https://agristack.gov.in/",
+      "provides": "Farmer, farmland and seasonal crop registries",
+      "access": "Authorised and consent-based integration",
+      "integration": "No credentials or production access supplied; imported authorised parcel records supported"
+    },
+    {
+      "id": "shc",
+      "name": "Soil Health Card API",
+      "url": "https://soilhealth.dac.gov.in/files/SHC_API_Integration_Guidelines.pdf",
+      "provides": "Soil-test record integration",
+      "access": "Authenticated integration; provider approval and scope must be established",
+      "integration": "Not connected; no laboratory data invented"
+    }
   ]
 }

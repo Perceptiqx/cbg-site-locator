@@ -17,6 +17,7 @@ import { load, researchCached, researchReady, researchStatus } from './live.js';
 import {evaluateSite} from './assessment.js';
 import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
+import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explorer.js';
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition} from './panel-navigation.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
@@ -66,6 +67,8 @@ export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
   const farmResults={},farmQueries=new Set();
+  const landView={enabled:false,mode:'water',selected:null};
+  const landExplorer=createLandExplorer(app.map,pt,d=>{landView.selected=d;const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(d);});
   let renderTimer,aiTimer,workbenchTimer,workbenchEpoch=0,workbenchRows=null;
   let routeKey='';
   let estimates, mapFingerprint='', autoKey='';
@@ -74,7 +77,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const live = { routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
-  el._dispose=()=>{controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
+  el._dispose=()=>{landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
   const open = new Set(store.get('feasOpen', ['verify']));
   const view = { land: true, groups: new Set(Object.keys(GROUPS)) };
   let fitDone = false;
@@ -108,6 +111,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${opts.offtakeHTML ? sec('offtake', 'Gas offtake and injection', partBadge('offtake'), opts.offtakeHTML) : ''}
       ${sec('feed', 'Napier feedstock and land', partBadge('feedstock'), feedHTML(N))}
       ${sec('mix', 'Feedstock mix, supply and seasonality', '', automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
+      ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
       ${sec('farms','Optional survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
       ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
       ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
@@ -124,6 +128,10 @@ export function mountFeasibility(el, pt, opts = {}) {
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
     restoreReadingPosition(el,reading);
+    const landResult=landExplorer.update({gw:live.gw,land:live.land,soil:live.soil,osm:live.osm,farms:I.farmParcels},I.radius,landView.enabled,landView.mode);
+    const landBox=el.querySelector('[data-land-summary]');if(landBox&&landResult&&landView.enabled)landBox.textContent=landResult.geojson.features.length+' screening cells / imported polygons · '+landResult.cellKm+' km grid · not available agricultural acreage';
+    if(landView.selected)landView.selected=landResult?.details.get(landView.selected.id)||null;
+    if(landView.selected){const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(landView.selected);}
     updateMap();
     scheduleAI();
     if(live.place||live.err.place)scheduleRoutes();
@@ -416,7 +424,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
   el.oninput=changeInput;
-  el.onchange=e=>{if(e.target.dataset.k)changeInput(e);};
+  el.onchange=e=>{if(e.target.hasAttribute('data-land-mode')){landView.mode=e.target.value;landView.selected=null;render();return;}if(e.target.dataset.k)changeInput(e);};
   el.addEventListener('toggle', e => {
     const d = e.target.closest?.('details[data-sec]'); if (!d) return;
     d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec);
@@ -437,7 +445,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-import-farms')) el.querySelector('[data-farms-file]').click();
     else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
     else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
-    else if (b.dataset.rad) { I.radius = +b.dataset.rad; setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
+    else if (b.dataset.rad) { landView.selected=null; I.radius = +b.dataset.rad; setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
+    else if(b.hasAttribute('data-land-explorer')){landView.enabled=!landView.enabled;landView.selected=null;render();}
     else if(b.dataset.breakdown){
       const proof=el.querySelector('details[data-score-proof]');if(proof){proof.open=true;el.querySelectorAll('[data-score-part]').forEach(n=>n.classList.toggle('highlighted',n.dataset.scorePart===b.dataset.breakdown));jumpToAnalysis('score');}
     }

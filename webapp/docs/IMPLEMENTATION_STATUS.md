@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Land Intelligence — initial environmental layer
+
+Selected-pin analysis now includes an opt-in Land Intelligence overlay: groundwater context, point-local soil pH, observed raster class, conservative Napier screening and ownership-record coverage. A radius-clipped adaptive screening grid uses 0.5 km cells through 10 km, 1 km through 25 km and 2.5 km beyond, keeping the layer under 2,000 cells. These are not legal parcels, satellite-delineated fields or available acres. Imported parcel polygons retain full recorded outlines when their representative point is within radius; they are not clipped or summed as radius acreage.
+
+Water context requires at least three QC-clean, dated observations within 20 km, up to eight, with inverse-distance and age weighting. Depth bands <=10, <=20 and >20 m describe monitoring context only; they do not establish bore yield or abstraction rights. Site soil is displayed only within 250 m of its sample coordinate. Raster cover requires an actual spatial grid, never annular totals. Napier screening excludes wooded/built/water/wetland/snow classes; absent crop/soil/water evidence stays grey and favourable growing conditions remain amber until irrigation and field verification. No new site-score weights are introduced.
+
+Clicking cells opens dated well evidence, soil availability, mapped water-feature distance and record provenance. Owner names are shown only from imported records, which remain browser-local; complete records still say verify. No extra provider calls are made by this layer. Google field/crop API, AgriStack and Soil Health Card authentication are not connected. Google requires project allowlisting. SoilGrids official documentation reports REST paused; a spatial WCS adapter remains pending. References: https://developers.google.com/agricultural-understanding/api ; https://docs.isric.org/globaldata/soilgrids/ ; https://agristack.gov.in/ ; https://soilhealth.dac.gov.in/files/SHC_API_Integration_Guidelines.pdf
+
 ## Product workspace and scroll repair — 29 November 2026
 
 The Perceptiqx-branded CBG Atlas opens with an uncluttered map and guided home card. First-use migration resets public overlay visibility only; saved sites are retained. Subsequent visits remember layer choices. Five top groups expose schematic pipelines, injection/valve points, gas stations, registered plants and resource references, with counts from loaded data. Enabling a group clears its stale filters. Clear layers affects public overlays; Reset map clears selection and filters without deleting browser saves.

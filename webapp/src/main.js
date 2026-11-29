@@ -1,3 +1,4 @@
+import {handleLandClick} from './land-explorer.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import './product.css';
@@ -76,6 +77,7 @@ async function boot() {
   // ---- click ----
   map.on('click', e => {
     pop.remove();
+    if(!measure.on&&handleLandClick(e))return;
     if (measure.on) return measureClick([e.lngLat.lng, e.lngLat.lat]);
     const f = hit(e.point);
     if (f) {
