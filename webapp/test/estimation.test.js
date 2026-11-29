@@ -10,7 +10,7 @@ const fixtures={gw:{stations:wells,category:{category:'safe'}},place:{district:'
 function scored(E){const I=E.inputs,N=needs(I);return siteScore({analysis:{score:80},needAcres:N.acres,napierAble25:E.potentialAcres,waterM3Day:N.waterM3Day,estimates:E,priceKg:N.priceKg});}
 test('offline pin immediately has finite automatic water/power/cost estimates and full score',()=>{
  const E=estimateSite({},{}),S=scored(E),C=economics(E.inputs);
- assert.equal(S.have,4);assert.ok(Number.isFinite(S.score));assert.ok(S.range[0]<=S.score&&S.range[1]>=S.score);
+ assert.equal(S.have,S.of);assert.ok(Number.isFinite(S.score));assert.ok(S.range[0]<=S.score&&S.range[1]>=S.score);
  for(const k of ['waterSupplyM3Day','pinWaterLevelM','boreDepthM','boreYieldLpm','connectionKm','lineLakhKm','powerFixedLakh','plantCapexCr','cascadePayloadKg'])assert.ok(E.inputs[k]>0,k);
  assert.ok(C.costKg>0);assert.equal(C.estimated,true);assert.equal(C.complete,false);assert.equal(E.inputs.powerConfirmed,false);assert.equal(E.inputs.waterLevelKnown,false);assert.equal(E.inputs.evidence.water,undefined);
  assert.equal(decide(S,{estimates:E},{acres:100}).confidence,'Low');

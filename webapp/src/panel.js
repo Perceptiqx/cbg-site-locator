@@ -187,7 +187,7 @@ function analysisHTML(a, base = {}) {
   return `
     <div class="score-card">
       <div class="gauge" style="--v:${a.score};--c:${scoreColor(a.score)}"><span>${a.score}</span><small>/100</small></div>
-      <div><b>Gas-offtake score</b><p class="hint">Network access indicator: proximity to listed tap-offs, CNG stations and city gates. Counts are not measured demand or buyer acceptance. Offtake and feedstock each carry 35%.</p></div>
+      <div><b>Gas-offtake score</b><p class="hint">Network access indicator: proximity to listed tap-offs, CNG stations and city gates. Counts are not measured demand or buyer acceptance. Offtake and feedstock each carry 25% of the site score; route costs are scored separately in Cost & margin (30%).</p></div>
     </div>
     ${bar('Nearness to GAIL tap-off', a.P, WEIGHTS.tapoff, `0 at ${LIMITS.tapoffKm} km`)}
     ${bar('CNG stations within 25 km', a.C, WEIGHTS.cng, `${a.n25} of ${LIMITS.cngFull} for full`)}

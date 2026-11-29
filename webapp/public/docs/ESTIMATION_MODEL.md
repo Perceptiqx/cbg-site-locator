@@ -1,3 +1,41 @@
+# Model 7.2: strategic site score (29 November 2026)
+
+**Why it changed.** In 7.1, delivery cost entered the score only as a share of the ₹107/kg gas price (0–25%), so ₹1/kg and ₹4/kg deliveries both looked cheap. Napier feedstock (35%) and inputs that take the same value at every site (unresolved buyer quantity, pressure, timing) dominated. A site 1.6 km from a tap-off and one 10 km away were one point apart, although the trunk-route margin differs by about ₹3/kg (about ₹1.5 cr a year at 15 TPD).
+
+**Weights.** Cost & margin 30%, Gas offtake & route access 25%, Feedstock & land 25%, Plant water 12%, Power access 8%. Offtake and feedstock remain equal. GA residual still contributes nothing. Manual mode (no automatic estimates) keeps the 35/35/20/10 legacy weights.
+
+**Route basis.** For each pin the app calculates full economics on all three routes (cascade, CGD and trunk), each with its own distance, works, lead time and compression load. Cost & margin uses the route with the highest base margin. When buyer offtake is confirmed, it uses the confirmed route instead. Your selected route is unchanged and still drives the main cost breakdown. Costs → "Cost & margin score by route" shows all three.
+
+**Cost & margin factors (benchmark scoring 100 → 0):**
+
+| Factor | Weight | 100 | 0 |
+| --- | --- | --- | --- |
+| Base margin on best route, % of net price | 35% | 40% | 0% |
+| Downside margin (price −10%, feedstock and power +20%) | 15% | +20% | −20% |
+| Delivery cost-to-serve, ₹/kg | 20% | ₹0.5 | ₹10 |
+| Feedstock, ₹/kg CBG | 15% | ₹30 | ₹70 |
+| Electricity, ₹/kg | 7% | ₹6 | ₹12 |
+| Plant, land and connection capital recovery, ₹/kg | 8% | ₹10 | ₹20 |
+
+Scoring is linear between the two values. A factor that cannot be calculated is unresolved (midpoint 50, band 0–100), never zero. The benchmarks are screening scales, chosen so typical AP/TG planning values (margin ₹30–40/kg, cascade ₹5–8/kg, spur ₹1–5/kg, Napier ₹35–45/kg) fall inside the range rather than all scoring 100. They are not market or bank thresholds.
+
+**Gas offtake & route access factors:**
+
+| Factor | Weight | Scale |
+| --- | --- | --- |
+| Pipeline injection access | 30% | Best of trunk tap-off (1 km = 100, 25 km = 0) and CGD city gate (2 km = 85, 40 km = 0; CGD volume is limited by local demand) |
+| Accepted buyer quantity | 25% | Entered/confirmed share; unresolved 0.5 when absent |
+| Cascade market depth | 15% | (1 − share with no outlet within 100 km) × volume-weighted road km (15 km = 100, 80 km = 0) |
+| Commissioning timing, best route | 10% | Cascade 90; pipeline 6 months = 100, 30 months = 0 |
+| GAIL cluster potential | 10% | Registered plants within 25 km of the nearest tap-off: 1+ plants with combined capacity of 20 TPD or more = 100, 1+ below 20 TPD = 60, none = 25, tap-off beyond 25 km = 0. Proximity is not approved membership, and nearby plants may compete for feedstock. |
+| Pressure and quality requirements | 10% | Confirmed 100; cascade 80; pipeline 50 until operator specification |
+
+Delivery cost moved out of offtake and into Cost & margin, so it is counted once.
+
+**Effect (15 TPD, live sources, browser check).** Site near MLV-7 (1.6 km from the tap-off): 77, with Cost & margin 86 (trunk, ₹39.35/kg margin, ₹1.10/kg delivery) and Offtake 68. Site near Harini Textiles (10.3 km from the tap-off): 71, with Cost & margin 76 (trunk, ₹36.30/kg, ₹4.17/kg) and Offtake 54. Feedstock, water and power were scored independently at each pin. In tests with identical feedstock, water and power, sites with the tap-off at 1.5, 10.3 and 25 km score 77, 71 and 67.
+
+**Saved sites** from 7.1 show "Older model — reassess" until reopened and saved. The compare table adds each part score, the score-basis route and its margin.
+
 # Model 7.1: delivery distances by route (29 November 2026)
 
 **Cascade.** A single CNG outlet cannot absorb a whole plant's output, so the model shares the daily output across the nearest operational outlets.

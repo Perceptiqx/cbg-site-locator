@@ -1,13 +1,13 @@
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
-import { SITE_WEIGHTS } from './sitescore.js';
+import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors } from './sitescore.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fin = v => Number.isFinite(v);
 const n = (v, d = 0) => fin(v) ? v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
 const rs = (v, d = 2) => fin(v) ? `${v < 0 ? '−' : ''}₹${n(Math.abs(v), d)}` : '–';
 const bound = (r, v) => r.path === 'napierDelivered' ? `×${n(v, 2)}` : n(v, Math.abs(v) < 10 ? 2 : 0);
-const PART = { offtake: ['Gas buyers & delivery', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
+const PART = { economics: ['Cost & margin', 'economics'], offtake: ['Gas offtake & route access', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
 
 export const COST_LABELS = {
   cash: { feedstock: 'Feedstock (purchase, haul, own farming)', powerEnergy: 'Electricity energy', powerDemand: 'Electricity demand charges', delivery: 'Delivery operating cost', water: 'Water operating cost', labour: 'Labour', maintenance: 'Maintenance', other: 'Other operating cost', creditAllowance: 'Buyer credit-loss allowance' },
@@ -21,17 +21,17 @@ export function nextActions(A, limit = 3) {
   const effect = {};
   for (const u of sens?.unresolved || []) effect[u.part] = (effect[u.part] || 0) + u.points * 4;
   for (const r of sens?.rows || []) {
-    const k = /price|utilisation|road|pipeline/i.test(r.path) ? 'offtake' : /napier/i.test(r.path) ? 'feedstock' : /kwh|tariff|connection/i.test(r.path) ? 'power' : null;
+    const k = /price|utilisation|road|pipeline|plantCapex|interest|labour/i.test(r.path) ? 'economics' : /napier/i.test(r.path) ? 'feedstock' : /kwh|tariff|connection/i.test(r.path) ? 'power' : null;
     if (k) effect[k] = (effect[k] || 0) + r.swing;
   }
   for (const c of D.constraints || []) out.push({ weight: 1000, text: c.kind === 'economics' ? 'Rework price, feedstock cost or delivery route; the base or downside margin is negative.' : c.text, go: c.kind === 'supply' ? 'feed' : 'economics' });
-  for (const v of D.verify.filter(v => v.bad)) out.push({ weight: (effect[v.k] || 0) + (S.parts[v.k]?.status === 'unknown' ? 50 : 0) + (SITE_WEIGHTS[v.k] || 2), text: v.text, go: PART[v.k]?.[1] || 'checks' });
+  for (const v of D.verify.filter(v => v.bad)) out.push({ weight: (effect[v.k] || 0) + (S.parts[v.k]?.status === 'unknown' ? 50 : 0) + ((S.weights || SITE_WEIGHTS)[v.k] || 2), text: v.text, go: PART[v.k]?.[1] || 'checks' });
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit);
 }
 
 export function decisionSummaryHTML(A, { pending = false } = {}) {
-  const S = A.score, D = A.decision, C = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock;
-  const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * SITE_WEIGHTS[b[0]] - a[1].v * SITE_WEIGHTS[a[0]]);
+  const S = A.score, D = A.decision, C = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock, W = S.weights || SITE_WEIGHTS;
+  const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * W[b[0]] - a[1].v * W[a[0]]);
   const weak = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v < 0.5);
   const unresolved = Object.entries(S.parts).filter(([, p]) => p.status === 'unknown' || (p.unresolvedWeight || 0) >= 30);
   const part = ([k, p]) => `<li><button class="text-action" data-breakdown="${k}">${PART[k][0]} <b>${Math.round(p.v * 100)}/100</b></button> ${esc(p.short || '')}</li>`;
@@ -60,6 +60,16 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
     <article class="ds-actions"><h4>Next three actions</h4><ol>${actions.map(a => `<li><button class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('')}</ol></article>
     <p class="hint">Evidence confidence <b>${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : esc(D.confidence)}</b>, scored separately from site attractiveness. Model ${esc(S.modelVersion || X.version)}.</p>
   </section>`;
+}
+
+/** Each route's own full cost elements and the Cost & margin score it would earn; the best one sets the score. */
+export function strategyHTML(S) {
+  const T = S.strategy, part = S.parts.economics;
+  if (!T?.routes?.length || !part) return '<p class="hint">Route economics are calculated once the feedstock recipe is valid.</p>';
+  const value = r => economicsFactors({ priceKg: T.priceKg }, { best: r }).reduce((s, f) => s + f.weight * f.value, 0);
+  return `<div class="tbl-wrap"><table class="cmp mini strategy-table"><thead><tr><th>Route</th><th>Distance</th><th>Delivery</th><th>Feedstock</th><th>Electricity</th><th>Plant capital</th><th>Full cost</th><th>Base / downside margin</th><th>Lead</th><th>Cost & margin score</th></tr></thead><tbody>${T.routes.map(r => `<tr class="${r.mode === T.bestRoute ? 'selected-row' : ''}"><th>${ROUTE_NAMES[r.mode] || r.mode}${r.mode === T.bestRoute ? ' <small>score basis</small>' : ''}${r.mode === T.selectedRoute ? ' <small>your plan</small>' : ''}</th><td>${n(r.distanceKm, 1)} km${r.worksCr ? `<small>₹${n(r.worksCr, 2)} cr works</small>` : ''}</td><td>${rs(r.deliveryKg)}</td><td>${rs(r.feedKg)}</td><td>${rs(r.powerKg)}</td><td>${rs(r.capitalKg)}</td><td>${rs(r.costKg)}</td><td>${rs(r.marginKg)} / ${rs(r.downsideMargin)}</td><td>${r.leadMonths ? `${n(r.leadMonths)} months` : 'with plant'}</td><td><b>${n(value(r))}</b>/100</td></tr>`).join('')}</tbody></table></div>
+    <div class="factor-subrows">${part.factors.map(f => `<p><span>${esc(f.label)}</span>: ${f.known === false ? '<b>unresolved</b>' : `<b>${Math.round(f.value * 100)}/100</b>`} × ${f.weight}% · ${esc(f.basis)}</p>`).join('')}</div>
+    <p class="hint">Basis: ${esc(T.basis)}. ₹/kg CBG at the same capacity, price and recipe. Benchmarks: margin ${ECONOMICS_SCALE.margin.map(x => Math.round(x * 100) + '%').join(' → ')} of net price, delivery ₹${ECONOMICS_SCALE.delivery.join(' → ₹')}, feedstock ₹${ECONOMICS_SCALE.feedstock.join(' → ₹')}, electricity ₹${ECONOMICS_SCALE.power.join(' → ₹')}, plant capital ₹${ECONOMICS_SCALE.capital.join(' → ₹')} per kg (100 → 0). Pipeline routes still need operator acceptance; the score rewards the cost advantage, while timing and acceptance stay in Gas offtake.</p>`;
 }
 
 export function costBreakdownHTML(C) {
@@ -116,7 +126,11 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, `Generated: ${generatedAt} · Model ${S.modelVersion} · Estimation ${X.version}`, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${I.deliveryMode}`, '');
   lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
   lines.push('| Part | Weight | Score | Status | Basis |', '| --- | --- | --- | --- | --- |');
-  for (const [k, p] of Object.entries(S.parts)) row(PART[k][0], `${SITE_WEIGHTS[k]}%`, `${Math.round(p.v * 100)}`, p.status || '', (p.short || '').replace(/\|/g, '/'));
+  for (const [k, p] of Object.entries(S.parts)) row(PART[k][0], `${(S.weights || SITE_WEIGHTS)[k]}%`, `${Math.round(p.v * 100)}`, p.status || '', (p.short || '').replace(/\|/g, '/'));
+  if (S.strategy?.routes?.length) {
+    lines.push('', `### Route economics (score basis: ${ROUTE_NAMES[S.strategy.bestRoute] || '–'}, ${S.strategy.basis})`, '', '| Route | Distance km | Delivery ₹/kg | Full cost ₹/kg | Margin ₹/kg | Downside ₹/kg | Lead months |', '| --- | --- | --- | --- | --- | --- | --- |');
+    for (const r of S.strategy.routes) row(ROUTE_NAMES[r.mode] || r.mode, n(r.distanceKm, 1), n(r.deliveryKg, 2), n(r.costKg, 2), n(r.marginKg, 2), n(r.downsideMargin, 2), r.leadMonths ? n(r.leadMonths) : 'with plant');
+  }
   if (D.constraints?.length) lines.push('', '### Constraints', '', ...D.constraints.map(c => `- **${c.severity}**: ${c.text}`));
   lines.push('', '## Delivered cost (₹/kg CBG)', '', '| Item | ₹/kg |', '| --- | --- |');
   for (const [g, title] of [['cash', 'Cash operating'], ['financing', 'Financing'], ['capital', 'Annualised capital']]) {

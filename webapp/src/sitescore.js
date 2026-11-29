@@ -1,11 +1,17 @@
-// screening-7.0. Three separate outputs:
-//   A. site attractiveness score (weighted parts),
+// screening-7.2. Three separate outputs:
+//   A. strategic site score (weighted parts; cost & margin uses the site's cheapest available route),
 //   B. evidence completeness and confidence,
 //   C. critical constraints and commercial viability.
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
-export const SITE_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
-export const SCORE_MODEL_VERSION = 'screening-7.1';
+import { CASCADE_LIMITS } from './delivery-model.js';
+const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
+export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
+// Manual mode without automatic estimates has no route economics.
+export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
+export const PART_NAMES = { economics: 'Cost & margin', offtake: 'Gas offtake & route access', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
+export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD pipeline', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline' };
+export const SCORE_MODEL_VERSION = 'screening-7.2';
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));
@@ -32,32 +38,76 @@ function composite(factors, spread = 0.1) {
   return { v: clamp(v), low: clamp(side(0)), high: clamp(side(1)), ulow: clamp(only(0)), uhigh: clamp(only(1)), unresolvedWeight: factors.filter(f => f.known === false).reduce((s, f) => s + f.weight, 0) };
 }
 
-export function offtakeFactors(I) {
-  const E = I.evidence || {}, A = I.analysis || {}, mode = I.deliveryMode || 'cascade';
-  const quantityKnown = I.offtakeCoverage != null, quantity = quantityKnown ? clamp(I.offtakeCoverage) : 0.5;
-  const deliveryKnown = I.deliveryCostKg != null && I.priceKg > 0, delivery = deliveryKnown ? lin(I.deliveryCostKg / I.priceKg, 0, 0.25) : 0.5;
-  const pipeline = mode !== 'cascade', stations = (A.cng50 ?? 0) + (Number.isFinite(A.mother?.d) && A.mother.d <= 50 ? 1 : 0);
-  const pipelineLead = mode === 'cgd' || I.pipelineTarget === 'cgd' ? Number.isFinite(A.cgs?.d) && A.cgs.d <= 50 : Number.isFinite(A.tapoff?.d) && A.tapoff.d <= 25;
-  const market = E.offtake && quantity >= 1 ? 1 : pipeline ? (pipelineLead ? 0.6 : 0) : clamp(stations / 6);
-  const months = I.pipelineLeadMonths || 12, interim = mode === 'interim' ? clamp((I.interimDays || 0) / Math.max(1, I.days || 330)) : 0;
-  const timing = mode === 'cascade' ? 0.9 : clamp(1 - (months - 6) / 24) * (1 - interim) + 0.9 * interim;
-  const pressure = E.offtake ? 1 : pipeline ? 0.5 : 0.8;
+const rs = v => `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(2)}`;
+const fin = Number.isFinite;
+
+/** Route the strategic score is based on: the confirmed route when offtake is confirmed, otherwise the
+ * route with the highest base margin among cascade, CGD and trunk. Each route carries its own full economics. */
+export function strategicRoute(I) {
+  const routes = (I.routes || []).filter(r => fin(r.marginKg));
+  const selected = routes.find(r => r.mode === I.deliveryMode);
+  if (I.evidence?.offtake && selected) return { best: selected, routes, basis: 'confirmed delivery route' };
+  const best = routes.reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);
+  if (best) return { best, routes, basis: 'highest base margin of the three routes' };
+  const C = I.economics;
+  if (C && fin(C.marginKg)) return { best: { mode: I.deliveryMode || 'cascade', marginKg: C.marginKg, downsideMargin: C.downsideMargin, costKg: C.costKg, deliveryKg: I.deliveryCostKg, feedKg: C.costs?.feedstock, powerKg: C.costs?.power, capitalKg: C.costs?.capital, leadMonths: I.pipelineLeadMonths }, routes: [], basis: 'selected route only' };
+  return { best: null, routes: [], basis: 'economics unavailable' };
+}
+
+// Benchmarks: margin and downside as a share of net gas price; element costs in ₹/kg CBG.
+export const ECONOMICS_SCALE = { margin: [0.40, 0], downside: [0.20, -0.20], delivery: [0.5, 10], feedstock: [30, 70], power: [6, 12], capital: [10, 20] };
+export function economicsFactors(I, R = strategicRoute(I)) {
+  const r = R.best, price = I.priceKg, S = ECONOMICS_SCALE, route = r ? ROUTE_NAMES[r.mode] || r.mode : '';
+  const pct = v => r && price > 0 && fin(v) ? v / price : null;
+  const f = (label, weight, x, [good, bad], basis, fmt) => fin(x) ? { label, weight, value: lin(x, good, bad), basis: `${basis(x)} ${fmt(good)} scores 100, ${fmt(bad)} scores 0.` } : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint.' };
+  const p = v => `${Math.round(v * 100)}%`, kg = v => `₹${v}/kg`;
+  const dist = r?.mode === 'cascade' ? (fin(r.distanceKm) ? ` over ${r.distanceKm.toFixed(1)} km weighted road distance` : '') : fin(r?.distanceKm) ? ` with a ${r.distanceKm.toFixed(1)} km spur (₹${(r.worksCr || 0).toFixed(2)} cr works)` : '';
   return [
-    { label: 'Delivery affordability', weight: 35, value: delivery, known: deliveryKnown, basis: deliveryKnown ? `Delivery ₹${I.deliveryCostKg.toFixed(2)}/kg is ${(100 * I.deliveryCostKg / I.priceKg).toFixed(1)}% of net gas price; 0% scores 100, 25% scores 0. Route distance enters here only.` : 'Delivery cost not calculable.' },
-    { label: 'Accepted buyer quantity', weight: 30, value: quantity, known: quantityKnown, basis: quantityKnown ? `${Math.round(quantity * 100)}% of planned output accepted${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : 'No buyer acceptance recorded: unresolved 0.5 midpoint, 0–1 band. Not a demand estimate.' },
-    { label: pipeline ? 'Offtaker access (single operator)' : 'Buyer options within 50 km', weight: 15, value: market, basis: pipeline ? (pipelineLead ? 'Listed injection lead exists; one operator means concentration risk until a contract is signed.' : 'No listed injection lead in range.') : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100. Station count is not demand.` },
-    { label: 'Commissioning timing', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : `${months}-month pipeline lead time; 6 months scores 100, 30 months scores 0.` },
-    { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : pipeline ? 'Operator injection pressure, gas-quality and metering specification unconfirmed.' : 'Cascade at 250 bar to the CBG quality specification; buyer test protocol unconfirmed.' },
+    f('Base margin, best route', 35, pct(r?.marginKg), S.margin, x => `${route}: ${rs(r.marginKg)}/kg = ${p(x)} of net price after full cost and annualised capital.`, p),
+    f('Downside margin', 15, pct(r?.downsideMargin), S.downside, x => `${rs(r.downsideMargin)}/kg (${p(x)}) at price −10%, feedstock and power +20%.`, p),
+    f('Delivery cost-to-serve', 20, r?.deliveryKg, S.delivery, x => `${route} delivery ${rs(x)}/kg${dist}.`, kg),
+    f('Feedstock cost', 15, r?.feedKg, S.feedstock, x => `Delivered feedstock ${rs(x)}/kg CBG.`, kg),
+    f('Electricity cost', 7, r?.powerKg, S.power, x => `Energy and demand charges ${rs(x)}/kg at this route's compression pressure.`, kg),
+    f('Plant and connection capital', 8, r?.capitalKg, S.capital, x => `EPC, land and power connection recovery ${rs(x)}/kg (route works are in delivery).`, kg),
+  ];
+}
+
+export function offtakeFactors(I, R = strategicRoute(I)) {
+  const E = I.evidence || {}, A = I.analysis || {}, mode = R.best?.mode || I.deliveryMode || 'cascade';
+  const quantityKnown = I.offtakeCoverage != null, quantity = quantityKnown ? clamp(I.offtakeCoverage) : 0.5;
+  const tap = A.tapoff?.d, cgs = A.cgs?.d, trunk = fin(tap) ? lin(tap, 1, 25) : 0, cgd = fin(cgs) ? 0.85 * lin(cgs, 2, 40) : 0;
+  const plan = I.estimates?.inputs?.cascadePlan, stations = (A.cng50 ?? 0) + (fin(A.mother?.d) && A.mother.d <= 50 ? 1 : 0);
+  const depth = plan && fin(plan.weightedKm) ? (1 - clamp((plan.shortfallPct || 0) / 100)) * lin(plan.weightedKm, 15, 80) : clamp(stations / 6);
+  const months = mode === 'cascade' ? 0 : R.best?.leadMonths || I.pipelineLeadMonths || 12;
+  const timing = mode === 'cascade' ? 0.9 : clamp(1 - (months - 6) / 24);
+  const TC = A.tapCluster, clusterKnown = !!TC && fin(tap), combined = (TC?.tpd || 0) + (I.tpd || 0);
+  const cluster = !clusterKnown ? 0.5 : tap > 25 ? 0 : TC.plants >= 1 ? (combined >= 20 ? 1 : 0.6) : 0.25;
+  const pressure = E.offtake ? 1 : mode === 'cascade' ? 0.8 : 0.5;
+  return [
+    { label: 'Pipeline injection access', weight: 30, value: Math.max(trunk, cgd), basis: `Trunk tap-off ${fin(tap) ? tap.toFixed(1) + ' km' : 'not found'} (1 km scores 100, 25 km scores 0); CGD city gate ${fin(cgs) ? cgs.toFixed(1) + ' km' : 'not found'} (2 km scores 85, 40 km scores 0; CGD volume is limited by local demand). Best of the two. Straight-line to listed points; operator acceptance not implied.` },
+    { label: 'Cascade market depth', weight: 15, value: depth, basis: plan && fin(plan.weightedKm) ? `${plan.outletsUsed} outlets absorb the output at ${plan.weightedKm.toFixed(1)} km volume-weighted road distance${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% has no outlet within ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.` : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.` },
+    { label: 'Accepted buyer quantity', weight: 25, value: quantity, known: quantityKnown, basis: quantityKnown ? `${Math.round(quantity * 100)}% of planned output accepted${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : 'No buyer acceptance recorded: unresolved 0.5 midpoint, 0–1 band. Not a demand estimate.' },
+    { label: 'Commissioning timing, best route', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : `${months}-month ${ROUTE_NAMES[mode]} lead time; 6 months scores 100, 30 months scores 0.` },
+    { label: 'GAIL cluster potential', weight: 10, value: cluster, known: clusterKnown, basis: !clusterKnown ? 'No listed tap-off or plant data.' : tap > 25 ? 'Nearest tap-off beyond 25 km.' : `${TC.plants} registered plant(s), ${Math.round(TC.tpd)} TPD, within ${TC.radiusKm} km of the nearest tap-off; with this plant ${Math.round(combined)} TPD (cluster model prefers 2+ plants and 20 TPD or more). Proximity is not approved membership; nearby plants may also compete for feedstock.` },
+    { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : mode === 'cascade' ? 'Cascade at 250 bar to the CBG quality specification; buyer test protocol unconfirmed.' : 'Operator injection pressure, gas-quality and metering specification unconfirmed.' },
   ];
 }
 
 export function siteScore(I) {
   const parts = {}, gates = [], caps = [], E = I.evidence || {}, X = I.estimates;
+  const weights = X ? SITE_WEIGHTS : LEGACY_WEIGHTS;
+  let strategy = null;
   if (X) {
-    const factors = offtakeFactors(I), c = composite(factors);
+    const R = strategicRoute(I), best = R.best;
+    strategy = { bestRoute: best?.mode || null, basis: R.basis, selectedRoute: I.deliveryMode || null, priceKg: I.priceKg, routes: R.routes };
+    const ef = economicsFactors(I, R), ec = composite(ef, 0.08);
+    parts.economics = { v: ec.v, low: ec.low, high: ec.high, ulow: ec.ulow, uhigh: ec.uhigh, unresolvedWeight: ec.unresolvedWeight, status: best ? (I.economics?.complete ? 'confirmed' : 'modelled') : 'unknown', factors: ef,
+      short: best ? `${ROUTE_NAMES[best.mode] || best.mode}: margin ${rs(best.marginKg)}/kg, delivery ${fin(best.deliveryKg) ? rs(best.deliveryKg) : '–'}/kg` : 'Route economics unavailable',
+      note: `Full delivered cost on the best route (${R.basis}${best && I.deliveryMode && best.mode !== I.deliveryMode ? `; your plan uses ${ROUTE_NAMES[I.deliveryMode] || I.deliveryMode}` : ''}). Base margin 35%, downside 15%, delivery 20%, feedstock 15%, electricity 7%, plant capital 8%. Each element is scored against a fixed ₹/kg benchmark, so a ₹3/kg route saving moves the score even when gas price is high.` };
+    const factors = offtakeFactors(I, R), c = composite(factors);
     const zero = I.offtakeCoverage === 0 && E.offtake;
     parts.offtake = { v: zero ? 0 : c.v, low: zero ? 0 : c.low, high: zero ? 0 : c.high, ulow: zero ? 0 : c.ulow, uhigh: zero ? 0 : c.uhigh, unresolvedWeight: zero ? 0 : c.unresolvedWeight, status: E.offtake ? 'confirmed' : 'modelled', factors,
-      short: I.offtakeCoverage != null ? `${Math.round(clamp(I.offtakeCoverage) * 100)}% quantity accepted` : 'Buyer quantity unresolved', note: 'Delivery affordability 35%, accepted quantity 30%, buyer options/concentration 15%, timing 10%, pressure/quality 10%. Network proximity is context only (it already drives delivery cost). Confirmed zero acceptance scores zero. GA residual contributes zero.' };
+      short: `${fin(I.analysis?.tapoff?.d) ? `Tap-off ${I.analysis.tapoff.d.toFixed(1)} km · ` : ''}${I.offtakeCoverage != null ? `${Math.round(clamp(I.offtakeCoverage) * 100)}% quantity accepted` : 'buyer quantity unresolved'}`, note: 'Pipeline injection access 30%, accepted quantity 25%, cascade market depth 15%, timing 10%, GAIL cluster potential 10%, pressure/quality 10%. Delivery cost is scored in Cost & margin. Confirmed zero acceptance scores zero. GA residual contributes zero.' };
     const P = X.procurement?.selected, F = X.feedstock;
     if (P && F) {
       const share = F.unresolvedShare || 0;
@@ -89,16 +139,16 @@ export function siteScore(I) {
   if (E.offtake && !(I.offtakeCoverage >= 1)) gates.push({ ok: false, text: I.offtakeCoverage === 0 ? 'Confirmed buyer acceptance is zero.' : 'Entered buyer acceptance does not cover full planned output.' });
   if ((!X || E.water) && I.waterSupplyM3Day >= 0 && I.waterSupplyM3Day < I.waterM3Day && (I.waterSupplyM3Day > 0 || E.water)) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
   if (E.flood === 'fail' || E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land, flood or protected-area check fails.' });
-  const have = Object.keys(parts).length;
-  const weighted = side => Object.entries(parts).reduce((s, [k, p]) => s + SITE_WEIGHTS[k] * (side ? (p[side] ?? clamp(p.v + (side === 'low' ? -0.12 : 0.12))) : p.v), 0);
+  const have = Object.keys(parts).length, of = Object.keys(weights).length;
+  const weighted = side => Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (side ? (p[side] ?? clamp(p.v + (side === 'low' ? -0.12 : 0.12))) : p.v), 0);
   const raw = have ? Math.round(weighted()) : null;
-  const score = have === 4 ? raw : null;
-  const range = have === 4 ? [Math.min(raw, Math.round(weighted('low'))), Math.max(raw, Math.round(weighted('high')))] : null;
+  const score = have === of ? raw : null;
+  const range = have === of ? [Math.min(raw, Math.round(weighted('low'))), Math.max(raw, Math.round(weighted('high')))] : null;
   // Range from unresolved inputs alone: known parts at their value, unresolved parts at their bounds.
-  const unresolvedRange = have === 4 ? [0, 1].map(end => Math.round(Object.entries(parts).reduce((s, [k, p]) => s + SITE_WEIGHTS[k] * ((end ? p.uhigh : p.ulow) ?? p.v), 0))) : null;
+  const unresolvedRange = have === of ? [0, 1].map(end => Math.round(Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * ((end ? p.uhigh : p.ulow) ?? p.v), 0))) : null;
   const unresolved = Object.keys(parts).filter(k => parts[k].status === 'unknown' || (parts[k].unresolvedWeight || 0) >= 30);
-  const unresolvedPoints = Object.entries(parts).reduce((s, [k, p]) => s + SITE_WEIGHTS[k] * (p.unresolvedWeight || 0) / 100, 0);
-  return { score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints), tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null, provisional: raw, raw, parts, gates, caps, have, of: 4, ai: !!X?.coverage.ai, modelVersion: SCORE_MODEL_VERSION, unresolved };
+  const unresolvedPoints = Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (p.unresolvedWeight || 0) / 100, 0);
+  return { score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints), tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null, provisional: raw, raw, parts, gates, caps, have, of, weights, strategy, ai: !!X?.coverage.ai, modelVersion: SCORE_MODEL_VERSION, unresolved };
 }
 
 // B. Evidence completeness: weighted share of each part supported by observation or confirmation.
@@ -109,8 +159,9 @@ export function evidenceIndex(S, I) {
     feedstock: E.feedstock ? 1 : Math.max(0.05, (P?.observed ? (X.groundwater?.n ? 0.45 : 0.35) : 0.1) - 0.3 * (X.feedstock?.unresolvedShare || 0)),
     water: E.water ? 1 : X.groundwater?.n >= 3 && X.groundwater?.category !== 'unknown' ? 0.45 : X.groundwater?.n ? 0.3 : 0.1,
     power: I.powerConfirmed ? 1 : X.power?.option ? clamp(X.power.option.evidence.value - 0.3) : 0.1,
+    economics: I.economics?.complete ? 0.6 : 0.2,
   };
-  const value = Object.entries(SITE_WEIGHTS).reduce((s, [k, w]) => s + w * level[k], 0);
+  const value = Object.entries(S.weights || SITE_WEIGHTS).reduce((s, [k, w]) => s + w * level[k], 0);
   return { value: Math.round(value), level, label: value >= 70 ? 'High' : value >= 40 ? 'Medium' : 'Low', basis: 'Confirmed evidence 100%; entered/observed data 25–60%; planning priors 5–25%. Weighted with the score weights.' };
 }
 
@@ -144,6 +195,7 @@ export function decide(S, I, extra = {}) {
   else if (!gaps.length) { title = S.score >= 70 ? 'Candidate for detailed DPR' : 'Compare alternatives'; tone = S.score >= 70 ? 'green' : 'amber'; summary = 'Entered checks confirmed; economics and engineering still need review.'; investigate = S.score >= 70 ? 'Yes: proceed to DPR' : 'Compare alternatives first'; }
   else if (I.estimates) { title = tierOf(S.score); tone = S.score >= 70 ? 'lime' : 'amber'; summary = 'Automatic planning estimate. Commercial and field verification remain separate.' + (S.tierChangePossible ? ` Unresolved inputs could move the score between ${S.unresolvedRange.join(' and ')}.` : ''); investigate = S.score >= 70 ? 'Yes: worth field investigation' : S.score >= 45 ? 'Possibly: investigate after cheaper alternatives' : 'Unlikely on current evidence'; }
   const verify = [
+    ...(I.estimates ? [{ k: 'economics', bad: !market?.complete, text: `Get EPC, feedstock and ${ROUTE_NAMES[S.strategy?.bestRoute] || 'delivery'} quotations; Cost & margin uses planning values until quotes are entered.` }] : []),
     { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },
     { k: 'feedstock', bad: !E.feedstock, text: `Confirm monthly supply, irrigation and contracts; Napier needs about ${Math.round(extra.acres || 0).toLocaleString('en-IN')} acres before supply reserve.` },
     { k: 'water', bad: !E.water, text: `Test seasonal yield, quality and recovery at this pin against ${Math.round(I.waterM3Day || 0)} m³/day. Monitoring levels are not bore depth.` },

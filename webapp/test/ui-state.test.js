@@ -16,7 +16,7 @@ before(async()=>{await build({logLevel:'silent',build:{ssr:'test/harness.js',out
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
 test('site panel renders automatic estimates and does not force a saved site',()=>{
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
- ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/4\/4 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
+ ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/5\/5 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
 });
 test('a late place response cannot repaint a closed selection',async()=>{
  setup();let resolvePlace;
@@ -65,7 +65,7 @@ test('overview exposes model metrics and score clicks open their weighted eviden
  document.getElementById=id=>id==='panel-body'?root:null;
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='details[data-score-proof]'?proof:null,querySelectorAll:()=>parts};
  ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
- try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/35% weight/);
+ try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/30% weight/);assert.match(e.innerHTML,/Cost & margin/);
  const button={dataset:{breakdown:'feedstock'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);
  }finally{e._dispose();}

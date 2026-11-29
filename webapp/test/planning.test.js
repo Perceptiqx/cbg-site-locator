@@ -29,7 +29,7 @@ test('explicit Napier supply ceiling overrides abundant mapped cropland, includi
 });
 test('confirmed zero water remains zero despite an assumed bore discharge',()=>{
  const I=base({waterSupplyM3Day:0,boreYieldLpm:200,manualOverrides:{waterSupplyM3Day:true},evidence:{water:true}});
- assert.equal(waterPlan(I).available,0);const A=evaluateSite(I,live,analysis);assert.equal(A.score.parts.water.v,0);assert.equal(A.score.have,4);assert.ok(A.score.gates.some(g=>g.ok===false));
+ assert.equal(waterPlan(I).available,0);const A=evaluateSite(I,live,analysis);assert.equal(A.score.parts.water.v,0);assert.equal(A.score.have,5);assert.ok(A.score.gates.some(g=>g.ok===false));
 });
 test('invalid recipe totals prevent a profitability claim and produce a constraint',()=>{
  const A=evaluateSite({mix:{napier:75}},live,analysis);assert.equal(A.economics.costKg,null);assert.equal(A.economics.marginKg,null);assert.ok(A.score.gates.some(g=>g.ok===false));

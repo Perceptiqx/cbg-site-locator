@@ -8,7 +8,7 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-export const ESTIMATION_VERSION = 'screening-7.1';
+export const ESTIMATION_VERSION = 'screening-7.2';
 export const SOURCES = {
   assumptions: {title:'Versioned project planning assumptions (not surveyed rates)',url:'docs/ESTIMATION_MODEL.md',date:'2026-11-29'},
   groundwater: {title:'CGWB monitoring and source-linked wells returned by groundwater API',url:'https://cgwb.gov.in/en/ground-water-level-monitoring'},

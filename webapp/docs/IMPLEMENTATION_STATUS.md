@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.2: strategic site score — 29 November 2026
+
+- **Weights:** Cost & margin 30, Gas offtake & route access 25, Feedstock & land 25, Plant water 12, Power access 8. Offtake equals feedstock. GA residual is still excluded. Manual mode keeps the legacy 35/35/20/10.
+- **Cost & margin** (`economicsFactors` in `src/sitescore.js`): full economics on cascade, CGD and trunk (`routeEconomics` in `src/assessment.js`). The best base margin sets the score; a confirmed offtake fixes it to the contracted route. Margin, downside, delivery, feedstock, electricity and plant capital are each scored against fixed ₹/kg benchmarks (`ECONOMICS_SCALE`).
+- **Gas offtake & route access:** pipeline injection access by distance, cascade market depth from the outlet plan, GAIL cluster potential (registered plants within 25 km of the nearest tap-off, `tapCluster` in `analyse()`), buyer quantity, best-route timing, and pressure/quality. Delivery cost is no longer double-counted here.
+- **UI:** five score tiles; Costs → "Cost & margin score by route"; the score proof, brief and saved-site compare show each part plus the score-basis route.
+- **Tests:** `test/strategic-score.test.js`. 167 tests and the build pass. Formulas and scales are in `public/docs/ESTIMATION_MODEL.md`.
+
 ## Model 7.1: route-specific delivery and data-driven industry layer — 29 November 2026
 
 - **Cascade costing:** cascade now uses the volume-weighted distance to the outlets that can absorb the output, instead of the nearest station alone. The Supply tab lists the outlets in an outlet plan.

@@ -19,7 +19,7 @@ import {industryData,mergeUtilities,currentIndustryRows,industrySummary,industry
 import {industryHTML} from './industry-ui.js';
 import { rainfall, soil } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
-import { decisionSummaryHTML, costBreakdownHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
+import { decisionSummaryHTML, strategyHTML, costBreakdownHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
 import {evaluateSite} from './assessment.js';
 import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
@@ -138,6 +138,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         <div class="view-heading"><h3>Costs & commercial risk</h3><p>Compare the base case, downside and capacity options.</p></div>
         ${commercialSummary(A)}
         ${sec('breakdown','Delivered cost breakdown','<span class="sec-s">₹'+n2(A.economics.costKg)+'/kg</span>',costBreakdownHTML(A.economics))}
+        ${sec('strategy','Cost & margin score by route',partBadge('economics'),strategyHTML(S))}
         ${sec('sensitivity','What moves the margin and score','',sensitivityHTML(A.sensitivity,S))}
         ${sec('workbench','Compare plant sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>')}
         ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and sensitivities; quoted values take precedence.'))}
@@ -153,7 +154,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         <p class="hint">${methodText}</p>
       </section>
 `;
-    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:A.economics,sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
+    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,strategy:S.strategy,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:A.economics,sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
     setDraft(pt,I,snapshot);
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
@@ -171,14 +172,14 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const methodText = 'Offtake and feedstock each carry 35%, plant water 20%, power 10%. Automatic estimates include planning ranges and source coverage. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
+  const methodText = 'Cost & margin 30% (best of cascade, CGD and trunk), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
 
   function verdictHTML(S, D) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
       <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
-        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div></div>
+        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div></div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
@@ -187,12 +188,12 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function tilesHTML(S) {
-    const names = { offtake: ['Gas buyers', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Water', 'water'], power: ['Power', 'power'] };
-    const why = { feedstock: 'land', water: 'gw', power: 'osm' };
-    return `<div class="tiles">${Object.keys(SITE_WEIGHTS).map(k => {
+    const names = { economics: ['Cost & margin', 'economics'], offtake: ['Offtake & route', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Water', 'water'], power: ['Power', 'power'] };
+    const why = { feedstock: 'land', water: 'gw', power: 'osm' }, W = S.weights || SITE_WEIGHTS;
+    return `<div class="tiles tiles-${Object.keys(W).length}">${Object.keys(W).map(k => {
       const p = S.parts[k], v = p ? Math.round(p.v * 100) : null;
       return `<button class="tile ${p?.status==='unknown'?'unresolved':''}" data-breakdown="${k}" style="--c:${p ? col(p.v) : '#bdc1c6'}">
-        <span class="tile-h"><span>${names[k][0]}</span><small>${SITE_WEIGHTS[k]}% weight</small></span>
+        <span class="tile-h"><span>${names[k][0]}</span><small>${W[k]}% weight</small></span>
         <b>${p?.status==='unknown'?'Unresolved':v ?? (live.err[why[k]] ? '–' : '…')}<span class="out-of">/100</span></b>
         <span class="tile-bar"><i style="width:${v ?? 0}%"></i></span>
         <small class="tile-n" title="${p ? esc(p.note) : ''}">${p?.status==='unknown'?'Planning band '+Math.round((p.low||0)*100)+'–'+Math.round((p.high||1)*100)+' · assumptions in evidence':p ? esc(p.short || p.note) : live.err[why[k]] ? 'no data' : 'loading'}</small></button>`;

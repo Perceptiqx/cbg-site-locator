@@ -100,7 +100,7 @@ To score sites against a new layer, add it in `buildIndex()` / `analyse()` in `s
 
 ## Scoring and decisions
 
-Full site score: offtake 35%, feedstock 35%, plant water 20%, power 10%. Missing parts remain unknown; there is no renormalisation. GA residual capacity is displayed but excluded from scores and decisions. Evidence readiness is separate from the numerical screening score; the detailed rules live in `src/sitescore.js`.
+Full site score (screening-7.2): cost & margin 30% (full economics on the best of cascade, CGD and trunk), gas offtake & route access 25%, feedstock 25%, plant water 12%, power 8%. Missing parts remain unknown; there is no renormalisation. GA residual capacity is displayed but excluded from scores and decisions. Evidence readiness is separate from the numerical screening score; the detailed rules live in `src/sitescore.js`.
 
 The gas-access sub-indicator retains the earlier distance/count heuristic. Entered buyer coverage and delivery costs refine it. It is not a demand measurement or acceptance guarantee.
 

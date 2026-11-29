@@ -1,0 +1,77 @@
+// screening-7.2: cost & margin part on the best route, pipeline access, cascade market depth and cluster potential.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateSite, routeEconomics } from '../src/assessment.js';
+import { siteScore, economicsFactors, offtakeFactors, strategicRoute, SITE_WEIGHTS, LEGACY_WEIGHTS } from '../src/sitescore.js';
+
+const wells = Array.from({ length: 8 }, (_, i) => ({ name: `W${i}`, d: i + 1, lat: 17 + i * .01, lon: 80 + i * .01, latest: { depth: 6 + i * .2, t: '2026-11-25' }, last_year: { depth: 5.5 + i * .2 }, age_days: 4 }));
+const live = { place: { state: 'Andhra Pradesh', district: 'NTR' }, land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * .6 }])) }, gw: { stations: wells, category: { category: 'safe', available_ham: 5000, draft_ham: 2500 } } };
+const outlets = ds => ds.map((d, i) => ({ d, type: 'cng', name: `O${i}`, operator: 'CGD' }));
+const ring = outlets([4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34]);
+const site = (tap, cgs = 30, extra = {}) => ({ pt: [80.2, 16.9], score: 70, cng: { d: 4 }, cgs: { d: cgs }, tapoff: { d: tap }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 }, ...extra });
+
+test('weights keep offtake equal to feedstock and add to 100; manual mode keeps the legacy set', () => {
+  assert.equal(SITE_WEIGHTS.offtake, SITE_WEIGHTS.feedstock);
+  assert.equal(Object.values(SITE_WEIGHTS).reduce((a, b) => a + b, 0), 100);
+  assert.equal(Object.values(LEGACY_WEIGHTS).reduce((a, b) => a + b, 0), 100);
+});
+
+test('a site 1.5 km from the tap-off outscores the same site 10 km and 25 km away', () => {
+  const near = evaluateSite({ tpd: 15 }, live, site(1.5)), mid = evaluateSite({ tpd: 15 }, live, site(10.3)), far = evaluateSite({ tpd: 15 }, live, site(25, 45));
+  assert.equal(near.score.parts.feedstock.v, far.score.parts.feedstock.v, 'feedstock is identical');
+  assert.ok(near.score.score > mid.score.score && mid.score.score > far.score.score);
+  assert.ok(near.score.score - far.score.score >= 8, `near ${near.score.score} vs far ${far.score.score}`);
+  assert.ok(near.score.parts.economics.v > mid.score.parts.economics.v);
+  assert.ok(near.score.parts.offtake.v > mid.score.parts.offtake.v);
+});
+
+test('cost & margin uses the best of the three routes even when the plan is cascade', () => {
+  const A = evaluateSite({ tpd: 15, deliveryMode: 'cascade' }, live, site(1.5));
+  const T = A.score.strategy, routes = routeEconomics(A.inputs);
+  assert.equal(T.routes.length, 3);
+  const best = routes.reduce((b, r) => r.marginKg > b.marginKg ? r : b);
+  assert.equal(T.bestRoute, best.mode);
+  assert.equal(T.selectedRoute, 'cascade');
+  const trunk = routes.find(r => r.mode === 'trunk'), cascade = routes.find(r => r.mode === 'cascade');
+  assert.ok(trunk.deliveryKg < cascade.deliveryKg, 'a 1.5 km spur is cheaper than trucking 15 TPD');
+});
+
+test('confirmed offtake fixes the score basis to the contracted route', () => {
+  const routes = [{ mode: 'cascade', marginKg: 4 }, { mode: 'trunk', marginKg: 10 }];
+  assert.equal(strategicRoute({ routes, deliveryMode: 'cascade' }).best.mode, 'trunk');
+  assert.equal(strategicRoute({ routes, deliveryMode: 'cascade', evidence: { offtake: true } }).best.mode, 'cascade');
+});
+
+test('each cost element is scored against a fixed ₹/kg benchmark', () => {
+  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 10, downsideMargin: -10, deliveryKg: 1, feedKg: 60, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
+  const a = f({}), b = f({ deliveryKg: 4, marginKg: 7 });
+  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.3, '₹3/kg delivery difference is visible');
+  assert.ok(a['Base margin, best route'] > b['Base margin, best route']);
+  assert.equal(a['Feedstock cost'], 0.25);
+  const missing = economicsFactors({ priceKg: 100 }, { best: null });
+  assert.ok(missing.every(x => x.known === false && x.value === 0.5));
+});
+
+test('offtake rewards pipeline access, cascade depth and cluster partners separately', () => {
+  const base = { estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } }, tpd: 15 };
+  const val = (A, plan) => Object.fromEntries(offtakeFactors({ ...base, ...(plan ? { estimates: { inputs: { cascadePlan: plan } } } : {}), analysis: A }, { best: { mode: 'cascade' } }).map(x => [x.label, x.value]));
+  const near = val({ tapoff: { d: 1 }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } });
+  const far = val({ tapoff: { d: 30 }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } });
+  assert.equal(near['Pipeline injection access'], 1);
+  assert.equal(far['Pipeline injection access'], 0);
+  assert.equal(near['GAIL cluster potential'], 1);
+  assert.equal(far['GAIL cluster potential'], 0);
+  const thin = val({ tapoff: { d: 1 } }, { outletsUsed: 3, weightedKm: 60, shortfallPct: 70 });
+  assert.ok(thin['Cascade market depth'] < near['Cascade market depth']);
+});
+
+test('GA residual still contributes nothing to the strategic score', () => {
+  const a = evaluateSite({ tpd: 15 }, live, site(1.5, 30, { ga: { residual: 0 } })), b = evaluateSite({ tpd: 15 }, live, site(1.5, 30, { ga: { residual: 999 } }));
+  assert.equal(a.score.score, b.score.score);
+});
+
+test('manual mode without estimates is unchanged', () => {
+  const s = siteScore({ analysis: { score: 100 }, tpd: 15 });
+  assert.equal(s.of, 4);
+  assert.equal(s.weights, LEGACY_WEIGHTS);
+});

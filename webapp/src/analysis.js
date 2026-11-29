@@ -8,6 +8,8 @@ import { CLUSTER_RADIUS_KM } from './config/layers.js';
 
 export const WEIGHTS = { tapoff: 0.45, cng: 0.35, cgs: 0.2 };
 export const LIMITS = { tapoffKm: 25, cngKm: 25, cngFull: 6, cgsKm: 50 };
+// Registered plants this close to the same tap-off are counted as possible GAIL cluster partners (proximity, not membership).
+export const TAP_CLUSTER_KM = 25;
 
 let IDX = null;
 const coords = f => f.geometry.coordinates;
@@ -94,6 +96,7 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
   }
   const candidates=IDX.plants.filter(f=>f.properties.id!==excludePlantId);
   const plants75 = within(candidates, pt, CLUSTER_RADIUS_KM);
+  const tap = nearest(IDX.tapoff, pt), tapPlants = tap?.f ? within(candidates, coords(tap.f), TAP_CLUSTER_KM) : [];
   return {
     pt, state, ...s,
     ga: gaCode ? { code: gaCode, how: gaHow, ...(IDX.ga[gaCode] || {}) } : null,
@@ -111,6 +114,7 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
     plant: nearest(candidates, pt),
     plants75,
     plants75Tpd: plants75.reduce((a, x) => a + (x.f.properties.tpd || 0), 0),
+    tapCluster: { radiusKm: TAP_CLUSTER_KM, plants: tapPlants.length, tpd: tapPlants.reduce((a, x) => a + (x.f.properties.tpd || 0), 0) },
   };
 }
 
