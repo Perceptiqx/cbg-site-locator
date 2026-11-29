@@ -19,6 +19,8 @@
 //   role      used by site analysis: 'tapoff' | 'cng' | 'cgs' | 'mother' | 'plant' | 'site'
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { industryIcon, industryLegend } from '../industry-layer.js';
+
 export const OPERATOR_COLORS = {
   'Megha City Gas': '#1a73e8',
   'Bhagyanagar Gas': '#d93025',
@@ -111,15 +113,17 @@ export const LAYERS = [
     search: ['name', 'code', 'district', 'tehsil', 'village'],
   },
   {
-    id: 'sources', label: 'Mills, distilleries, dairies, power, irrigation', group: 'Feasibility reference', file: 'local_sources.geojson',
-    geom: 'point', render: 'icon', color: '#8d6e63', visible: true,
-    icon: p => ({ shape: 'square', color: { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' }[p.kind] || '#8d6e63', glyph: { sugar_mill: 'S', palm_mill: 'P', distillery: 'D', dairy: 'M', substation: '⚡', irrigation: 'W' }[p.kind] || '•' }),
-    legend: [['Sugar mill (press mud)', '#a142f4'], ['Palm oil mill (POME/EFB)', '#e8710a'], ['Distillery (spent wash)', '#c5221f'], ['Dairy plant', '#1e8e3e'], ['Substation', '#f9ab00'], ['Irrigation project', '#12b5cb']],
-    labelField: 'name', labelMinzoom: 9, kind: 'Reference source',
-    facets: [{ field: 'kind', label: 'Type' }, { field: 'status', label: 'Status' }],
-    fields: [['Type', 'kind'], ['Operator', 'operator'], ['Capacity', 'capacity'], ['Status', 'status'], ['District', 'district'], ['Location precision', 'precision'], ['Source', 'source'], ['Notes', 'notes']],
-    search: ['name', 'operator', 'district', 'kind'],
+    id: 'sources', label: 'Industries, mills and utility references', group: 'Feasibility reference', file: 'local_sources.geojson',
+    geom: 'point', render: 'icon', color: '#8d6e63', visible: true, cluster: true,
+    // Built at load time from researched references plus the public industry snapshot; records fetched
+    // for analysed pins are merged in. Legend and filters reflect the categories actually present.
+    icon: industryIcon, legend: industryLegend,
+    labelField: 'name', labelMinzoom: 11, kind: 'Industry / reference lead',
+    facets: [{ field: 'category', label: 'Category' }, { field: 'role', label: 'Decision role' }, { field: 'status', label: 'Status' }, { field: 'sourceName', label: 'Source' }, { field: 'state', label: 'State' }],
+    fields: [['Category', 'category'], ['Decision role', 'role'], ['Activity', 'activity'], ['Possible residues', 'residues'], ['Operator', 'operator'], ['Capacity', 'capacity'], ['Status', 'status'], ['District', 'district'], ['Location precision', 'precision'], ['Source', 'sourceName'], ['Source link', 'source'], ['Source date', 'sourceDate'], ['Notes', 'notes']],
+    search: ['name', 'operator', 'district', 'category', 'activity'],
   },
+
 ];
 
 // Context layers (not toggled from the registry list)

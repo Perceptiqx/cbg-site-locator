@@ -1,3 +1,36 @@
+# Model 7.1: delivery distances by route (29 November 2026)
+
+**Cascade.** A single CNG outlet cannot absorb a whole plant's output, so the model shares the daily output across the nearest operational outlets.
+
+- **Absorption per outlet (planning value):**
+  - CNG station: 1,000 kg/day (range 500–2,000).
+  - Mother station: 2,000 kg/day.
+- **Allocation:** outlets are taken nearest first, out to 100 km by road.
+- **Road distance:** straight-line distance × a detour factor. The factor is calibrated from the routed distance to the nearest outlet (clamped to 1.1–2.0), or is 1.35 when no route is available.
+- **Distance used in costing:** the volume-weighted mean one-way road distance. Trip cost and truck hours are linear in distance, so this gives the same total as costing each outlet separately.
+- **Shortfall:** output with no outlet inside 100 km is costed at the far end of the range and flagged.
+- **Payload:** 3,000 water-litre Type-I cascade × 0.16 kg/L usable ≈ 480 kg per trip.
+  - 0.16 kg/L comes from methane at 183 kg/m³ (250 bar, 30 °C) minus 13 kg/m³ left at about 20 bar residual (CoolProp), less an allowance for warm fills.
+  - A 4,500 L cascade (about 720 kg) is the high case.
+- **Fleet:** trips × cycle hours ÷ 20 working hours, plus 10% spare.
+  - Cycle hours = 2 × distance ÷ 30 km/h + 2 h handling.
+  - Each vehicle costs ₹12 lakh/year (truck, two cascade sets, crew, insurance), plus ₹40/vehicle-km running cost and ₹300 per trip.
+
+Worked example at 15 TPD, Krishna GA, using the mapped stations: a site 1.6 km from MLV-7 and a site 10.3 km from MLV-7 both need about 14 outlets. Their weighted distances are about 43–45 km, so cascade cost is nearly the same for both, even though one has a station 3.6 km away and the other 10.5 km.
+
+**Pipeline routes.** Each site stores two pipeline options, one for the trunk and one for CGD, each built from its own lead:
+
+| Route | Route length | Installed cost | Connection works | Lead time |
+| --- | --- | --- | --- | --- |
+| Trunk tap-off spur | Straight line × 1.3 (range 1.1–1.8) | ₹80 lakh/km (50–150) | ₹3 cr (1.5–6): hot-tap/valve, metering, gas chromatograph and analysers, odorisation | 18 months |
+| CGD network spur | Straight line × 1.3 (range 1.1–1.8) | ₹60 lakh/km (35–110) | ₹1.5 cr | 9 months |
+
+Operations cost 2% of the pipeline capital per year.
+
+When the compare table recalculates on a common route, it uses that route's own distance, unit costs and lead time. It also recomputes the compression energy for the route's delivery pressure: cascade 250 bar, CGD 26 bar, trunk 70 bar. Values you entered yourself are kept. Sites saved with an older model reuse their saved distance until they are reopened and saved again.
+
+All of these are planning allowances. They are not buyer offtake agreements, operator approvals or EPC quotations.
+
 # Model 7.0: screening-7.0 (29 November 2026)
 
 **Electrical load.** The process load is built from components:

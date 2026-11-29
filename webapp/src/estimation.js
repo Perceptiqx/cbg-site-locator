@@ -7,7 +7,8 @@ import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS} from './engin
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
-export const ESTIMATION_VERSION = 'screening-7.0';
+import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
+export const ESTIMATION_VERSION = 'screening-7.1';
 export const SOURCES = {
   assumptions: {title:'Versioned project planning assumptions (not surveyed rates)',url:'docs/ESTIMATION_MODEL.md',date:'2026-11-29'},
   groundwater: {title:'CGWB monitoring and source-linked wells returned by groundwater API',url:'https://cgwb.gov.in/en/ground-water-level-monitoring'},
@@ -165,18 +166,29 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const pipelineTarget=I.deliveryMode==='cgd'?'cgd':I.deliveryMode==='trunk'?'trunk':I.pipelineTarget;
   const pipelineLead=pipelineTarget==='cgd'?analysis.cgs:analysis.tapoff;
   const gasRoute=live.routes?.routes?.find(r=>r.id==='gas-cng');
-  const road=gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*1.35;
-  put('roadKm',Math.max(.1,road),Math.max(.1,road/1.35),road*1.5,'km','Nearest operational CNG/mother straight-line × 1.35; buyer acceptance unconfirmed',dist(analysis.cng)!=null?'Network dataset':'assumptions');
-  put('cascadePayloadKg',500,350,750,'kg/trip','Usable payload planning scenario');
-  put('cascadeCycleHours',2*I.roadKm/35+2,2,2*I.roadKm/20+4,'hours','Round trip at 35 km/h + two-hour loading/unloading');
-  put('truckKmRate',40,25,65,'INR/km','Vehicle-km planning allowance');
-  put('tripFixedCost',300,100,800,'INR/trip','Handling allowance');
-  put('cascadeAnnualCost',Math.ceil(I.tpd*1000/I.cascadePayloadKg*I.cascadeCycleHours/24)*12e5,12e5,Math.max(24e5,I.tpd*12e5),'INR/year','Estimated working fleet × ₹12 lakh/year; all-in fleet allowance excludes km charge');
-  put('pipelineKm',Math.max(.1,(dist(pipelineLead)??25)*1.4),Math.max(.1,dist(pipelineLead)??10),(dist(pipelineLead)??25)*2,'km',`${pipelineTarget==='cgd'?'Nearest city gate (network lead only)':'Nearest listed trunk tap-off'} × 1.4; operator route/pressure/eligibility unconfirmed`,'Network dataset');
-  put('pipelineRateLakhKm',60,30,120,'lakh INR/km','Pipeline installed planning allowance; pressure, diameter and crossings unverified');
-  put('injectionSkidLakh',150,75,300,'lakh INR','Metering/quality/skid/tie-in planning allowance');
-  put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02,3,30,'lakh INR/year','2% of planning pipeline capital');
-  put('pipelineLeadMonths',12,6,24,'months','Planning schedule; no operator commitment');
+  // Many outlets share the output; the nearest station alone cannot absorb a plant's daily production.
+  const detour=detourFactor(gasRoute?.roadKm,dist(analysis.cng));
+  const dayKg=I.tpd*1000*I.utilisationPct/100,outlets=analysis.cascadeOutlets||[];
+  const fallbackKm=gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*detour;
+  const alloc=outlets.length?cascadeAllocation(outlets,dayKg,{detour}):null,allocLow=outlets.length?cascadeAllocation(outlets,dayKg,{detour,absorption:'high'}):null,allocHigh=outlets.length?cascadeAllocation(outlets,dayKg,{detour,absorption:'low'}):null;
+  const road=alloc?.weightedKm??fallbackKm;
+  put('roadKm',Math.max(.1,road),Math.max(.1,allocLow?.weightedKm??road/1.35),Math.max(road,allocHigh?.weightedKm??road*1.5),'km',alloc?`Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}); straight line × ${detour.toFixed(2)} ${gasRoute?.roadKm?'(calibrated from the routed distance to the nearest outlet)':'detour'}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Buyer acceptance unconfirmed`:'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed',outlets.length?'Network dataset':'assumptions');
+  const payload=CASCADE_WATER_LITRES.base*USABLE_KG_PER_WATER_LITRE.base;
+  put('cascadePayloadKg',payload,CASCADE_WATER_LITRES.low*USABLE_KG_PER_WATER_LITRE.low,CASCADE_WATER_LITRES.high*USABLE_KG_PER_WATER_LITRE.high,'kg/trip',`${CASCADE_WATER_LITRES.base.toLocaleString('en-IN')} water-litre Type-I cascade × ${USABLE_KG_PER_WATER_LITRE.base} kg/L usable (methane 250 bar fill to ~20 bar residual); 4,500 L or composite cascades carry more`);
+  put('cascadeCycleHours',2*I.roadKm/30+2,2*I.roadKm/40+1.5,2*I.roadKm/20+3,'hours','Round trip at 30 km/h loaded hazardous-goods average + 2 hours fill/swap/decant');
+  put('truckKmRate',40,25,65,'INR/km','Vehicle-km running cost (fuel, tyres, maintenance) planning allowance');
+  put('tripFixedCost',300,100,800,'INR/trip','Handling, permits and station coordination allowance');
+  const fleet=cascadeFleet({dayKg,payloadKg:I.cascadePayloadKg,oneWayKm:I.roadKm,speedKmh:2*I.roadKm/Math.max(.1,I.cascadeCycleHours-2),handlingHours:2});
+  const vehicles=fleet?.vehicles??Math.max(1,Math.ceil(dayKg/Math.max(1,I.cascadePayloadKg)*I.cascadeCycleHours/20*1.1));
+  put('cascadeAnnualCost',vehicles*12e5,Math.max(1,vehicles-1)*9e5,(vehicles+1)*16e5,'INR/year',`${vehicles} vehicles (trips × cycle hours ÷ 20 working hours + 10% spare) × ₹12 lakh/year for truck, two cascade sets, crew and insurance; km running cost charged separately`);
+  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,weightedKm:alloc.weightedKm,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,detour,vehicles,trips:fleet?.trips??null,rows:alloc.rows.slice(0,25)}:null;
+  const pipeOpts={trunk:pipelineOption('trunk',dist(analysis.tapoff)),cgd:pipelineOption('cgd',dist(analysis.cgs))},PO=pipeOpts[pipelineTarget];
+  I.pipelineOptions=pipeOpts;
+  put('pipelineKm',PO.km,PO.kmLow,PO.kmHigh,'km',`${PO.label[0].toUpperCase()+PO.label.slice(1)}${PO.straightKm==null?' unavailable; 25 km fallback':` ${PO.straightKm.toFixed(1)} km straight`} × ${PIPELINE.routeFactor.base} route factor (${PIPELINE.routeFactor.low}–${PIPELINE.routeFactor.high}); operator route, pressure and eligibility unconfirmed`,PO.straightKm==null?'assumptions':'Network dataset');
+  put('pipelineRateLakhKm',PO.rateLakhKm,PO.rateLow,PO.rateHigh,'lakh INR/km',`${pipelineTarget==='trunk'?'High-pressure steel spur to a trunk tap-off':'Steel spur to the CGD network'}: installed planning allowance; diameter, crossings and ROW unverified`);
+  put('injectionSkidLakh',PO.skidLakh,PO.skidLow,PO.skidHigh,'lakh INR',pipelineTarget==='trunk'?'Tap-off / hot-tap and valve works, metering, gas chromatograph, moisture/H₂S analysers, odorisation and tie-in: planning allowance':'CGD tie-in, metering, gas-quality analysers and odorisation: planning allowance');
+  put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02,3,40,'lakh INR/year','2% of planning pipeline capital');
+  put('pipelineLeadMonths',PO.leadMonths,PO.leadLow,PO.leadHigh,'months',pipelineTarget==='trunk'?'Trunk connectivity approval, tap-off works and commissioning: planning schedule; no operator commitment':'CGD acceptance and tie-in: planning schedule; no operator commitment');
   put('plantCapexCr',I.tpd*3, I.tpd*2,I.tpd*4,'crore INR','₹3 crore/TPD planning EPC/civil allowance; no vendor quotation');
   put('landCapexCr',2,0,6,'crore INR','Generic land/access budget; no valuation');
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');

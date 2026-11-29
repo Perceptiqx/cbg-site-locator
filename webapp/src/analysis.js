@@ -105,6 +105,9 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
     cng: nearest(IDX.cngOp, pt),
     cng25: within(IDX.cngOp, pt, 25),
     cng50: within(IDX.cngOp, pt, 50).length,
+    cascadeOutlets: [...IDX.cngOp.map(f => ({ f, type: 'cng' })), ...IDX.mother.map(f => ({ f, type: 'mother' }))]
+      .map(({ f, type }) => ({ d: +km(pt, coords(f)).toFixed(2), type, name: f.properties.name, operator: f.properties.operator }))
+      .filter(o => o.d <= 120).sort((a, b) => a.d - b.d).slice(0, 80),
     plant: nearest(candidates, pt),
     plants75,
     plants75Tpd: plants75.reduce((a, x) => a + (x.f.properties.tpd || 0), 0),

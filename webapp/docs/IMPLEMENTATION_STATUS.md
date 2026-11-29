@@ -2,6 +2,15 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.1: route-specific delivery and data-driven industry layer — 29 November 2026
+
+- **Cascade costing:** cascade now uses the volume-weighted distance to the outlets that can absorb the output, instead of the nearest station alone. The Supply tab lists the outlets in an outlet plan.
+- **Pipeline options:** trunk and CGD pipeline options are stored separately. The compare tool's common-basis recalculation uses each route's own distance, works, lead time and compression energy.
+- **Route comparison table:** the Supply tab shows all three routes side by side.
+- **Industries layer:** the "Feasibility reference" layer now combines the researched references, the 544-record public industry snapshot and industry records fetched for analysed pins. Category, role, status, source and state filters, and the legend counts, come from the records. Points cluster at low zoom.
+- **Overlay fix:** fixed a start-up race where map overlays were never added if the base-map style finished loading first.
+- **Saved sites:** sites saved under screening-7.0 show "Older model — reassess" until they are reopened and saved. See `public/docs/ESTIMATION_MODEL.md` for formulas and values.
+
 ## Model 7.0: audit, power, decision summary and data.gov registry — 29 November 2026
 
 Audit fixes (each covered by a test in `test/model7.test.js` or `test/ui-state.test.js`):

@@ -30,7 +30,8 @@ export const cancelOpportunity=()=>{opportunityJob++;};
 function facetHTML(id, c) {
   const feats = app.raw[id].features;
   let out = '';
-  if (c.legend) out += `<div class="legend">${c.legend.map(([k, v]) => `<span><i style="background:${v};${v === '#ffffff' ? 'border:2px solid #5f6368' : ''}"></i>${esc(k)}</span>`).join('')}</div>`;
+  const legend = typeof c.legend === 'function' ? c.legend(feats) : c.legend;
+  if (legend?.length) out += `<div class="legend">${legend.map(([k, v]) => `<span><i style="background:${v};${v === '#ffffff' ? 'border:2px solid #5f6368' : ''}"></i>${esc(k)}</span>`).join('')}</div>`;
   for (const fct of c.facets || []) {
     const counts = {};
     for (const f of feats) { const v = String(f.properties[fct.field] ?? '—'); counts[v] = (counts[v] || 0) + 1; }

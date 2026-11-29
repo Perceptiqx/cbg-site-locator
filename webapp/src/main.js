@@ -18,6 +18,8 @@ import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggle
 import { store } from './lib/store.js';
 import { initSettings, restorePublicSnapshot, refreshOnStart } from './settings.js';
 import { fmtLL } from './lib/geo.js';
+import { industrySnapshot } from './live/industries.js';
+import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
@@ -36,6 +38,8 @@ async function boot() {
     $('#loading').innerHTML = `<b>Couldn't load the data.</b><br>${esc(e.message)}`; return;
   }
   const [states, links, ga, manifest, ...layerData] = loaded;
+  const si = LAYERS.findIndex(l => l.id === 'sources');
+  if (si > -1) layerData[si] = buildIndustryLayer(layerData[si]);
   Object.assign(app, { states: states.features, links, ga, manifest });
 
   const vis = initialVisibility(LAYERS,store.get('visible', {}),store.get('productLayoutVersion')===1);
@@ -52,6 +56,14 @@ async function boot() {
   loadUserLayers();
   buildIndex(app);
   document.addEventListener('data-changed', () => buildIndex(app));
+  // Industry records fetched for an analysed pin join the reference layer (deduplicated by id or name + 1.5 km).
+  document.addEventListener('industry-records', e => {
+    const extra = (e.detail?.records || []).map(r => recordFeature(r, e.detail.origin || 'live')).filter(Boolean);
+    if (!extra.length || !app.raw.sources) return;
+    app.raw.sources = { type: 'FeatureCollection', features: mergeFeatures(app.raw.sources.features, extra) };
+    prepareFeatures('sources'); applyFilters('sources'); refreshLayersPanel();
+  });
+  industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
   initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct();
   $('#btn-menu').onclick = () => toggleLayers();
   $('#btn-search').onclick = () => $('#q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
@@ -71,7 +83,7 @@ async function boot() {
     if (!f) return pop.remove();
     const lid = layerOfMapLayer(f.layer.id), c = app.cfg[lid], p = f.properties;
     pop.setLngLat(f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat)
-      .setHTML(p.cluster ? `<b>${p.point_count} ${esc(c.label)}</b><small>Click to zoom in</small>` : `<b>${esc(p.name)}</b><small>${esc(c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${p.operator && lid !== 'ipsv' ? ` · ${esc(p.operator)}` : ''}</small>`)
+      .setHTML(p.cluster ? `<b>${p.point_count} ${esc(c.label)}</b><small>Click to zoom in</small>` : `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${p.operator && lid !== 'ipsv' ? ` · ${esc(p.operator)}` : ''}</small>`)
       .addTo(map);
   });
   map.on('mouseout', () => pop.remove());

@@ -83,3 +83,4 @@ table.load-table thead th, table.conn-table thead th, table.sens-table thead th 
 table.load-table td:last-child, table.conn-table th, table.sens-table th, table.cost-breakdown th { text-align: left; }
 table.load-table td:last-child small { display: block; text-align: left; }
 .decision-summary p { font-size: 13px; margin: 0 0 6px; }
+table.cmp tr.selected-row th, table.cmp tr.selected-row td { background: #f1f6ff; }

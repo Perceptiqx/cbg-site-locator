@@ -7,7 +7,7 @@ import {viewFor,applyAnalysisView} from './analysis-views.js';
 import { app, esc } from './app.js';
 import { normaliseInputs, needs, economics, supplyPlan, waterPlan, suggestMix, delivery } from './engine.js';
 import { siteScenario, setDraft, persistScenario } from './site-state.js';
-import { evidenceHTML, supplyHTML, deliveryHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
+import { evidenceHTML, supplyHTML, deliveryHTML, deliveryOverviewHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
 import { refreshUserSites } from './tools.js';
 import { toast } from './app.js';
 import { store } from './lib/store.js';
@@ -126,7 +126,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         ${sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
         ${sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())}
         ${sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
-        ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.'))}
+        ${sec('delivery','Cascade and pipeline delivery costs','',deliveryOverviewHTML(I)+automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.'))}
       </section>
       <section data-analysis-view="utilities" role="tabpanel" aria-label="Water and power">
         <div class="view-heading"><h3>Water & power</h3><p>Separate plant demand, mapped infrastructure and confirmed availability.</p></div>
@@ -541,7 +541,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));
   // One bounded server query reports partial failures; retry is user-controlled.
   const loadOsm = (force=false) => tracked('osm',s=>osmAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;queueRender();}).catch(e=>failed('osm',e));
-  const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
+  const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
   const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;queueRender();}}).catch(e=>failed('utilities',e));
   const loadPlace=()=>tracked('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;

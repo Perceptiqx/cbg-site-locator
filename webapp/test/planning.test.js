@@ -36,7 +36,7 @@ test('invalid recipe totals prevent a profitability claim and produce a constrai
 });
 test('CGD and trunk pipeline cases use different source leads',()=>{
  const a=estimateSite({deliveryMode:'cgd'},live,analysis),b=estimateSite({deliveryMode:'trunk'},live,analysis);
- assert.equal(a.inputs.pipelineKm,25.2);assert.equal(b.inputs.pipelineKm,4.2);assert.match(a.records.pipelineKm.method,/city gate/);assert.match(b.records.pipelineKm.method,/trunk/);
+ assert.equal(a.inputs.pipelineKm,23.4);assert.equal(b.inputs.pipelineKm,3.9);assert.match(a.records.pipelineKm.method,/city gate/);assert.match(b.records.pipelineKm.method,/trunk/);
 });
 test('lower output scales variable water and procurement financing without shrinking fixed infrastructure',()=>{
  const I=base({deliveryMode:'trunk'}),a=economics(I),b=economics({...I,utilisationPct:50});

@@ -5,7 +5,7 @@
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 export const SITE_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
-export const SCORE_MODEL_VERSION = 'screening-7.0';
+export const SCORE_MODEL_VERSION = 'screening-7.1';
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));

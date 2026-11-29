@@ -1,5 +1,6 @@
 import {ESTIMATION_VERSION} from './estimation.js';
 import {normaliseInputs,economics} from './engine.js';
+import {processLoad} from './power-load.js';
 const finite=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 export function scenarioProfile(raw){
  const I=normaliseInputs(raw);
@@ -40,15 +41,29 @@ export const DELIVERY_SCOPE={
  trunk:'Trunk pipeline: injection into a GAIL/PIL transmission line at 49–92 bar via a tap-off. Needs operator connectivity approval, tap-off works, PNGRB/PESO compliance; longest lead time.',
  interim:'Interim cascade then pipeline: cascade until the pipeline connection is commissioned; both approval paths apply.',
 };
+/** Saved inputs switched to another route: that route's own pipeline distance, costs and lead time, and the
+ * compression load for its delivery pressure. User overrides are kept. */
+export function routeInputs(saved,{priceMmbtu=null,deliveryMode=null}={}){
+ const I=normaliseInputs({...saved,...(priceMmbtu?{priceMmbtu}:{}),...(deliveryMode?{deliveryMode}:{})});
+ if(!deliveryMode||deliveryMode===saved.deliveryMode)return I;
+ const manual=saved.manualOverrides||{},target=deliveryMode==='cgd'?'cgd':deliveryMode==='trunk'?'trunk':I.pipelineTarget,opt=saved.pipelineOptions?.[target];
+ if(opt){
+  if(!manual.pipelineKm)I.pipelineKm=opt.km;if(!manual.pipelineRateLakhKm)I.pipelineRateLakhKm=opt.rateLakhKm;if(!manual.injectionSkidLakh)I.injectionSkidLakh=opt.skidLakh;
+  if(!manual.pipelineLeadMonths)I.pipelineLeadMonths=opt.leadMonths;if(!manual.pipelineAnnualLakh)I.pipelineAnnualLakh=(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02;
+  if(deliveryMode!=='cascade')I.pipelineTarget=target;
+ }
+ if(!manual.kwhPerKg)I.kwhPerKg=processLoad(I).modelledKwhKg;
+ return I;
+}
 /** Recalculate saved economics on a shared price and delivery route. Capacity and recipe are not changed here because they need fresh land and supply data. */
 export function commonBasis(assessments,{priceMmbtu=null,deliveryMode=null}={}){
  const profileOf=a=>a.inputs?JSON.stringify([a.inputs.tpd,a.inputs.days,Object.entries(a.inputs.mix||{}).filter(([,v])=>v>0).sort(([x],[y])=>x.localeCompare(y))]):null;
  const profiles=new Set(assessments.map(profileOf).filter(Boolean)),sameDesign=profiles.size===1&&assessments.every(a=>a.inputs);
  const rows=assessments.map(a=>{
   if(!a.inputs)return {ok:false,reason:'No saved inputs'};
-  const I=normaliseInputs({...a.inputs,...(priceMmbtu?{priceMmbtu}:{}),...(deliveryMode?{deliveryMode}:{})});
+  const I=routeInputs(a.inputs,{priceMmbtu,deliveryMode});
   const C=economics(I,{computeBreakEven:false});
-  return {ok:C.marginKg!=null,costKg:C.costKg,marginKg:C.marginKg,downsideMargin:C.downsideMargin,cashKg:C.cashOperatingKg,financingKg:C.financingKg,capitalKg:C.capitalKg,deliveryMode:I.deliveryMode,priceMmbtu:I.priceMmbtu};
+  return {ok:C.marginKg!=null,routeBasis:a.inputs.pipelineOptions?'route-specific':'saved distance (older model)',pipelineKm:I.deliveryMode==='cascade'?null:I.pipelineKm,roadKm:I.deliveryMode==='cascade'||I.deliveryMode==='interim'?I.roadKm:null,kwhPerKg:I.kwhPerKg,costKg:C.costKg,marginKg:C.marginKg,downsideMargin:C.downsideMargin,cashKg:C.cashOperatingKg,financingKg:C.financingKg,capitalKg:C.capitalKg,deliveryMode:I.deliveryMode,priceMmbtu:I.priceMmbtu};
  });
  return {sameDesign,rows,canRank:sameDesign&&assessments.every(a=>a.current),message:sameDesign?'Same capacity, operating days and recipe; price and delivery route set to a common basis.':'Capacity, operating days or recipe differ. Reopen each site at the same design before ranking; values below are shown for reference only.'};
 }

@@ -22,7 +22,7 @@ export const GROUPS = {
   plants: { label: 'Other CBG plants', hex: '#e8710a' },
 };
 const SRC_KIND = {
-  sugar_mill: ['feed', '#a142f4', 'Sugar mill'], palm_mill: ['feed', '#e8710a', 'Oil palm mill'], distillery: ['feed', '#c5221f', 'Distillery'],
+  sugar: ['feed', '#a142f4', 'Sugar mill'], palm: ['feed', '#e8710a', 'Oil palm mill'], distillery: ['feed', '#c5221f', 'Distillery'],
   dairy: ['feed', '#1e8e3e', 'Dairy'], substation: ['power', '#f9ab00', 'Substation'], irrigation: ['water', '#12b5cb', 'Irrigation'],
 };
 export const depthColor = d => (d <= 5 ? '#1967d2' : d <= 10 ? '#4285f4' : d <= 20 ? '#f9ab00' : '#d93025');
@@ -52,7 +52,8 @@ export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=
   for (const f of feats('cng')) add(f.geometry.coordinates, 'gas', '#1a73e8', f.properties.name || 'CNG station', 'CNG station', 4, { size: 5 });
   for (const f of feats('plants')) add(f.geometry.coordinates, 'plants', '#e8710a', `${f.properties.name || 'CBG plant'} (${f.properties.tpd ?? '?'} TPD)`, 'Registered CBG plant', 3);
   for (const f of feats('sources')) {
-    const k = SRC_KIND[f.properties.kind]; if (!k) continue;
+    // Industry records are drawn from the selected pin's industry list below; only researched references here.
+    const k = f.properties.origin === 'reference' && SRC_KIND[f.properties.kind]; if (!k) continue;
     add(f.geometry.coordinates, k[0], k[1], f.properties.name, k[2], 2, { size: 8 });
   }
   for (const s of osm?.substations || []) if (s.kind === 'substation') add(s.c, 'power', '#f9ab00', s.name, 'Substation ('+(s.source||'OSM')+')', 3, { size: 6 });

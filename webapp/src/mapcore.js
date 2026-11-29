@@ -65,7 +65,12 @@ export function applyFilters(id) {
 
 // ---------- overlays ----------
 let dataReady = false;
-export function setDataReady() { dataReady = true; if (app.map.isStyleLoaded()) addOverlays(); }
+export function setDataReady() {
+  dataReady = true;
+  // style.load may already have fired while isStyleLoaded() is briefly false; retry until overlays exist.
+  const attempt = () => { if (app.map.getSource('ov-states')) return; if (app.map.isStyleLoaded()) addOverlays(); else setTimeout(attempt, 100); };
+  attempt();
+}
 
 function firstLabelLayer() {
   return app.map.getStyle().layers.find(l => l.type === 'symbol' && !l.id.startsWith('ov-'))?.id;
@@ -203,8 +208,12 @@ export function addDataLayer(id) {
     if (c.labelField) add({ id: s + '-label', type: 'symbol', source: s, filter: ['!', ['has', 'point_count']], layout: { 'text-field': labelText, 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 }, paint: textPaint });
   } else {
     const site = id === 'sites';
+    if (c.cluster) {
+      add({ id: s + '-cluster', type: 'circle', source: s, filter: ['has', 'point_count'], paint: { 'circle-color': c.color, 'circle-opacity': 0.88, 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 40, 22], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+      add({ id: s + '-count', type: 'symbol', source: s, filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FONT_BOLD, 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
+    }
     add({
-      id: s, type: 'symbol', source: s, layout: {
+      id: s, type: 'symbol', source: s, ...(c.cluster ? { filter: ['!', ['has', 'point_count']] } : {}), layout: {
         'icon-image': ['get', '_icon'], 'icon-anchor': ['coalesce', ['get', '_anchor'], 'center'],
         'icon-allow-overlap': true, 'icon-ignore-placement': site, 'symbol-sort-key': site ? 0 : 1,
         'text-field': labelText, 'text-font': site ? FONT_BOLD : FONT, 'text-size': site ? 13 : 11,
