@@ -91,3 +91,11 @@ test('saved snapshots carry the investment summary for equity-NPV ranking', () =
   assert.equal(saved.investmentDecision, S.decision);
   assert.equal(saved.status, 'Older model — reassess');
 });
+
+test('DSCR ignores years after the loan is repaid', () => {
+  for (const b of [base, { ...base, tpd: 12, plantCapexCr: 80 }, { ...base, utilisationPct: 85 }]) {
+    const R = cashflow(b), I = normaliseInputs(b);
+    assert.ok(R.avgDscr < 50 && Number.isFinite(R.minDscr));
+    assert.equal(R.years.filter(y => y.service > 1000).length, I.loanYears);
+  }
+});

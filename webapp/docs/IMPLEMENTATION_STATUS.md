@@ -2,6 +2,73 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## 7.3 final audit — 29 November 2026
+
+**Checks**
+- **Tests and build:** `npm test` (all pass, including `test/audit73.test.js`) and `npm run build` pass.
+- **Literal grep** (`0.05237`, `110.5`, `tpd*3`, ₹/kg literals) in `src/` and `api/`: clean.
+  - The unused `MMBTU_PER_KG = 0.05237` in `feasibility.js` and a stale ₹110.5 comment in `engine.js` were removed.
+  - `110.57` hits are the km-per-degree constant, not a price.
+  - Price and energy figures now live only in `feedstock_library.json`.
+- **GA residual:** has zero effect. `test/audit73.test.js` runs the full `evaluateSite` pipeline with residual 0 and 100. Score, range, gates, parts, decision, economics and investment case are identical; only `decision.flags` differs.
+- **Saved 7.2 sites:**
+  - They show "Older model — reassess" and are not rankable.
+  - Reopened 7.2 inputs (`priceMmbtu 2110`, `energyMmbtuKg 0.05237`) re-derive to the ACP basis (`priceBasisCorrected`). They produce a 7.3c score, a flood gate and an investment case without errors.
+- **Bug found and fixed during the audit:** after loan payoff, a floating-point debt residue produced near-zero debt service and absurd average DSCRs. Balances below ₹1 are now zeroed, and DSCR years need debt service above ₹1,000. Regression test added.
+
+**Before/after: live, 15 TPD Napier, default planning priors, browser at 16:10–16:20 IST**
+
+"Before" is commit `90eccec` (screening-7.2), served from a worktree.
+
+| Pin | Model | Score (range) | Verdict | Best route | Full cost ₹/kg | Base margin ₹/kg | Downside ₹/kg | New 7.3 outputs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MLV-7 (16.887, 80.243) | 7.2 | 78 (64–86) | Constraint to resolve (habitation 1.25 km) | Trunk, margin ₹39.63 | 74.63 | 32.55 | 11.97 | – |
+| MLV-7 | 7.3c | 68 (54–77) | Constraint to resolve (habitation 1.25 km) | Cascade, margin ₹16.81 | 81.28 | 16.81 | −21.05 | See note 1 |
+| Dendukuru (16.912, 80.401) | 7.2 | 64 (48–76) | Compare and investigate | – (cost & margin not a strength) | 77.85 | 29.33 | 8.29 | – |
+| Dendukuru | 7.3c | 59 (43–71) | Margin sensitive to downside | Cascade, margin ₹13.71 | 84.38 | 13.71 | −24.58 | See note 2 |
+
+1. MLV-7 on 7.3c:
+   - Napier competition 1.6%.
+   - Flood screen: review (HAND 4.7 m).
+   - FOM coverage 89% (disposal ₹0.19/kg).
+   - GA info flag (13.92 < 15 TPD).
+   - Equity IRR 38.5%, NPV ₹59.8 Cr.
+   - P90 minimum DSCR −0.78. Not bankable on screening.
+2. Dendukuru on 7.3c:
+   - Napier competition 2.5%, or 1.3% with Harivi P-HAPL-TS-0001 selected as own project.
+   - Flood screen: pass (HAND 13.5 m).
+   - FOM coverage 89%.
+   - GA info flag (5.38 < 15 TPD).
+   - Equity IRR 34.2%, NPV ₹50.2 Cr, minimum DSCR 1.10.
+   - P90 minimum DSCR −0.92. Not bankable on screening.
+
+**Main drivers of the change**
+- **Price basis (7.3a):** gross price falls from ₹110.5 to ₹98.0/kg, about −₹12/kg.
+- **Feed-weighted capex prior:** Napier at 6.5 Cr/TPD.
+- **Digestate disposal:** small, about ₹0.2/kg.
+- **Downside:** now adds yield −15% on fixed cost and excludes the delivery payments.
+- **Best route switches to cascade** at both pins: the unverified ₹8/kg cascade compression payment is in the base case (user default).
+
+**Investment result at both pins:** "Not bankable on screening" for two reasons:
+1. The P90 combined stress loses money.
+2. Base peak equity (about ₹29 Cr) exceeds the 15% equity prior (₹14.9 Cr); enter actual promoter equity.
+
+**Constants still marked "verify"** (`toVerify()`):
+
+| Key | Value | What to confirm |
+| --- | --- | --- |
+| `default_price_scheme` | `acp_gobardhan` (ACP ₹2,110/MMBtu on 0.04645 MMBtu/kg = ₹98/kg) | ACP is active and applies to this plant/buyer |
+| `compression_pay_inr_per_kg` | cascade 8, DCU 8, CGD 2, trunk 2 ₹/kg | Paid on top of ACP? ACP is stated excluding compression |
+| `transport_pay_bands` | ≤50 km 0, ≤75 km 1.5, >75 km 2.5 ₹/kg (cascade) | Applicability under ACP |
+| `include_delivery_pay_in_base` | true | Keep in base once the two items above are confirmed |
+| `central_capital_assistance` | ₹1.25 Cr/TPD + 50% machinery up to ₹0.75 Cr/TPD, cap ₹30 Cr; tranches 25/25/50 at COD−6/COD/COD+12; final tranche PLF 75%→full, 50%→nil; liquid-feed exclusion | Against the GOBARdhan/MNRE handbook text |
+| `state_incentive` | AP and TG: 20% of FCI, cap ₹1 Cr/TPD, 5 years (AP min 10 TPD) | AP ICE Policy terms; TG has no published CBG terms (placeholder) |
+| `bank_guarantee` | 1.5%/yr fee, 10% cash margin | Lender and MNRE terms for early tranche release |
+
+All other new constants are status "estimated" (judgement priors with ranges). None are "verified" except the price schemes' published ₹/MMBtu.
+
+**Not built:** the optional surface-water occurrence map layer (B3).
+
 ## Model 7.3c: investment case — 29 November 2026
 
 - `src/cashflow.js`: a monthly 15-year cash flow with construction S-curve, capitalised interest during construction, ramp-up, working capital, aid tranches with PLF scaling, bridge loan and bank guarantee, state incentive, and debt with a moratorium.

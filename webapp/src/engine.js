@@ -6,7 +6,7 @@ export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
 export const OFFTAKE_ARRANGEMENTS = ['none', 'reasonable_endeavours', 'firm'];
 const SCHEME_FIELDS = {priceMmbtu: 'inrPerMmbtu', energyMmbtuKg: 'mmbtuPerKg'};
-// Screening-7.2 default: ACP price on the synchronisation energy basis (₹110.5/kg).
+// Screening-7.2 default (ACP price on the synchronisation energy basis); detected so it can be re-derived from the scheme.
 const LEGACY_PRICE = {priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES.sync_gail.mmbtuPerKg};
 export const DEFAULTS = {
   ...FARM_DEFAULTS,

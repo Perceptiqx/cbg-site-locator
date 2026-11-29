@@ -39,7 +39,6 @@ const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
 const SUGAR_SEASON_DAYS = 150, PRESS_MUD_SHARE = 0.035; // 3.5% of cane crushed, 150-day season
 
 export const RADII = [10, 15, 20, 25, 50];
-const MMBTU_PER_KG = 0.05237; // from MoPNG: Rs 1,478/mmBtu = Rs 77.4/kg
 export const feasInputs = () => normaliseInputs();
 export { needs };
 

@@ -90,7 +90,7 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
       const cfo = revenue - opex + state - dWc;
       if (k === 1) principal = debt / Math.max(1, I.loanYears * 12 - CF.moratoriumMonths);
       const interest = debt * r, amort = k > CF.moratoriumMonths ? Math.min(debt, principal) : 0;
-      debt -= amort; p += cfo; e += cfo - interest - amort;
+      debt -= amort; if (debt < 1) debt = 0; p += cfo; e += cfo - interest - amort;
       const yi = Math.floor((k - 1) / 12);
       years[yi] ??= { cfads: 0, service: 0, kg: 0 };
       years[yi].cfads += cfo; years[yi].service += interest + amort; years[yi].kg += kg;
@@ -99,7 +99,7 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   }
   let cum = 0, peak = 0, payback = null;
   equity.forEach((v, m) => { cum += v; peak = Math.max(peak, -cum); if (payback == null && cum >= 0 && m >= M) payback = (m + 1) / 12; });
-  const dscrs = years.filter(x => x.service > 0).map(x => x.cfads / x.service);
+  const dscrs = years.filter(x => x.service > 1000).map(x => x.cfads / x.service);
   return {
     ok: true, label: sc.label, months: T, project, equity, years,
     projectIrr: irr(project), equityIrr: irr(equity), projectNpvCr: npvAt(project, CF.discountRatePct) / 1e7, equityNpvCr: npvAt(equity, CF.discountRatePct) / 1e7,
