@@ -1,6 +1,7 @@
 // One-at-a-time sensitivity on the margin and on unresolved score inputs. Deterministic bounds, not probabilities.
 import { economics } from './engine.js';
 import { SITE_WEIGHTS, tierOf } from './sitescore.js';
+import { PRICE_SCHEMES } from './config/model-config.js';
 const read = (o, p) => p.split('.').reduce((v, k) => v?.[k], o);
 const write = (o, p, v) => { const ks = p.split('.'); let t = o; for (const k of ks.slice(0, -1)) t = t[k] ??= {}; t[ks.at(-1)] = v; };
 const MARGIN_INPUTS = [
@@ -34,6 +35,13 @@ export function sensitivity(A) {
     };
     const a = margin(lo), b = margin(hi), worst = Math.min(a, b), best = Math.max(a, b);
     rows.push({ path, label, basis, low: lo, high: hi, value: path === 'napierDelivered' ? 1 : read(I0, path), marginLow: worst, marginHigh: best, swing: best - worst, changesDecision: (base >= 0) !== (worst >= 0) || (base >= 0) !== (best >= 0) });
+  }
+  const sync = PRICE_SCHEMES.sync_gail;
+  if (I0.priceScheme !== 'sync_gail') {
+    const I = { ...structuredClone(I0), priceScheme: 'sync_gail', priceMmbtu: sync.inrPerMmbtu, energyMmbtuKg: sync.mmbtuPerKg };
+    const m = economics(I, { computeBreakEven: false }).marginKg, gross = I0.priceMmbtu * I0.energyMmbtuKg;
+    rows.push({ path: 'priceScheme', label: 'ACP not active (sync price)', basis: `${sync.label}: ₹${sync.inrPerMmbtu}/MMBtu × ${sync.mmbtuPerKg} MMBtu/kg, valid to ${sync.validTo}`, low: sync.inrPerMmbtu * sync.mmbtuPerKg, high: gross, value: gross,
+      marginLow: Math.min(m, base), marginHigh: Math.max(m, base), swing: Math.abs(base - m), changesDecision: (base >= 0) !== (m >= 0) });
   }
   rows.sort((x, y) => y.swing - x.swing);
   const S = A.score, W = S.weights || SITE_WEIGHTS, raw = Object.entries(S.parts).reduce((s, [k, p]) => s + W[k] * p.v, 0);

@@ -2,6 +2,19 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3a: correctness fixes — 29 November 2026
+
+Phase A of `docs/SCORING_REVIEW_7.3.md`. Version `screening-7.3a` (`SCORE_MODEL_VERSION` and `ESTIMATION_VERSION`); saved 7.2 sites show "Older model — reassess". Weights unchanged; GA residual still has no effect.
+
+- **Config:** new constants in `public/data/feedstock_library.json` (`price_schemes`, `default_price_scheme`, `compression_pay_inr_per_kg`, `transport_pay_bands`, `include_delivery_pay_in_base`, `central_capital_assistance`, `state_incentive`, `machinery_capex_share`), read through `src/config/model-config.js`. POME is marked `liquid`.
+- **A1 price scheme:** ACP ₹2,110 × 0.04645 = ₹98/kg (default); GAIL synchronisation ₹1,478 × 0.05237 = ₹77.4/kg. The old ₹110.5/kg default is migrated and flagged. A scheme select is in Costs → Project cost; sensitivity has an "ACP not active" row.
+- **A2 delivery payments:** `deliveryCredit()` gives cascade ₹8 plus a transport band, and CGD/trunk ₹2, per route. They are in the base case, excluded from the downside, and labelled unverified under ACP in the route table.
+- **A3 capital prior:** gas-share-weighted library ₹/TPD (Napier 6.5) with a ×0.8–×1.25 range; 15 TPD Napier = ₹97.5 cr.
+- **A4 assistance:** `capitalAid()` (central main + machinery, ₹30 cr cap, PLF-scaled final tranche, liquid-feed exclusion; AP/TG 20% of FCI over 5 years). Central aid feeds debt, DSCR, peak equity and the bridge only. The state incentive is an annualised ₹/kg credit in the base margin. New inputs: machinery cost (prior 10% of EPC) and plant state (from the place lookup).
+- **Tests:** `test/model73a.test.js` (16 tests). Three existing tests were adjusted. The cascade cost formula now subtracts the credit. The two tap-off distance tests in `strategic-score.test.js` now run with payments set to zero, so they still test physical route cost. 183 tests and the build pass.
+- **Browser check, 16.887, 80.243 (MLV-7), 15 TPD Napier, live sources:** score 68 (7.2: 77). Best route cascade, margin ₹17.01/kg (trunk ₹16.59/kg; 7.2: trunk ₹39.35/kg). Downside −₹14.88/kg is a material constraint. Central aid ₹23.63 cr, debt ₹54.07 cr, peak equity ₹25.42 cr, DSCR 2.29. AP incentive +₹3.02/kg. The synchronisation scheme gives −₹2.78/kg.
+- **Watch:** with the ₹8/kg cascade payment in the base case, cascade can outrank a pipeline beside a tap-off. If the payment does not apply under ACP, the trunk wins at MLV-7.
+
 ## Model 7.2: strategic site score — 29 November 2026
 
 - **Weights:** Cost & margin 30, Gas offtake & route access 25, Feedstock & land 25, Plant water 12, Power access 8. Offtake equals feedstock. GA residual is still excluded. Manual mode keeps the legacy 35/35/20/10.

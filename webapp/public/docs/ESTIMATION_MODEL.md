@@ -1,3 +1,66 @@
+# Model 7.3a: price basis, delivery payments, capital prior and capital assistance (29 November 2026)
+
+**Why it changed.** Four input errors partly offset each other in 7.2 (see `docs/SCORING_REVIEW_7.3.md` §3): the gas price per kg was overstated, the plant capital prior was about half the real figure, and capital assistance and compression/transport payments were missing. They are fixed together. Part weights (30/25/25/12/8) are unchanged and no weighted part was added. GA residual still has no effect on score, gates, constraints or verdict. Every constant below is in `public/data/feedstock_library.json` with value, unit, source, confidence and status, read through `src/config/model-config.js`.
+
+**A1. Price scheme.** `priceKg = scheme.inrPerMmbtu × scheme.mmbtuPerKg`.
+
+| Scheme | ₹/MMBtu | MMBtu/kg | ₹/kg gross | Status |
+| --- | --- | --- | --- | --- |
+| GOBARdhan administered price (ACP), default | 2,110 | 0.04645 | 98.0 | verified (GOBARdhan guidelines 2026, 95% CH₄, excl. taxes and compression) |
+| GAIL CBG–CGD synchronisation ("ACP not active") | 1,478 | 0.05237 | 77.4 | verified, valid to 30 Apr 2027 |
+
+- 7.2 applied 2,110 to the synchronisation energy basis (0.05237), giving ₹110.5/kg. Saved inputs with exactly that pair and no user override are migrated to the selected scheme and flagged "price basis corrected" in Costs.
+- A price or energy basis typed by the user is kept. A value that still equals the scheme it was derived from follows a scheme change.
+- Costs → Project cost has a price-scheme select. Sensitivity adds an "ACP not active (sync price)" row.
+
+**A2. Delivery payments by route** (`deliveryCredit` in `src/delivery-model.js`; status **verify**: applicability under ACP is unconfirmed).
+
+`credit(route) = compressionPay[route] + (route = cascade ? transportPay(one-way road km) : 0)`
+
+- Compression pay: cascade ₹8/kg, DCU ₹8/kg, CGD ₹2/kg, trunk ₹2/kg.
+- Transport bands (cascade only): ₹0 up to 50 km, ₹1.5/kg up to 75 km, ₹2.5/kg beyond. The cascade distance is the volume-weighted outlet distance from the outlet plan.
+- Each route carries its own credit in the route comparison (cascade, CGD and trunk separately). The interim mode is weighted by its cascade days. A user-entered `deliveryCreditKg` replaces the modelled credit on every route.
+- Base case: delivery cost is net of the credit. **Downside: the credit is excluded** (`downside = 0.9 × net price + manure − (cost + 0.2 × feed + 0.2 × power) − credit`).
+- Effect: cascade gains ₹6/kg over a pipeline route, so cascade can now be the best route even beside a tap-off. At the MLV-7 pin, cascade (₹17.01/kg) and trunk (₹16.59/kg) are within ₹0.5/kg. If the ₹8/kg is not paid under ACP, the trunk is clearly better.
+
+**A3. Plant capital prior by feed mix** (`plantCapexPrior` in `src/estimation.js`).
+
+`crPerTpd = Σ gasShare_i × capex_inr_cr_per_tpd[feed_i or default]`; `plantCapexCr = TPD × crPerTpd`; range ×0.8 to ×1.25.
+
+- Library values: Napier ₹6.5 cr/TPD, paddy straw ₹6.5 cr/TPD, default ₹5.0 cr/TPD (CSE 2026). 15 TPD Napier = ₹97.5 cr (7.2 used ₹45 cr).
+- Maintenance stays 2% of plant capital a year. A user-entered capital still wins.
+
+**A4. Capital assistance and state incentive** (`capitalAid` in `src/engine.js`; status **verify**).
+
+```
+eligibleTpd     = liquid-feed gas share > 50% ? 0 : TPD                    (POME is marked liquid)
+mainAid         = 1.25 × eligibleTpd
+machineryAid    = min(0.5 × machineryCapexCr, 0.75 × eligibleTpd)            machinery prior 10% of plant capital (estimated)
+central         = min(mainAid + machineryAid, 30)                          ₹ crore
+finalFactor     = PLF ≥ 75% → 1; PLF ≤ 50% → 0; otherwise (PLF − 50%) / 25%
+centralReceived = central × (0.25 + 0.25 + 0.50 × finalFactor)            tranches at COD − 6, COD, COD + subsidyDelayMonths (12)
+stateAnnual     = min(0.20 × (plant + land capital), 1.0 × TPD) / 5        AP needs ≥ 10 TPD; unknown state counts nothing
+```
+
+- **Central assistance changes financing only**: debt = (project capital − aid) × debt share, so it affects DSCR, peak equity (upfront − debt − aid), net funding, and the bridge (the tranche due after COD, funded by a bridge loan until received). An entered grant replaces the modelled aid. The score's plant-capital factor stays on **gross** capital, because central aid is the same at every site.
+- **The state incentive enters the base margin** because it differs by state: `stateCreditKg = stateAnnual × crf(r, years) / crf(r, 5) × 10⁷ / annual kg`, i.e. its present value over five payout years spread over the capital-recovery period. The downside excludes it. DSCR excludes it.
+- At 15 TPD Napier in AP: central ₹23.63 cr (₹18.75 main + ₹4.88 machinery); state ₹3 cr/yr for 5 years = +₹3.02/kg at 10% over 15 years.
+
+**Effect (15 TPD Napier).** Review §5 estimate against the browser check at 16.887, 80.243 (MLV-7, live sources):
+
+| Change | Review estimate | 7.3a at MLV-7 |
+| --- | --- | --- |
+| A1 price basis (₹110.5 → ₹98 gross) | −₹12.1/kg net | −₹12.1/kg net (₹95.07 net) |
+| A3 capital ₹45 cr → ₹97.5 cr | −₹10 to −₹14/kg | plant capital recovery ₹26.75/kg |
+| A2 payments (trunk ₹2; cascade ₹8–9.5) | +₹2/kg | trunk +₹2, cascade +₹9.50 |
+| A4 state incentive | ≈ +₹1/kg | +₹3.02/kg (AP) |
+| **Margin, best route** | ≈ ₹16–20/kg | **₹17.01/kg** (cascade; trunk ₹16.59) vs ₹39.35/kg in 7.2 |
+| Score | — | 68 (7.2: 77); downside −₹14.88/kg is a material constraint |
+
+At the synchronisation price, the same pin's base margin is −₹2.78/kg. Saved sites from 7.2 show "Older model — reassess" until reopened and saved.
+
+**Limits.** Payment applicability, aid tranches and the PLF test, and the state-incentive terms are marked **verify** in the library; check them against the GOBARdhan handbook, the GAIL table and the state portals. A monthly cash flow with tranche dates, bridge interest and BG charges comes in 7.3c.
+
 # Model 7.2: strategic site score (29 November 2026)
 
 **Why it changed.** In 7.1, delivery cost entered the score only as a share of the ₹107/kg gas price (0–25%), so ₹1/kg and ₹4/kg deliveries both looked cheap. Napier feedstock (35%) and inputs that take the same value at every site (unresolved buyer quantity, pressure, timing) dominated. A site 1.6 km from a tap-off and one 10 km away were one point apart, although the trunk-route margin differs by about ₹3/kg (about ₹1.5 cr a year at 15 TPD).

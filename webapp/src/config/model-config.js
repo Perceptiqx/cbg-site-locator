@@ -1,0 +1,22 @@
+// Model constants live in public/data/feedstock_library.json as { value, unit, source, confidence, status }.
+import LIBRARY from '../../public/data/feedstock_library.json' with { type: 'json' };
+
+export const GLOBALS = LIBRARY.globals;
+export const cfg = name => {
+  if (!(name in GLOBALS)) throw new Error(`Missing model constant: ${name}`);
+  return GLOBALS[name].value;
+};
+
+export const PRICE_SCHEMES = cfg('price_schemes');
+export const DEFAULT_PRICE_SCHEME = cfg('default_price_scheme');
+export const COMPRESSION_PAY = cfg('compression_pay_inr_per_kg');
+export const TRANSPORT_PAY_BANDS = cfg('transport_pay_bands');
+export const TRANSPORT_PAY_ROUTES = GLOBALS.transport_pay_bands.applies_to;
+export const INCLUDE_DELIVERY_PAY = cfg('include_delivery_pay_in_base');
+export const CENTRAL_AID = cfg('central_capital_assistance');
+export const STATE_INCENTIVE = cfg('state_incentive');
+export const CAPEX_CR_PER_TPD = { ...GLOBALS.capex_inr_cr_per_tpd, value: cfg('capex_inr_cr_per_tpd') };
+export const MACHINERY_SHARE = GLOBALS.machinery_capex_share;
+
+/** Every constant whose status is 'verify', for the handbook check list. */
+export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

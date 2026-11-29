@@ -3,14 +3,37 @@
   "_updated": "2026-11-28",
   "globals": {
     "cbg_price_inr_per_mmbtu": { "value": 2110, "confidence": "high", "source": "User decision 28 Nov 2026: GOBARdhan scheme administered price Rs 2,110/mmBtu (MoPNG May 2025 rate was Rs 1,478)" },
-    "cbg_price_inr_per_kg": { "value": 110.5, "confidence": "high", "source": "2,110 x 0.05237 mmBtu/kg (conversion implied by MoPNG: Rs 1,478/mmBtu = Rs 77.4/kg)" },
+    "cbg_price_inr_per_kg": { "value": 98, "unit": "INR/kg", "confidence": "high", "status": "verified", "source": "GOBARdhan guidelines 2026: Rs 2,110/MMBtu = about Rs 98/kg at 95% CH4 (0.04645 MMBtu/kg), excluding taxes and compression. Screening-7.2 used 0.05237 MMBtu/kg (the SATAT/GAIL synchronisation basis), which overstated price by about Rs 12.5/kg" },
+    "price_schemes": {
+      "value": {
+        "acp_gobardhan": { "label": "GOBARdhan administered price (ACP)", "inrPerMmbtu": 2110, "mmbtuPerKg": 0.04645, "refInrPerKg": 98, "status": "verified", "source": "GOBARdhan guidelines 2026: Rs 2,110/MMBtu = about Rs 98/kg at 95% CH4, excluding taxes and compression" },
+        "sync_gail": { "label": "GAIL CBG-CGD synchronisation price", "inrPerMmbtu": 1478, "mmbtuPerKg": 0.05237, "refInrPerKg": 77.4, "status": "verified", "validTo": "2027-04-30", "source": "GAIL CBG-CGD synchronisation table (gailonline.com/cbgModalitiesPricing.html): Rs 1,478/MMBtu = Rs 77.4/kg" }
+      },
+      "unit": "INR/MMBtu and MMBtu/kg per scheme", "confidence": "high", "status": "verified",
+      "source": "Energy basis follows the scheme: ACP is quoted on a net-calorific basis, the synchronisation table on a gross basis. priceKg = inrPerMmbtu x mmbtuPerKg"
+    },
+    "default_price_scheme": { "value": "acp_gobardhan", "unit": "scheme id", "confidence": "medium", "status": "verify", "source": "Scoring review 7.3: ACP is the base case; the synchronisation price is the 'ACP not active' scenario" },
+    "compression_pay_inr_per_kg": { "value": { "cascade": 8, "dcu": 8, "cgd": 2, "trunk": 2 }, "unit": "INR/kg CBG", "confidence": "low", "status": "verify", "source": "GAIL CBG-CGD table: Rs 8/kg compression for cascade/DCU supply, Rs 2/kg for CGD/pipeline tie-in. Applicability under ACP unconfirmed (ACP is stated excluding compression charges)" },
+    "transport_pay_bands": { "value": [ { "maxKm": 50, "inrPerKg": 0 }, { "maxKm": 75, "inrPerKg": 1.5 }, { "maxKm": null, "inrPerKg": 2.5 } ], "applies_to": ["cascade"], "unit": "INR/kg CBG by one-way road km", "confidence": "low", "status": "verify", "source": "GAIL CBG-CGD table transport bands above 50 km; applicability under ACP unconfirmed. Cascade only, at the volume-weighted outlet distance" },
+    "include_delivery_pay_in_base": { "value": true, "unit": "boolean", "confidence": "low", "status": "verify", "source": "User default 29 Nov 2026: compression/transport payments in the base case, excluded in the downside case, marked unverified under ACP" },
+    "central_capital_assistance": {
+      "value": { "mainCrPerTpd": 1.25, "machineryShare": 0.5, "machineryCapCrPerTpd": 0.75, "projectCapCr": 30, "tranches": [0.25, 0.25, 0.5], "trancheMonthsFromCod": [-6, 0, null], "finalTranchePlf": { "full": 0.75, "zero": 0.5 }, "liquidFeedExcluded": true, "liquidFeedMaxShare": 0.5 },
+      "unit": "crore INR per TPD; shares are fractions", "confidence": "medium", "status": "verify",
+      "source": "GOBARdhan guidelines as reported: Rs 1.25 cr/TPD plus 50% of approved machinery up to Rs 0.75 cr/TPD, project cap Rs 30 cr; 25/25/50% tranches, final tranche on a PLF test (full at 75%, nil at 50%); liquid-feed plants excluded. Verify against the handbook. Final tranche month = COD + subsidyDelayMonths"
+    },
+    "state_incentive": {
+      "value": { "AP": { "fciShare": 0.2, "capCrPerTpd": 1.0, "years": 5, "minTpd": 10 }, "TG": { "fciShare": 0.2, "capCrPerTpd": 1.0, "years": 5, "minTpd": 0 } },
+      "unit": "share of fixed capital investment; crore INR per TPD cap; payout years", "confidence": "low", "status": "verify",
+      "source": "AP ICE Policy: 20% capital subsidy on FCI; TG Clean & Green Energy Policy 2025 assumed equivalent (no published TG CBG terms found). Caps, payout years and minimum size to verify on the state portals"
+    },
+    "machinery_capex_share": { "value": 0.1, "low": 0.05, "high": 0.5, "unit": "share of plant EPC capital", "confidence": "low", "status": "estimated", "source": "Planning prior for approved machinery cost used only in the central-assistance calculation; replace with the EPC's approved machinery schedule" },
     "village_setback_km": { "value": 1.5, "confidence": "high", "source": "User decision 28 Nov 2026" },
     "power_kwh_per_kg_cbg": { "value": 0.9, "confidence": "medium", "source": "General value: ~6,000 kWh/day for a ~6.6 TPD plant (biogas plant calculator); industrial tariff ~Rs 7/kWh (IBA 2025)" },
     "operating_days": { "value": 330, "confidence": "medium", "source": "Industry practice" },
     "haul_cost_inr_per_t_km": { "value": 10, "confidence": "low", "source": "Estimate for tractor-trailer, short haul <50 km; replace with local transporter quotes" },
     "road_circuity_factor": { "value": 1.3, "confidence": "medium", "source": "Straight-line to road distance multiplier; replace with routing API later" },
     "contract_safety_factor": { "value": 1.5, "confidence": "medium", "source": "Contract 1.5x of need to absorb crop failure and competition" },
-    "capex_inr_cr_per_tpd": { "value": { "default": 5.0, "paddy_straw": 6.5, "napier": 6.5 }, "confidence": "medium", "source": "CSE 2026 national blueprint: ~Rs 6-7 cr/t for paddy-straw plants vs ~Rs 5 cr/t for dung/MSW/press mud; developers quote Rs 7.5-8 cr/TPD for straw (Powerline, Aug 2025)" },
+    "capex_inr_cr_per_tpd": { "value": { "default": 5.0, "paddy_straw": 6.5, "napier": 6.5 }, "low": 0.8, "high": 1.25, "unit": "crore INR per TPD (low/high are multipliers)", "confidence": "medium", "status": "estimated", "source": "CSE 2026 national blueprint: ~Rs 6-7 cr/t for paddy-straw plants vs ~Rs 5 cr/t for dung/MSW/press mud; developers quote Rs 7.5-8 cr/TPD for straw (Powerline, Aug 2025)" },
     "plant_fresh_water_m3_per_tpd_day": { "value": 10, "confidence": "low", "source": "General value (user: use general values); replace with EPC mass balance" }
   },
   "feedstocks": [
@@ -56,7 +79,7 @@
       "t_per_tpd_cbg": 90, "t_per_tpd_confidence": "low", "t_per_tpd_source": "Estimate ~0.65 m3 POME per t FFB and ~11 kg CBG per m3 POME; verify with mill COD data",
       "price_inr_per_t": 0, "price_confidence": "low", "price_source": "Effluent; mills may pay or give free; may need pipeline/tanker",
       "m3_per_t_ffb": 0.65, "months_available": [1,2,3,4,5,6,7,8,9,10,11,12], "peak_months": [7,8,9],
-      "max_share_of_mix": 0.4,
+      "max_share_of_mix": 0.4, "liquid": true,
       "notes": "Only economic if the plant sits at or next to the mill. Godrej Khammam mill 30 TPH (expandable to 60)."
     },
     {

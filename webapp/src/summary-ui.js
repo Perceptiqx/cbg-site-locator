@@ -1,12 +1,14 @@
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors } from './sitescore.js';
+import { PRICE_SCHEMES } from './config/model-config.js';
+const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fin = v => Number.isFinite(v);
 const n = (v, d = 0) => fin(v) ? v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
 const rs = (v, d = 2) => fin(v) ? `${v < 0 ? '−' : ''}₹${n(Math.abs(v), d)}` : '–';
-const bound = (r, v) => r.path === 'napierDelivered' ? `×${n(v, 2)}` : n(v, Math.abs(v) < 10 ? 2 : 0);
+const bound = (r, v) => r.path === 'napierDelivered' ? `×${n(v, 2)}` : r.path === 'priceScheme' ? `₹${n(v, 1)}/kg` : n(v, Math.abs(v) < 10 ? 2 : 0);
 const PART = { economics: ['Cost & margin', 'economics'], offtake: ['Gas offtake & route access', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
 
 export const COST_LABELS = {
@@ -47,7 +49,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
         <div><dt>Net gas price</dt><dd>${rs(C.priceKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Base margin</button></dt><dd class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Downside margin</button></dt><dd class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</dd></div>
-      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: price −10%, feedstock and power +20%.</p></article>
+      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: price −10%, feedstock and power +20%, delivery payments excluded.</p></article>
       <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
         <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>
@@ -67,7 +69,7 @@ export function strategyHTML(S) {
   const T = S.strategy, part = S.parts.economics;
   if (!T?.routes?.length || !part) return '<p class="hint">Route economics are calculated once the feedstock recipe is valid.</p>';
   const value = r => economicsFactors({ priceKg: T.priceKg }, { best: r }).reduce((s, f) => s + f.weight * f.value, 0);
-  return `<div class="tbl-wrap"><table class="cmp mini strategy-table"><thead><tr><th>Route</th><th>Distance</th><th>Delivery</th><th>Feedstock</th><th>Electricity</th><th>Plant capital</th><th>Full cost</th><th>Base / downside margin</th><th>Lead</th><th>Cost & margin score</th></tr></thead><tbody>${T.routes.map(r => `<tr class="${r.mode === T.bestRoute ? 'selected-row' : ''}"><th>${ROUTE_NAMES[r.mode] || r.mode}${r.mode === T.bestRoute ? ' <small>score basis</small>' : ''}${r.mode === T.selectedRoute ? ' <small>your plan</small>' : ''}</th><td>${n(r.distanceKm, 1)} km${r.worksCr ? `<small>₹${n(r.worksCr, 2)} cr works</small>` : ''}</td><td>${rs(r.deliveryKg)}</td><td>${rs(r.feedKg)}</td><td>${rs(r.powerKg)}</td><td>${rs(r.capitalKg)}</td><td>${rs(r.costKg)}</td><td>${rs(r.marginKg)} / ${rs(r.downsideMargin)}</td><td>${r.leadMonths ? `${n(r.leadMonths)} months` : 'with plant'}</td><td><b>${n(value(r))}</b>/100</td></tr>`).join('')}</tbody></table></div>
+  return `<div class="tbl-wrap"><table class="cmp mini strategy-table"><thead><tr><th>Route</th><th>Distance</th><th>Delivery</th><th>Feedstock</th><th>Electricity</th><th>Plant capital</th><th>Full cost</th><th>Base / downside margin</th><th>Lead</th><th>Cost & margin score</th></tr></thead><tbody>${T.routes.map(r => `<tr class="${r.mode === T.bestRoute ? 'selected-row' : ''}"><th>${ROUTE_NAMES[r.mode] || r.mode}${r.mode === T.bestRoute ? ' <small>score basis</small>' : ''}${r.mode === T.selectedRoute ? ' <small>your plan</small>' : ''}</th><td>${n(r.distanceKm, 1)} km${r.worksCr ? `<small>₹${n(r.worksCr, 2)} cr works</small>` : ''}</td><td>${rs(r.deliveryKg)}${r.creditKg > 0 ? `<small>+₹${n(r.creditKg, 2)}/kg compression/transport payment (unverified under ACP)</small>` : ''}</td><td>${rs(r.feedKg)}</td><td>${rs(r.powerKg)}</td><td>${rs(r.capitalKg)}</td><td>${rs(r.costKg)}</td><td>${rs(r.marginKg)} / ${rs(r.downsideMargin)}</td><td>${r.leadMonths ? `${n(r.leadMonths)} months` : 'with plant'}</td><td><b>${n(value(r))}</b>/100</td></tr>`).join('')}</tbody></table></div>
     <div class="factor-subrows">${part.factors.map(f => `<p><span>${esc(f.label)}</span>: ${f.known === false ? '<b>unresolved</b>' : `<b>${Math.round(f.value * 100)}/100</b>`} × ${f.weight}% · ${esc(f.basis)}</p>`).join('')}</div>
     <p class="hint">Basis: ${esc(T.basis)}. ₹/kg CBG at the same capacity, price and recipe. Benchmarks: margin ${ECONOMICS_SCALE.margin.map(x => Math.round(x * 100) + '%').join(' → ')} of net price, delivery ₹${ECONOMICS_SCALE.delivery.join(' → ₹')}, feedstock ₹${ECONOMICS_SCALE.feedstock.join(' → ₹')}, electricity ₹${ECONOMICS_SCALE.power.join(' → ₹')}, plant capital ₹${ECONOMICS_SCALE.capital.join(' → ₹')} per kg (100 → 0). Pipeline routes still need operator acceptance; the score rewards the cost advantage, while timing and acceptance stay in Gas offtake.</p>`;
 }
@@ -79,7 +81,8 @@ export function costBreakdownHTML(C) {
     const total = rows.reduce((s, [, v]) => s + v, 0);
     return `<tbody><tr class="grp"><th>${title}</th><td><b>${rs(total)}</b></td><td>${C.costKg ? n(100 * total / C.costKg) + '%' : ''}</td></tr>${rows.map(([id, v]) => `<tr><th>${COST_LABELS[k][id] || id}</th><td>${rs(v)}</td><td>${C.costKg ? n(100 * v / C.costKg) + '%' : ''}</td></tr>`).join('')}</tbody>`;
   };
-  return `<table class="cmp mini cost-breakdown"><thead><tr><th>Per kg CBG</th><th>₹/kg</th><th>Share</th></tr></thead>${group('cash', 'Cash operating cost')}${group('financing', 'Financing cost')}${group('capital', 'Annualised capital recovery')}<tfoot><tr><th>Full delivered cost</th><td><b>${rs(C.costKg)}</b></td><td></td></tr><tr><th>Net gas price</th><td>${rs(C.priceKg)}</td><td></td></tr><tr><th>Base margin / downside</th><td>${rs(C.marginKg)} / ${rs(C.downsideMargin)}</td><td></td></tr></tfoot></table>
+  return `<table class="cmp mini cost-breakdown"><thead><tr><th>Per kg CBG</th><th>₹/kg</th><th>Share</th></tr></thead>${group('cash', 'Cash operating cost')}${group('financing', 'Financing cost')}${group('capital', 'Annualised capital recovery')}<tfoot><tr><th>Full delivered cost</th><td><b>${rs(C.costKg)}</b></td><td></td></tr><tr><th>Net gas price</th><td>${rs(C.priceKg)}</td><td></td></tr>${C.stateCreditKg > 0 ? `<tr><th>State capital incentive (${esc(C.capitalAid.state)}, annualised)</th><td>+${rs(C.stateCreditKg)}</td><td></td></tr>` : ''}<tr><th>Base margin / downside</th><td>${rs(C.marginKg)} / ${rs(C.downsideMargin)}</td><td></td></tr></tfoot></table>
+  ${C.deliveryCreditKg > 0 ? `<p class="hint">Delivery cost is net of a ₹${n(C.deliveryCreditKg, 2)}/kg compression/transport payment from the GAIL table, unverified under ACP; the downside margin excludes it.</p>` : ''}${C.priceBasisCorrected ? `<p class="hint">Price basis corrected: this site was saved with the ACP price on the ${SYNC.mmbtuPerKg} MMBtu/kg synchronisation energy basis (₹${n(ACP.inrPerMmbtu * SYNC.mmbtuPerKg, 1)}/kg). The ACP is ₹${n(ACP.inrPerMmbtu * ACP.mmbtuPerKg, 1)}/kg at ${ACP.mmbtuPerKg} MMBtu/kg.</p>` : ''}
   <p class="hint">Cash operating cost is what the plant pays each year. Financing is the interest on seasonal feedstock stock and farmer payments made ahead of buyer receipts. Capital recovery spreads EPC, connection, water works and any pipeline over the loan term at the entered interest rate. Annual cash operating cost ₹${n(C.cashOpexAnnual / 1e7, 2)} cr; annualised capital ₹${n(C.capitalRecoveryAnnual / 1e7, 2)} cr.</p>`;
 }
 
@@ -138,7 +141,7 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
     row(`**${title}**`, `**${n(items.reduce((s, [, v]) => s + v, 0), 2)}**`);
     for (const [id, v] of items) row(COST_LABELS[g][id] || id, n(v, 2));
   }
-  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Net gas price', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row('Downside margin (price −10%, feed and power +20%)', n(C.downsideMargin, 2));
+  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Net gas price', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row('Downside margin (price −10%, feed and power +20%, delivery payments excluded)', n(C.downsideMargin, 2)); if (C.stateCreditKg > 0) row(`State capital incentive (${C.capitalAid.state}), annualised`, n(C.stateCreditKg, 2)); if (C.deliveryCreditKg > 0) row('Compression/transport payment in delivery (unverified under ACP)', n(C.deliveryCreditKg, 2)); row('Central assistance received, ₹ crore (financing only)', n(C.aidCr, 2));
   if (A.sensitivity?.rows?.length) {
     lines.push('', '## Sensitivity (margin, ₹/kg)', '', '| Input | Low → high | Margin | Swing |', '| --- | --- | --- | --- |');
     for (const r of A.sensitivity.rows.slice(0, 8)) row(r.label, `${bound(r, r.low)} → ${bound(r, r.high)}`, `${n(r.marginLow, 2)} → ${n(r.marginHigh, 2)}`, `${n(r.swing, 1)}${r.changesDecision ? ' (sign change)' : ''}`);

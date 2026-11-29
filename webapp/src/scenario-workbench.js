@@ -1,6 +1,6 @@
 import {normaliseInputs} from './engine.js';
 import {evaluateSite} from './assessment.js';
-const SIZE_FIELDS=['plantCapexCr','labourLakhYr','maintenanceLakhYr','otherOpexLakhYr','workingCapitalCr','powerFixedLakh','waterCapexLakh','waterStorageM3','cascadeAnnualCost','cascadeCycleHours','farmCostAcreYr'];
+const SIZE_FIELDS=['plantCapexCr','machineryCapexCr','labourLakhYr','maintenanceLakhYr','otherOpexLakhYr','workingCapitalCr','powerFixedLakh','waterCapexLakh','waterStorageM3','cascadeAnnualCost','cascadeCycleHours','farmCostAcreYr'];
 const ROUTE_FIELDS=['pipelineKm','pipelineRateLakhKm','injectionSkidLakh','pipelineAnnualLakh','pipelineLeadMonths','compressionKwhKg','deliveryCreditKg','interimDays'];
 export function scenarioInputs(raw,tpd,mode){
  const I=normaliseInputs(structuredClone(raw)),reset=[];I.manualOverrides={...I.manualOverrides};

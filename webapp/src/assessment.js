@@ -9,7 +9,7 @@ export const ROUTES=['cascade','cgd','trunk'];
 export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
  return ROUTES.map(mode=>{
   const R=mode===I.deliveryMode?I:routeInputs(I,{deliveryMode:mode}),E=mode===I.deliveryMode?C:economics(R,{computeBreakEven:false}),D=delivery(R);
-  return {mode,costKg:E.costKg,marginKg:E.marginKg,downsideMargin:E.downsideMargin,deliveryKg:D.selected,feedKg:E.costs.feedstock,powerKg:E.costs.power,capitalKg:E.costs.capital,
+  return {mode,costKg:E.costKg,marginKg:E.marginKg,downsideMargin:E.downsideMargin,deliveryKg:D.selected,creditKg:D.selectedCredit,stateCreditKg:E.stateCreditKg,feedKg:E.costs.feedstock,powerKg:E.costs.power,capitalKg:E.costs.capital,
    leadMonths:mode==='cascade'?0:R.pipelineLeadMonths,distanceKm:mode==='cascade'?R.roadKm:R.pipelineKm,worksCr:mode==='cascade'?0:D.pipelineCapital/1e7};
  });
 }

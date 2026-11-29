@@ -3,6 +3,8 @@
 // truck hours are linear in distance, so the quantity-weighted mean one-way road distance reproduces the
 // per-outlet total exactly in the existing delivery formula.
 
+import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES } from './config/model-config.js';
+
 // Usable gas per water-litre: methane 183 kg/m³ at 250 bar / 30 °C minus 13 kg/m³ left at ~20 bar
 // residual (CoolProp, pure methane) ≈ 0.17; 0.16 allows for warm fills settling below 250 bar.
 export const USABLE_KG_PER_WATER_LITRE = { base: 0.16, low: 0.14, high: 0.17 };
@@ -48,6 +50,20 @@ export function cascadeFleet({ dayKg, payloadKg, oneWayKm, speedKmh = 30, handli
   const trips = dayKg / payloadKg, cycleHours = 2 * oneWayKm / speedKmh + handlingHours;
   const vehicles = Math.max(1, Math.ceil(trips * cycleHours / workingHours * (1 + spare)));
   return { trips, cycleHours, vehicles, vehicleKmDay: trips * 2 * oneWayKm, cascadeUnits: vehicles * 2 };
+}
+
+export const DELIVERY_PAY = { compression: COMPRESSION_PAY, transportBands: TRANSPORT_PAY_BANDS, transportRoutes: TRANSPORT_PAY_ROUTES };
+
+/** Transport payment band for a one-way road distance, ₹/kg. */
+export function transportPay(oneWayRoadKm, bands = TRANSPORT_PAY_BANDS) {
+  const km = Number.isFinite(oneWayRoadKm) ? Math.max(0, oneWayRoadKm) : 0;
+  return (bands.find(b => b.maxKm == null || km <= b.maxKm) || bands.at(-1)).inrPerKg;
+}
+
+/** Compression plus (cascade only) transport payment for a route, ₹/kg. Unverified under ACP. */
+export function deliveryCredit(route, oneWayRoadKm, cfg = DELIVERY_PAY) {
+  const compression = cfg.compression[route] ?? 0;
+  return compression + (cfg.transportRoutes.includes(route) ? transportPay(oneWayRoadKm, cfg.transportBands) : 0);
 }
 
 // Pipeline connection planning values by target. Trunk tap-offs need high-pressure hot-tap / valve works

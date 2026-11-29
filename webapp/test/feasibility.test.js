@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {normaliseInputs,needs,delivery,supplyPlan,waterPlan,economics,suggestMix} from '../src/engine.js';
 import {siteScore,decide,SITE_WEIGHTS} from '../src/sitescore.js';
+import {deliveryCredit} from '../src/delivery-model.js';
 import {locatorLayers,validateLocator,meghaLayer} from '../shared/refresh-data.js';
 const raw=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_locator_raw.json',import.meta.url)));
 const base={analysis:{score:80,ga:{residual_tpd:0}},tpd:15,needAcres:1000,napierAble25:5000,waterM3Day:150,waterSupplyM3Day:150,powerOptions:[{d:1,voltageKv:11,suitable:true}],evidence:{}};
@@ -40,7 +41,7 @@ test('storage loss is grossed up by 1/(1-loss), and invalid inputs are bounded',
 });
 test('cascade cost accounts for round trips, payload, trips and annual fleet cost',()=>{
  const d=delivery({tpd:12,days:330,roadKm:30,cascadePayloadKg:500,cascadeCycleHours:4,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:396000});
- assert.equal(d.trips,24);assert.equal(d.vehicles,4);assert.equal(d.cascade,(24*(60*50+100)*330+396000)/(12000*330));
+ assert.equal(d.trips,24);assert.equal(d.vehicles,4);assert.equal(d.cascade,(24*(60*50+100)*330+396000)/(12000*330)-deliveryCredit('cascade',30));
 });
 test('unquoted routes and costs never produce a complete profitability claim',()=>{
  assert.equal(delivery({tpd:15}).selected,null);const e=economics({tpd:15});assert.equal(e.costKg,null);assert.equal(e.marginKg,null);assert.equal(e.dscr,null);assert.ok(e.gaps.includes('delivery quote'));

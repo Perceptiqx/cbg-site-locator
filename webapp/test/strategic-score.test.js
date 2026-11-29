@@ -16,8 +16,11 @@ test('weights keep offtake equal to feedstock and add to 100; manual mode keeps 
   assert.equal(Object.values(LEGACY_WEIGHTS).reduce((a, b) => a + b, 0), 100);
 });
 
+// Physical route costs only: compression/transport payments (7.3a) are set to zero here and tested in model73a.test.js.
+const noPay = { tpd: 15, deliveryCreditKg: 0, manualOverrides: { deliveryCreditKg: true } };
+
 test('a site 1.5 km from the tap-off outscores the same site 10 km and 25 km away', () => {
-  const near = evaluateSite({ tpd: 15 }, live, site(1.5)), mid = evaluateSite({ tpd: 15 }, live, site(10.3)), far = evaluateSite({ tpd: 15 }, live, site(25, 45));
+  const near = evaluateSite(noPay, live, site(1.5)), mid = evaluateSite(noPay, live, site(10.3)), far = evaluateSite(noPay, live, site(25, 45));
   assert.equal(near.score.parts.feedstock.v, far.score.parts.feedstock.v, 'feedstock is identical');
   assert.ok(near.score.score > mid.score.score && mid.score.score > far.score.score);
   assert.ok(near.score.score - far.score.score >= 8, `near ${near.score.score} vs far ${far.score.score}`);
@@ -26,7 +29,7 @@ test('a site 1.5 km from the tap-off outscores the same site 10 km and 25 km awa
 });
 
 test('cost & margin uses the best of the three routes even when the plan is cascade', () => {
-  const A = evaluateSite({ tpd: 15, deliveryMode: 'cascade' }, live, site(1.5));
+  const A = evaluateSite({ ...noPay, deliveryMode: 'cascade' }, live, site(1.5));
   const T = A.score.strategy, routes = routeEconomics(A.inputs);
   assert.equal(T.routes.length, 3);
   const best = routes.reduce((b, r) => r.marginKg > b.marginKg ? r : b);

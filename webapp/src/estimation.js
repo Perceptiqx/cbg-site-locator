@@ -8,7 +8,15 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-export const ESTIMATION_VERSION = 'screening-7.2';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE} from './config/model-config.js';
+export const ESTIMATION_VERSION = 'screening-7.3a';
+/** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
+export function plantCapexPrior(I) {
+  const rates=CAPEX_CR_PER_TPD.value,rows=Object.entries(I.mix||{}).filter(([,v])=>v>0),total=rows.reduce((s,[,v])=>s+v,0);
+  const crPerTpd=total>0?rows.reduce((s,[id,v])=>s+v/total*(rates[id]??rates.default),0):rates.default;
+  const value=I.tpd*crPerTpd;
+  return {crPerTpd,value,low:value*CAPEX_CR_PER_TPD.low,high:value*CAPEX_CR_PER_TPD.high,basis:rows.map(([id,v])=>`${id} ${round(v/total*100)}% at ₹${rates[id]??rates.default}`).join(', ')||`default ₹${rates.default}`};
+}
 export const SOURCES = {
   assumptions: {title:'Versioned project planning assumptions (not surveyed rates)',url:'docs/ESTIMATION_MODEL.md',date:'2026-11-29'},
   groundwater: {title:'CGWB monitoring and source-linked wells returned by groundwater API',url:'https://cgwb.gov.in/en/ground-water-level-monitoring'},
@@ -126,6 +134,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const load=processLoad(I);
   put('waterPriceM3',8,3,25,'INR/m3','Water treatment, handling and maintenance planning cost; pumping electricity is in the power load; not a supplier quote');
   const plantState=/telangana/i.test(live.place?.state||'')?'Telangana':/andhra/i.test(live.place?.state||'')?'Andhra Pradesh':'';
+  I.plantState={Telangana:'TG','Andhra Pradesh':'AP'}[plantState]||'';
   const candidates=powerCandidates(live),options=connectionOptions(candidates,load.kva,plantState),option=options.selected;
   const industry=(live.osm?.industries||[]).filter(x=>Number.isFinite(x.d)&&x.d<=12).sort((a,b)=>a.d-b.d)[0];
   const C11=CONNECTION_COSTS[11],fallbackFixed=C11.lineTapLakh[0]+C11.consumerFixedLakh+load.kva*C11.consumerPerKvaLakh+CONNECTION_COSTS.depositPerKvaInr[0]*load.kva/1e5;
@@ -189,7 +198,9 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('injectionSkidLakh',PO.skidLakh,PO.skidLow,PO.skidHigh,'lakh INR',pipelineTarget==='trunk'?'Tap-off / hot-tap and valve works, metering, gas chromatograph, moisture/H₂S analysers, odorisation and tie-in: planning allowance':'CGD tie-in, metering, gas-quality analysers and odorisation: planning allowance');
   put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02,3,40,'lakh INR/year','2% of planning pipeline capital');
   put('pipelineLeadMonths',PO.leadMonths,PO.leadLow,PO.leadHigh,'months',pipelineTarget==='trunk'?'Trunk connectivity approval, tap-off works and commissioning: planning schedule; no operator commitment':'CGD acceptance and tie-in: planning schedule; no operator commitment');
-  put('plantCapexCr',I.tpd*3, I.tpd*2,I.tpd*4,'crore INR','₹3 crore/TPD planning EPC/civil allowance; no vendor quotation');
+  const capex=plantCapexPrior(I);
+  put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
+  put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
   put('landCapexCr',2,0,6,'crore INR','Generic land/access budget; no valuation');
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');
   put('labourLakhYr',I.tpd*4,I.tpd*2.5,I.tpd*6,'lakh INR/year','Staffing planning allowance');
