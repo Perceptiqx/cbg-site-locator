@@ -1,3 +1,7 @@
+# Model 7.3e: GAIL offtake by route (29 November 2026)
+
+GAIL is the buyer on every route (user rule). The offtake route is the first of trunk tap-off (≤ 25 km), CGD network injection through a DC unit (city gate ≤ 40 km) and cascade that is within reach and has a positive base margin. The "GAIL offtake quantity" factor (25% of Gas offtake & route access) credits 100% for trunk and CGD and 80% for cascade (`gail_offtake` in `feedstock_library.json`). An entered quantity overrides the default.
+
 # Model 7.3d: Cost & margin benchmarks (29 November 2026)
 
 Each Cost & margin element scores linearly between two library endpoints in `economics_scale` (`feedstock_library.json`): base margin 25% of net price = 100, 0% = 0; downside margin +5% = 100, −30% = 0; delivery ₹0.5/kg = 100, ₹10/kg = 0; feedstock ₹30/kg = 100, ₹70/kg = 0; electricity ₹6/kg = 100, ₹12/kg = 0; plant and connection capital ₹18/kg = 100, ₹35/kg = 0. The margin, downside and capital endpoints were re-pegged from the 7.2 values (40%; +20%/−20%; ₹10–20/kg), which no site could reach on the 7.3 cost base. Endpoints are judgement (status estimated), not market data.

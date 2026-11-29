@@ -2,6 +2,22 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3e: GAIL offtake by route preference — 29 November 2026
+
+**User rule.** The buyer is always GAIL (GOBARdhan). Trunk tap-off injection and CGD network injection through decompression (DC) units both take 100% of output; preference trunk, then CGD DC unit, then cascades to nearby CGD stations. Buyer quantity is therefore no longer an unresolved 0.5 midpoint.
+
+**Change.** `gailRoute()` in `src/sitescore.js` picks the first route in `gail_offtake.routePreference` that is within reach (trunk tap-off ≤ 25 km, city gate ≤ 40 km, straight line) and has a positive base margin; otherwise the last preference. The 25% offtake factor is renamed "GAIL offtake quantity" and credits `gail_offtake.credit` (trunk 1.0, CGD 1.0, cascade 0.8; cascade value is judgement). An entered buyer quantity still overrides it, and a reasonable-endeavours arrangement still multiplies it by 0.4. Timing uses the GAIL route's lead time. Pressure and quality now score 0.8 on every route (GAIL's injection and CBG specifications are standard; site metering unconfirmed) instead of 0.5 for pipelines. Cost & margin still uses the route with the best margin. The CGD route is labelled "CGD network (DC unit)". Version `screening-7.3e`. Tests: `test/model73e-gail.test.js`.
+
+**Effect.** Ideal synthetic site 78 → 80. Live re-run of the 7.3d top pins (dev server, 29 Nov 2026), all with GAIL via trunk at 100%:
+
+| Pin (lat, lon) | Near | Score | Cost | Offtake | Feedstock | Water | Power | Note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16.7129, 80.5805 | TOP-2, 2 km NW | 77 | 70 | 90 | 76 | 75 | 74 | |
+| 16.7181, 80.5938 | TOP-2, 2 km N | 77 | 70 | 88 | 77 | 75 | 74 | |
+| 16.7729, 80.4650 | MLV-6, 2 km SW | 76 | 69 | 88 | 76 | 74 | 74 | |
+| 16.7316, 80.5938 | TOP-2, 3.5 km N | 76 | 69 | 87 | 76 | 74 | 73 | |
+| 16.7857, 80.4971 | MLV-6, 2 km E | — | | 85 | 74 | 72 | | Flood gate fail: height above drainage 0 m |
+
 ## Model 7.3d: Cost & margin benchmarks re-pegged — 29 November 2026
 
 **Problem.** No site could pass about 72. Three of the six Cost & margin benchmarks still used the 7.2 cost base after 7.3 raised capex to the ₹6.5 cr/TPD Napier prior and stacked five shocks into the downside. An ideal synthetic site (tap-off 1 km, CGS 2 km, 10 stations, safe groundwater at 3 m, 11 kV at 0.2 km) scored 72; with a confirmed firm buyer for 100% of output it scored 75. Plant capital (₹26.6/kg against a ₹10–20/kg scale) scored 0 at every site; downside (−17% against +20%/−20%) scored about 6; base margin needed 40% of net price for 100.

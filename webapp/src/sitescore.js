@@ -5,14 +5,14 @@
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { CASCADE_LIMITS } from './delivery-model.js';
-import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE } from './config/model-config.js';
+import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE } from './config/model-config.js';
 const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
 // Manual mode without automatic estimates has no route economics.
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Cost & margin', offtake: 'Gas offtake & route access', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
-export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD pipeline', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline' };
-export const SCORE_MODEL_VERSION = 'screening-7.3d';
+export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline' };
+export const SCORE_MODEL_VERSION = 'screening-7.3e';
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));
@@ -72,26 +72,38 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   ];
 }
 
+/** GAIL offtake route: the first route in the preference order that is within reach and has a positive base margin;
+ * the last route in the order when none qualifies. */
+export function gailRoute(I, R = strategicRoute(I), G = GAIL_OFFTAKE) {
+  const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, byMode = Object.fromEntries((R.routes || []).map(r => [r.mode, r]));
+  const usable = mode => {
+    const reach = G.reachKm[mode], r = byMode[mode];
+    return (reach == null || (fin(dist[mode]) && dist[mode] <= reach)) && (!R.routes?.length || (r && r.marginKg > 0));
+  };
+  const mode = G.routePreference.find(usable) || G.routePreference[G.routePreference.length - 1];
+  return { mode, credit: G.credit[mode], distanceKm: dist[mode] ?? null, leadMonths: byMode[mode]?.leadMonths ?? null, qualified: usable(mode) };
+}
+
 export function offtakeFactors(I, R = strategicRoute(I)) {
-  const E = I.evidence || {}, A = I.analysis || {}, mode = R.best?.mode || I.deliveryMode || 'cascade';
-  const quantityKnown = I.offtakeCoverage != null, share = quantityKnown ? clamp(I.offtakeCoverage) : null, arrangement = I.offtakeArrangement || 'none';
-  const quantity = !quantityKnown ? 0.5 : arrangement === 'reasonable_endeavours' ? REASONABLE_ENDEAVOURS_FACTOR * share : share;
+  const E = I.evidence || {}, A = I.analysis || {}, G = gailRoute(I, R), mode = E.offtake ? R.best?.mode || I.deliveryMode || 'cascade' : G.mode;
+  const quantityKnown = I.offtakeCoverage != null, share = quantityKnown ? clamp(I.offtakeCoverage) : G.credit, arrangement = I.offtakeArrangement || 'none';
+  const quantity = arrangement === 'reasonable_endeavours' ? REASONABLE_ENDEAVOURS_FACTOR * share : share;
   const terms = arrangement === 'firm' ? ' under a firm arrangement' : arrangement === 'reasonable_endeavours' ? ` under reasonable endeavours (× ${REASONABLE_ENDEAVOURS_FACTOR})` : '';
   const tap = A.tapoff?.d, cgs = A.cgs?.d, trunk = fin(tap) ? lin(tap, 1, 25) : 0, cgd = fin(cgs) ? 0.85 * lin(cgs, 2, 40) : 0;
   const plan = I.estimates?.inputs?.cascadePlan, stations = (A.cng50 ?? 0) + (fin(A.mother?.d) && A.mother.d <= 50 ? 1 : 0);
   const depth = plan && fin(plan.weightedKm) ? (1 - clamp((plan.shortfallPct || 0) / 100)) * lin(plan.weightedKm, 15, 80) : clamp(stations / 6);
-  const months = mode === 'cascade' ? 0 : R.best?.leadMonths || I.pipelineLeadMonths || 12;
+  const months = mode === 'cascade' ? 0 : (E.offtake ? R.best?.leadMonths : G.leadMonths) || I.pipelineLeadMonths || 12;
   const timing = mode === 'cascade' ? 0.9 : clamp(1 - (months - 6) / 24);
   const TC = A.tapCluster, clusterKnown = !!TC && fin(tap), combined = (TC?.tpd || 0) + (I.tpd || 0);
   const cluster = !clusterKnown ? 0.5 : tap > 25 ? 0 : TC.plants >= 1 ? (combined >= 20 ? 1 : 0.6) : 0.25;
-  const pressure = E.offtake ? 1 : mode === 'cascade' ? 0.8 : 0.5;
+  const pressure = E.offtake ? 1 : 0.8;
   return [
     { label: 'Pipeline injection access', weight: 30, value: Math.max(trunk, cgd), basis: `Trunk tap-off ${fin(tap) ? tap.toFixed(1) + ' km' : 'not found'} (1 km scores 100, 25 km scores 0); CGD city gate ${fin(cgs) ? cgs.toFixed(1) + ' km' : 'not found'} (2 km scores 85, 40 km scores 0; CGD volume is limited by local demand). Best of the two. Straight-line to listed points; operator acceptance not implied.` },
     { label: 'Cascade market depth', weight: 15, value: depth, basis: plan && fin(plan.weightedKm) ? `${plan.outletsUsed} outlets absorb the output at ${plan.weightedKm.toFixed(1)} km volume-weighted road distance${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% has no outlet within ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.` : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.` },
-    { label: 'Accepted buyer quantity', weight: 25, value: quantity, known: quantityKnown, basis: quantityKnown ? `${Math.round(share * 100)}% of planned output accepted${terms}${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : `No buyer quantity recorded${arrangement !== 'none' ? ` (arrangement: ${arrangement.replace('_', ' ')})` : ''}: unresolved 0.5 midpoint, 0–1 band. Not a demand estimate.` },
-    { label: 'Commissioning timing, best route', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : `${months}-month ${ROUTE_NAMES[mode]} lead time; 6 months scores 100, 30 months scores 0.` },
+    { label: 'GAIL offtake quantity', weight: 25, value: quantity, basis: quantityKnown ? `${Math.round(share * 100)}% of planned output accepted${terms}${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : `GAIL is the buyer on every route. Offtake route: ${ROUTE_NAMES[G.mode] || G.mode}${fin(G.distanceKm) ? ` (${G.distanceKm.toFixed(1)} km)` : ''}, credited ${Math.round(G.credit * 100)}%${terms}. Preference ${GAIL_OFFTAKE.routePreference.map(m => ROUTE_NAMES[m] || m).join(' > ')}; a route counts when within ${Object.entries(GAIL_OFFTAKE.reachKm).map(([m, k]) => `${k} km for ${ROUTE_NAMES[m] || m}`).join(', ')} and its base margin is positive${G.qualified ? '' : '. No route qualified, so the last preference is used'}.` },
+    { label: 'Commissioning timing, GAIL route', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : `${months}-month ${ROUTE_NAMES[mode]} lead time; 6 months scores 100, 30 months scores 0.` },
     { label: 'GAIL cluster potential', weight: 10, value: cluster, known: clusterKnown, basis: !clusterKnown ? 'No listed tap-off or plant data.' : tap > 25 ? 'Nearest tap-off beyond 25 km.' : `${TC.plants} registered plant(s), ${Math.round(TC.tpd)} TPD, within ${TC.radiusKm} km of the nearest tap-off; with this plant ${Math.round(combined)} TPD (cluster model prefers 2+ plants and 20 TPD or more). Proximity is not approved membership. The same plants also reduce feedstock supply in Feedstock & land (registered-plant competition), so they count both ways.` },
-    { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : mode === 'cascade' ? 'Cascade at 250 bar to the CBG quality specification; buyer test protocol unconfirmed.' : 'Operator injection pressure, gas-quality and metering specification unconfirmed.' },
+    { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : mode === 'cascade' ? 'Cascade at 250 bar to the CBG quality specification; GAIL test protocol unconfirmed.' : 'GAIL injection pressure and CBG quality specification are standard; metering and test protocol at this point unconfirmed.' },
   ];
 }
 
@@ -108,8 +120,8 @@ export function siteScore(I) {
       note: `Full delivered cost on the best route (${R.basis}${best && I.deliveryMode && best.mode !== I.deliveryMode ? `; your plan uses ${ROUTE_NAMES[I.deliveryMode] || I.deliveryMode}` : ''}). Base margin 35%, downside 15%, delivery 20%, feedstock 15%, electricity 7%, plant capital 8%. Each element is scored against a fixed ₹/kg benchmark, so a ₹3/kg route saving moves the score even when gas price is high.` };
     const factors = offtakeFactors(I, R), c = composite(factors);
     const zero = I.offtakeCoverage === 0 && E.offtake;
-    parts.offtake = { v: zero ? 0 : c.v, low: zero ? 0 : c.low, high: zero ? 0 : c.high, ulow: zero ? 0 : c.ulow, uhigh: zero ? 0 : c.uhigh, unresolvedWeight: zero ? 0 : c.unresolvedWeight, status: E.offtake ? 'confirmed' : 'modelled', factors,
-      short: `${fin(I.analysis?.tapoff?.d) ? `Tap-off ${I.analysis.tapoff.d.toFixed(1)} km · ` : ''}${I.offtakeCoverage != null ? `${Math.round(clamp(I.offtakeCoverage) * 100)}% quantity accepted` : 'buyer quantity unresolved'}`, note: 'Pipeline injection access 30%, accepted quantity 25%, cascade market depth 15%, timing 10%, GAIL cluster potential 10%, pressure/quality 10%. Delivery cost is scored in Cost & margin. Confirmed zero acceptance scores zero. GA residual contributes zero.' };
+    parts.offtake = { gail: gailRoute(I, R), v: zero ? 0 : c.v, low: zero ? 0 : c.low, high: zero ? 0 : c.high, ulow: zero ? 0 : c.ulow, uhigh: zero ? 0 : c.uhigh, unresolvedWeight: zero ? 0 : c.unresolvedWeight, status: E.offtake ? 'confirmed' : 'modelled', factors,
+      short: `${fin(I.analysis?.tapoff?.d) ? `Tap-off ${I.analysis.tapoff.d.toFixed(1)} km · ` : ''}${I.offtakeCoverage != null ? `${Math.round(clamp(I.offtakeCoverage) * 100)}% quantity accepted` : `GAIL via ${ROUTE_NAMES[gailRoute(I, R).mode] || gailRoute(I, R).mode}`}`, note: 'Pipeline injection access 30%, GAIL offtake quantity 25%, cascade market depth 15%, timing 10%, GAIL cluster potential 10%, pressure/quality 10%. Delivery cost is scored in Cost & margin. Confirmed zero acceptance scores zero. GA residual contributes zero.' };
     const P = X.procurement?.selected, F = X.feedstock;
     if (P && F) {
       const share = F.unresolvedShare || 0;
@@ -207,7 +219,7 @@ export function infoFlags(I) {
 export function decide(S, I, extra = {}) {
   const E = I.evidence || {}, gaps = [], market = I.economics;
   if (S.have < S.of) gaps.push(`${S.of - S.have} parts unavailable`);
-  if (!E.offtake) gaps.push('full-volume buyer / delivery acceptance unconfirmed');
+  if (!E.offtake) gaps.push('GAIL offtake assumed; injection / cascade acceptance not yet applied for');
   if (!E.feedstock) gaps.push('monthly feedstock and farm irrigation unconfirmed');
   if (!E.water) gaps.push('sustainable water supply at this pin unconfirmed');
   if (!I.powerConfirmed) gaps.push('DISCOM capacity and route unconfirmed');

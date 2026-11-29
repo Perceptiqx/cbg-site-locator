@@ -53,7 +53,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
       <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
         <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>
-        <div><dt><button class="text-action" data-goto="offtake">Buyer quantity accepted</button></dt><dd>${accepted == null ? 'Unresolved' : n(accepted * 100) + '%'}</dd></div>
+        <div><dt><button class="text-action" data-goto="offtake">GAIL offtake</button></dt><dd>${accepted == null ? (S.parts.offtake?.gail ? `GAIL, ${esc(ROUTE_NAMES[S.parts.offtake.gail.mode] || S.parts.offtake.gail.mode)} ${n(S.parts.offtake.gail.credit * 100)}%` : 'Unresolved') : n(accepted * 100) + '%'}</dd></div>
       </dl><p class="hint">Screened land and mapped buyers are leads, not contracts. Unquantified shares stay unresolved and widen the score range instead of counting as zero or full.</p></article>
     </div>
     <article class="ds-unresolved"><h4>Unresolved facts (${unresolved.length + D.verify.filter(v => v.bad).length})</h4>
