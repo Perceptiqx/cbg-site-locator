@@ -17,6 +17,7 @@ import { load, researchCached, researchReady, researchStatus } from './live.js';
 import {evaluateSite} from './assessment.js';
 import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
+import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition} from './panel-navigation.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,landSourcesHTML} from './procurement-ui.js';
@@ -34,6 +35,7 @@ const MMBTU_PER_KG = 0.05237; // from MoPNG: Rs 1,478/mmBtu = Rs 77.4/kg
 export const feasInputs = () => normaliseInputs();
 export { needs };
 
+const n2 = v => Number.isFinite(v)?v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const n0 = v => Math.round(v).toLocaleString('en-IN');
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 export const SRC_LABEL = { CGWB: 'CGWB', TGGWD: 'TG GWD telemetry', APGWD: 'AP GWD telemetry', APWRIMS: 'APWRIMS telemetry' };
@@ -81,6 +83,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (!isActive()) return;
     clearTimeout(renderTimer);renderTimer=null;
     estimateFarms();
+    const reading=captureReadingPosition(el);
     const activeKey=document.activeElement?.dataset?.k;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const A=evaluateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd));estimates=A.estimate;I=A.inputs;
@@ -94,8 +97,10 @@ export function mountFeasibility(el, pt, opts = {}) {
       <div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin. Use Save site to keep this scenario in your browser.</span>'}<button class="chip" data-export-report>Export assessment</button><button class="chip" data-fit-site>Show analysis radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div>
       <div class="inputs">${inp('tpd','Plant size, TPD CBG',I.tpd,1,1,100)}</div>
       ${verdictHTML(S, D)}
-      ${estimationHTML(estimates,S,I,history)}
+      <div class="overview-label"><h3>Four things that shape this site</h3><span>Tap a score for its breakdown</span></div>
       ${tilesHTML(S)}
+      ${overviewMetrics(A)}
+      ${estimationHTML(estimates,S,I,history)}
       ${aiCtaHTML()}
       ${mapCtlHTML(N)}
       ${sec('evidence', 'Confirmations and evidence', '', automaticSection(evidenceHTML(I),'Optional verification records; not needed for a screening estimate.'))}
@@ -118,6 +123,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     setDraft(pt,I,snapshot);
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
+    restoreReadingPosition(el,reading);
     updateMap();
     scheduleAI();
     if(live.place||live.err.place)scheduleRoutes();
@@ -131,27 +137,33 @@ export function mountFeasibility(el, pt, opts = {}) {
   function verdictHTML(S, D) {
     const c = TONE[D.tone];
     return `<div class="verdict" style="--c:${c}">
-      <div class="gauge big" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100</small></div>
+      <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
       <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${D.title}</div><div class="v-sub">${D.summary}</div>
         <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} parts · ${S.score==null?'score pending':'screening score'}</span></div></div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
     ${S.gates.filter(g=>g.ok===false).map(g=>`<div class="blockers">${esc(g.text)}</div>`).join('')}
-    ${D.gaps.length ? `<p class="hint gaps">Data gaps: ${esc(D.gaps.join('; '))}.</p>` : ''}`;
+    ${D.gaps.length ? `<details class="evidence-gaps"><summary>${D.gaps.length} evidence checks still to resolve</summary><ul>${D.gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}`;
   }
 
   function tilesHTML(S) {
-    const names = { offtake: ['Gas offtake', 'offtake'], feedstock: ['Napier land', 'feed'], water: ['Water', 'water'], power: ['Power', 'power'] };
+    const names = { offtake: ['Gas buyers', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Water', 'water'], power: ['Power', 'power'] };
     const why = { feedstock: 'land', water: 'gw', power: 'osm' };
     return `<div class="tiles">${Object.keys(SITE_WEIGHTS).map(k => {
       const p = S.parts[k], v = p ? Math.round(p.v * 100) : null;
-      return `<button class="tile" data-goto="${names[k][1]}" style="--c:${p ? col(p.v) : '#bdc1c6'}">
-        <span class="tile-h"><span>${names[k][0]}</span><small>${SITE_WEIGHTS[k]}%</small></span>
-        <b>${v ?? (live.err[why[k]] ? '–' : '…')}</b>
+      return `<button class="tile" data-breakdown="${k}" style="--c:${p ? col(p.v) : '#bdc1c6'}">
+        <span class="tile-h"><span>${names[k][0]}</span><small>${SITE_WEIGHTS[k]}% weight</small></span>
+        <b>${v ?? (live.err[why[k]] ? '–' : '…')}<span class="out-of">/100</span></b>
         <span class="tile-bar"><i style="width:${v ?? 0}%"></i></span>
         <small class="tile-n" title="${p ? esc(p.note) : ''}">${p ? esc(p.short || p.note) : live.err[why[k]] ? 'no data' : 'loading'}</small></button>`;
     }).join('')}</div>`;
+  }
+
+  function overviewMetrics(A){
+    const C=A.economics,N=A.needs,coverage=A.supply.coverage;
+    const cells=[['Full cost',`₹${n2(C.costKg)}`, '/kg CBG · planning estimate','economics'],['Margin after costs',`₹${n2(C.marginKg)}`,'/kg · after annualised capital','economics'],['Feedstock coverage',coverage==null?'Unquantified':`${n1(coverage)}×`,'after reserve · 1× meets recipe','feed'],['Plant water',`${n0(N.waterM3Day)}`,'m³/day · farm irrigation separate','water'],['Power connection',`${n0(N.kva)}`,'kVA estimated load · approval pending','power'],['Funding budget',`₹${n2(C.upfrontCr)}`,'crore · before subsidy release','economics']];
+    return `<section class="site-metrics" aria-label="Site economics and utility needs">${cells.map(([label,value,note,go])=>`<button data-goto="${go}" class="metric-card"><span>${label}</span><b>${value}</b><small>${note}</small></button>`).join('')}</section>`;
   }
 
   function aiCtaHTML() {
@@ -426,10 +438,10 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
     else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
     else if (b.dataset.rad) { I.radius = +b.dataset.rad; setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
-    else if (b.dataset.goto) {
-      const d = el.querySelector(`details[data-sec="${b.dataset.goto}"]`);
-      if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if(b.dataset.breakdown){
+      const proof=el.querySelector('details[data-score-proof]');if(proof){proof.open=true;el.querySelectorAll('[data-score-part]').forEach(n=>n.classList.toggle('highlighted',n.dataset.scorePart===b.dataset.breakdown));jumpToAnalysis('score');}
     }
+    else if (b.dataset.goto) {jumpToAnalysis(b.dataset.goto);}
     else if (b.hasAttribute('data-land')) { view.land = !view.land; render(); }
     else if (b.dataset.grp) { const g = b.dataset.grp; view.groups.has(g) ? view.groups.delete(g) : view.groups.add(g); render(); }
     else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}

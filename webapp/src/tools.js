@@ -308,7 +308,7 @@ export { showCompare, showHelp };
 export function resetPortalView(){
   closePanel();app.map.stop();clearRings();setOpportunity({type:'FeatureCollection',features:[]});
   app.facets={};app.range={};
-  for(const id of app.order){applyFilters(id);setVisible(id,app.cfg[id].visible!==false);}
+  for(const id of app.order){applyFilters(id);setVisible(id,id==='sites');}
   setVisible('_opp',false);setVisible('_rings',true);
   if(measure.on)toggleMeasure(false);
   const q=$('#q');if(q){q.value='';q.dispatchEvent(new Event('input'));}

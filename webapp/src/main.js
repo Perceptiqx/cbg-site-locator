@@ -1,5 +1,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
+import './product.css';
+import {initProduct} from './product.js';
+import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
@@ -7,7 +10,7 @@ import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, int
 import { buildIndex } from './analysis.js';
 import { initPanel, showFeature, showPoint, closePanel } from './panel.js';
 import { initSearch } from './search.js';
-import { initLayersPanel, refreshLayersPanel, toggleLayers, computeOpportunity } from './layers-panel.js';
+import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-panel.js';
 import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
 import { store } from './lib/store.js';
 import { initSettings, restorePublicSnapshot, refreshOnStart } from './settings.js';
@@ -15,12 +18,6 @@ import { fmtLL } from './lib/geo.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
-
-// Quick-toggle chips under the search box (layer id or analysis overlay)
-const CHIPS = [
-  ['ipsv', 'Tap-off IP/SVs'], ['plants', 'CBG plants'], ['cng', 'CNG stations'],
-  ['cgs', 'City gate stations'], ['_opp', 'Opportunity'],
-];
 
 async function boot() {
   const map = createMap('map');
@@ -38,10 +35,11 @@ async function boot() {
   const [states, links, ga, manifest, ...layerData] = loaded;
   Object.assign(app, { states: states.features, links, ga, manifest });
 
-  const vis = store.get('visible', {});
+  const vis = initialVisibility(LAYERS,store.get('visible', {}),store.get('productLayoutVersion')===1);
+  store.set('productLayoutVersion',1);
   LAYERS.forEach((c, i) => {
     app.cfg[c.id] = c; app.raw[c.id] = layerData[i]; app.order.push(c.id);
-    app.visible[c.id] = vis[c.id] ?? c.visible;
+    app.visible[c.id] = vis[c.id];
     prepareFeatures(c.id); applyFilters(c.id);
   });
   app.visible._rings = vis._rings ?? true; app.visible._states = vis._states ?? true; app.visible._opp = false;
@@ -51,7 +49,7 @@ async function boot() {
   loadUserLayers();
   buildIndex(app);
   document.addEventListener('data-changed', () => buildIndex(app));
-  initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initChips();
+  initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct();
   $('#btn-menu').onclick = () => toggleLayers();
   $('#btn-search').onclick = () => $('#q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   const ready = () => $('#loading').classList.add('done');
@@ -114,25 +112,6 @@ function hit(point) {
   if (!layers.length) return null;
   const fs = app.map.queryRenderedFeatures([[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]], { layers });
   return fs[0] || null;
-}
-
-function initChips() {
-  const el = $('#chips');
-  const render = () => {
-    el.innerHTML = CHIPS.map(([id, label]) => `<button class="qchip ${app.visible[id] ? 'on' : ''}" data-id="${id}">${esc(label)}</button>`).join('')
-      + `<button class="qchip" data-id="_compare">Compare sites</button>`;
-  };
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-id]'); if (!b) return;
-    const id = b.dataset.id;
-    if (id === '_compare') return showCompare();
-    setVisible(id, !app.visible[id]);
-    if (id === '_opp' && app.visible._opp) computeOpportunity();
-    render(); refreshLayersPanel();
-  });
-  document.addEventListener('change', e => { if (e.target.closest('#layers')) render(); });
-  document.addEventListener('data-changed', render);
-  render();
 }
 
 boot().catch(e => { console.error(e); toast('Something went wrong: ' + e.message, 6000); });

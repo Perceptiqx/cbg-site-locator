@@ -9,6 +9,7 @@ import { CLUSTER_RADIUS_KM, PLANT_STATUS_COLORS } from './config/layers.js';
 import { addUserSite, removeUserSite, renameUserSite } from './tools.js';
 import { mountFeasibility } from './feasibility.js';
 import { resetFocus } from './sitemap.js';
+import {jumpToAnalysis} from './panel-navigation.js';
 
 let pin = null;
 const panel = () => $('#panel');
@@ -17,12 +18,16 @@ const body = () => $('#panel-body');
 export function initPanel() {
   $('#panel-close').addEventListener('click', closePanel);
   body().addEventListener('click', onBodyClick);
+  document.getElementById('panel-top').onclick=()=>jumpToAnalysis('overview');
+  panel().querySelector('.panel-nav').addEventListener('click',e=>{const b=e.target.closest('[data-panel-jump]');if(b)jumpToAnalysis(b.dataset.panelJump);});
+  document.getElementById('panel-expand').onclick=()=>{const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));};
   document.addEventListener('site-data-refresh',()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);});
 }
 
 export function closePanel() {
   document.getElementById('feas')?._dispose?.();
   panel().classList.remove('open');
+  document.dispatchEvent(new CustomEvent('analysis-closed'));
   clearSelection(); resetFocus(); app.selected = null;
   pin?.remove(); pin = null;
 }
@@ -150,8 +155,8 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   const a = analyse(pt, ga);
   open(`
     <div class="card-head"><img class="card-icon" src="${iconURL({ shape: 'pin', color: '#d93025', glyph: '' })}" alt="">
-      <div><h2>${esc(title || 'Dropped pin')}</h2><div class="kind">${esc(a.state || 'Outside AP/TG')}${a.ga ? ` · GA ${esc(a.ga.code)} ${esc(a.ga.name || '')}` : ''}</div>
-      <div class="sub">Drag the pin to test nearby spots</div></div></div>
+      <div><h2>${esc(title || 'Your candidate site')}</h2><div class="kind">${esc(a.state || 'Outside AP/TG')}${a.ga ? ` · GA ${esc(a.ga.code)} ${esc(a.ga.name || '')}` : ''}</div>
+      <div class="sub">Drag the pin to compare nearby locations</div></div></div>
     ${actions(pt, `<button class="act" data-act="save-site" data-pt="${pt}"><span class="ai">＋</span>Save site</button>`)}
     <div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>
     <div id="feas"></div>

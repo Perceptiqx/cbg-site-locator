@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Product workspace and scroll repair — 29 November 2026
+
+The Perceptiqx-branded CBG Atlas opens with an uncluttered map and guided home card. First-use migration resets public overlay visibility only; saved sites are retained. Subsequent visits remember layer choices. Five top groups expose schematic pipelines, injection/valve points, gas stations, registered plants and resource references, with counts from loaded data. Enabling a group clears its stale filters. Clear layers affects public overlays; Reset map clears selection and filters without deleting browser saves.
+
+Analysis uses one bounded vertical viewport with persistent section navigation, expand control and Back to top footer. Wide tables scroll horizontally without containing vertical wheel gestures. Source references use stacked expandable cards. Jumps scroll only the panel; source updates preserve section offsets and expanded details. Score tiles and the overall gauge open weighted explanations. The overview shows cost, margin, supply coverage, water, load and funding. The scoring model, equal offtake/feedstock weights and GA residual exclusion remain unchanged; the redesign adds no accuracy or approval claim.
+
+Authentic brand SVG: https://www.perceptiqx.com/brand/logo-dark.svg. Responsive desktop cards/mobile analysis sheet respect reduced motion. Import/export remain available through the scrolling tools row on narrow screens.
+
 ## Capacity, inventory and finance update — model 5.0
 
 The pin now offers 10/12/15/20 TPD × cascade/CGD/trunk comparison from the existing source snapshot, with costs, margins/downside, indicative DSCR, funding, supply gaps and an apply-to-draft action. Size-specific and route-specific quote reuse is prevented. Work is lazy, cancelable and yields between capacities. Site evaluation is shared by the live card and comparisons. Closing comparison invalidates pending work; saving/exporting during an input debounce first recalculates to prevent mismatched input/assessment snapshots.

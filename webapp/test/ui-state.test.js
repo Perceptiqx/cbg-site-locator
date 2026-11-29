@@ -56,3 +56,17 @@ test('the mounted workbench renders and applies a capacity/route without saving'
  assert.equal(e._scenario.inputs.tpd,12);assert.equal(e._scenario.inputs.deliveryMode,'cgd');assert.equal(data.has('cbg-atlas:userSites'),false);
  }finally{e._dispose();}
 });
+
+test('overview exposes model metrics and score clicks open their weighted evidence breakdown',()=>{
+ setup();let scrolled;
+ const proof={open:false,getBoundingClientRect:()=>({top:450})};
+ const parts=['offtake','feedstock','water','power'].map(k=>({dataset:{scorePart:k},classList:{toggle(c,on){this.on=on;}}}));
+ const root={scrollTop:0,getBoundingClientRect:()=>({top:200}),scrollTo:o=>scrolled=o,querySelector:()=>proof};
+ document.getElementById=id=>id==='panel-body'?root:null;
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='details[data-score-proof]'?proof:null,querySelectorAll:()=>parts};
+ ui.mountFeasibility(e,[80.3,17.3],{analysis:{score:80}});
+ try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/35% weight/);
+ const button={dataset:{breakdown:'feedstock'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
+ assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);
+ }finally{e._dispose();}
+});

@@ -3,12 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>CBG Siting Atlas · AP & Telangana</title>
-  <meta name="description" content="Gas buyers, GAIL injection points and registered CBG plants across Andhra Pradesh and Telangana." />
+  <title>CBG Atlas by Perceptiqx · Plan your plant</title>
+  <meta name="description" content="Find a viable CBG plant location. Compare feedstock, water, power and gas delivery with transparent estimates and source evidence." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2C10 2 5.5 6.6 5.5 12.5 5.5 20 16 30 16 30s10.5-10 10.5-17.5C26.5 6.6 22 2 16 2z' fill='%230b8043'/><circle cx='16' cy='12.5' r='4.5' fill='white'/></svg>" />
 </head>
 <body>
-  <div id="map"></div>
+  <header class="product-header">
+    <button class="product-brand" id="btn-home" aria-label="CBG Atlas home"><img src="/brand/perceptiqx.svg" alt="Perceptiqx"><span><b>CBG Atlas</b><small>Site intelligence</small></span></button>
+    <nav aria-label="Product navigation"><span class="region-pill">Andhra Pradesh &amp; Telangana</span><button id="btn-shortlist">My shortlist</button><button id="btn-product-help">How it works</button></nav>
+  </header>
+  <div id="map" aria-label="Interactive site map"></div>
+  <section class="map-layer-bar" aria-label="Quick map layers"><span class="map-layer-label">Explore the map</span><div id="map-toggles"></div><button id="btn-clear-layers" class="clear-layers">Clear layers</button></section>
+  <section id="welcome" class="welcome-card" aria-label="Plan your CBG plant">
+    <div class="welcome-eyebrow"><span></span>A better start for your next plant</div>
+    <h1>Good energy starts<br>with the <em>right site.</em></h1>
+    <p>Turn a location into a clearer investment decision. Explore feedstock, water, power and the cost of getting your gas to market.</p>
+    <div class="welcome-actions"><button class="primary-action" id="btn-start-search">Find a location</button><button class="secondary-action" id="btn-show-network">Explore gas network</button></div>
+    <div class="start-steps"><div><span class="step-symbol">⌖</span><p><b>Pick a spot</b><small>Search a place or click anywhere on the map.</small></p></div><div><span class="step-symbol">▤</span><p><b>Understand the trade-offs</b><small>See costs, constraints and the evidence behind every score.</small></p></div><div><span class="step-symbol">◇</span><p><b>Compare your options</b><small>Try different capacities. Save your shortlist in this browser.</small></p></div></div>
+    <div id="map-counts" class="coverage-counts"></div>
+    <div class="welcome-foot"><span>Estimates first. Evidence always.</span><button id="btn-explore-map">Just explore the map</button></div>
+  </section>
+  <div class="map-caption"><span id="map-layer-status">Clean map · choose layers above</span><div id="map-legend"></div></div>
 
   <div class="searchbox">
     <div class="sb">
@@ -19,13 +34,14 @@
       <button class="icon-btn" id="btn-search" title="Search" aria-label="Search">⌕</button>
     </div>
     <div id="results"></div>
-    <div id="chips"></div>
+    <div id="chips" hidden></div>
   </div>
 
   <aside id="panel" aria-label="Details">
-    <button class="icon-btn panel-close" id="panel-close" title="Close (Esc)" aria-label="Close">✕</button>
+    <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
+    <nav class="panel-nav" aria-label="Analysis sections"><button data-panel-jump="overview">Overview</button><button data-panel-jump="feed">Feedstock</button><button data-panel-jump="economics">Costs</button><button data-panel-jump="farms">Sources</button></nav>
     <div class="grab"></div>
-    <div id="panel-body"></div>
+    <div id="panel-body" tabindex="0" aria-label="Scrollable site analysis"></div><footer class="panel-footer"><button id="panel-top">Back to top</button><span>Screening estimate · verify before investing</span></footer>
   </aside>
 
   <div class="toolbar">
@@ -50,7 +66,7 @@
   <div id="toast" role="status"></div>
   <div id="drop"><div>Drop a CSV or GeoJSON to add it as a layer</div></div>
   <div id="modal"><div class="modal-card"><button class="icon-btn" id="modal-close" aria-label="Close">✕</button><div id="modal-body"></div></div></div>
-  <div id="loading"><div class="spinner"></div>Loading atlas…</div>
+  <div id="loading"><div class="spinner"></div>Preparing your site workspace…</div>
   <input id="file" type="file" accept=".csv,.tsv,.txt,.json,.geojson" multiple hidden />
 
   <script type="module" src="/src/main.js"></script>

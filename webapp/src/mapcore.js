@@ -229,6 +229,7 @@ export function setVisible(id, on) {
   const ids = id === '_opp' ? ['ov-opp'] : id === '_rings' ? ['ov-rings', 'ov-rings-label'] : id === '_states' ? ['ov-states-fill', 'ov-states-line'] : layerIds[id] || [];
   for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
   store.set('visible', app.visible);
+  document.dispatchEvent(new CustomEvent('map-visibility'));
 }
 
 export function interactiveLayers() {
