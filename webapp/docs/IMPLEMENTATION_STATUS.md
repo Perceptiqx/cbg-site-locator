@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3f: GAIL tripartite offtake per the GOBARdhan handbook — 29 November 2026
+
+Checked against the GOBARdhan Handbook (Assured Offtake guidelines). Firm offtake on both the CGD route and the trunk route is a Tripartite Agreement with GAIL as Synchro Operator, party to every agreement and responsible for payment (cl. 4.2, 7.1, 8.3.2). Assured offtake covers up to 100% of CBG available for sale at the producer's option (cl. 2.3.1). The CGD entity chooses the delivery mode, and cascade at a retail outlet is one of the listed modes (cl. 3.2 vi, 4.3). `gail_offtake.credit` is therefore 1.0 for trunk, CGD and cascade (status verified); the cascade value was 0.8 in 7.3e. Route preference (trunk, then CGD DC unit, then cascade) still sets the GAIL route for timing. A user-selected reasonable-endeavours arrangement still credits 0.4: the handbook says it is not a firm commitment (cl. 3.8, 5.4.2) and does not apply to trunk (cl. 7.2). Offtaker take-or-pay is 90% of nominated quantity from year 2, none in year 1 (App. I 1.6).
+
+**Open conflict, not applied.** Cl. 5.3.1 caps a CGD-route firm request at the lower of the maximum DCQ and the residual intake capacity of the primary or adjacent secondary GA. The standing user rule keeps GA residual as information only, so it does not affect the score. The trunk route has no such cap.
+
+**Effect.** Pins whose GAIL route is cascade gain about 1 point (offtake factor 0.8 → 1.0). The top pins in the 7.3e table use trunk and are unchanged (77, 77, 76, 76).
+
 ## Model 7.3e: GAIL offtake by route preference — 29 November 2026
 
 **User rule.** The buyer is always GAIL (GOBARdhan). Trunk tap-off injection and CGD network injection through decompression (DC) units both take 100% of output; preference trunk, then CGD DC unit, then cascades to nearby CGD stations. Buyer quantity is therefore no longer an unresolved 0.5 midpoint.

@@ -12,7 +12,7 @@ test('GAIL offtake constants live in the library with provenance', () => {
   const g = GLOBALS.gail_offtake;
   for (const k of ['source', 'unit', 'confidence', 'status']) assert.ok(g[k], k);
   assert.deepEqual(GAIL_OFFTAKE.routePreference, ['trunk', 'cgd', 'cascade']);
-  assert.equal(GAIL_OFFTAKE.credit.trunk, 1); assert.equal(GAIL_OFFTAKE.credit.cgd, 1);
+  for (const m of ['trunk', 'cgd', 'cascade']) assert.equal(GAIL_OFFTAKE.credit[m], 1);
 });
 
 test('preference: trunk, then CGD DC unit, then cascade', () => {
@@ -29,7 +29,7 @@ test('a loss-making preferred route falls through to the next one', () => {
   assert.equal(none.mode, 'cascade'); assert.equal(none.qualified, false);
 });
 
-test('offtake quantity: trunk and CGD credit 100%, cascade its library credit; entered quantity overrides', () => {
+test('offtake quantity: firm tripartite credits 100% on every route; entered quantity overrides', () => {
   const q = (I, r) => offtakeFactors(I, r).find(f => f.label === 'GAIL offtake quantity');
   assert.equal(q(site(3, 5), R()).value, 1);
   assert.equal(q(site(30, 5), R()).value, 1);

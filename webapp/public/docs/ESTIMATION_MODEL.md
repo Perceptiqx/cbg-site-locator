@@ -1,6 +1,6 @@
-# Model 7.3e: GAIL offtake by route (29 November 2026)
+# Model 7.3e/f: GAIL offtake by route (29 November 2026)
 
-GAIL is the buyer on every route (user rule). The offtake route is the first of trunk tap-off (≤ 25 km), CGD network injection through a DC unit (city gate ≤ 40 km) and cascade that is within reach and has a positive base margin. The "GAIL offtake quantity" factor (25% of Gas offtake & route access) credits 100% for trunk and CGD and 80% for cascade (`gail_offtake` in `feedstock_library.json`). An entered quantity overrides the default.
+GAIL is the buyer on every route (user rule). The offtake route is the first of trunk tap-off (≤ 25 km), CGD network injection through a DC unit (city gate ≤ 40 km) and cascade that is within reach and has a positive base margin. The "GAIL offtake quantity" factor (25% of Gas offtake & route access) credits 100% on every route (`gail_offtake` in `feedstock_library.json`, 7.3f): per the GOBARdhan handbook, firm offtake on the trunk and CGD routes, including cascade delivery chosen by the CGD entity, is a Tripartite Agreement with GAIL as Synchro Operator and payer (cl. 2.3.1, 3.2 vi, 4.2, 4.3, 7.1, 8.3.2). An entered quantity overrides the default.
 
 # Model 7.3d: Cost & margin benchmarks (29 November 2026)
 

@@ -15,7 +15,7 @@ test('offtake arrangement defaults to none and rejects unknown values', () => {
 test('no entered quantity defaults to GAIL offtake on the preferred route', () => {
   const f = qty({ offtakeCoverage: null });
   assert.equal(f.value, GAIL_OFFTAKE.credit.cascade); assert.notEqual(f.known, false);
-  assert.match(f.basis, /GAIL is the buyer/);
+  assert.match(f.basis, /Tripartite Agreement with GAIL/);
 });
 
 test('reasonable endeavours credits 0.4 of the accepted share; firm credits all of it', () => {
