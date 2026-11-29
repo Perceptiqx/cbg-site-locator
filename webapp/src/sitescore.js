@@ -5,7 +5,7 @@
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { CASCADE_LIMITS } from './delivery-model.js';
-import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE } from './config/model-config.js';
+import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T } from './config/model-config.js';
 const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
 // Manual mode without automatic estimates has no route economics.
@@ -65,7 +65,7 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   const dist = r?.mode === 'cascade' ? (fin(r.distanceKm) ? ` over ${r.distanceKm.toFixed(1)} km weighted road distance` : '') : fin(r?.distanceKm) ? ` with a ${r.distanceKm.toFixed(1)} km spur (₹${(r.worksCr || 0).toFixed(2)} cr works)` : '';
   return [
     f('Base margin, best route', 35, pct(r?.marginKg), S.margin, x => `${route}: ${rs(r.marginKg)}/kg = ${p(x)} of net price after full cost and annualised capital.`, p),
-    f('Downside margin', 15, pct(r?.downsideMargin), S.downside, x => `${rs(r.downsideMargin)}/kg (${p(x)}) at price −10%, feedstock and power +20%, delivery payments excluded.`, p),
+    f('Downside margin', 15, pct(r?.downsideMargin), S.downside, x => `${rs(r.downsideMargin)}/kg (${p(x)}) at ${DOWNSIDE_TEXT}.`, p),
     f('Delivery cost-to-serve', 20, r?.deliveryKg, S.delivery, x => `${route} delivery ${rs(x)}/kg${dist}.`, kg),
     f('Feedstock cost', 15, r?.feedKg, S.feedstock, x => `Delivered feedstock ${rs(x)}/kg CBG.`, kg),
     f('Electricity cost', 7, r?.powerKg, S.power, x => `Energy and demand charges ${rs(x)}/kg at this route's compression pressure.`, kg),
@@ -190,7 +190,9 @@ export function constraints(S, I) {
   for (const g of S.gates.filter(g => g.ok === false)) out.push({ severity: 'critical', kind: 'gate', text: g.text });
   for (const g of S.gates.filter(g => g.status === 'review')) out.push({ severity: 'material', kind: 'flood', text: g.text });
   if (C?.marginKg != null && C.marginKg < 0) out.push({ severity: 'critical', kind: 'economics', text: `Base margin is −₹${Math.abs(C.marginKg).toFixed(2)}/kg after full delivered cost and annualised capital.` });
-  else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (price −10%, feed and power +20%, delivery payments excluded).` });
+  else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (${DOWNSIDE_TEXT}).` });
+  const G = C?.digestate;
+  if (G?.coverage != null && G.coverage < 1) out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km takes ${Math.round(G.coverage * 100)}% of ${Math.round(G.digestateT).toLocaleString('en-IN')} t/yr digestate; ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr disposal costed at ₹${DISPOSAL_INR_T}/t (₹${(C.costs?.digestateDisposal ?? 0).toFixed(2)}/kg).` });
   if (P && P.requiredT > 0 && P.shortfallT / P.requiredT > 0.1) out.push({ severity: 'material', kind: 'supply', text: `Screened Napier supply inside ${P.radius} km covers ${Math.round(100 * P.sourcedT / P.requiredT)}% of demand; the gap is costed as outside supply but not identified.` });
   if (inv?.annualShortfallT > 0 && I.evidence?.feedstock) out.push({ severity: 'critical', kind: 'supply', text: `Confirmed annual feedstock shortfall of ${Math.round(inv.annualShortfallT).toLocaleString('en-IN')} t.` });
   return out;

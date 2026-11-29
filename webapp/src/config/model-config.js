@@ -24,6 +24,13 @@ export const COMPETITION = {
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
+export const DIGESTATE_MASS = cfg('digestate_mass_factor');
+export const FOM_MARKET = cfg('fom_market');
+export const FOM_CROPLAND_PRIOR = { ...GLOBALS.fom_cropland_share_prior };
+export const DISPOSAL_INR_T = cfg('digestate_disposal_inr_per_t');
+export const DOWNSIDE = cfg('downside');
+const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
+export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late, delivery payments excluded`;
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

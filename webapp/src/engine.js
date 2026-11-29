@@ -1,6 +1,6 @@
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
-import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE} from './config/model-config.js';
+import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE } from './config/model-config.js';
 import {deliveryCredit} from './delivery-model.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
@@ -12,7 +12,7 @@ export const DEFAULTS = {
   ...FARM_DEFAULTS,
   tpd: 15, napierShare: 100, napierRatio: 22, napierYield: 100, days: 330, loss: 12, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: 1.5, priceScheme: DEFAULT_PRICE_SCHEME,
-  priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', machineryCapexCr: 0,
+  priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', fomAgriAcres: 0, machineryCapexCr: 0,
   ownPlantId:'', plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
   mix: {napier: 100}, feedstockRates: {}, supply: {}, safetyFactor: 1.5,
   pipelineTarget:'trunk',deliveryMode: 'cascade', roadKm: 0, roadVerified: false, cascadePayloadKg: 0, cascadeCycleHours: 0,
@@ -29,7 +29,7 @@ export const DEFAULTS = {
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
   competingSupplyPct: 0, dairyDensityPerKm2: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
 };
-const BOUNDS = {farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],dairyDensityPerKm2:[0,5000],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
+const BOUNDS = {fomAgriAcres:[0,3000000],farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],dairyDensityPerKm2:[0,5000],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
 export function normaliseInputs(raw = {}) {
   const I = {...DEFAULTS, ...raw};
   for (const [k,v] of Object.entries(DEFAULTS)) if (typeof v === 'number') {
@@ -164,6 +164,14 @@ export function waterPlan(raw,rain) {
     storageDays:I.waterStorageM3/N.waterM3Day,farmAcres,irrigationMm,irrigationYr:monthly.length?monthly.reduce((s,m)=>s+m.grossM3,0):irrigationYr,
     farmBores:testedDaily>0&&irrigationYr!=null?Math.ceil(Math.max(...monthly.map(m=>m.grossM3/30.4))/testedDaily):null};
 }
+// Digestate mass against local FOM demand. coverage is null when cropland area is unknown.
+export function digestateBalance(I,F=supplyPlan(I),u=I.utilisationPct/100){
+  const digestateT=(F.feeds||[]).reduce((s,f)=>s+f.netT*(DIGESTATE_MASS[f.id]??DIGESTATE_MASS.default),0)*u;
+  const fomDemandT=I.fomAgriAcres*FOM_MARKET.tPerAcreYr*FOM_MARKET.uptakeShare;
+  const coverage=I.fomAgriAcres>0&&digestateT>0?fomDemandT/digestateT:null;
+  const disposalT=coverage!=null&&coverage<1?(1-coverage)*digestateT:0;
+  return {digestateT,digestateTDay:digestateT/Math.max(1,I.days*u),fomDemandT,coverage,disposalT,disposalAnnual:disposalT*DISPOSAL_INR_T,radiusKm:FOM_MARKET.radiusKm,agriAcres:I.fomAgriAcres};
+}
 export function economics(raw,{computeBreakEven=true}={}) {
   const I=normaliseInputs(raw),N=needs(I),F=supplyPlan(I),factor=crf(I.interestPct/100,I.years);
   const plantCapital=(I.plantCapexCr+I.landCapexCr)*1e7,powerCapital=(I.connectionKm*I.lineLakhKm+I.powerFixedLakh)*1e5,waterCapital=I.waterCapexLakh*1e5;
@@ -173,13 +181,14 @@ export function economics(raw,{computeBreakEven=true}={}) {
   const rate=I.interestPct/100,aid=capitalAid(I);
   const stateEqAnnual=aid.stateYears?aid.stateAnnual*1e7*crf(rate,I.years)/crf(rate,aid.stateYears):0;
   const at=util=>{
-    const u=util/100,D=delivery({...I,utilisationPct:util}),kg=D.annualKg;
+    const u=util/100,D=delivery({...I,utilisationPct:util}),kg=D.annualKg,DG=digestateBalance(I,F,u);
     const feedAnnual=(F.annualCost-fixedFarming)*u+fixedFarming;
     const financeAnnual=I.planningEstimate?feedAnnual*financeDays/365*I.interestPct/100:0;
     const creditCostKg=I.planningEstimate?netPriceKg*I.creditLossPct/100:0;
     const costs={procurementFinance:financeAnnual/kg,creditAllowance:creditCostKg,feedstock:feedAnnual/kg,power:I.kwhPerKg*I.tariff+N.kva*I.demandChargeKvaMonth*12/kg,
       delivery:D.selected,water:(N.waterM3Day*I.days*u*I.waterPriceM3+waterCapital*factor)/kg,
-      labour:I.labourLakhYr*1e5/kg,maintenance:I.maintenanceLakhYr*1e5/kg,other:I.otherOpexLakhYr*1e5/kg,capital:(plantCapital+powerCapital)*factor/kg};
+      labour:I.labourLakhYr*1e5/kg,maintenance:I.maintenanceLakhYr*1e5/kg,other:I.otherOpexLakhYr*1e5/kg,capital:(plantCapital+powerCapital)*factor/kg,
+      digestateDisposal:DG.disposalT>0?DG.disposalAnnual/kg:null};
     const known=Object.values(costs).filter(v=>v!=null).reduce((s,v)=>s+v,0);
     const pipelineFraction=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-Math.min(1,I.interimDays/I.days):1;
     const pipelineRecovery=D.pipelineCapital*factor*pipelineFraction;
@@ -188,12 +197,18 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const cashCost=known-capitalAnnual/kg,annualCash=kg*(netPriceKg+netManure-cashCost);
     const waterCapitalKg=waterCapital*factor/kg,powerEnergyKg=I.kwhPerKg*I.tariff,powerDemandKg=N.kva*I.demandChargeKvaMonth*12/kg;
     const breakdown={
-      cash:{feedstock:costs.feedstock,powerEnergy:powerEnergyKg,powerDemand:powerDemandKg,delivery:D.selectedCash,water:costs.water-waterCapitalKg,labour:costs.labour,maintenance:costs.maintenance,other:costs.other,creditAllowance:creditCostKg},
+      cash:{feedstock:costs.feedstock,powerEnergy:powerEnergyKg,powerDemand:powerDemandKg,delivery:D.selectedCash,water:costs.water-waterCapitalKg,labour:costs.labour,maintenance:costs.maintenance,other:costs.other,creditAllowance:creditCostKg,digestateDisposal:costs.digestateDisposal},
       financing:{procurementWorkingCapital:costs.procurementFinance},
       capital:{plantAndPower:costs.capital,waterWorks:waterCapitalKg,pipelineAndInjection:D.selectedCapital??0},
     };
     const total=g=>Object.values(g).reduce((s,v)=>s+(v??0),0);
-    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
+    // Downside: price, feed, power and yield stress; pipeline routes cascade (without payments) for the delay months, spread over the project life.
+    const fixedKg=costs.capital+waterCapitalKg+(D.selectedCapital??0)+costs.labour+costs.maintenance+costs.other+powerDemandKg;
+    const yieldPenaltyKg=fixedKg*(1/(1+DOWNSIDE.yield)-1);
+    const grossGap=D.cascade!=null&&D.pipeline!=null?Math.max(0,(D.cascade+(D.credit?.cascade??0))-(D.pipeline+(D.credit?.pipeline??0))):0;
+    const pipelineDelayKg=grossGap*DOWNSIDE.pipelineDelayMonths/12/I.years*pipelineFraction;
+    const downsideKg=netPriceKg*(1+DOWNSIDE.price)+netManure-(known+costs.feedstock*DOWNSIDE.feed+costs.power*DOWNSIDE.power)-yieldPenaltyKg-D.selectedCredit-pipelineDelayKg;
+    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;
   const gaps=[];
@@ -218,8 +233,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     breakEven=hi;
   }
   return {costs,breakdown:A.breakdown,cashOperatingKg:A.cashOperatingKg,financingKg:A.financingKg,capitalKg:A.capitalKg,partialCost:known,costKg:displayable?known:null,marginKg:displayable?netPriceKg+netManure-known+stateCreditKg:null,estimated,complete,gaps,annualCash,debtService,
-    // Downside excludes unverified delivery payments and the state incentive.
-    dscr:displayable&&debtService>0?annualCash/debtService:null,downsideMargin:displayable?netPriceKg*.9+netManure-(known+costs.feedstock*.2+costs.power*.2)-D.selectedCredit:null,
+    dscr:displayable&&debtService>0?annualCash/debtService:null,downsideMargin:displayable?A.downside.marginKg:null,downside:A.downside,digestate:A.DG,
     breakEvenUtilPct:breakEven,capitalRecoveryAnnual:capitalAnnual,cashOpexAnnual:cashCost*kg,annualProfit:displayable?A.annualProfit:null,annualFeedstockCost:A.feedAnnual,annualKg:kg,
     upfrontCr,fundedCapitalCr:projectCapital/1e7,netFundedCr:projectCapital/1e7-aidCr,debtCr:debt/1e7,peakEquityCr:upfrontCr-debt/1e7-aidCr,subsidyBridgeCr:aidCr-preCodAidCr,
     capitalAid:aid,aidCr,aidSource:userGrant?'entered grant':'modelled central assistance',aidSchedule,stateCreditKg,stateEqAnnualCr:stateEqAnnual/1e7,deliveryCreditKg:D.selectedCredit,deliveryCredit:D.credit,priceScheme:I.priceScheme,priceBasisCorrected:I.priceBasisCorrected,

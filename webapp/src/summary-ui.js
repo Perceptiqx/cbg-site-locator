@@ -1,7 +1,7 @@
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors } from './sitescore.js';
-import { PRICE_SCHEMES } from './config/model-config.js';
+import { PRICE_SCHEMES, DOWNSIDE_TEXT } from './config/model-config.js';
 const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -12,7 +12,7 @@ const bound = (r, v) => r.path === 'napierDelivered' ? `×${n(v, 2)}` : r.path =
 const PART = { economics: ['Cost & margin', 'economics'], offtake: ['Gas offtake & route access', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
 
 export const COST_LABELS = {
-  cash: { feedstock: 'Feedstock (purchase, haul, own farming)', powerEnergy: 'Electricity energy', powerDemand: 'Electricity demand charges', delivery: 'Delivery operating cost', water: 'Water operating cost', labour: 'Labour', maintenance: 'Maintenance', other: 'Other operating cost', creditAllowance: 'Buyer credit-loss allowance' },
+  cash: { feedstock: 'Feedstock (purchase, haul, own farming)', powerEnergy: 'Electricity energy', powerDemand: 'Electricity demand charges', delivery: 'Delivery operating cost', water: 'Water operating cost', labour: 'Labour', maintenance: 'Maintenance', other: 'Other operating cost', creditAllowance: 'Buyer credit-loss allowance', digestateDisposal: 'Digestate disposal (beyond local FOM demand)' },
   financing: { procurementWorkingCapital: 'Seasonal procurement working capital' },
   capital: { plantAndPower: 'Plant, land and power connection', waterWorks: 'Water works', pipelineAndInjection: 'Pipeline and injection' },
 };
@@ -49,7 +49,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
         <div><dt>Net gas price</dt><dd>${rs(C.priceKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Base margin</button></dt><dd class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Downside margin</button></dt><dd class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</dd></div>
-      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: price −10%, feedstock and power +20%, delivery payments excluded.</p></article>
+      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.</p></article>
       <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
         <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>
@@ -142,7 +142,7 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
     row(`**${title}**`, `**${n(items.reduce((s, [, v]) => s + v, 0), 2)}**`);
     for (const [id, v] of items) row(COST_LABELS[g][id] || id, n(v, 2));
   }
-  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Net gas price', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row('Downside margin (price −10%, feed and power +20%, delivery payments excluded)', n(C.downsideMargin, 2)); if (C.stateCreditKg > 0) row(`State capital incentive (${C.capitalAid.state}), annualised`, n(C.stateCreditKg, 2)); if (C.deliveryCreditKg > 0) row('Compression/transport payment in delivery (unverified under ACP)', n(C.deliveryCreditKg, 2)); row('Central assistance received, ₹ crore (financing only)', n(C.aidCr, 2));
+  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Net gas price', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row(`Downside margin (${DOWNSIDE_TEXT})`, n(C.downsideMargin, 2)); if (C.stateCreditKg > 0) row(`State capital incentive (${C.capitalAid.state}), annualised`, n(C.stateCreditKg, 2)); if (C.deliveryCreditKg > 0) row('Compression/transport payment in delivery (unverified under ACP)', n(C.deliveryCreditKg, 2)); row('Central assistance received, ₹ crore (financing only)', n(C.aidCr, 2));
   if (A.sensitivity?.rows?.length) {
     lines.push('', '## Sensitivity (margin, ₹/kg)', '', '| Input | Low → high | Margin | Swing |', '| --- | --- | --- | --- |');
     for (const r of A.sensitivity.rows.slice(0, 8)) row(r.label, `${bound(r, r.low)} → ${bound(r, r.high)}`, `${n(r.marginLow, 2)} → ${n(r.marginHigh, 2)}`, `${n(r.swing, 1)}${r.changesDecision ? ' (sign change)' : ''}`);

@@ -9,7 +9,7 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR} from './config/model-config.js';
 export const ESTIMATION_VERSION = 'screening-7.3b';
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
 export function plantCapexPrior(I) {
@@ -207,6 +207,12 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('labourLakhYr',I.tpd*4,I.tpd*2.5,I.tpd*6,'lakh INR/year','Staffing planning allowance');
   put('maintenanceLakhYr',I.plantCapexCr*2,I.plantCapexCr,I.plantCapexCr*4,'lakh INR/year','2% of EPC/civil capital per year');
   put('otherOpexLakhYr',I.tpd*2,I.tpd,I.tpd*4,'lakh INR/year','Consumables/insurance planning allowance');
+  {
+    const R=FOM_MARKET.radiusKm,c25=live.land?.byRadius?.[25]?.[40],c50=live.land?.byRadius?.[50]?.[40],circle=Math.PI*R*R*247.10538;
+    const km2=Number.isFinite(c25)&&Number.isFinite(c50)?c25+(c50-c25)*(R*R-625)/(2500-625):Number.isFinite(c25)?c25*R*R/625:null;
+    if(km2!=null)put('fomAgriAcres',km2*247.10538,km2*247.10538*.7,km2*247.10538*1.3,'acres',`Satellite cropland within ${R} km, interpolated between the 25 and 50 km rings`);
+    else put('fomAgriAcres',circle*FOM_CROPLAND_PRIOR.value,circle*FOM_CROPLAND_PRIOR.low,circle*FOM_CROPLAND_PRIOR.high,'acres',`Planning prior: ${Math.round(FOM_CROPLAND_PRIOR.value*100)}% of the ${R} km circle in cropland (land cover unavailable)`);
+  }
   const area=live.land?.byRadius?.[I.radius];
   const potential=area?Object.entries(I.conv).reduce((s,[cls,pct])=>s+(area[cls]||0)*247.10538*pct/100,0):Math.PI*I.radius**2*247.10538*.005;
   const landLow=potential*(area?.5:.2),landHigh=potential*(area?1.3:3);

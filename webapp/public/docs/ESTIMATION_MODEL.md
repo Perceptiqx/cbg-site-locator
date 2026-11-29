@@ -65,6 +65,34 @@ applied(feed)    = max(your competition entry, autoPct(feed))
   - Dendukuru (16.912, 80.401): HAND 13.5 m → pass.
 - **Not built:** the optional map layer for surface-water occurrence.
 
+## B4. Digestate and FOM market (`digestateBalance` in `engine.js`)
+
+```
+digestate t/yr  = Σ feed net t/yr × massFactor(feed) × utilisation       massFactor: default 0.6, napier 0.55, cattle_dung 0.8
+FOM demand t/yr = cropland acres within 30 km × 2 t/acre/yr × 5% uptake
+coverage        = FOM demand / digestate
+disposal ₹/kg   = (1 − coverage) × digestate × ₹150/t ÷ annual kg        only when coverage < 1
+```
+
+- **Cropland prior `fomAgriAcres`:** satellite cropland (WorldCover class 40) interpolated between the 25 and 50 km rings to 30 km, range ±30%. Without land cover, 35% of the 30 km circle (10–60%).
+- **Disposal cost:** its own Costs row, "Digestate disposal (beyond local FOM demand)", included in the full cost and base margin. Coverage below 1 adds a material constraint. Unknown cropland leaves coverage unresolved with no cost.
+- **Constants** (all estimated): `digestate_mass_factor`, `fom_market`, `fom_cropland_share_prior`, `digestate_disposal_inr_per_t`.
+
+## B5. Downside case
+
+```
+downside = net price × (1 − 10%) + manure − (full cost + feed × 20% + power × 20%)
+           − fixed cost/kg × (1/0.85 − 1)                                   yield −15%
+           − delivery payments
+           − max(0, gross cascade − gross pipeline ₹/kg) × 6/12 ÷ project years × pipeline share
+```
+
+- **Fixed cost/kg** = annualised plant, power, water and pipeline capital, labour, maintenance, other and demand charges.
+- **Gross route costs** exclude compression/transport payments.
+- **Pipeline delay:** cascade has no delay cost.
+- **Config:** `downside {price −0.10, feed 0.20, power 0.20, yield −0.15, pipelineDelayMonths 6}` (estimated). Every downside label is generated from it (`DOWNSIDE_TEXT`).
+- **MLV-7:** base margin ₹17.00 → ₹16.81/kg (89% FOM coverage, disposal ₹0.19/kg); downside −₹14.90 → −₹21.05/kg. Score unchanged at 68.
+
 # Model 7.3a: price basis, delivery payments, capital prior and capital assistance (29 November 2026)
 
 **Why it changed.** Four input errors partly offset each other in 7.2 (see `docs/SCORING_REVIEW_7.3.md` §3): the gas price per kg was overstated, the plant capital prior was about half the real figure, and capital assistance and compression/transport payments were missing. They are fixed together. Part weights (30/25/25/12/8) are unchanged and no weighted part was added. GA residual still has no effect on score, gates, constraints or verdict. Every constant below is in `public/data/feedstock_library.json` with value, unit, source, confidence and status, read through `src/config/model-config.js`.
