@@ -5,6 +5,7 @@ import { app } from './app.js';
 import { circle, km, destination } from './lib/geo.js';
 import { setFocus, setFocusView, clearFocus } from './mapcore.js';
 import { toAcres } from './live/landcover.js';
+import {mergeIndustryLeads,selectIndustries} from '../shared/industry-model.js';
 
 export const LAND_STYLE = {
   farm: { label: 'Farmland (Napier on lease or contract)', color: [124, 179, 66], hex: '#7cb342', classes: [40] },
@@ -13,6 +14,8 @@ export const LAND_STYLE = {
 export const GROUPS = {
   gas: { label: 'Gas network', hex: '#0b8043' },
   feed: { label: 'Mills and feedstock', hex: '#a142f4' },
+  industry: {label:'Industry intelligence',hex:'#7b61a8'},
+  grid: {label:'Government gas segments',hex:'#168d7b'},
   farms: { label: 'Farm parcels', hex: '#7cb342' },
   power: { label: 'Substations / lines', hex: '#f9ab00' },
   water: { label: 'Groundwater wells', hex: '#1967d2' },
@@ -36,7 +39,7 @@ function maskFC(center, r) {
 }
 
 /** All points of interest inside r km, each with group, color, label and distance. */
-export function pointsWithin(center, r, { gw, osm, farms=[] } = {}) {
+export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=[] } = {}) {
   const out = [];
   const add = (c, group, color, name, kind, rank, extra = {}) => {
     const d = km(center, c); if (d > r) return;
@@ -54,6 +57,8 @@ export function pointsWithin(center, r, { gw, osm, farms=[] } = {}) {
   }
   for (const s of osm?.substations || []) if (s.kind === 'substation') add(s.c, 'power', '#f9ab00', s.name, 'Substation (OSM)', 3, { size: 6 });
   for(const s of osm?.lines||[])if(s.c)add(s.c,'power','#f9ab00',`${s.voltage_kv??'?'} kV line`,'Power line, capacity unconfirmed',2);
+  for(const s of selectIndustries(mergeIndustryLeads(industries?.records||[],osm?.industries||[]),center,r))if(s.point)add(s.point,'industry',s.statusKind==='inactive'?'#9aa0a6':s.profile.role==='buyer'?'#00897b':'#7b61a8',s.name,s.profile.label+' · '+s.statusKind,4,{size:5});
+  for(const g of (utilities?.gas||[]).slice().sort((a,b)=>a.d-b.d).slice(0,25))add(g.at,'grid','#168d7b',g.name,'Government gas segment; acceptance unverified',5,{size:4});
   for(const p of farms)add([+p.lon,+p.lat],'farms','#558b2f',p.name||'Farm parcel','User farm parcel',1);
   for (const s of gw?.stations || []) {
     if (!s.latest || s.qc) continue;
@@ -115,6 +120,7 @@ export async function showFocus(center,r,live={}, {fit=false}={}) {
   for(const w of live.osm?.water||[])if(w.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#12b5cb',group:'water',name:w.name},geometry:{type:'LineString',coordinates:w.geometry}});
   for(const p of live.farms||[])if(p.geometry?.type==='Polygon')assets.push({type:'Feature',properties:{color:'#558b2f',group:'farms',name:p.name},geometry:p.geometry});
   if(live.plantParcel?.type==='Polygon')assets.push({type:'Feature',properties:{color:'#d93025',group:'farms',name:'Plant boundary'},geometry:live.plantParcel});
+  for(const g of (live.utilities?.gas||[]).slice().sort((a,b)=>a.d-b.d).slice(0,25))if(g.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#168d7b',group:'grid',name:g.name+' (APIIC; acceptance unverified)'},geometry:{type:'LineString',coordinates:g.geometry}});
   setFocus({mask:maskFC(center,r),ring,pts,assets:{type:'FeatureCollection',features:assets}});
   if(fit){const sw=[destination(center,r,270)[0],destination(center,r,180)[1]],ne=[destination(center,r,90)[0],destination(center,r,0)[1]];
     app.map.stop();app.map.fitBounds([sw,ne],{padding:{top:70,bottom:30,left:window.innerWidth>720?440:20,right:30},duration:450});}

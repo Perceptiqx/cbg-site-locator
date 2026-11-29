@@ -95,3 +95,11 @@ test('power panel excludes unrelated industry failures and uses preliminary sizi
   assert.match(e.innerHTML,/Industry source diagnostics/);
  }finally{e._dispose();}
 });
+
+test('government industry leads appear with source precision and cannot auto-confirm supply',async()=>{
+ setup();
+ const record={id:'gov:fixture',name:'Fixture Dairy',activity:'Milk processing',address:'',district:'Khammam',state:'Telangana',point:[80.3,17.3],locationPrecision:'industrial plot boundary point',status:'Allotted',statusKind:'allotted',sourceId:'apiic',sourceUrl:'https://gisviewer.apiic.in/',sourceDate:null,checkedAt:'2026-11-29',profile:{category:'dairy',label:'Dairy processing',role:'feedstock',residues:'Whey / effluent; no dung',caution:'Verify surplus'},capacityTpd:null,procurableTpd:null,supplyConfirmed:false,evidence:[{sourceId:'apiic',id:'fixture',url:'https://gisviewer.apiic.in/'}]};
+ globalThis.fetch=async url=>{const u=String(url);if(u.includes('/api/place?'))return Response.json({district:'Khammam',state:'Telangana'});if(u.includes('/api/industries?'))return Response.json({records:[record],sources:[{id:'apiic',status:'updated',records:1}],summary:{mapped:1}});if(u.includes('/api/industry-utilities?'))return Response.json({substations:[],lines:[],gas:[],water:[],sources:[]});throw Error('Fixture offline');};
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};ui.mountFeasibility(e,[80.3,17.3],{analysis:{score:80}});
+ try{for(let i=0;i<60&&!e.innerHTML.includes('Fixture Dairy');i++)await new Promise(r=>setTimeout(r,20));assert.match(e.innerHTML,/Fixture Dairy/);assert.match(e.innerHTML,/industrial plot boundary point/);assert.match(e.innerHTML,/Procurable surplus: unquantified/);assert.match(e.innerHTML,/data-industry-category/);assert.equal(e._scenario.inputs.evidence.feedstock,undefined);}finally{e._dispose();}
+});

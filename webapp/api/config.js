@@ -1,2 +1,2 @@
 import {json} from './_lib/util.js';
-export async function GET(){return json({research:{openai:!!process.env.OPENAI_API_KEY,anthropic:!!process.env.ANTHROPIC_API_KEY,passcode:!!process.env.RESEARCH_PASSCODE},refresh:{gobardhan:true,megha:true},keysStored:'server-environment-only'});}
+export async function GET(){return json({research:{openai:!!process.env.OPENAI_API_KEY,anthropic:!!process.env.ANTHROPIC_API_KEY,passcode:!!process.env.RESEARCH_PASSCODE},refresh:{gobardhan:true,megha:true},industry:{tgrac:true,apiic:true,ocmms:'public-report',udyam:!!process.env.DATA_GOV_API_KEY,fssai:!!process.env.FSSAI_INDUSTRY_FEED_URL,disclosures:!!process.env.INDUSTRY_DISCLOSURES_FEED_URL},keysStored:'server-environment-only'});}

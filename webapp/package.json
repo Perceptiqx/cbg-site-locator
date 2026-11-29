@@ -12,7 +12,8 @@
     "geocode": "node scripts/geocode.mjs",
     "deploy": "npx vercel --prod",
     "test": "node --test test/*.test.js",
-    "refresh-data": "node scripts/refresh-data.mjs"
+    "refresh-data": "node scripts/refresh-data.mjs",
+    "industry:refresh": "node --env-file-if-exists=.env.local scripts/refresh-industries.mjs"
   },
   "dependencies": {
     "geotiff": "^2.1.3",

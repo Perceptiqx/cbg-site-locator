@@ -1,0 +1,34 @@
+import {json,fail,pointFrom} from './_lib/util.js';
+import {withRequestBudget} from './_lib/upstream.js';
+import {connector} from './_lib/industry-connectors.js';
+import {SOURCE_IDS,normalizeIndustry,selectIndustries,industrySummary} from '../shared/industry-model.js';
+import SNAPSHOT from '../public/data/industry_snapshot.json' with {type:'json'};
+const cache=new Map(),inflight=new Map(),TTL=6*3600000;
+export function snapshotRecords(snapshot=SNAPSHOT){return (snapshot.records||[]).map(r=>normalizeIndustry(r,{id:r.sourceId||r.properties?.sourceId||'disclosures',url:r.sourceUrl||r.properties?.sourceUrl||r.properties?.source||'https://www.godrejagrovet.com/'})).filter(Boolean);}
+export async function fetchIndustries(ctx,{refresh=false,parts=SOURCE_IDS}={}){
+ const records=snapshotRecords(),sources=[];
+ const jobs=parts.map(id=>async()=>{
+  const key=JSON.stringify([id,ctx.pt,ctx.radius,ctx.state,ctx.district]),old=cache.get(key);
+  if(!refresh&&old&&Date.now()-old.t<TTL){records.push(...old.value.records);sources.push({...old.value.source,status:old.value.source.status==='limited'?'limited':'cached',cached:true});return;}
+  try{const result=await connector(id,ctx),status=result.status||(result.limited?'limited':'updated');
+   const source={id,status,url:result.url,records:result.records.length,matched:result.matched??null,checkedAt:new Date().toISOString(),sourceDate:null,message:result.message||((id==='apiic'||id==='tgrac')?'Allotment/plot records do not establish current operation.':'')};
+   records.push(...result.records);sources.push(source);
+   if(['updated','limited'].includes(status)){cache.set(key,{t:Date.now(),value:{records:result.records,source}});if(cache.size>32)cache.delete(cache.keys().next().value);}
+  }catch(e){if(old&&Date.now()-old.t<7*86400000){records.push(...old.value.records);sources.push({...old.value.source,status:'stale',error:String(e.message).slice(0,300)});}else sources.push({id,status:'unavailable',records:0,checkedAt:new Date().toISOString(),error:String(e.message).slice(0,300)});}
+ });
+ let cursor=0;await Promise.all([0,1].map(async()=>{while(cursor<jobs.length)await jobs[cursor++]();}));
+ const selected=selectIndustries(records,ctx.pt,ctx.radius),mapped=selected.filter(x=>x.point),addressOnly=selected.filter(x=>!x.point&&ctx.district&&x.district.toLowerCase()===ctx.district.toLowerCase());
+ return {version:1,checkedAt:new Date().toISOString(),snapshotAt:SNAPSHOT.generatedAt,point:ctx.pt,radiusKm:ctx.radius,records:[...mapped.slice(0,1200),...addressOnly.slice(0,300)],summary:industrySummary([...mapped,...addressOnly]),truncated:mapped.length>1200||addressOnly.length>300,sources:sources.sort((a,b)=>SOURCE_IDS.indexOf(a.id)-SOURCE_IDS.indexOf(b.id)),notes:['Address-only records are district discovery leads, not factories proven inside the radius.','Business classification is an inference; available residue and buyer acceptance remain unconfirmed.']};
+}
+export const GET=request=>withRequestBudget(async()=>{
+ const u=new URL(request.url),pt=pointFrom(request.url),radius=Number(u.searchParams.get('r')||25);
+ if(!pt||!Number.isFinite(radius)||radius<1||radius>50)return fail('Valid India coordinates and radius 1–50 km required');
+ const state=(u.searchParams.get('state')||'').trim(),district=(u.searchParams.get('district')||'').trim();
+ if(state.length>80||district.length>100||/[<>]/.test(state+district))return fail('Invalid district/state');
+ const parts=u.searchParams.has('parts')?u.searchParams.get('parts').split(','):SOURCE_IDS;
+ if(!parts.length||parts.some(p=>!SOURCE_IDS.includes(p)))return fail('Unknown industry connector');
+ const ctx={pt,radius,state,district},key=JSON.stringify([ctx,parts,!!u.searchParams.get('refresh')]);
+ try{if(!inflight.has(key))inflight.set(key,fetchIndustries(ctx,{parts,refresh:u.searchParams.has('refresh')}).finally(()=>inflight.delete(key)));
+  const result=await inflight.get(key);return json(result,{cache:0});
+ }catch(e){return fail('Industry pipeline unavailable; previous snapshot retained.',502);}
+},42000,request.signal);

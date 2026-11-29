@@ -2,7 +2,7 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 const context=new AsyncLocalStorage();
 let active=0;const queue=[];
 export const requestSignal=()=>context.getStore();
-export const withRequestBudget=(work,ms=45000)=>context.run(AbortSignal.timeout(ms),work);
+export const withRequestBudget=(work,ms=45000,signal)=>context.run(AbortSignal.any([AbortSignal.timeout(ms),signal].filter(Boolean)),work);
 export async function upstream(work,signal=requestSignal()) {
   signal?.throwIfAborted();
   if(active<2)active++;else await new Promise((resolve,reject)=>{

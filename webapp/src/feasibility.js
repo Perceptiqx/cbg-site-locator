@@ -13,6 +13,8 @@ import { km, fmtKm } from './lib/geo.js';
 import { landStats, toAcres, WC_CLASSES } from './live/landcover.js';
 import { osmAround, kvLabel } from './live/osm.js';
 import {osmDiagnostics} from './live/osm-diagnostics.js';
+import {industryData,mergeUtilities,currentIndustryRows,industrySummary,industrySnapshot} from './live/industries.js';
+import {industryHTML} from './industry-ui.js';
 import { rainfall, soil } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
 import {evaluateSite} from './assessment.js';
@@ -75,7 +77,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   let estimates, mapFingerprint='', autoKey='';
   const history=[];
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
-  const live = { routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
+  const industryFilter={category:'all',role:'all'};
+  let industryEpoch=0,rawOsm=null,industryBusy=false,utilitiesBusy=false;
+  const live = { industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
   el._dispose=()=>{landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
@@ -104,6 +108,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       <div class="overview-label"><h3>Four things that shape this site</h3><span>Tap a score for its breakdown</span></div>
       ${tilesHTML(S)}
       ${overviewMetrics(A)}
+      <button class="chip" data-goto="sources">Industry intelligence · ${live.industries?n0(industrySummary(currentIndustryRows(live,pt,I.radius)).mapped)+' mapped leads':'loading sources'} · suppliers and buyers</button>
       ${estimationHTML(estimates,S,I,history)}
       ${aiCtaHTML()}
       ${mapCtlHTML(N)}
@@ -117,14 +122,14 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
       ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
       ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated electricity use: <b>${n0(N.kwhDay)} kWh/day</b> (${I.kwhPerKg} kWh/kg CBG planning assumption), averaging <b>${n0(N.averageKw)} kW</b>. Preliminary connection requirement: <b>${n0(N.kva)} kVA</b> using ${n0(N.loadFactor*100)}% load factor and ${N.powerFactor} power factor; preliminary sizing is not a sanctioned connected load. Energy budget <b>₹${n2(N.powerCostCr)} cr/year</b> at ₹${I.tariff}/kWh for ${I.days} operating days, plus <b>₹${n2(N.powerDemandCostCr)} cr/year</b> indicative demand charges. 11/33 kV suitability, feeder capacity and sanctioned demand require DISCOM confirmation.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
-      ${sec('sources', 'Feedstock sources nearby', '', sourcesHTML())}
+      ${sec('sources', 'Industries, residues and buyers', '', sourcesHTML()+industryPanel())}
       ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(null, SI.villageKm >= I.setbackKm ? 'Centre outside buffer; verify edge' : 'Potential conflict') : '', setbackHTML())}
       ${sec('ai', 'AI field research findings', researchCached(pt, I.tpd) ? '<span class="sec-s">done</span>' : '', `<div data-ai-box>${researchHTML(pt, I.tpd, live.place, aiErr)}</div>`)}
       ${sec('workbench','Compare plant sizes and delivery routes','',`<div data-workbench>${scenarioTable(workbenchRows)}</div>`)}
       ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and show sensitivities; quotes are optional overrides.'))}
       ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, automaticSection(moneyHTML(N),'Revenue and operating assumptions are prefilled.'))}
       <p class="hint">${methodText}</p>`;
-    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range},version:3,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched},gaps:D.gaps};
+    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range},version:3,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
     setDraft(pt,I,snapshot);
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
@@ -252,10 +257,11 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   let lastPts = [];
   function updateMap() {
-    const fingerprint=[live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
+    setFocusView({ land:view.land,groups:[...view.groups] });
+    const fingerprint=[live.industries,live.utilities,industryFilter.category,industryFilter.role,live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
     if(mapFingerprint&&fingerprint.every((v,i)=>v===mapFingerprint[i]))return;mapFingerprint=fingerprint;
     const fit = !fitDone; fitDone = true;
-    showFocus(pt, I.radius, { land: live.land, gw: live.gw, osm: live.osm,farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
+    showFocus(pt, I.radius, { industries:{records:currentIndustryRows(live,pt,I.radius).filter(r=>(industryFilter.category==='all'||r.profile.category===industryFilter.category)&&(industryFilter.role==='all'||r.profile.role===industryFilter.role))},utilities:live.utilities,land: live.land, gw: live.gw, osm: {...live.osm,industries:[]},farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
       lastPts = f;
@@ -295,17 +301,17 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function powerHTML() {
-    if (live.err.osm) return '<p class="validation">Power map lookup unavailable. The connection budget and score use unverified planning assumptions, not a finding of no electricity supply.</p>';
+    if (live.err.osm&&!live.utilities?.substations?.length&&!live.utilities?.lines?.length) return '<p class="validation">Power map lookup unavailable. The connection budget and score use unverified planning assumptions, not a finding of no electricity supply.</p>';
     if (!live.osm) return spin('Finding substations and power lines (OpenStreetMap)…');
     const P=osmDiagnostics(live.osm,'power');
-    const powerLabels={stale:'Power map refresh failed; showing the last successful geometry.',unavailable:'Power map lookup unavailable; connection estimate remains unverified.',limited:'Power search covers a reduced radius after a provider fallback.'};
+    const powerLabels={stale:'OSM power refresh failed; showing its last successful geometry.',unavailable:'OSM power lookup unavailable; government GIS results, if present, are listed separately.',limited:'Power search covers a reduced radius after a provider fallback.'};
     const errors=P.issue?'<p class="validation">'+powerLabels[P.state]+' Missing mapped lines do not mean no supply exists.</p>'+ (P.detail?'<details><summary>Power source diagnostics</summary><p class="hint">'+esc(P.detail)+'</p></details>':''):'';
 
     const s = live.osm.substations.filter(x => x.kind === 'substation').slice(0, 4);
     const l = live.osm.lines.slice(0, 3);
     const hv = live.osm.lines.find(x => String(x.voltage).split(';').some(v => +v >= 33000));
     const researched = (app.raw.sources?.features || []).filter(f => f.properties.kind === 'substation').map(f => ({ f, d: km(pt, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0];
-    return `${errors}${!estimates.power.lead&&!I.powerConfirmed?'<p class="hint">The power score uses a low-confidence connection scenario because no voltage-tagged 11/33 kV candidate was returned. It is not an electricity-outage or availability measurement.</p>':''}<div class="list tight">
+    return `${live.utilities?'<p class="hint">Government utility connector: '+live.utilities.substations.length+' substations and '+live.utilities.lines.length+' lines returned in 50 km. Survey date / spare capacity may be unknown.</p><details><summary>Government utility coverage</summary>'+live.utilities.sources.map(s=>'<p>'+esc(s.id)+' · '+esc(s.status)+' · '+s.records+' records'+(s.error?' · '+esc(s.error):'')+'</p>').join('')+'</details>':''}${errors}${!estimates.power.lead&&!I.powerConfirmed?'<p class="hint">The power score uses a low-confidence connection scenario because no voltage-tagged 11/33 kV candidate was returned. It is not an electricity-outage or availability measurement.</p>':''}<div class="list tight">
       ${s.map(x => `<div class="li"><span class="dot" style="background:#f9ab00"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(kvLabel(x.voltage))}${x.operator ? ' · ' + esc(x.operator) : ''}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('') || '<p class="muted">'+(P.state==='unavailable'?'Substation lookup is incomplete.':'No substation returned within '+(P.stationRadiusKm||30)+' km on OpenStreetMap.')+'</p>'}
       ${l.map(x => `<div class="li"><span class="dot" style="background:#5f6368"></span><span class="li-t"><b>${x.kind === 'line' ? 'Power line' : 'Distribution line'}</b><small>${esc(kvLabel(x.voltage))}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('')}
       ${hv ? `<p class="hint">Nearest mapped ≥33 kV line (capacity unverified): ${fmtKm(hv.d)}.</p>` : ''}
@@ -392,6 +398,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       out.push('OSM substations: ' + (live.osm.substations.slice(0, 6).map(s => `${s.name} ${kvLabel(s.voltage)} ${n1(s.d)} km`).join('; ') || 'none within 25 km'));
       out.push('OSM industries: ' + (live.osm.industries.filter(x => x.kind !== 'other').slice(0, 10).map(s => `${s.name} (${s.kind}) ${n1(s.d)} km`).join('; ') || 'none classified'));
     }
+    if(live.industries)out.push('Government industry leads (not confirmed supply): '+currentIndustryRows(live,pt,I.radius).filter(r=>r.point).slice(0,8).map(r=>r.name+' ('+r.profile.label+', '+r.statusKind+', '+r.distanceKm.toFixed(1)+' km; '+r.sourceUrl+')').join('; '));
     const ref = (app.raw.sources?.features || []).map(f => ({ p: f.properties, d: km(pt, f.geometry.coordinates) })).filter(x => x.d <= 60).sort((a, b) => a.d - b.d).slice(0, 10);
     if (ref.length) out.push('Researched reference points: ' + ref.map(x => `${x.p.name} (${x.p.kind}${x.p.capacity ? `, ${x.p.capacity}` : ''}) ${x.d.toFixed(0)} km`).join('; '));
     return out.join('\n');
@@ -417,9 +424,11 @@ export function mountFeasibility(el, pt, opts = {}) {
         <div class="list tight">${ind.map(x => `<div class="li"><span class="dot" style="background:#795548"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(x.kind)} · ${esc(x.why)}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('')}</div>`;
     } else if (!live.err.osm) html += spin('Searching nearby industries (OpenStreetMap)…');
     else html += '<p class="validation">Industry map lookup unavailable; reference points above are retained.</p>';
-    html += '<details><summary>Expand industry coverage: official sources</summary><p>Udyam unit lists, pollution-control consents and food-business records can add factories missed by OpenStreetMap. These connectors are not yet live; map points require a verified factory location.</p><p><a target="_blank" rel="noopener noreferrer" href="https://data.gov.in/resource/list-msme-registered-units-under-udyam">Udyam unit-list dataset</a> · <a target="_blank" rel="noopener noreferrer" href="https://ocmms.nic.in/OCMMS_NEW/deshboard.jsp">OCMMS industry and consent records</a> · <a target="_blank" rel="noopener noreferrer" href="https://ipass.telangana.gov.in/Industries/industrydirectory.aspx">Telangana Industries Directory</a> · <a target="_blank" rel="noopener noreferrer" href="https://foscos.fssai.gov.in/">FSSAI food-business search</a> · <a target="_blank" rel="noopener noreferrer" href="https://tgrac.telangana.gov.in/arcgis/rest/services/TGIIC_Folder/Industrial_Infrastructure_Layers/MapServer/4">TGRAC/TGIIC industrial-plot GIS</a> · <a target="_blank" rel="noopener noreferrer" href="https://gisviewer.apiic.in/">APIIC industrial and utility GIS</a></p><p>Needed per lead: activity, actual plant address, operating status, rated throughput, waste stream, existing use, monthly procurable surplus, delivered cost and source/date. Feedstock leads, gas-buyer leads and utility leads are assessed separately.</p></details>';
+
     return html;
   }
+
+  function industryPanel(){return (live.err.industries?'<p class="validation">Industry pipeline unavailable; previous leads retained. '+esc(live.err.industries)+'</p>':'')+(live.industries?industryHTML(live.industries,currentIndustryRows(live,pt,I.radius),industryFilter):'<p class="hint">Loading government industry connectors…</p>');}
 
   // ---- events ----
   const setPath=(path,value)=>{const keys=path.split('.');let o=I;for(const k of keys.slice(0,-1)){if(!o[k]||typeof o[k]!=='object')o[k]={};o=o[k];}o[keys.at(-1)]=value;};
@@ -432,7 +441,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
   el.oninput=changeInput;
-  el.onchange=e=>{if(e.target.hasAttribute('data-land-mode')){landView.mode=e.target.value;landView.selected=null;render();return;}if(e.target.dataset.k)changeInput(e);};
+  el.onchange=e=>{if(e.target.hasAttribute('data-industry-category')){industryFilter.category=e.target.value;render();return;}if(e.target.hasAttribute('data-industry-role')){industryFilter.role=e.target.value;render();return;}if(e.target.hasAttribute('data-land-mode')){landView.mode=e.target.value;landView.selected=null;render();return;}if(e.target.dataset.k)changeInput(e);};
   el.addEventListener('toggle', e => {
     const d = e.target.closest?.('details[data-sec]'); if (!d) return;
     d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec);
@@ -464,6 +473,9 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}
     else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
     else if (b.hasAttribute('data-retry-land')) {delete live.err.land;done('land',siteJob(()=>landStats(pt,{radii:RADII,signal,force:true}),signal));render();}
+    else if (b.hasAttribute('data-industry-map')) {view.groups.add('industry');render();}
+    else if (b.hasAttribute('data-industry-refresh')) {loadIndustries(true);loadUtilities(true);}
+    else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(true); }
     else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
   };
@@ -471,7 +483,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v; render(); }).catch(e => { if(!isActive())return;live.err[k] = e.message || String(e); render(); });
   // One bounded server query reports partial failures; retry is user-controlled.
-  const loadOsm = (force=false) => siteJob(()=>osmAround(pt,{signal,force}),signal).then(v=>{if(!isActive())return;live.osm=v;delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
+  const loadOsm = (force=false) => siteJob(()=>osmAround(pt,{signal,force}),signal).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
+  const loadIndustries=(force=false)=>{if(industryBusy)return;industryBusy=true;const epoch=++industryEpoch;return siteJob(()=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal,force}),signal).then(d=>{if(isActive()&&epoch===industryEpoch){live.industries={...d,origin:'live'};delete live.err.industries;render();}}).catch(e=>{if(isActive()&&epoch===industryEpoch){live.err.industries=e.message;render();}}).finally(()=>{industryBusy=false;});};
+  const loadUtilities=(force=false)=>{if(utilitiesBusy)return;utilitiesBusy=true;return siteJob(()=>industryData('industry-utilities',pt,{radius:50,signal,force}),signal).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);render();}}).catch(e=>{if(isActive()){live.err.utilities=e.message;render();}}).finally(()=>{utilitiesBusy=false;});};
   function exportReport(){
     const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity is informational only.'};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -519,17 +533,20 @@ export function mountFeasibility(el, pt, opts = {}) {
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
   render();
+  industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;render();}}).catch(()=>{});
   done('land',siteJob(()=>landStats(pt,{radii:RADII,signal}),signal));
   siteJob(()=>load('place',pt,{signal}),signal).then(p => {
     if(!isActive())return;
     live.place = p;
+    loadIndustries();
     const g = opts.reanalyse && gaFromPlace(p, pt);
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     render();
-  }).catch(e => { if(isActive()){live.err.place = e.message || String(e); render();} });
+  }).catch(e => { if(isActive()){live.err.place = e.message || String(e); loadIndustries();render();} });
   done('gw',siteJob(()=>load('groundwater',pt,{signal}),signal));
   done('rain',siteJob(()=>rainfall(pt,{signal}),signal));
   loadOsm();
+  loadUtilities();
   done('soil',siteJob(()=>soil(pt,{signal}),signal));
 }
 
