@@ -4,6 +4,7 @@ import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 
 const MIRRORS = [
+  'https://ovp.dresel.systems/api-as/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
@@ -28,7 +29,7 @@ const partCache=new Map();
 async function overpass(q,seed=0){
  const errors=[],t0=Date.now();
  for(let n=0;n<3;n++){
-  const hostURL=MIRRORS[(seed+n)%MIRRORS.length],host=new URL(hostURL).host;
+  const hostURL=MIRRORS[n===0?0:1+((seed+n-1)%(MIRRORS.length-1))],host=new URL(hostURL).host;
   const query=n===2?q.replaceAll('around:50000','around:15000').replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000'):q;
   try{const r=await fetchT(hostURL,{method:'POST',body:new URLSearchParams({data:query.replace('[timeout:22]','[timeout:5]')}),headers:{accept:'application/json'}},6500);
    if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();
