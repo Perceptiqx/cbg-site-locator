@@ -55,7 +55,7 @@ export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=
     const k = SRC_KIND[f.properties.kind]; if (!k) continue;
     add(f.geometry.coordinates, k[0], k[1], f.properties.name, k[2], 2, { size: 8 });
   }
-  for (const s of osm?.substations || []) if (s.kind === 'substation') add(s.c, 'power', '#f9ab00', s.name, 'Substation (OSM)', 3, { size: 6 });
+  for (const s of osm?.substations || []) if (s.kind === 'substation') add(s.c, 'power', '#f9ab00', s.name, 'Substation ('+(s.source||'OSM')+')', 3, { size: 6 });
   for(const s of osm?.lines||[])if(s.c)add(s.c,'power','#f9ab00',`${s.voltage_kv??'?'} kV line`,'Power line, capacity unconfirmed',2);
   for(const s of selectIndustries(mergeIndustryLeads(industries?.records||[],osm?.industries||[]),center,r))if(s.point)add(s.point,'industry',s.statusKind==='inactive'?'#9aa0a6':s.profile.role==='buyer'?'#00897b':'#7b61a8',s.name,s.profile.label+' · '+s.statusKind,4,{size:5});
   for(const g of (utilities?.gas||[]).slice().sort((a,b)=>a.d-b.d).slice(0,25))add(g.at,'grid','#168d7b',g.name,'Government gas segment; acceptance unverified',5,{size:4});

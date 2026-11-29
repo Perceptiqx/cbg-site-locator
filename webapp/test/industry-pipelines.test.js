@@ -73,8 +73,8 @@ test('government line distances use geometry; multi-voltage substations can impr
  assert.deepEqual(voltages('33/11 kV'),[33,11]);
  const rows=utilityFeatures([{id:'1',geometry:{type:'LineString',coordinates:[[80,16.9],[80,17.1]]},properties:{KV_TYPE:'11000',LINE_NAME:'Feeder'}}],'PWR_SPDCL_LINE',[80,17],10);
  assert.ok(rows[0].d<.001);assert.equal(rows[0].voltage_kv,11);
- const osm=mergeUtilities(null,{substations:[{id:'gov1',kind:'substation',name:'33/11 kV GIS',d:.2,voltage_kv:33,voltages_kv:[33,11],at:[80,17]}],lines:[]});
- const e=estimateSite({},{osm});assert.ok(e.power.lead);assert.equal(e.inputs.powerConfirmed,false);
+ const osm=mergeUtilities(null,{substations:[{id:'gov1',kind:'substation',name:'33/11 kV GIS',sourceUrl:'https://gisviewer.apiic.in/',d:.2,voltage_kv:33,voltages_kv:[33,11],at:[80,17]}],lines:[]});
+ const e=estimateSite({},{osm});assert.ok(e.power.lead);assert.equal(e.inputs.powerConfirmed,false);assert.equal(e.records.connectionKm.source,'https://gisviewer.apiic.in/');
  const unknown=estimateSite({},{osm:mergeUtilities(null,{substations:[{id:'x',kind:'substation',d:.1,voltage_kv:null,voltages_kv:[]}],lines:[]})});assert.equal(unknown.power.lead,null);
 });
 test('failed source refresh preserves last-good records and marks them stale',async()=>{

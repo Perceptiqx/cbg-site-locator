@@ -100,7 +100,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const lead=options[0],industry=(live.osm?.industries||[]).filter(x=>Number.isFinite(x.d)&&x.d<=12).sort((a,b)=>a.d-b.d)[0];
   const extension=lead?Math.max(.1,lead.d*1.35):industry?Math.max(.5,industry.d*1.5):5;
   const suitable33=lead&&[...(lead.voltages_kv||[]),lead.voltage_kv].includes(33);
-  put('connectionKm',extension,lead?Math.max(.1,lead.d):.5,lead?extension*1.7:15,'km',lead?'Mapped 11/33 kV feature distance × 1.35 route allowance':industry?'Industry distance × 1.5; HT supply unverified':'Unmapped-network planning scenario; no local line asserted',lead||industry?'osm':'assumptions',lead?'Medium':'Low');
+  put('connectionKm',extension,lead?Math.max(.1,lead.d):.5,lead?extension*1.7:15,'km',lead?'Mapped 11/33 kV feature distance × 1.35 route allowance':industry?'Industry distance × 1.5; HT supply unverified':'Unmapped-network planning scenario; no local line asserted',lead?.sourceUrl||(lead||industry?'osm':'assumptions'),lead?'Medium':'Low');
   put('lineLakhKm',suitable33?18:10,suitable33?12:6,suitable33?35:20,'lakh INR/km','Project overhead-line allowance; scope checked against AP cost-data reference; transferred benchmark in TG','power');
   put('powerFixedLakh',25+needs(I).kva*.025,20,100+needs(I).kva*.04,'lakh INR','Transformer/protection/bay/deposit allowance, excluding network reinforcement');
   put('demandChargeKvaMonth',450,250,700,'INR/kVA/month','HT demand-charge planning allowance; DISCOM tariff unconfirmed');
@@ -176,7 +176,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=ESTIMATION_VERSION;I.planningEstimate=true;
   return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,inputs:I,version:ESTIMATION_VERSION,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
-    power:{value:powerV,low:clamp(powerV-(lead?.15:.2)),high:clamp(powerV+(lead?.1:.3)),lead:lead?{name:lead.name||lead.kind,d:lead.d,voltageKv:lead.voltage_kv}:null,industry:!lead&&industry?{name:industry.name,d:industry.d}:null},
+    power:{value:powerV,low:clamp(powerV-(lead?.15:.2)),high:clamp(powerV+(lead?.1:.3)),lead:lead?{name:lead.name||lead.kind,d:lead.d,voltageKv:lead.voltage_kv,sourceUrl:lead.sourceUrl||null,sourceDate:lead.sourceDate||null}:null,industry:!lead&&industry?{name:industry.name,d:industry.d}:null},
     water:{value:I.evidence.water?clamp(I.waterSupplyM3Day/N.waterM3Day):G.score,low:G.scoreLow,high:G.scoreHigh},
     coverage:{land:!!area,groundwater:G.n>0,power:!!lead,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
     warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!lead&&'No mapped 11/33 kV candidate: connection budget is a fallback scenario.',!area&&'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.',!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
