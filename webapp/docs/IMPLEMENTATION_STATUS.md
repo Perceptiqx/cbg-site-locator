@@ -2,6 +2,26 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3d: Cost & margin benchmarks re-pegged — 29 November 2026
+
+**Problem.** No site could pass about 72. Three of the six Cost & margin benchmarks still used the 7.2 cost base after 7.3 raised capex to the ₹6.5 cr/TPD Napier prior and stacked five shocks into the downside. An ideal synthetic site (tap-off 1 km, CGS 2 km, 10 stations, safe groundwater at 3 m, 11 kV at 0.2 km) scored 72; with a confirmed firm buyer for 100% of output it scored 75. Plant capital (₹26.6/kg against a ₹10–20/kg scale) scored 0 at every site; downside (−17% against +20%/−20%) scored about 6; base margin needed 40% of net price for 100.
+
+**Change.** `ECONOMICS_SCALE` moved from `src/sitescore.js` to `economics_scale` in `feedstock_library.json` (status estimated). Margin 25% of net price scores 100 (was 40%); downside +5% scores 100 and −30% scores 0 (was +20%/−20%); plant capital ₹18/kg scores 100 and ₹35/kg scores 0 (was ₹10/₹20). Delivery, feedstock and electricity scales unchanged. Part weights unchanged. Version `screening-7.3d`; older saved sites show "Older model — reassess". Tests: `test/model73d-scale.test.js`.
+
+**Effect.** Ideal synthetic site 72 → 78 without a buyer, 75 → 81 with a confirmed firm buyer. 80+ therefore needs entered buyer evidence; map position alone tops out in the high 70s.
+
+**Live scan (dev server, 29 Nov 2026).** 64 pins at 2–3.5 km around MLV-5, MLV-6, MLV-7, Lanco TOP-2 and MLV-8; 14 clear the 1.5 km mapped-habitation setback (OSM places and residential). Best, all with no critical gate:
+
+| Pin (lat, lon) | Near | Madhira km | Score | Cost | Offtake | Feedstock | Water | Power |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16.7857, 80.4971 | MLV-6, 2 km E | 20.1 | 75 | 70 | 81 | 76 | 75 | 74 |
+| 16.7129, 80.5805 | TOP-2, 2 km NW | 32.1 | 75 | 70 | 81 | 76 | 75 | 74 |
+| 16.7181, 80.5938 | TOP-2, 2 km N | 32.7 | 75 | 70 | 80 | 77 | 75 | 74 |
+| 16.7729, 80.4650 | MLV-6, 2 km SW | 19.1 | 74 | 68 | 79 | 75 | 74 | 74 |
+| 16.7316, 80.5938 | TOP-2, 3.5 km N | 31.7 | 74 | 69 | 78 | 76 | 74 | 73 |
+
+MLV-7 (16.887, 80.243) and MLV-6 (16.786, 80.478) themselves fail the setback (1.25 km and 0.43 km). Habitation distance is mapped OSM data; verify on the ground.
+
 ## 7.3 final audit — 29 November 2026
 
 **Checks**
@@ -83,7 +103,7 @@ Phase B of `docs/SCORING_REVIEW_7.3.md`. Version `screening-7.3b`.
 
 - **B1 feedstock competition** (`src/competition.js`): registered plants reduce each feed's supply by status × feed match × circle overlap, capped at 60%. Per-feed `competingByFeed`; your entry wins only if larger. Optional dairy-density switching factor. A "Competing plants" table is in Supply. Tests: `test/competition.test.js` (11). At MLV-7, Napier competition is 1.6%.
 - **B2 offtake firmness:** `offtakeArrangement` scales the accepted-quantity factor (reasonable endeavours × 0.4, firm × 1; no quantity stays unresolved). The GA residual is now an information flag only (`infoFlags`, `decision.flags`), shown under "Information". Tests: `test/model73b-offtake.test.js` and the extended GA-independence test in `test/feasibility.test.js`.
-- **B3 flood gate:** `api/flood.js` reads JRC GSW occurrence and the Copernicus GLO-30 DEM to compute occurrence at the pin, the maximum within 500 m and a HAND proxy. `floodGate` gives fail, review (a material constraint), pass or pending, and a field check overrides it. The Utilities tab shows a flood screen row, and Flood screen is an analysis task. Tests: `test/flood.test.js` (9). MLV-7 → review (HAND 4.7 m). The optional occurrence map layer is not built.
+- **B3 flood gate:** `api/_lib/flood.js` (served as `/api/landcover?kind=flood`) reads JRC GSW occurrence and the Copernicus GLO-30 DEM to compute occurrence at the pin, the maximum within 500 m and a HAND proxy. `floodGate` gives fail, review (a material constraint), pass or pending, and a field check overrides it. The Utilities tab shows a flood screen row, and Flood screen is an analysis task. Tests: `test/flood.test.js` (9). MLV-7 → review (HAND 4.7 m). The optional occurrence map layer is not built.
 - **B4/B5 digestate and downside:** digestate mass against FOM demand within 30 km. A disposal cost row and a material constraint apply when coverage < 1. The downside adds yield −15% on fixed cost and a 6-month pipeline delay (gross cascade gap), with all labels from config. Tests: `test/model73b-digestate.test.js` (5). MLV-7: margin ₹16.81/kg, downside −₹21.05/kg.
 
 ## Model 7.3a: correctness fixes — 29 November 2026

@@ -5,14 +5,14 @@
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { CASCADE_LIMITS } from './delivery-model.js';
-import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T } from './config/model-config.js';
+import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE } from './config/model-config.js';
 const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
 // Manual mode without automatic estimates has no route economics.
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Cost & margin', offtake: 'Gas offtake & route access', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD pipeline', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline' };
-export const SCORE_MODEL_VERSION = 'screening-7.3c';
+export const SCORE_MODEL_VERSION = 'screening-7.3d';
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));
@@ -55,8 +55,7 @@ export function strategicRoute(I) {
   return { best: null, routes: [], basis: 'economics unavailable' };
 }
 
-// Benchmarks: margin and downside as a share of net gas price; element costs in ₹/kg CBG.
-export const ECONOMICS_SCALE = { margin: [0.40, 0], downside: [0.20, -0.20], delivery: [0.5, 10], feedstock: [30, 70], power: [6, 12], capital: [10, 20] };
+export { ECONOMICS_SCALE };
 export function economicsFactors(I, R = strategicRoute(I)) {
   const r = R.best, price = I.priceKg, S = ECONOMICS_SCALE, route = r ? ROUTE_NAMES[r.mode] || r.mode : '';
   const pct = v => r && price > 0 && fin(v) ? v / price : null;

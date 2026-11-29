@@ -24,6 +24,7 @@ export const COMPETITION = {
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
+export const ECONOMICS_SCALE = cfg('economics_scale');
 export const DIGESTATE_MASS = cfg('digestate_mass_factor');
 export const FOM_MARKET = cfg('fom_market');
 export const FOM_CROPLAND_PRIOR = { ...GLOBALS.fom_cropland_share_prior };

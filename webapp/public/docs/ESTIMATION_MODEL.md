@@ -1,3 +1,7 @@
+# Model 7.3d: Cost & margin benchmarks (29 November 2026)
+
+Each Cost & margin element scores linearly between two library endpoints in `economics_scale` (`feedstock_library.json`): base margin 25% of net price = 100, 0% = 0; downside margin +5% = 100, −30% = 0; delivery ₹0.5/kg = 100, ₹10/kg = 0; feedstock ₹30/kg = 100, ₹70/kg = 0; electricity ₹6/kg = 100, ₹12/kg = 0; plant and connection capital ₹18/kg = 100, ₹35/kg = 0. The margin, downside and capital endpoints were re-pegged from the 7.2 values (40%; +20%/−20%; ₹10–20/kg), which no site could reach on the 7.3 cost base. Endpoints are judgement (status estimated), not market data.
+
 # Model 7.3c: monthly investment case (29 November 2026)
 
 `src/cashflow.js` is a pre-tax monthly cash flow over the project life (15 years) after a 12-month build. Constants are in `cashflow`, `bank_guarantee` and `available_equity_share`.
@@ -78,7 +82,7 @@ applied(feed)    = max(your competition entry, autoPct(feed))
 - **GA residual information flag:** shown when the mapped GA residual < TPD × utilisation. It reads "Mapped GA residual r TPD is below planned output o TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA." It appears under "Information" in the Summary card. It is returned as `decision.flags` and is not used in the score, range, gates, constraints or verdict; a test checks that residual 0 against 100 changes only the flags.
 - **MLV-7, 15 TPD at 100%:** GA 5.06 residual 13.92 < 15, so the flag shows and the score stays 68. With 15 TPD accepted: 71 with no arrangement or firm, 68 under reasonable endeavours.
 
-## B3. Flood and drainage gate (`api/flood.js`)
+## B3. Flood and drainage gate (`api/_lib/flood.js`, served as `/api/landcover?kind=flood` to stay within the Vercel 12-function limit)
 
 - **Sources** (no account):
   - JRC Global Surface Water occurrence 1984–2021, 30 m: a cloud-optimised GeoTIFF via the Microsoft Planetary Computer STAC with an anonymous token.
