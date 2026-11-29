@@ -234,7 +234,7 @@
       "url": "https://gisviewer.apiic.in/",
       "provides": "AP industrial park/plot context; viewer exposes power substations/lines, gas pipelines and canal/tank layers",
       "access": "Public map viewer; actual layer endpoints, reuse terms and operational coverage need validation",
-      "integration": "Live /api/industries and /api/industry-utilities: spatial WFS factory plots, substations, available line/gas/water layers; bounded pagination, partial coverage and dates disclosed."
+      "integration": "Live /api/industries and /api/industries?kind=utilities: spatial WFS factory plots, substations, available line/gas/water layers; bounded pagination, partial coverage and dates disclosed."
     }
   ]
 }

@@ -1,7 +1,7 @@
-import {json,fail,pointFrom,km,kmToSegment} from './_lib/util.js';
-import {withRequestBudget} from './_lib/upstream.js';
-import {wfs,APIIC} from './_lib/industry-connectors.js';
-import {field,text,validPoint} from '../shared/industry-model.js';
+import {json,fail,pointFrom,km,kmToSegment} from './util.js';
+import {withRequestBudget} from './upstream.js';
+import {wfs,APIIC} from './industry-connectors.js';
+import {field,text,validPoint} from '../../shared/industry-model.js';
 const cache=new Map(),flight=new Map();
 export function voltages(v){return [...new Set((String(v).match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(x=>x>0).map(x=>x>=1000?x/1000:x).filter(x=>x<=765))];}
 export function utilityFeatures(features,layer,pt,r){

@@ -42,12 +42,6 @@
       "regions": [
         "bom1"
       ]
-    },
-    "api/industry-utilities.js": {
-      "maxDuration": 60,
-      "regions": [
-        "bom1"
-      ]
     }
   },
   "headers": [

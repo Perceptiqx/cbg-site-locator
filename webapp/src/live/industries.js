@@ -3,10 +3,10 @@ export {industrySummary};
 const cache=new Map(),flight=new Map();let epoch=0;const forced=new Set();
 export function clearIndustryCache(){epoch++;cache.clear();flight.clear();forced.clear();}
 export async function industryData(kind,pt,{radius=50,state='',district='',signal,force=false}={}){
- const q=new URLSearchParams({lat:pt[1],lon:pt[0],r:radius,...(kind==='industries'?{state,district}:{}),...(force?{refresh:Date.now()}: {})}),key=kind+':'+pt+':'+radius+':'+state+':'+district,hit=cache.get(key),current=epoch;
+ const q=new URLSearchParams({lat:pt[1],lon:pt[0],r:radius,...(kind==='industry-utilities'?{kind:'utilities'}:{}),...(kind==='industries'?{state,district}:{}),...(force?{refresh:Date.now()}: {})}),key=kind+':'+pt+':'+radius+':'+state+':'+district,hit=cache.get(key),current=epoch;
  if(!force&&hit&&Date.now()-hit.t<15*60000)return hit.value;
  // Abortable panel work does not share a promise with another selection's signal.
- const task=async()=>{if(epoch&&!forced.has(key)){q.set('refresh',String(epoch));forced.add(key);}const r=await fetch(import.meta.env.BASE_URL+'api/'+kind+'?'+q,{signal,cache:'no-store'});const j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Industry lookup failed');if(current===epoch&&j.sources?.every(s=>['updated','cached'].includes(s.status)))cache.set(key,{t:Date.now(),value:j});return j;};
+ const task=async()=>{if(epoch&&!forced.has(key)){q.set('refresh',String(epoch));forced.add(key);}const r=await fetch(import.meta.env.BASE_URL+'api/industries?'+q,{signal,cache:'no-store'});const j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Industry lookup failed');if(current===epoch&&j.sources?.every(s=>['updated','cached'].includes(s.status)))cache.set(key,{t:Date.now(),value:j});return j;};
  if(signal||force)return task();if(!flight.has(key))flight.set(key,task().finally(()=>flight.delete(key)));return flight.get(key);
 }
 export function mergeUtilities(osm,gov){

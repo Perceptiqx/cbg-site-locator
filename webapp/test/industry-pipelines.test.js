@@ -4,7 +4,7 @@ import {normalizeIndustry,dedupeIndustries,selectIndustries,industrySummary,prof
 import {importIndustries,parseCSV} from '../shared/industry-import.js';
 import {arcgisPlots,wfs,parseTables,udyam,configuredFeed} from '../api/_lib/industry-connectors.js';
 import {fetchIndustries,snapshotRecords} from '../api/industries.js';
-import {utilityFeatures,voltages} from '../api/industry-utilities.js';
+import {utilityFeatures,voltages} from '../api/_lib/industry-utilities.js';
 import {mergeUtilities} from '../src/live/industries.js';
 import {estimateSite} from '../src/estimation.js';
 const src={id:'apiic',url:'https://gisviewer.apiic.in/',state:'Andhra Pradesh'};
