@@ -123,7 +123,7 @@ export async function showFocus(center,r,live={}, {fit=false}={}) {
   for(const g of (live.utilities?.gas||[]).slice().sort((a,b)=>a.d-b.d).slice(0,25))if(g.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#168d7b',group:'grid',name:g.name+' (APIIC; acceptance unverified)'},geometry:{type:'LineString',coordinates:g.geometry}});
   setFocus({mask:maskFC(center,r),ring,pts,assets:{type:'FeatureCollection',features:assets}});
   if(fit){const sw=[destination(center,r,270)[0],destination(center,r,180)[1]],ne=[destination(center,r,90)[0],destination(center,r,0)[1]];
-    app.map.stop();app.map.fitBounds([sw,ne],{padding:{top:70,bottom:30,left:window.innerWidth>720?440:20,right:30},duration:450});}
+    app.map.stop();app.map.fitBounds([sw,ne],{padding:{top:70,bottom:30,left:window.innerWidth>760?Math.min((document.getElementById('panel')?.getBoundingClientRect().width||520)+32,window.innerWidth*.7):20,right:30},duration:450});}
   if(live.land?.grid&&!last.img&&!last.pending){last.pending=true;const img=await landImage(center,r,live.land.grid);
     if(epoch!==focusEpoch||last?.key!==key){if(img)URL.revokeObjectURL(img.url);return null;}
     last.pending=false;if(img){setFocus({img});last.img=true;}}

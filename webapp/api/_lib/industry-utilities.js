@@ -8,7 +8,7 @@ export function utilityFeatures(features,layer,pt,r){
  const out=[];for(const f of features){const p=f.properties||{},g=f.geometry;
   const type=layer.includes('SUBSTATION')?'substation':layer==='GAS_PIPELINE'?'gas':layer==='WATER_SUPPLY'?'water':'line';
   const name=text(field(p,'SUB_STATIO','LINE_NAME','NAME','POWER_TYPE'))||layer;
-  const voltage=voltages(field(p,'VOLTAGE','KV_TYPE')),base={id:'apiic:'+layer+':'+f.id,name,kind:type,operator:'APIIC public GIS / '+layer,source:'APIIC public GIS',sourceUrl:APIIC,sourceDate:text(field(p,'UPDATED_DATETIME','MODIFIED_DATE'))||null,voltage_kv:voltage.length?Math.max(...voltage):null,voltages_kv:voltage,voltage:voltage.map(v=>v*1000).join(';'),voltage_inferred:false};
+  const voltage=voltages(field(p,'VOLTAGE','KV_TYPE')),base={id:'apiic:'+layer+':'+f.id,name,kind:type,operator:'APIIC public GIS / '+layer,source:'APIIC public GIS',state:'Andhra Pradesh',sourceUrl:APIIC,sourceDate:text(field(p,'UPDATED_DATETIME','MODIFIED_DATE'))||null,voltage_kv:voltage.length?Math.max(...voltage):null,voltages_kv:voltage,voltage:voltage.map(v=>v*1000).join(';'),voltage_inferred:false};
   if(g?.type==='Point'&&validPoint(g.coordinates)){const d=km(pt,g.coordinates);if(d<=r)out.push({...base,at:g.coordinates,c:g.coordinates,d});}
   else for(const [i,line] of (g?.type==='LineString'?[g.coordinates]:g?.type==='MultiLineString'?g.coordinates:[]).entries()){
    if(!line.length||!line.every(validPoint))continue;let nearest={d:Infinity};

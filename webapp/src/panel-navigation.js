@@ -1,6 +1,7 @@
 // Scroll only the analysis viewport, never the page or the underlying map.
 export function jumpToAnalysis(section,root=document.getElementById('panel-body')){
  if(!root)return false;
+ root.dispatchEvent?.(new CustomEvent('analysis-navigate',{bubbles:true,detail:{section}}));
  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  if(section==='overview'){root.scrollTo({top:0,behavior:reduced?'instant':'smooth'});return true;}
  if(!/^[a-z-]+$/.test(section))return false;
@@ -15,7 +16,7 @@ const detailKey=d=>d.dataset.sec||`${d.closest('details.sec')?.dataset.sec||'roo
 export function captureReadingPosition(el){
  const root=el.closest?.('#panel-body');if(!root)return null;
  const top=root.getBoundingClientRect().top;
- const sections=[...el.querySelectorAll('details[data-sec]')];
+ const sections=[...el.querySelectorAll('details[data-sec]')].filter(d=>!d.closest?.('[data-analysis-view]')?.hidden);
  const anchor=sections.filter(s=>s.getBoundingClientRect().top<=top+40).at(-1);
  return {root,scrollTop:root.scrollTop,key:anchor?.dataset.sec,offset:anchor?anchor.getBoundingClientRect().top-top:0,expanded:new Map([...el.querySelectorAll('details')].map(d=>[detailKey(d),d.open]))};
 }

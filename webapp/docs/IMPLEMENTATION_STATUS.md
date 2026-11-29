@@ -2,6 +2,16 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 6.0 and analysis workspace — 29 November 2026
+
+Added an actual nine-source progress tracker plus calculation step, five keyboard-accessible views, expandable panel, clickable summary metrics, commercial base/downside summary and retained full evidence/quote/workbench details. The progress bar completes with explicit source gaps and cancels cleanly when a pin is closed. No automatic paid research was added.
+
+Power selection now excludes known wrong-state assets and ineligible voltage tags, does not invent supply from factory proximity, and separates demand sizing from mapped leads and confirmed connection evidence. Unknown power uses an unresolved neutral scenario with broad bounds. Power combines route/capital/evidence; automatic offtake combines network/delivery/quantity. Equal offtake/feedstock weights and GA exclusion remain. Confirmed zero buyer acceptance stays zero. All formula changes and planning limitations are documented in public/docs/ESTIMATION_MODEL.md.
+
+Udyam access still needs an exact personal server-side DATA_GOV_API_KEY; the screenshot credential returned 403. Fixed short-page pagination so declared totals cannot be silently skipped.
+
+Validation: 135 tests and production build pass; interactive workspace checks include real source progress, view navigation and expanded utility evidence.
+
 ## Industry connector pipelines — 29 November 2026
 
 Implemented selected-pin /api/industries and /api/industries?kind=utilities, shared business normalisation, category/decision-role filters, optional map overlays, per-record provenance, export and repeatable industry:refresh snapshot ingestion. TGRAC uses explicit ID batches; APIIC uses stable WFS ordering and bounded pagination. OCMMS has a public-table adapter but currently fails from this host; Udyam validated schema requires DATA_GOV_API_KEY; FSSAI and operator disclosure feeds require authorised JSON exports. No CAPTCHA/restricted-service bypass is used. Persistent snapshot now contains 544 normalised public leads (Madhira-area government queries plus existing researched references); that is not statewide completeness. APIIC plot pagination is currently limited and disclosed.

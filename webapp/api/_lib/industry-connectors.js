@@ -53,13 +53,14 @@ export async function udyam(state,district){
  const key=env('DATA_GOV_API_KEY');if(!key)return {records:[],status:'needs-key',message:'DATA_GOV_API_KEY required; no sample data is presented as a district inventory.'};
  if(!district||!state)return {records:[],status:'needs-district',message:'District resolution needed'};
  const records=[],seen=new Set();let total;
- for(let offset=0;offset<3000;offset+=1000){
+ for(let page=0,offset=0;page<3;page++){
   const q=new URLSearchParams({'api-key':key,format:'json',limit:'1000',offset:String(offset),'filters[State]':state.toUpperCase(),'filters[District]':district.toUpperCase()});
   const j=await fetchJSON('https://api.data.gov.in/resource/'+UDYAM_RESOURCE+'?'+q,{},9000);
   if(!Array.isArray(j.records))throw Error('Udyam unit-list schema unavailable');
   total=Number(j.total);let added=0;
   for(const r of j.records){if(text(field(r,'State')).toLowerCase()!==state.toLowerCase()||text(field(r,'District')).toLowerCase()!==district.toLowerCase())continue;const id=JSON.stringify([r.EnterpriseName,r.CommunicationAddress]);if(seen.has(id))continue;seen.add(id);records.push(r);added++;}
-  if(j.records.length<1000||(Number.isFinite(total)&&offset+j.records.length>=total))return {records,limited:false,matched:total};
+  offset+=j.records.length;
+  if(!j.records.length||(Number.isFinite(total)?offset>=total:j.records.length<1000))return {records,limited:false,matched:total};
   if(!added)throw Error('Udyam pagination/filter validation failed');
  }
  return {records,limited:true,matched:total};

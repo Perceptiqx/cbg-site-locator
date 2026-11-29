@@ -49,7 +49,7 @@
 
   <aside id="panel" aria-label="Details">
     <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
-    <nav class="panel-nav" aria-label="Analysis sections"><button data-panel-jump="overview">Overview</button><button data-panel-jump="feed">Feedstock</button><button data-panel-jump="economics">Costs</button><button data-panel-jump="farms">Sources</button></nav>
+    <nav class="panel-nav" role="tablist" aria-label="Analysis sections"><button role="tab" data-panel-jump="overview" aria-selected="true">Summary</button><button role="tab" data-panel-jump="feed">Supply</button><button role="tab" data-panel-jump="power">Utilities</button><button role="tab" data-panel-jump="economics">Costs</button><button role="tab" data-panel-jump="score">Evidence</button></nav>
     <div class="grab"></div>
     <div id="panel-body" tabindex="0" aria-label="Scrollable site analysis"></div><footer class="panel-footer"><button id="panel-top">Back to top</button><span>Screening estimate · verify before investing</span></footer>
   </aside>

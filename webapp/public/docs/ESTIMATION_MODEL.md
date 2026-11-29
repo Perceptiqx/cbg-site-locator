@@ -1,3 +1,13 @@
+# Model 6.0 — decision workspace (29 November 2026)
+
+The five workspace views are Summary, Supply, Utilities, Costs and Evidence. Expanding the panel changes its width; switching views retains the underlying detail, sources, optional overrides and quotes. Score tiles open the relevant calculation.
+
+Overall weights remain offtake 35%, feedstock 35%, plant water 20%, power 10%. The automatic offtake component now combines network proximity (40%), delivery affordability (30%) and accepted buyer quantity coverage (30%). Missing buyer quantity uses an explicitly unconfirmed neutral 50 scenario with wider planning bounds. Confirmed zero acceptance scores zero. GA residual remains informational and has zero decision weight. Water and feedstock without local observations are shown as unresolved rather than measured results. Existing Napier procurement, irrigation, seasonality and delivered-cost checks remain active.
+
+The progress bar counts nine settled source checks plus the deterministic calculation. A failed or partial check can finish; 100% means the analysis has settled, not that all data is available or verified. Paid research is separate. The summary shows base and downside margins alongside source confidence and unresolved confirmations. Model bands are planning sensitivities, not probability intervals.
+
+Data.gov integration needs the exact personal DATA_GOV_API_KEY in server-side Vercel Preview settings, followed by redeployment. Do not prefix it VITE_, commit it, or save it in browser storage. The screenshot mineral-permit resource is unrelated to industry discovery. Udyam uses resource 8b68ae56-84cf-4728-a0a6-1be11028dea7 and filters State/District. The user-screenshot credential test returned HTTP 403; live Udyam access remains unverified until a valid credential is configured. Limited pages advance by the actual records received and are never reported as complete when the declared total is larger. Separate authorised departmental APIs require their own access agreements.
+
 # Capacity comparison and financial model 5.0 — 29 November 2026
 
 This release adds a local counterfactual workbench for 10/12/15/20 TPD (plus the current size) across cascade, CGD and trunk delivery. It reuses one loaded source snapshot and makes no extra provider/research calls. Changing capacity regenerates size-specific budget assumptions instead of transferring an EPC or connection quote to another design; changing route clears route-specific quotes and buyer acceptance. CGD city-gate and trunk tap-off leads use their own distances. Neither represents a surveyed injection connection.
@@ -109,13 +119,13 @@ Land comes from ESA WorldCover **2021**, 10 m source imagery sampled at an overv
 
 ## Power access and budget
 
-Source: OSM tagged lines, cables and substations. Preserve multiple voltages (e.g. 132/33 kV); only explicit 11 or 33 kV terminals establish a mapped screening candidate. Unknown voltage remains unknown. An industry is a weaker network lead, not proof of HT capacity or permission to connect.
+Source: OSM tagged lines, cables and substations. Preserve multiple voltages (e.g. 132/33 kV); only explicit 11 or 33 kV terminals establish a mapped screening candidate. Unknown voltage remains unknown. Known cross-border assets are excluded from automatic candidate selection. An industry alone never supplies a connection distance or score bonus.
 
-Whole-plant electricity = 0.9 kWh/kg CBG (0.65–1.2). Estimated kVA = daily kWh / 24 / 0.7 load factor / 0.9 power factor. Route = candidate straight-line distance × 1.35. An industrial lead uses distance × 1.5. No candidate: explicit 5 km route scenario, 0.5–15 km range, not an asserted local line. Tariff ₹7/kWh (5.5–10), demand charge ₹450/kVA/month (250–700): **project planning rates**, not approved state tariffs.
+Whole-plant electricity = 0.9 kWh/kg CBG (0.65–1.2). Estimated kVA = daily kWh / 24 / 0.7 load factor / 0.9 power factor. Route = candidate straight-line distance × 1.35. No candidate: explicit 5 km route scenario, 0.5–15 km range, not an asserted local line. Tariff ₹7/kWh (5.5–10), demand charge ₹450/kVA/month (250–700): **project planning rates**, not approved state tariffs.
 
 Overhead-line allowance: ₹10 lakh/km at 11 kV (6–20); ₹18 lakh/km at 33 kV (12–35). Fixed transformer/protection/bay/deposit allowance = ₹25 lakh + ₹2,500/kVA. These are project budget assumptions, not an extracted DISCOM installed-work quotation. APCPDCL FY2025–26 cost data provides a dated material/scope reference; it does not prove the model's composite per-km rates. Applying this reference in Telangana is a transferred benchmark with low confidence. Reinforcement, crossings, underground cable, rights of way and utility works may greatly increase cost.
 
-Power access score: mapped candidate 0.85 × max(0, 1 − route km / 15); industry 0.4 × same factor; unmapped prior 0.22. Multiply by 1 − 0.3 × min(1, connection capital / EPC capital / 0.1). These are versioned screening judgements. Actual feeder headroom, applicable voltage, sanctioned demand and route remain unconfirmed until recorded separately.
+Model 6.0 power score: route accessibility 40% × 1/(1 + route km/5), capital affordability 35% × clamp(1 − connection capital/(0.15 × EPC capital)), and connection evidence 25% (0.65 for a mapped substation, 0.75 for a mapped line, 1 for confirmed connection evidence). Unconfirmed mapped candidates are capped at 80/100; confirmed scenarios at 95/100. If there is no eligible candidate or confirmation, power remains unresolved: a neutral 50 midpoint and broad 5–95 planning band are carried into the aggregate. This is an explicit uncertainty treatment, not observed supply feasibility or a calibrated probability. Known jurisdiction mismatches, unknown voltage and high-voltage-only assets do not become eligible 11/33 kV leads. When both 11 and 33 kV are explicit, the model selects 11 kV; final suitability still needs DISCOM sanction. Actual feeder headroom, route and reinforcement remain unconfirmed.
 
 ## Delivery, economics and evidence
 
@@ -127,9 +137,9 @@ Other generic project budget priors: EPC/civil ₹3 crore/TPD (2–4), land/acce
 
 Offtake and feedstock remain equally weighted at 35% each; plant water 20%, power 10%. GA residual capacity contributes **zero** to score, verdict and readiness. Each component displays weighted points and its basis. Overall score bands are planning sensitivities, not calibrated likelihoods. Missing confirmations keep evidence confidence low. Exports retain model version, per-input provenance, ranges, observation dates, score history, assumptions and evidence.
 
-## Automatic AI enrichment
+## Optional AI enrichment
 
-After one successful passcode unlock, an expiring signed HttpOnly/Secure/SameSite cookie enables automatic research on new pins for eight hours. Browser raw passcodes are not persisted. The server retains same-origin checks, per-instance hourly rate limits, concurrency limits, duplicate-job protection and bounded cache. OpenAI remains the default configured lower-cost provider; it is not silently replaced by another provider when credit is unavailable. Billing failure pauses requests for ten minutes, while deterministic estimates keep working.
+After one successful passcode unlock, an expiring signed HttpOnly/Secure/SameSite cookie enables explicitly requested research for eight hours; paid research starts only when Run is selected. Browser raw passcodes are not persisted. The server retains same-origin checks, per-instance hourly rate limits, concurrency limits, duplicate-job protection and bounded cache. OpenAI remains the default configured lower-cost provider; it is not silently replaced by another provider when credit is unavailable. Billing failure pauses requests for ten minutes, while deterministic estimates keep working.
 
 Only an allowlisted engineering field with exact unit, finite bounded value/range, recent data date (at most three years), local applicability, a primary-source URL actually returned by web search, and a substantive basis can update assumptions. A URL is provenance, not independent verification of the AI's interpretation. Current district/mandal/site names must match scope; DISCOM entries must name the applicable district. Missing place resolution defers AI application. Source content cannot change formula/code, approvals, measured flags, buyer acceptance, output capacity or evidence confirmations. Actual/manual values take precedence. Research cache is seven days. Broader market commentary remains display-only.
 

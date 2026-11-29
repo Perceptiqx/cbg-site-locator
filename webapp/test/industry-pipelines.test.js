@@ -99,3 +99,9 @@ test('short WFS pages with a known remaining total continue at the actual receiv
  globalThis.fetch=async url=>{const q=new URL(url).searchParams,o=Number(q.get('startIndex')||0);offsets.push(o);return Response.json({type:'FeatureCollection',numberMatched:3,features:[{id:String(o),properties:{},geometry:{type:'Point',coordinates:[80,17]}}]});};
  try{const d=await wfs('plots',[80,17],25,{limit:10,pages:3});assert.deepEqual(offsets,[0,1,2]);assert.equal(d.records.length,3);assert.equal(d.limited,false);}finally{globalThis.fetch=fetch;}
 });
+
+test('Udyam short/sample pages cannot be mistaken for complete district coverage',async()=>{
+ const prior=process.env.DATA_GOV_API_KEY,fetch=globalThis.fetch,offsets=[];process.env.DATA_GOV_API_KEY='fixture-key';
+ globalThis.fetch=async url=>{const q=new URL(url).searchParams,o=Number(q.get('offset'));offsets.push(o);return Response.json({total:100,records:[{EnterpriseName:'Factory '+o,CommunicationAddress:'Address '+o,State:'TELANGANA',District:'KHAMMAM'}]});};
+ try{const d=await udyam('Telangana','Khammam');assert.deepEqual(offsets,[0,1,2]);assert.equal(d.limited,true);assert.equal(d.records.length,3);}finally{globalThis.fetch=fetch;if(prior===undefined)delete process.env.DATA_GOV_API_KEY;else process.env.DATA_GOV_API_KEY=prior;}
+});

@@ -1,3 +1,5 @@
+import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js';
+import {viewFor,applyAnalysisView} from './analysis-views.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
 // 10/15/20/25/50 km (live satellite land cover), village setback, power, water, soil,
 // nearby industries (live OSM + researched mills), revenue. Every input is editable and
@@ -76,13 +78,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   let routeKey='';
   let estimates, mapFingerprint='', autoKey='';
   const history=[];
+  const progress=analysisProgress();let selectedView='summary';
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all'};
   let industryEpoch=0,rawOsm=null,industryBusy=false,utilitiesBusy=false;
   const live = { industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
-  el._dispose=()=>{landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
+  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas']) };
   let fitDone = true;
@@ -94,45 +97,63 @@ export function mountFeasibility(el, pt, opts = {}) {
     const reading=captureReadingPosition(el);
     const activeKey=document.activeElement?.dataset?.k;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
-    const A=evaluateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd));estimates=A.estimate;I=A.inputs;
+    const A=evaluateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd));estimates=A.estimate;I=A.inputs;progress.calculated();
     const N=A.needs,SI=A.scoreInputs,S=A.score,D=A.decision;
     workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
-    const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${Math.round(S.parts[k].v * 100)}/100</span>` : '';
+    const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     el.innerHTML = `
-      <div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin. Use Save site to keep this scenario in your browser.</span>'}<button class="chip" data-export-report>Export assessment</button><button class="chip" data-fit-site>Show analysis radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div>
-      <div class="inputs">${inp('tpd','Plant size, TPD CBG',I.tpd,1,1,100)}</div>
-      ${verdictHTML(S, D)}
-      <div class="overview-label"><h3>Four things that shape this site</h3><span>Tap a score for its breakdown</span></div>
-      ${tilesHTML(S)}
-      ${overviewMetrics(A)}
-      <button class="chip" data-goto="sources">Industry intelligence · ${live.industries?n0(industrySummary(currentIndustryRows(live,pt,I.radius)).mapped)+' mapped leads':'loading sources'} · suppliers and buyers</button>
-      ${estimationHTML(estimates,S,I,history)}
-      ${aiCtaHTML()}
-      ${mapCtlHTML(N)}
-      ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
-      ${sec('evidence', 'Confirmations and evidence', '', automaticSection(evidenceHTML(I),'Optional verification records; not needed for a screening estimate.'))}
-      ${sec('verify', 'What to verify before deciding', `<span class="sec-s">${D.verify.filter(v => v.bad).length} flagged</span>`, verifyHTML(D))}
-      ${opts.offtakeHTML ? sec('offtake', 'Gas offtake and injection', partBadge('offtake'), opts.offtakeHTML) : ''}
-      ${sec('feed', 'Napier feedstock and land', partBadge('feedstock'), feedHTML(N))}
-      ${sec('mix', 'Feedstock mix, supply and seasonality', '', automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
-            ${sec('farms','Optional survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
-      ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Cascade and pipeline routes, fleet and costs are estimated automatically.'))}
-      ${sec('water', 'Water: groundwater, rain, soil', partBadge('water'), automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated automatically.')+waterHTML(N))}
-      ${sec('power', 'Power supply', partBadge('power'), `<p>Estimated electricity use: <b>${n0(N.kwhDay)} kWh/day</b> (${I.kwhPerKg} kWh/kg CBG planning assumption), averaging <b>${n0(N.averageKw)} kW</b>. Preliminary connection requirement: <b>${n0(N.kva)} kVA</b> using ${n0(N.loadFactor*100)}% load factor and ${N.powerFactor} power factor; preliminary sizing is not a sanctioned connected load. Energy budget <b>₹${n2(N.powerCostCr)} cr/year</b> at ₹${I.tariff}/kWh for ${I.days} operating days, plus <b>₹${n2(N.powerDemandCostCr)} cr/year</b> indicative demand charges. 11/33 kV suitability, feeder capacity and sanctioned demand require DISCOM confirmation.</p>${powerHTML()}${automaticSection(powerCostsHTML(I),'Connection route and budget use mapped voltage-tagged infrastructure or a labelled fallback.')}`)}
-      ${sec('sources', 'Industries, residues and buyers', '', sourcesHTML()+industryPanel())}
-      ${sec('checks', 'Site checks: village setback', SI.villageKm != null ? badge(null, SI.villageKm >= I.setbackKm ? 'Centre outside buffer; verify edge' : 'Potential conflict') : '', setbackHTML())}
-      ${sec('ai', 'AI field research findings', researchCached(pt, I.tpd) ? '<span class="sec-s">done</span>' : '', `<div data-ai-box>${researchHTML(pt, I.tpd, live.place, aiErr)}</div>`)}
-      ${sec('workbench','Compare plant sizes and delivery routes','',`<div data-workbench>${scenarioTable(workbenchRows)}</div>`)}
-      ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and show sensitivities; quotes are optional overrides.'))}
-      ${sec('money', `Revenue and assumptions`, `<span class="sec-s">₹${n1(N.revenueCr)} cr/yr</span>`, automaticSection(moneyHTML(N),'Revenue and operating assumptions are prefilled.'))}
-      <p class="hint">${methodText}</p>`;
+      <div data-analysis-progress>${progressHTML(progress.snapshot())}</div>
+      <div class="scenario-toolbar"><label>Plant capacity <input type="number" data-k="tpd" value="${I.tpd}" min="1" max="100" step="1"> <span>TPD CBG</span></label><details><summary>Site actions</summary><div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin · saved only when you choose.</span>'}<button class="chip" data-export-report>Export assessment</button><button class="chip" data-fit-site>Show radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div></details></div>
+      <section data-analysis-view="summary" role="tabpanel" aria-label="Site summary">
+        ${verdictHTML(S, D)}
+        <div class="overview-label"><h3>What shapes this site</h3><span>Click a score for its calculation</span></div>
+        ${tilesHTML(S)}
+        ${commercialSummary(A)}
+        ${overviewMetrics(A)}
+        <div class="summary-explore"><button data-goto="feed"><b>Supply & buyers</b><small>Land, Napier, industries and delivery</small></button><button data-goto="power"><b>Water & power</b><small>Demand, nearby assets and connection plan</small></button><button data-goto="score"><b>Evidence & assumptions</b><small>${D.gaps.length} checks to resolve · all inputs and sources</small></button></div>
+      </section>
+      <section data-analysis-view="supply" role="tabpanel" aria-label="Supply and buyers">
+        <div class="view-heading"><h3>Supply, land and gas buyers</h3><p>Assess the catchment and delivery route together.</p></div>
+        ${mapCtlHTML(N)}
+        ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
+        ${opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : ''}
+        ${sec('feed','Napier procurement and land',partBadge('feedstock'),feedHTML(N))}
+        ${sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
+        ${sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())}
+        ${sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
+        ${sec('delivery','Cascade and pipeline delivery costs','',automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.'))}
+      </section>
+      <section data-analysis-view="utilities" role="tabpanel" aria-label="Water and power">
+        <div class="view-heading"><h3>Water & power</h3><p>Separate plant demand, mapped infrastructure and confirmed availability.</p></div>
+        ${sec('water','Water at the plant and farms',partBadge('water'),automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+waterHTML(N))}
+        ${sec('power','Power supply and connection',partBadge('power'),'<p>Daily electricity: <b>'+n0(N.kwhDay)+' kWh</b> · average <b>'+n0(N.averageKw)+' kW</b>. Preliminary connection sizing <b>'+n0(N.kva)+' kVA</b>, using '+n0(N.loadFactor*100)+'% load factor and '+N.powerFactor+' power factor.</p><p class="hint">'+I.kwhPerKg+' kWh/kg CBG is a whole-plant planning benchmark; not a measured EPC load list. Energy budget ₹'+n2(N.powerCostCr)+' cr/year plus ₹'+n2(N.powerDemandCostCr)+' cr/year indicative demand charges, before additional tariff adjustments.</p>'+powerHTML()+automaticSection(powerCostsHTML(I),'Connection budgets use eligible voltage-tagged assets or an explicit scenario; no feeder capacity is invented.'))}
+        ${sec('checks','Habitation and site access',SI.villageKm != null ? badge(null,SI.villageKm>=I.setbackKm?'Verify edge':'Potential conflict'):'',setbackHTML())}
+      </section>
+      <section data-analysis-view="economics" role="tabpanel" aria-label="Costs and risk">
+        <div class="view-heading"><h3>Costs & commercial risk</h3><p>Compare the base case, downside and capacity options.</p></div>
+        ${commercialSummary(A)}
+        ${sec('workbench','Compare plant sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>')}
+        ${sec('economics','Project cost, margin and risk','',automaticSection(economicsHTML(I),'Planning economics include assumed costs and sensitivities; quoted values take precedence.'))}
+        ${sec('money','Revenue and assumptions','<span class="sec-s">₹'+n1(N.revenueCr)+' cr/year</span>',automaticSection(moneyHTML(N),'Revenue and operating assumptions are prefilled.'))}
+      </section>
+      <section data-analysis-view="evidence" role="tabpanel" aria-label="Evidence and assumptions">
+        <div class="view-heading"><h3>Evidence & assumptions</h3><p>Every calculation, source and confirmation stays available here.</p></div>
+        ${estimationHTML(estimates,S,I,history)}
+        ${sec('verify','Decision checks','<span class="sec-s">'+D.verify.filter(v=>v.bad).length+' unresolved</span>',verifyHTML(D))}
+        ${sec('evidence','Confirmations and quotes','',automaticSection(evidenceHTML(I),'Optional verification records; automatic screening does not require these to be filled.'))}
+        ${aiCtaHTML()}
+        ${sec('ai','AI research findings',researchCached(pt,I.tpd)?'<span class="sec-s">cached</span>':'','<div data-ai-box>'+researchHTML(pt,I.tpd,live.place,aiErr)+'</div>')}
+        <p class="hint">${methodText}</p>
+      </section>
+`;
     const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range},version:3,score:S.score,decision:D.title,confidence:D.confidence,assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:economics(I),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
     setDraft(pt,I,snapshot);
     el._scenario={inputs:I,snapshot};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
+    applyAnalysisView(el,selectedView);
     restoreReadingPosition(el,reading);
     const landResult=landExplorer.update({gw:live.gw,land:live.land,soil:live.soil,osm:live.osm,farms:I.farmParcels},I.radius,landView.enabled,landView.mode);
     const landBox=el.querySelector('[data-land-summary]');if(landBox&&landResult&&landView.enabled)landBox.textContent=landResult.geojson.features.length+' screening cells / imported polygons · '+landResult.cellKm+' km grid · not available agricultural acreage. Land pixels: '+(live.land?.grid?'ready':live.err.land?'unavailable':live.land?'unavailable from provider':'loading')+'; soil pH: '+(live.soil?.phGrid?'ready':live.err.soil?'unavailable':'loading')+'; monitoring wells: '+(live.gw?.stations?.length||0)+'.';
@@ -149,11 +170,11 @@ export function mountFeasibility(el, pt, opts = {}) {
   const methodText = 'Offtake and feedstock each carry 35%, plant water 20%, power 10%. Automatic estimates include planning ranges and source coverage. GA residual capacity is information only and never affects score or verdict. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
 
   function verdictHTML(S, D) {
-    const c = TONE[D.tone];
+    const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
-      <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${D.title}</div><div class="v-sub">${D.summary}</div>
-        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} parts · ${S.score==null?'score pending':'screening score'}</span></div></div>
+      <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
+        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/4 parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc(D.gaps.join('; '))}">${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div></div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
@@ -166,14 +187,18 @@ export function mountFeasibility(el, pt, opts = {}) {
     const why = { feedstock: 'land', water: 'gw', power: 'osm' };
     return `<div class="tiles">${Object.keys(SITE_WEIGHTS).map(k => {
       const p = S.parts[k], v = p ? Math.round(p.v * 100) : null;
-      return `<button class="tile" data-breakdown="${k}" style="--c:${p ? col(p.v) : '#bdc1c6'}">
+      return `<button class="tile ${p?.status==='unknown'?'unresolved':''}" data-breakdown="${k}" style="--c:${p ? col(p.v) : '#bdc1c6'}">
         <span class="tile-h"><span>${names[k][0]}</span><small>${SITE_WEIGHTS[k]}% weight</small></span>
-        <b>${v ?? (live.err[why[k]] ? '–' : '…')}<span class="out-of">/100</span></b>
+        <b>${p?.status==='unknown'?'Unresolved':v ?? (live.err[why[k]] ? '–' : '…')}<span class="out-of">/100</span></b>
         <span class="tile-bar"><i style="width:${v ?? 0}%"></i></span>
-        <small class="tile-n" title="${p ? esc(p.note) : ''}">${p ? esc(p.short || p.note) : live.err[why[k]] ? 'no data' : 'loading'}</small></button>`;
+        <small class="tile-n" title="${p ? esc(p.note) : ''}">${p?.status==='unknown'?'Planning band '+Math.round((p.low||0)*100)+'–'+Math.round((p.high||1)*100)+' · assumptions in evidence':p ? esc(p.short || p.note) : live.err[why[k]] ? 'no data' : 'loading'}</small></button>`;
     }).join('')}</div>`;
   }
 
+  function commercialSummary(A){
+    const C=A.economics,margin=C.marginKg,down=C.downsideMargin;
+    return '<article class="commercial-summary '+(margin<0?'at-risk':down<0?'sensitive':'positive')+'"><div><span>Commercial scenario</span><b>'+(margin<0?'Base case needs work':down<0?'Profitable base · downside at risk':'Positive modelled margin')+'</b></div><button data-goto="economics"><span>Base margin</span><strong>₹'+n2(margin)+'/kg</strong></button><button data-goto="economics"><span>Downside margin</span><strong>₹'+n2(down)+'/kg</strong></button><p>After modelled costs and annualised capital. These are planning scenarios, with quoted and assumed inputs shown in Evidence.</p></article>';
+  }
   function overviewMetrics(A){
     const C=A.economics,N=A.needs,coverage=A.supply.coverage;
     const cells=[['Full cost',`₹${n2(C.costKg)}`, '/kg CBG · planning estimate','economics'],['Margin after costs',`₹${n2(C.marginKg)}`,'/kg · after annualised capital','economics'],['Feedstock coverage',coverage==null?'Unquantified':`${n1(coverage)}×`,'after reserve · 1× meets recipe','feed'],['Plant water',`${n0(N.waterM3Day)}`,'m³/day · farm irrigation separate','water'],['Power connection',`${n0(N.kva)}`,'kVA estimated load · approval pending','power'],['Funding budget',`₹${n2(C.upfrontCr)}`,'crore · before subsidy release','economics']];
@@ -301,22 +326,21 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function powerHTML() {
-    if (live.err.osm&&!live.utilities?.substations?.length&&!live.utilities?.lines?.length) return '<p class="validation">Power map lookup unavailable. The connection budget and score use unverified planning assumptions, not a finding of no electricity supply.</p>';
-    if (!live.osm) return spin('Finding substations and power lines (OpenStreetMap)…');
-    const P=osmDiagnostics(live.osm,'power');
-    const powerLabels={stale:'OSM power refresh failed; showing its last successful geometry.',unavailable:'OSM power lookup unavailable; government GIS results, if present, are listed separately.',limited:'Power search covers a reduced radius after a provider fallback.'};
-    const errors=P.issue?'<p class="validation">'+powerLabels[P.state]+' Missing mapped lines do not mean no supply exists.</p>'+ (P.detail?'<details><summary>Power source diagnostics</summary><p class="hint">'+esc(P.detail)+'</p></details>':''):'';
-
-    const s = live.osm.substations.filter(x => x.kind === 'substation').slice(0, 4);
-    const l = live.osm.lines.slice(0, 3);
-    const hv = live.osm.lines.find(x => String(x.voltage).split(';').some(v => +v >= 33000));
-    const researched = (app.raw.sources?.features || []).filter(f => f.properties.kind === 'substation').map(f => ({ f, d: km(pt, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0];
-    return `${live.utilities?'<p class="hint">Government utility connector: '+live.utilities.substations.length+' substations and '+live.utilities.lines.length+' lines returned in 50 km. Survey date / spare capacity may be unknown.</p><details><summary>Government utility coverage</summary>'+live.utilities.sources.map(s=>'<p>'+esc(s.id)+' · '+esc(s.status)+' · '+s.records+' records'+(s.error?' · '+esc(s.error):'')+'</p>').join('')+'</details>':''}${errors}${!estimates.power.lead&&!I.powerConfirmed?'<p class="hint">The power score uses a low-confidence connection scenario because no voltage-tagged 11/33 kV candidate was returned. It is not an electricity-outage or availability measurement.</p>':''}<div class="list tight">
-      ${s.map(x => `<div class="li"><span class="dot" style="background:#f9ab00"></span><span class="li-t"><b>${esc(x.name)}</b><small>${esc(kvLabel(x.voltage))}${x.operator ? ' · ' + esc(x.operator) : ''}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('') || '<p class="muted">'+(P.state==='unavailable'?'Substation lookup is incomplete.':'No substation returned within '+(P.stationRadiusKm||30)+' km on OpenStreetMap.')+'</p>'}
-      ${l.map(x => `<div class="li"><span class="dot" style="background:#5f6368"></span><span class="li-t"><b>${x.kind === 'line' ? 'Power line' : 'Distribution line'}</b><small>${esc(kvLabel(x.voltage))}</small></span><span class="li-d">${fmtKm(x.d)}</span></div>`).join('')}
-      ${hv ? `<p class="hint">Nearest mapped ≥33 kV line (capacity unverified): ${fmtKm(hv.d)}.</p>` : ''}
-      ${researched ? `<p class="hint">Nearest researched substation: ${esc(researched.f.properties.name)} at ${fmtKm(researched.d)}.</p>` : ''}
-    </div>`;
+    const P=estimates.power,R=estimates.records,gov=live.utilities,osm=live.osm;
+    const lead=P.lead,diag=osmDiagnostics(osm,'power');
+    const assets=[...(osm?.substations||[]),...(osm?.lines||[])].filter(x=>Number.isFinite(x.d)).sort((a,b)=>a.d-b.d).slice(0,12);
+    const state=live.place?.state||'Location jurisdiction pending';
+    return '<article class="power-plan '+(P.status==='unknown'?'unresolved':'')+'"><h4>'+(lead?'Mapped '+lead.voltageKv+' kV connection lead':I.powerConfirmed?'User-confirmed connection scenario':'Connection evidence unresolved')+'</h4><p>'+esc(P.note)+'</p>'+
+      (lead?'<p><b>'+esc(lead.name)+'</b> · '+n1(lead.d)+' km straight-line · jurisdiction '+esc(lead.jurisdiction)+'</p>'+(lead.sourceUrl?'<a href="'+esc(lead.sourceUrl)+'" target="_blank" rel="noopener noreferrer">View utility source</a>':''):'<p>Plant jurisdiction: '+esc(state)+'. Missing or failed map records are not proof of unavailable electricity.</p>')+
+      '<div class="power-facts"><div><span>Budget route '+(lead?'allowance':'scenario')+'</span><b>'+n1(I.connectionKm)+' km</b><small>'+n1(R.connectionKm.low)+'–'+n1(R.connectionKm.high)+' km planning band</small></div><div><span>Connection capital</span><b>₹'+n1(P.capitalLakh)+' lakh</b><small>Line, transformer and protection allowance</small></div></div>'+
+      '<p class="hint">Feeder headroom, route rights, bay availability, sanction and reinforcement costs remain unconfirmed. A line near a factory is a utility lead, not a right to tap private supply.</p></article>'+
+      (P.crossBorder.length?'<details><summary>'+P.crossBorder.length+' nearby cross-border leads · excluded from automatic connection selection</summary>'+P.crossBorder.map(x=>'<p><b>'+esc(x.name)+'</b> · '+x.voltageKv+' kV · '+n1(x.d)+' km · '+esc(x.state)+'. Separate DISCOM and route approval needed.</p>').join('')+'</details>':'')+
+      (P.unknownVoltageCount?'<p class="hint">'+P.unknownVoltageCount+' mapped assets have no eligible 11/33 kV tag. Their voltage is not inferred.</p>':'')+
+      '<details><summary>Mapped assets and source coverage</summary><p class="hint">Assets below may be outside the plant jurisdiction or unsuitable voltage. The selected lead above alone informs automatic route sizing.</p>'+assets.map(x=>'<p><b>'+esc(x.name||x.kind||'Power asset')+'</b> · '+esc(kvLabel(x.voltage))+' · '+n1(x.d)+' km<br><small>'+esc(x.operator||x.source||'OpenStreetMap')+'</small></p>').join('')+
+      (diag.issue?'<p class="validation">OSM power source: '+esc(diag.state)+'. '+esc(diag.detail)+'</p>':'')+
+      (live.err.osm?'<p class="validation">OSM lookup unavailable: '+esc(live.err.osm)+'</p>':'')+
+      (gov?gov.sources.map(s=>'<p class="hint">'+esc(s.id)+' · '+esc(s.status)+' · '+s.records+' records'+(s.error?' · '+esc(s.error):'')+'</p>').join(''):'<p class="hint">Government utility lookup '+(live.err.utilities?'unavailable':'pending')+'.</p>')+'</details>'+
+      '<details><summary>Energy requirement and tariff basis</summary><p>Whole-plant consumption is a planning benchmark of '+I.kwhPerKg+' kWh/kg CBG (typical model range 0.65–1.2). EPC technology, feed preparation, pumps and compression change the actual load. '+I.tariff+' ₹/kWh and '+I.demandChargeKvaMonth+' ₹/kVA/month are '+(R.tariff.manual?'scenario overrides':'unquoted planning rates')+', not a sanctioned bill.</p><p><a href="https://www.tgerc.telangana.gov.in/tariffschdule.php" target="_blank" rel="noopener noreferrer">Telangana official tariff schedules</a> · <a href="https://aperc.gov.in/page/Tariff_Orders" target="_blank" rel="noopener noreferrer">AP official tariff orders</a></p><p class="hint">Check the applicable category, voltage, kWh/kVAh billing, time-of-day rates, fuel adjustments and duty. No subsidy is assumed.</p></details>';
   }
 
   function waterHTML(N) {
@@ -437,6 +461,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     let v=t.type==='checkbox'?t.checked:t.hasAttribute('data-months')?t.value.split(',').map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=12):t.type==='number'?Number(t.value):t.value;
     if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
     if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
+    progress.calculating();paintProgress();
     setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,null);
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
@@ -465,6 +490,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.dataset.rad) { landView.selected=null; I.radius = +b.dataset.rad; setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
     else if(b.hasAttribute('data-land-explorer')){landView.enabled=!landView.enabled;landView.selected=null;render();}
     else if(b.dataset.breakdown){
+      selectedView='evidence';applyAnalysisView(el,selectedView);
       const proof=el.querySelector('details[data-score-proof]');if(proof){proof.open=true;el.querySelectorAll('[data-score-part]').forEach(n=>n.classList.toggle('highlighted',n.dataset.scorePart===b.dataset.breakdown));jumpToAnalysis('score');}
     }
     else if (b.dataset.goto) {jumpToAnalysis(b.dataset.goto);}
@@ -472,7 +498,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.dataset.grp) { const g = b.dataset.grp; view.groups.has(g) ? view.groups.delete(g) : view.groups.add(g); render(); }
     else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}
     else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
-    else if (b.hasAttribute('data-retry-land')) {delete live.err.land;done('land',siteJob(()=>landStats(pt,{radii:RADII,signal,force:true}),signal));render();}
+    else if (b.hasAttribute('data-retry-land')) {delete live.err.land;done('land',tracked('land',()=>landStats(pt,{radii:RADII,signal,force:true})));render();}
     else if (b.hasAttribute('data-industry-map')) {view.groups.add('industry');render();}
     else if (b.hasAttribute('data-industry-refresh')) {loadIndustries(true);loadUtilities(true);}
     else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
@@ -480,12 +506,16 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
   };
 
+  function navigateAnalysis(e){if(!isActive())return;selectedView=viewFor(e.detail?.section||'overview');applyAnalysisView(el,selectedView);}
+  document.addEventListener('analysis-navigate',navigateAnalysis);
+  function paintProgress(){if(!isActive())return;const host=el.querySelector('[data-analysis-progress]');if(host){const expanded=host.querySelector?.('details')?.open;host.innerHTML=progressHTML(progress.snapshot());if(expanded){const d=host.querySelector('details');if(d)d.open=true;}}}
+  function tracked(kind,work){return siteJob(async()=>{progress.start(kind);paintProgress();try{const value=await work();progress.calculating();progress.settle(kind,sourceState(value));paintProgress();return value;}catch(e){if(e.name!=='AbortError'){progress.calculating();progress.settle(kind,'unavailable');paintProgress();}throw e;}},signal);}
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v; render(); }).catch(e => { if(!isActive())return;live.err[k] = e.message || String(e); render(); });
   // One bounded server query reports partial failures; retry is user-controlled.
-  const loadOsm = (force=false) => siteJob(()=>osmAround(pt,{signal,force}),signal).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
-  const loadIndustries=(force=false)=>{if(industryBusy)return;industryBusy=true;const epoch=++industryEpoch;return siteJob(()=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal,force}),signal).then(d=>{if(isActive()&&epoch===industryEpoch){live.industries={...d,origin:'live'};delete live.err.industries;render();}}).catch(e=>{if(isActive()&&epoch===industryEpoch){live.err.industries=e.message;render();}}).finally(()=>{industryBusy=false;});};
-  const loadUtilities=(force=false)=>{if(utilitiesBusy)return;utilitiesBusy=true;return siteJob(()=>industryData('industry-utilities',pt,{radius:50,signal,force}),signal).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);render();}}).catch(e=>{if(isActive()){live.err.utilities=e.message;render();}}).finally(()=>{utilitiesBusy=false;});};
+  const loadOsm = (force=false) => tracked('osm',()=>osmAround(pt,{signal,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;render();}).catch(e=>{if(isActive()){live.err.osm=e.message;render();}});
+  const loadIndustries=(force=false)=>{if(industryBusy)return;industryBusy=true;const epoch=++industryEpoch;return tracked('industries',()=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal,force})).then(d=>{if(isActive()&&epoch===industryEpoch){live.industries={...d,origin:'live'};delete live.err.industries;render();}}).catch(e=>{if(isActive()&&epoch===industryEpoch){live.err.industries=e.message;render();}}).finally(()=>{industryBusy=false;});};
+  const loadUtilities=(force=false)=>{if(utilitiesBusy)return;utilitiesBusy=true;return tracked('utilities',()=>industryData('industry-utilities',pt,{radius:50,signal,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);render();}}).catch(e=>{if(isActive()){live.err.utilities=e.message;render();}}).finally(()=>{utilitiesBusy=false;});};
   function exportReport(){
     const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity is informational only.'};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -527,15 +557,14 @@ export function mountFeasibility(el, pt, opts = {}) {
     const gas=opts.analysis?.cng?.f?.geometry?.coordinates;
     const destinations=[...(gas?[{id:'gas-cng',at:gas}]:[]),...estimates.procurement.zones.map(z=>({id:z.id,at:z.at}))].slice(0,24);
     const key=JSON.stringify(destinations);if(key===routeKey)return;routeKey=key;
-    siteJob(async()=>{const r=await fetch('api/routes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:pt,destinations}),signal});const d=await r.json();if(!r.ok)throw new Error(d.error||'Route matrix unavailable');return d;},signal).then(d=>{if(isActive()&&routeKey===key){live.routes=d;render();}}).catch(e=>{if(isActive()){live.err.routes=e.message;render();}});
+    tracked('routes',async()=>{const r=await fetch('api/routes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:pt,destinations}),signal});const d=await r.json();if(!r.ok)throw new Error(d.error||'Route matrix unavailable');return d;}).then(d=>{if(isActive()&&routeKey===key){live.routes=d;render();}}).catch(e=>{if(isActive()){live.err.routes=e.message;render();}});
   }
   function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
   render();
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;render();}}).catch(()=>{});
-  done('land',siteJob(()=>landStats(pt,{radii:RADII,signal}),signal));
-  siteJob(()=>load('place',pt,{signal}),signal).then(p => {
+  tracked('place',()=>load('place',pt,{signal})).then(p => {
     if(!isActive())return;
     live.place = p;
     loadIndustries();
@@ -543,11 +572,12 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     render();
   }).catch(e => { if(isActive()){live.err.place = e.message || String(e); loadIndustries();render();} });
-  done('gw',siteJob(()=>load('groundwater',pt,{signal}),signal));
-  done('rain',siteJob(()=>rainfall(pt,{signal}),signal));
-  loadOsm();
   loadUtilities();
-  done('soil',siteJob(()=>soil(pt,{signal}),signal));
+  loadOsm();
+  done('land',tracked('land',()=>landStats(pt,{radii:RADII,signal})));
+  done('gw',tracked('gw',()=>load('groundwater',pt,{signal})));
+  done('rain',tracked('rain',()=>rainfall(pt,{signal})));
+  done('soil',tracked('soil',()=>soil(pt,{signal})));
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

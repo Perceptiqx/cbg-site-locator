@@ -16,7 +16,7 @@ before(async()=>{await build({logLevel:'silent',build:{ssr:'test/harness.js',out
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
 test('site panel renders automatic estimates and does not force a saved site',()=>{
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
- ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/4\/4 parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
+ ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/4\/4 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
 });
 test('a late place response cannot repaint a closed selection',async()=>{
  setup();let resolvePlace;
@@ -51,7 +51,7 @@ test('the mounted workbench renders and applies a capacity/route without saving'
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='[data-workbench]'?box:null};
  ui.mountFeasibility(e,[80.2,17.2],{analysis:{pt:[80.2,17.2],score:80,cng:{d:10},cgs:{d:20},tapoff:{d:5}}});
  try{for(let i=0;i<80&&!box.innerHTML.includes('data-apply-scenario="12:cgd"');i++)await new Promise(r=>setTimeout(r,25));
- assert.match(box.innerHTML,/data-apply-scenario="12:cgd"/);assert.match(box.innerHTML,/Gross funding/);
+ assert.match(e.innerHTML,/data-workbench/);assert.match(box.innerHTML,/data-apply-scenario="12:cgd"/);assert.match(box.innerHTML,/Gross funding/);
  const button={dataset:{applyScenario:'12:cgd'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(e._scenario.inputs.tpd,12);assert.equal(e._scenario.inputs.deliveryMode,'cgd');assert.equal(data.has('cbg-atlas:userSites'),false);
  }finally{e._dispose();}
@@ -90,7 +90,7 @@ test('power panel excludes unrelated industry failures and uses preliminary sizi
  try{
   for(let i=0;i<50&&!e.innerHTML.includes('Industry-only timeout');i++)await new Promise(r=>setTimeout(r,20));
   const power=e.innerHTML.split('data-sec="power"')[1].split('data-sec="sources"')[0];
-  assert.match(power,/Preliminary connection requirement/);assert.match(power,/indicative demand charges/);
+  assert.match(power,/Preliminary connection sizing/);assert.match(power,/indicative demand charges/);
   assert.match(power,/33 kV fixture/);assert.doesNotMatch(power,/Industry-only timeout|Power map lookup unavailable/);
   assert.match(e.innerHTML,/Industry source diagnostics/);
  }finally{e._dispose();}

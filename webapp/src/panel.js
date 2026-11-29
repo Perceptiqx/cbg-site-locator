@@ -19,8 +19,9 @@ export function initPanel() {
   $('#panel-close').addEventListener('click', closePanel);
   body().addEventListener('click', onBodyClick);
   document.getElementById('panel-top').onclick=()=>jumpToAnalysis('overview');
-  panel().querySelector('.panel-nav').addEventListener('click',e=>{const b=e.target.closest('[data-panel-jump]');if(b)jumpToAnalysis(b.dataset.panelJump);});
-  document.getElementById('panel-expand').onclick=()=>{const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));};
+  panel().querySelector('.panel-nav').addEventListener('click',e=>{const b=e.target.closest('[data-panel-jump]');if(!b)return;body().dispatchEvent(new CustomEvent('analysis-navigate',{bubbles:true,detail:{section:b.dataset.panelJump}}));const view=body().querySelector('[data-analysis-view]:not([hidden])');const top=b.dataset.panelJump==='overview'?0:view?body().scrollTop+view.getBoundingClientRect().top-body().getBoundingClientRect().top-12:0;body().scrollTo({top:Math.max(0,top),behavior:'instant'});});
+  panel().querySelector('.panel-nav').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const items=[...panel().querySelectorAll('.panel-nav button')],i=items.indexOf(e.target);if(i<0)return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowRight'?1:-1)+items.length)%items.length;items[next].click();items[next].focus();});
+  document.getElementById('panel-expand').onclick=()=>{const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));document.getElementById('panel-expand').setAttribute('aria-label',on?'Collapse analysis':'Expand analysis');};
   document.addEventListener('site-data-refresh',()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);});
 }
 

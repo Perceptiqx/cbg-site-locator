@@ -16,9 +16,12 @@ export function cleanAI(si) {
 }
 export function siteScore(I) {
   const parts = {}, gates = [], caps = [], E = I.evidence || {};
-  if (I.analysis?.score != null) parts.offtake = { v: I.analysis.score / 100, short: 'Network access; buyer unconfirmed', note: 'Proximity screening only. GA residual capacity is display-only.' };
-  if (I.offtakeCoverage != null) parts.offtake = { v: Math.min(1, Math.max(0, I.offtakeCoverage)), short: `${Math.round(I.offtakeCoverage * 100)}% matched to buyer`, note: 'Entered accepted quantity; written buyer evidence required.' };
-  if(parts.offtake && I.deliveryCostKg != null && I.priceKg > 0){parts.offtake.v=0.6*parts.offtake.v+0.4*lin(I.deliveryCostKg/I.priceKg,0,0.25);parts.offtake.note+=' Delivery cost relative to gas realisation contributes 40% when an estimate or quote is available.';}
+  if(I.analysis?.score!=null||I.offtakeCoverage!=null){
+   const network=I.analysis?.score==null?.5:Math.max(0,Math.min(1,I.analysis.score/100)),delivery=I.deliveryCostKg!=null&&I.priceKg>0?lin(I.deliveryCostKg/I.priceKg,0,.25):.5;
+   const quantityKnown=I.offtakeCoverage!=null,quantity=quantityKnown?Math.max(0,Math.min(1,I.offtakeCoverage)):.5;
+   let v=I.estimates?.4*network+.3*delivery+.3*quantity:(quantityKnown?quantity:network);if(!I.estimates&&I.deliveryCostKg!=null&&I.priceKg>0)v=.6*v+.4*delivery;if(quantityKnown&&quantity===0&&E.offtake)v=0;
+   parts.offtake={v,low:quantityKnown&&quantity===0&&E.offtake?0:Math.max(0,v-(quantityKnown?.08:.15)),high:quantityKnown&&quantity===0&&E.offtake?0:Math.min(1,v+(quantityKnown?.08:.15)),status:E.offtake?'confirmed':'modelled',short:quantityKnown?Math.round(quantity*100)+'% quantity matched; verify delivery':'Network and cost screen; buyer quantity unconfirmed',note:'Network access 40%, delivery affordability 30%, quantity match 30%. Unconfirmed quantity uses a neutral scenario with a broad planning range. Confirmed zero acceptance scores zero. GA residual contributes zero.',factors:[{label:'Network access',weight:40,value:network,basis:'Mapped network screening; not an acceptance agreement.'},{label:'Delivery affordability',weight:30,value:delivery,basis:'Delivery cost relative to net gas price; 0–25% band.'},{label:'Buyer quantity match',weight:30,value:quantity,basis:quantityKnown?'Entered accepted quantity / planned output; confirmation remains separate.':'Unresolved quantity uses 50% as a scenario midpoint; not a demand estimate.'}]};
+  }
   if (I.needAcres === 0 && I.feedCoverage != null) parts.feedstock = { v: Math.min(1, I.feedCoverage), short: 'Selected feedstock supply coverage', note: 'Supply must be confirmed by source and month.' };
   else if (I.napierAble25 != null && I.needAcres > 0) {
     const ratio = I.napierAble25 / I.needAcres, potential = Math.min(1, ratio / 1.5);
@@ -34,9 +37,9 @@ export function siteScore(I) {
   }
   if (I.estimates) {
     const E=I.estimates;
-    if(!I.evidence?.water)parts.water={v:E.water.value,low:E.water.low,high:E.water.high,short:`Regional water suitability; ${E.groundwater.n} wells`,note:`65% extraction-category suitability + 35% summer-depth suitability. ${E.groundwater.method}. Bore count does not establish supply.`};
-    if(!I.powerConfirmed)parts.power={v:E.power.value,low:E.power.low,high:E.power.high,short:E.power.lead?`${E.power.lead.name} ${E.power.lead.d.toFixed(1)} km`:'Unverified connection scenario',note:'Mapped 11/33 kV access: 85% × (1 − route km / 15). Industry lead capped at 40%; unmapped prior 22%. Multiplied by a connection-capital burden factor (0.7–1). No capacity is assumed.'};
-    if(E.procurement&&E.feedstock){const P=E.procurement.selected;parts.feedstock={v:E.feedstock.value,low:E.feedstock.low,high:E.feedstock.high,short:`₹${Math.round(P.deliveredPerT)}/t; ${P.coverage.toFixed(1)}× screened supply`,note:'Land 25%, farm irrigation 25%, delivered-cost affordability 20%, haul logistics 15%, seasonality 10%, evidence 5%; water/supply bottlenecks and evidence ceilings apply. Crop area alone never earns 100. Non-Napier gas shares are weighted by their own supply coverage; Napier surplus cannot cancel another feedstock shortage.'};}
+    if(!I.evidence?.water)parts.water={v:E.water.value,low:E.water.low,high:E.water.high,status:I.evidence?.water?'confirmed':E.groundwater.n?'modelled':'unknown',short:`Regional water suitability; ${E.groundwater.n} wells`,note:`65% extraction-category suitability + 35% summer-depth suitability. ${E.groundwater.method}. Bore count does not establish supply.`};
+    parts.power={v:E.power.value,low:E.power.low,high:E.power.high,status:E.power.status||'modelled',factors:E.power.factors,short:E.power.lead?`${E.power.lead.name} ${E.power.lead.d.toFixed(1)} km`:'Power access unresolved',note:E.power.note};
+    if(E.procurement&&E.feedstock){const P=E.procurement.selected;parts.feedstock={v:E.feedstock.value,low:E.feedstock.low,high:E.feedstock.high,status:I.evidence?.feedstock?'confirmed':P.observed?'modelled':'unknown',short:`₹${Math.round(P.deliveredPerT)}/t; ${P.coverage.toFixed(1)}× screened supply`,note:'Land 25%, farm irrigation 25%, delivered-cost affordability 20%, haul logistics 15%, seasonality 10%, evidence 5%; water/supply bottlenecks and evidence ceilings apply. Crop area alone never earns 100. Non-Napier gas shares are weighted by their own supply coverage; Napier surplus cannot cancel another feedstock shortage.'};}
     else if(parts.feedstock){const ratio=I.needAcres>0?E.landLow/I.needAcres:0;parts.feedstock.low=Math.min(parts.feedstock.v,Math.min(1,ratio/1.5));parts.feedstock.high=Math.max(parts.feedstock.v,Math.min(1,E.landHigh/Math.max(1,I.needAcres)/1.5));}
   }
   if (I.villageKm != null) gates.push({ ok: I.villageKm >= (I.setbackKm ?? 1.5), text: `Mapped habitation ${I.villageKm.toFixed(2)} km; setback ${I.setbackKm ?? 1.5} km. Verify boundaries.` });
@@ -49,7 +52,7 @@ export function siteScore(I) {
   const have = Object.keys(parts).length;
   const raw = have ? Math.round(Object.entries(parts).reduce((s, [k, p]) => s + SITE_WEIGHTS[k] * p.v, 0)) : null;
   const bounds=side=>Math.round(Object.entries(parts).reduce((s,[k,p])=>s+SITE_WEIGHTS[k]*(p[side]??Math.max(0,Math.min(1,p.v+(side==='low'?-.12:.12)))),0));
-  return { score: have === 4 ? raw : null, range:have===4?[Math.min(raw,bounds('low')),Math.max(raw,bounds('high'))]:null, provisional: raw, raw, parts, gates, caps, have, of: 4, ai: !!I.estimates?.coverage.ai };
+  return { score: have === 4 ? raw : null, range:have===4?[Math.min(raw,bounds('low')),Math.max(raw,bounds('high'))]:null, provisional: raw, raw, parts, gates, caps, have, of: 4, ai: !!I.estimates?.coverage.ai,modelVersion:'screening-6.0',unresolved:Object.keys(parts).filter(k=>parts[k].status==='unknown') };
 }
 export function decide(S, I, extra = {}) {
   const E = I.evidence || {}, gaps = [];
