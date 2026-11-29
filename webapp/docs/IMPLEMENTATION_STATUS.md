@@ -8,6 +8,7 @@ Phase B of `docs/SCORING_REVIEW_7.3.md`. Version `screening-7.3b`.
 
 - **B1 feedstock competition** (`src/competition.js`): registered plants reduce each feed's supply by status × feed match × circle overlap, capped at 60%. Per-feed `competingByFeed`; your entry wins only if larger. Optional dairy-density switching factor. A "Competing plants" table is in Supply. Tests: `test/competition.test.js` (11). At MLV-7, Napier competition is 1.6%.
 - **B2 offtake firmness:** `offtakeArrangement` scales the accepted-quantity factor (reasonable endeavours × 0.4, firm × 1; no quantity stays unresolved). The GA residual is now an information flag only (`infoFlags`, `decision.flags`), shown under "Information". Tests: `test/model73b-offtake.test.js` and the extended GA-independence test in `test/feasibility.test.js`.
+- **B3 flood gate:** `api/flood.js` reads JRC GSW occurrence and the Copernicus GLO-30 DEM to compute occurrence at the pin, the maximum within 500 m and a HAND proxy. `floodGate` gives fail, review (a material constraint), pass or pending, and a field check overrides it. The Utilities tab shows a flood screen row, and Flood screen is an analysis task. Tests: `test/flood.test.js` (9). MLV-7 → review (HAND 4.7 m). The optional occurrence map layer is not built.
 
 ## Model 7.3a: correctness fixes — 29 November 2026
 

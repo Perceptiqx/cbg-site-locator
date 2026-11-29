@@ -7,10 +7,10 @@ import {estimateSite} from '../src/estimation.js';
 import {siteScore} from '../src/sitescore.js';
 const budget={connectionKm:5,lineLakhKm:10,powerFixedLakh:50,plantCapexCr:45,powerConfirmed:false};
 test('progress represents completed checks, and source failures never imply complete evidence',()=>{
- const p=analysisProgress();assert.equal(p.snapshot().percent,0);p.calculated();assert.equal(p.snapshot().percent,10);
+ const p=analysisProgress();assert.equal(p.snapshot().percent,0);p.calculated();const step=Math.round(100/(ANALYSIS_TASKS.length+1));assert.equal(p.snapshot().percent,step);
  for(const [id]of ANALYSIS_TASKS){p.start(id);p.settle(id,id==='soil'?'unavailable':'ready');}
  const s=p.snapshot();assert.equal(s.percent,100);assert.equal(s.gaps,1);assert.match(s.label,/gaps remain/);
- p.calculating();assert.equal(p.snapshot().complete,false);assert.equal(p.snapshot().percent,90);
+ p.calculating();assert.equal(p.snapshot().complete,false);assert.equal(p.snapshot().percent,Math.round(100*ANALYSIS_TASKS.length/(ANALYSIS_TASKS.length+1)));
 });
 test('disposed selections cannot advance progress from late source responses',()=>{
  const p=analysisProgress();p.start('land');p.dispose();p.settle('land');p.calculated();assert.equal(p.snapshot().settled,0);assert.equal(p.snapshot().calculating,true);

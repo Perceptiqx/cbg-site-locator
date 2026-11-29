@@ -38,6 +38,33 @@ applied(feed)    = max(your competition entry, autoPct(feed))
 - **GA residual information flag:** shown when the mapped GA residual < TPD × utilisation. It reads "Mapped GA residual r TPD is below planned output o TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA." It appears under "Information" in the Summary card. It is returned as `decision.flags` and is not used in the score, range, gates, constraints or verdict; a test checks that residual 0 against 100 changes only the flags.
 - **MLV-7, 15 TPD at 100%:** GA 5.06 residual 13.92 < 15, so the flag shows and the score stays 68. With 15 TPD accepted: 71 with no arrangement or firm, 68 under reasonable endeavours.
 
+## B3. Flood and drainage gate (`api/flood.js`)
+
+- **Sources** (no account):
+  - JRC Global Surface Water occurrence 1984–2021, 30 m: a cloud-optimised GeoTIFF via the Microsoft Planetary Computer STAC with an anonymous token.
+  - Copernicus GLO-30 DEM: a public cloud-optimised GeoTIFF on AWS.
+  - Only a window around the pin is read, using HTTP range requests.
+- **Server behaviour:**
+  - At most two upstream operations at a time (`upstream()`), with a 55 s request budget.
+  - Complete results are cached for 30 days; partial results for 15 minutes.
+  - When a later fetch is incomplete, the last complete result is returned and flagged `stale`.
+- **Outputs:**
+  - `occurrencePct`: occurrence at the pin.
+  - `maxOccurrence500m`: highest occurrence within `bufferM` (500 m).
+  - `hand`: pin elevation minus the lowest mapped-water cell (occurrence ≥ 25%) within 2 km; if there is none, the lowest DEM cell is used.
+  - Also `drainDistanceKm`, `drainBasis`, `pinElevM`, `sources[]`, `asOf`, `ok` and `partial`.
+  - HAND here is a screening proxy (the DEM is a surface model and no flow routing is done), not a flood-return-period result.
+- **Gate** (`floodGate` in `sitescore.js`, constants in `flood_gate`, status estimated):
+  - Fail if occurrence > 10% or HAND < 2 m.
+  - Review if HAND is 2–5 m or the 500 m maximum is > 10%. Review shows as a material constraint.
+  - Pass only when both occurrence and HAND are known. Missing or partial data stays "Flood check pending", never pass.
+  - A field check of pass or fail (Evidence → Flood, drainage, slope and access) overrides the screen; both values are shown.
+  - The gate never changes the score points.
+- **Results:**
+  - MLV-7 (16.887, 80.243): occurrence 0%, 500 m maximum 6%, HAND 4.7 m to mapped water 1.5 km away → review.
+  - Dendukuru (16.912, 80.401): HAND 13.5 m → pass.
+- **Not built:** the optional map layer for surface-water occurrence.
+
 # Model 7.3a: price basis, delivery payments, capital prior and capital assistance (29 November 2026)
 
 **Why it changed.** Four input errors partly offset each other in 7.2 (see `docs/SCORING_REVIEW_7.3.md` §3): the gas price per kg was overstated, the plant capital prior was about half the real figure, and capital assistance and compression/transport payments were missing. They are fixed together. Part weights (30/25/25/12/8) are unchanged and no weighted part was added. GA residual still has no effect on score, gates, constraints or verdict. Every constant below is in `public/data/feedstock_library.json` with value, unit, source, confidence and status, read through `src/config/model-config.js`.

@@ -17,7 +17,7 @@ import { osmAround, kvLabel } from './live/osm.js';
 import {osmDiagnostics} from './live/osm-diagnostics.js';
 import {industryData,mergeUtilities,currentIndustryRows,industrySummary,industrySnapshot} from './live/industries.js';
 import {industryHTML} from './industry-ui.js';
-import { rainfall, soil } from './live/env.js';
+import { rainfall, soil, flood } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
 import { decisionSummaryHTML, strategyHTML, costBreakdownHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
 import {evaluateSite} from './assessment.js';
@@ -31,7 +31,7 @@ import {procurementHTML,landSourcesHTML,competitionHTML} from './procurement-ui.
 import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
-import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS } from './sitescore.js';
+import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
 import { showFocus, setFocusView, resetFocus, LAND_STYLE, GROUPS, landAcres, depthColor } from './sitemap.js';
 import { researchHTML, runResearch, isRunning } from './fieldresearch.js';
 const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
@@ -63,7 +63,7 @@ const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === fals
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
 
-const TASK_MS = { place: 35000, land: 120000, gw: 100000, rain: 40000, osm: 100000, utilities: 100000, soil: 45000, industries: 120000, routes: 45000 };
+const TASK_MS = { place: 35000, land: 120000, gw: 100000, rain: 40000, osm: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000 };
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
 /**
@@ -84,7 +84,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all'};
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
-  const live = { industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, gw: null, place: null, err: {} };
+  const live = { industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, place: null, err: {} };
   let aiErr = '';
   const token = Symbol(); el._token = token;
   el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
@@ -360,6 +360,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (live.soil) out.push(`<p>Soil (SoilGrids modelled pH, 0–5 cm): <b>${esc(live.soil.texture)}</b>; clay ${Number.isFinite(live.soil.clay)?n0(live.soil.clay)+'%':'not fetched'}, sand ${Number.isFinite(live.soil.sand)?n0(live.soil.sand)+'%':'not fetched'}, pH ${Number.isFinite(live.soil.phh2o)?n1(live.soil.phh2o):'not covered'}.</p>`);
     else if (live.err.soil) out.push(`<p class="muted">Soil data not available here (${esc(live.err.soil)}).</p>`);
     else out.push(live.err.soil?`<p class="validation">Soil source unavailable: ${esc(live.err.soil)}. Unknown soil is not scored as fertile.</p>`:spin('Fetching spatial soil pH (ISRIC WCS)…'));
+    if (live.flood) { const g = floodGate(live.flood, I.evidence?.flood), F = live.flood; out.push(`<p>Flood screen: <b>${esc(g.screen)}</b>${g.status !== g.screen ? ` · field check <b>${esc(g.status)}</b> overrides` : ''}. Surface water at pin ${F.occurrencePct ?? '—'}% of 1984–2021 observations, max ${F.maxOccurrence500m ?? '—'}% within 500 m; height above nearest drainage ${F.hand ?? '—'} m (${esc(F.drainBasis || 'not computed')}, ${F.drainDistanceKm ?? '—'} km)${F.stale ? ' · last complete result' : ''}. <span class="hint">JRC Global Surface Water and Copernicus GLO-30 DEM; a screening proxy, not a flood-return-period study.</span></p>`); }
+    else out.push(live.err.flood ? `<p class="validation">Flood screen unavailable: ${esc(live.err.flood)}. The flood gate stays pending, not passed.</p>` : spin('Screening flood exposure (JRC surface water, Copernicus DEM)…'));
     if (live.osm?.water?.length) out.push(`<p>Nearest mapped water: ${live.osm.water.slice(0, 3).map(w => `${esc(w.name)} (${esc(w.kind)}, ${fmtKm(w.d)})`).join(' · ')}</p>`);
     out.push(gwHTML());
     return out.join('');
@@ -552,7 +554,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     queueRender();
   }).catch(e => { if(isActive()&&e?.name!=='AbortError'){live.err.place = e.message || String(e); loadIndustries();queueRender();} });
-  const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s,force:true}))),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
+  const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s,force:true}))),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
   function cancelSources(){for(const [kind,ctl] of [...taskCtl])ctl.abort(Object.assign(new Error('Cancelled. Retry this source when needed.'),{name:'CancelledError'}));}
   function exportBrief(){
     if(!lastA)return;
@@ -614,6 +616,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s})));
   done('rain',tracked('rain',s=>rainfall(pt,{signal:s})));
   done('soil',tracked('soil',s=>soil(pt,{signal:s})));
+  done('flood',tracked('flood',s=>flood(pt,{signal:s})));
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

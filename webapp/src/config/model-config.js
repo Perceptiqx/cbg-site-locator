@@ -23,6 +23,7 @@ export const COMPETITION = {
 };
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
+export const FLOOD_GATE = cfg('flood_gate');
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

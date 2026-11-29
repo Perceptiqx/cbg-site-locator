@@ -5,7 +5,7 @@
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { CASCADE_LIMITS } from './delivery-model.js';
-import { REASONABLE_ENDEAVOURS_FACTOR } from './config/model-config.js';
+import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE } from './config/model-config.js';
 const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
 // Manual mode without automatic estimates has no route economics.
@@ -141,7 +141,8 @@ export function siteScore(I) {
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });
   if (E.offtake && !(I.offtakeCoverage >= 1)) gates.push({ ok: false, text: I.offtakeCoverage === 0 ? 'Confirmed buyer acceptance is zero.' : 'Entered buyer acceptance does not cover full planned output.' });
   if ((!X || E.water) && I.waterSupplyM3Day >= 0 && I.waterSupplyM3Day < I.waterM3Day && (I.waterSupplyM3Day > 0 || E.water)) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
-  if (E.flood === 'fail' || E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land, flood or protected-area check fails.' });
+  gates.push(floodGate(I.flood, E.flood));
+  if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
   const weighted = side => Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (side ? (p[side] ?? clamp(p.v + (side === 'low' ? -0.12 : 0.12))) : p.v), 0);
   const raw = have ? Math.round(weighted()) : null;
@@ -152,6 +153,21 @@ export function siteScore(I) {
   const unresolved = Object.keys(parts).filter(k => parts[k].status === 'unknown' || (parts[k].unresolvedWeight || 0) >= 30);
   const unresolvedPoints = Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (p.unresolvedWeight || 0) / 100, 0);
   return { score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints), tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null, provisional: raw, raw, parts, gates, caps, have, of, weights, strategy, ai: !!X?.coverage.ai, modelVersion: SCORE_MODEL_VERSION, unresolved };
+}
+
+// Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.
+// A field check ('pass' / 'fail') overrides the screen; both are shown.
+export function floodGate(F, field, G = FLOOD_GATE) {
+  const occ = F?.occurrencePct, max = F?.maxOccurrence500m, hand = F?.hand, why = [];
+  if (fin(occ) && occ > G.occurrenceFailPct) why.push(`water seen at the pin in ${occ}% of observations`);
+  if (fin(hand) && hand < G.handFailM) why.push(`below the ${G.handFailM} m fail level`);
+  let status = why.length ? 'fail' : null;
+  if (!status && fin(hand) && hand < G.handReviewM) why.push(`below the ${G.handReviewM} m review level`);
+  if (!status && fin(max) && max > G.occurrenceFailPct) why.push(`water within ${G.bufferM} m in up to ${max}% of observations`);
+  if (!status) status = why.length ? 'review' : fin(occ) && fin(hand) ? 'pass' : 'pending';
+  const screen = status === 'pending' ? (F?.error ? `screen unavailable: ${F.error}` : 'flood screen pending') : `screen ${status}: JRC occurrence ${occ ?? '—'}% at pin, max ${max ?? '—'}% within ${G.bufferM} m; height above drainage ${hand ?? '—'} m${why.length ? ` (${why.join('; ')})` : ''}`;
+  if (field === 'pass' || field === 'fail') return { ok: field === 'pass', kind: 'flood', status: field, screen: status, text: `Flood and drainage: field check ${field} (${screen}).` };
+  return { ok: status === 'pass' ? true : status === 'fail' ? false : null, kind: 'flood', status, screen: status, text: status === 'pending' ? `Flood check pending (${screen}).` : `Flood and drainage ${screen}. Confirm on site.` };
 }
 
 // B. Evidence completeness: weighted share of each part supported by observation or confirmation.
@@ -172,6 +188,7 @@ export function evidenceIndex(S, I) {
 export function constraints(S, I) {
   const out = [], C = I.economics, P = I.estimates?.procurement?.selected, inv = I.estimates?.inputs?.inventorySummary;
   for (const g of S.gates.filter(g => g.ok === false)) out.push({ severity: 'critical', kind: 'gate', text: g.text });
+  for (const g of S.gates.filter(g => g.status === 'review')) out.push({ severity: 'material', kind: 'flood', text: g.text });
   if (C?.marginKg != null && C.marginKg < 0) out.push({ severity: 'critical', kind: 'economics', text: `Base margin is −₹${Math.abs(C.marginKg).toFixed(2)}/kg after full delivered cost and annualised capital.` });
   else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (price −10%, feed and power +20%, delivery payments excluded).` });
   if (P && P.requiredT > 0 && P.shortfallT / P.requiredT > 0.1) out.push({ severity: 'material', kind: 'supply', text: `Screened Napier supply inside ${P.radius} km covers ${Math.round(100 * P.sourcedT / P.requiredT)}% of demand; the gap is costed as outside supply but not identified.` });
