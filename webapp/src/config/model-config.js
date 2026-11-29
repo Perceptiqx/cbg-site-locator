@@ -22,6 +22,7 @@ export const COMPETITION = {
   feedKeywords: cfg('competitor_feed_keywords'), genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
 };
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
+export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

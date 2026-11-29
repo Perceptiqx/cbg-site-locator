@@ -7,7 +7,7 @@ export function scenarioInputs(raw,tpd,mode){
  const resize=tpd!==I.tpd,routeChanged=mode!==I.deliveryMode;
  for(const field of [...(resize?SIZE_FIELDS:[]),...(routeChanged?ROUTE_FIELDS:[])])if(I.manualOverrides[field]){delete I.manualOverrides[field];reset.push(field);}
  if(resize)I.powerConfirmed=false;
- if(routeChanged){I.evidence={...I.evidence,offtake:false};I.acceptedTpd=0;I.roadVerified=false;}
+ if(routeChanged){I.evidence={...I.evidence,offtake:false};I.acceptedTpd=0;I.offtakeArrangement='none';I.roadVerified=false;}
  I.tpd=tpd;I.deliveryMode=mode;I.pipelineTarget=mode==='cgd'?'cgd':'trunk';I.estimationVersion='scenario-5.0';
  return {inputs:I,reset,resize,routeChanged};
 }

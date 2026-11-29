@@ -13,7 +13,17 @@ test('offtake and feedstock have equal weight; no renormalisation of missing dat
 });
 test('GA residual has no effect on score, decision or readiness',()=>{
  const low={...base,analysis:{score:80,ga:{residual_tpd:0}}},high={...base,analysis:{score:80,ga:{residual_tpd:200}}};
- assert.deepEqual(siteScore(low),siteScore(high));assert.deepEqual(decide(siteScore(low),low),decide(siteScore(high),high));
+ assert.deepEqual(siteScore(low),siteScore(high));
+ const {flags:fl,...dl}=decide(siteScore(low),low),{flags:fh,...dh}=decide(siteScore(high),high);
+ assert.deepEqual(dl,dh);assert.equal(fl.length,1);assert.equal(fh.length,0);
+});
+test('GA residual 0 vs 100 changes only the information flags',()=>{
+ const run=r=>{const i={...base,tpd:15,utilisationPct:90,analysis:{score:80,ga:{residual_tpd:r}}},s=siteScore(i),d=decide(s,i);return{s,d};};
+ const a=run(0),b=run(100);
+ for(const k of ['score','low','high','gates','parts','evidence']) assert.deepEqual(a.s[k],b.s[k],k);
+ for(const k of ['title','tone','investigate','constraints','confidence','gaps']) assert.deepEqual(a.d[k],b.d[k],k);
+ assert.equal(a.d.flags[0].kind,'info');assert.match(a.d.flags[0].text,/Mapped GA residual 0 TPD is below planned output 13\.5 TPD/);
+ assert.deepEqual(b.d.flags,[]);
 });
 test('a failed setback remains a constraint even when the score is low',()=>{
  const i={...base,analysis:{score:5},napierAble25:50,villageKm:1,setbackKm:1.5};assert.equal(decide(siteScore(i),i).title,'Constraint to resolve');

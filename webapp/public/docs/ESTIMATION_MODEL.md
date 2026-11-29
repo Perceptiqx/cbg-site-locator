@@ -26,6 +26,18 @@ applied(feed)    = max(your competition entry, autoPct(feed))
 - **Constants** (status estimated): `competitor_radius_km` 25, `max_competition_pct` 60, `competitor_status_weights`, `competitor_feed_keywords`, `dairy_fodder_competition`.
 - **MLV-7 (16.887, 80.243):** 10 plants overlap. Napier competition is 21,775 t/yr against 1.39 Mt/yr gross = 1.6%, so the score is unchanged at 68.
 
+## B2. Offtake firmness and the GA residual information flag
+
+- **Input:** `offtakeArrangement` = `none` (default), `reasonable_endeavours` or `firm`, set next to buyer-accepted TPD under Evidence. Changing route resets it.
+- **Accepted buyer quantity factor** (inside Gas offtake; no weight change):
+  - No quantity entered: unresolved, value 0.5 with a 0–1 band, under any arrangement.
+  - `none` with a quantity: value = accepted share (unchanged from 7.2).
+  - `reasonable_endeavours`: value = `reasonable_endeavours_factor` (0.4, estimated) × accepted share, known.
+  - `firm`: value = accepted share, known.
+  - "(confirmed)" still requires the written offtake confirmation.
+- **GA residual information flag:** shown when the mapped GA residual < TPD × utilisation. It reads "Mapped GA residual r TPD is below planned output o TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA." It appears under "Information" in the Summary card. It is returned as `decision.flags` and is not used in the score, range, gates, constraints or verdict; a test checks that residual 0 against 100 changes only the flags.
+- **MLV-7, 15 TPD at 100%:** GA 5.06 residual 13.92 < 15, so the flag shows and the score stays 68. With 15 TPD accepted: 71 with no arrangement or firm, 68 under reasonable endeavours.
+
 # Model 7.3a: price basis, delivery payments, capital prior and capital assistance (29 November 2026)
 
 **Why it changed.** Four input errors partly offset each other in 7.2 (see `docs/SCORING_REVIEW_7.3.md` §3): the gas price per kg was overstated, the plant capital prior was about half the real figure, and capital assistance and compression/transport payments were missing. They are fixed together. Part weights (30/25/25/12/8) are unchanged and no weighted part was added. GA residual still has no effect on score, gates, constraints or verdict. Every constant below is in `public/data/feedstock_library.json` with value, unit, source, confidence and status, read through `src/config/model-config.js`.

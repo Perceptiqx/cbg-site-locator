@@ -59,6 +59,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
     <article class="ds-unresolved"><h4>Unresolved facts (${unresolved.length + D.verify.filter(v => v.bad).length})</h4>
       ${unresolved.length ? `<p>Score effect: unresolved inputs alone could move the score between <b>${S.unresolvedRange?.join(' and ') ?? '–'}</b>${S.tierChangePossible ? ', which crosses a decision tier' : ''}.</p>` : ''}
       <ul>${unresolved.map(([k, p]) => `<li><button class="text-action" data-breakdown="${k}">${PART[k][0]}</button>: ${p.unresolvedWeight || 100}% of this part has no observed value; planning band ${Math.round((p.ulow ?? p.low ?? 0) * 100)}–${Math.round((p.uhigh ?? p.high ?? 1) * 100)}.</li>`).join('')}${D.verify.filter(v => v.bad).map(v => `<li>${esc(v.text)}</li>`).join('')}</ul></article>
+    ${(D.flags || []).length ? `<article class="ds-info"><h4>Information</h4><ul>${D.flags.map(f => `<li>${esc(f.text)}</li>`).join('')}</ul><p class="hint">Context only: not part of the score, gates or verdict.</p></article>` : ''}
     <article class="ds-actions"><h4>Next three actions</h4><ol>${actions.map(a => `<li><button class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('')}</ol></article>
     <p class="hint">Evidence confidence <b>${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : esc(D.confidence)}</b>, scored separately from site attractiveness. Model ${esc(S.modelVersion || X.version)}.</p>
   </section>`;

@@ -5,6 +5,7 @@
 // GA residual is display-only and never enters any of them.
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { CASCADE_LIMITS } from './delivery-model.js';
+import { REASONABLE_ENDEAVOURS_FACTOR } from './config/model-config.js';
 const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
 // Manual mode without automatic estimates has no route economics.
@@ -74,7 +75,9 @@ export function economicsFactors(I, R = strategicRoute(I)) {
 
 export function offtakeFactors(I, R = strategicRoute(I)) {
   const E = I.evidence || {}, A = I.analysis || {}, mode = R.best?.mode || I.deliveryMode || 'cascade';
-  const quantityKnown = I.offtakeCoverage != null, quantity = quantityKnown ? clamp(I.offtakeCoverage) : 0.5;
+  const quantityKnown = I.offtakeCoverage != null, share = quantityKnown ? clamp(I.offtakeCoverage) : null, arrangement = I.offtakeArrangement || 'none';
+  const quantity = !quantityKnown ? 0.5 : arrangement === 'reasonable_endeavours' ? REASONABLE_ENDEAVOURS_FACTOR * share : share;
+  const terms = arrangement === 'firm' ? ' under a firm arrangement' : arrangement === 'reasonable_endeavours' ? ` under reasonable endeavours (× ${REASONABLE_ENDEAVOURS_FACTOR})` : '';
   const tap = A.tapoff?.d, cgs = A.cgs?.d, trunk = fin(tap) ? lin(tap, 1, 25) : 0, cgd = fin(cgs) ? 0.85 * lin(cgs, 2, 40) : 0;
   const plan = I.estimates?.inputs?.cascadePlan, stations = (A.cng50 ?? 0) + (fin(A.mother?.d) && A.mother.d <= 50 ? 1 : 0);
   const depth = plan && fin(plan.weightedKm) ? (1 - clamp((plan.shortfallPct || 0) / 100)) * lin(plan.weightedKm, 15, 80) : clamp(stations / 6);
@@ -86,7 +89,7 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   return [
     { label: 'Pipeline injection access', weight: 30, value: Math.max(trunk, cgd), basis: `Trunk tap-off ${fin(tap) ? tap.toFixed(1) + ' km' : 'not found'} (1 km scores 100, 25 km scores 0); CGD city gate ${fin(cgs) ? cgs.toFixed(1) + ' km' : 'not found'} (2 km scores 85, 40 km scores 0; CGD volume is limited by local demand). Best of the two. Straight-line to listed points; operator acceptance not implied.` },
     { label: 'Cascade market depth', weight: 15, value: depth, basis: plan && fin(plan.weightedKm) ? `${plan.outletsUsed} outlets absorb the output at ${plan.weightedKm.toFixed(1)} km volume-weighted road distance${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% has no outlet within ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.` : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.` },
-    { label: 'Accepted buyer quantity', weight: 25, value: quantity, known: quantityKnown, basis: quantityKnown ? `${Math.round(quantity * 100)}% of planned output accepted${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : 'No buyer acceptance recorded: unresolved 0.5 midpoint, 0–1 band. Not a demand estimate.' },
+    { label: 'Accepted buyer quantity', weight: 25, value: quantity, known: quantityKnown, basis: quantityKnown ? `${Math.round(share * 100)}% of planned output accepted${terms}${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : `No buyer quantity recorded${arrangement !== 'none' ? ` (arrangement: ${arrangement.replace('_', ' ')})` : ''}: unresolved 0.5 midpoint, 0–1 band. Not a demand estimate.` },
     { label: 'Commissioning timing, best route', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : `${months}-month ${ROUTE_NAMES[mode]} lead time; 6 months scores 100, 30 months scores 0.` },
     { label: 'GAIL cluster potential', weight: 10, value: cluster, known: clusterKnown, basis: !clusterKnown ? 'No listed tap-off or plant data.' : tap > 25 ? 'Nearest tap-off beyond 25 km.' : `${TC.plants} registered plant(s), ${Math.round(TC.tpd)} TPD, within ${TC.radiusKm} km of the nearest tap-off; with this plant ${Math.round(combined)} TPD (cluster model prefers 2+ plants and 20 TPD or more). Proximity is not approved membership. The same plants also reduce feedstock supply in Feedstock & land (registered-plant competition), so they count both ways.` },
     { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : mode === 'cascade' ? 'Cascade at 250 bar to the CBG quality specification; buyer test protocol unconfirmed.' : 'Operator injection pressure, gas-quality and metering specification unconfirmed.' },
@@ -176,6 +179,13 @@ export function constraints(S, I) {
   return out;
 }
 
+// D. Information flags: context only. Never used in the score, gates, constraints or verdict.
+export function infoFlags(I) {
+  const flags = [], ga = I.analysis?.ga, r = ga?.residual_tpd ?? ga?.residual, out = (I.tpd || 0) * (I.utilisationPct ?? 100) / 100;
+  if (fin(r) && r < out) flags.push({ kind: 'info', text: `Mapped GA residual ${+r.toFixed(2)} TPD is below planned output ${+out.toFixed(2)} TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA.` });
+  return flags;
+}
+
 export function decide(S, I, extra = {}) {
   const E = I.evidence || {}, gaps = [], market = I.economics;
   if (S.have < S.of) gaps.push(`${S.of - S.have} parts unavailable`);
@@ -203,6 +213,6 @@ export function decide(S, I, extra = {}) {
     { k: 'site', bad: !E.setback, text: 'Verify plot boundaries, habitation setback, access, flood/drainage, title and protected land.' },
   ];
   const confidence = evidence ? (critical.length ? 'Low' : evidence.label) : (!gaps.length ? 'High' : gaps.length <= 3 && S.have === 4 ? 'Medium' : 'Low');
-  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps,
+  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I),
     strengths: Object.keys(S.parts).filter(k => S.parts[k].v >= 0.7 && S.parts[k].status !== 'unknown'), weak: Object.keys(S.parts).filter(k => S.parts[k].v < 0.5 && S.parts[k].status !== 'unknown'), verify };
 }

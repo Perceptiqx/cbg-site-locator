@@ -4,6 +4,7 @@ import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STAT
 import {deliveryCredit} from './delivery-model.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
+export const OFFTAKE_ARRANGEMENTS = ['none', 'reasonable_endeavours', 'firm'];
 const SCHEME_FIELDS = {priceMmbtu: 'inrPerMmbtu', energyMmbtuKg: 'mmbtuPerKg'};
 // Screening-7.2 default: ACP price on the synchronisation energy basis (₹110.5/kg).
 const LEGACY_PRICE = {priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES.sync_gail.mmbtuPerKg};
@@ -11,7 +12,7 @@ export const DEFAULTS = {
   ...FARM_DEFAULTS,
   tpd: 15, napierShare: 100, napierRatio: 22, napierYield: 100, days: 330, loss: 12, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: 1.5, priceScheme: DEFAULT_PRICE_SCHEME,
-  priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', machineryCapexCr: 0,
+  priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', machineryCapexCr: 0,
   ownPlantId:'', plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
   mix: {napier: 100}, feedstockRates: {}, supply: {}, safetyFactor: 1.5,
   pipelineTarget:'trunk',deliveryMode: 'cascade', roadKm: 0, roadVerified: false, cascadePayloadKg: 0, cascadeCycleHours: 0,
@@ -62,6 +63,7 @@ export function normaliseInputs(raw = {}) {
   I.priceDerivedFrom = I.priceScheme;
   I.priceBasisCorrected = oldDefault || raw.priceBasisCorrected === true;
   I.plantState = STATE_INCENTIVE[raw.plantState] ? raw.plantState : '';
+  I.offtakeArrangement = OFFTAKE_ARRANGEMENTS.includes(raw.offtakeArrangement) ? raw.offtakeArrangement : 'none';
   if (!mo.deliveryCreditKg) I.deliveryCreditKg = routeCredits(I).selected;
   return I;
 }
