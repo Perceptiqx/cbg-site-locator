@@ -2,6 +2,7 @@ import {readRaster} from './_lib/raster.js';
 // Same-origin, dated annual statistics. No browser SAS token or cross-origin TIFF needed.
 import {json,fail,fetchJSON,pointFrom,circleRing} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
+import {GET as floodGET} from './_lib/flood.js';
 const SVC='https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer';
 export const CLASSES={1:'Water',2:'Trees',4:'Flooded vegetation',5:'Crops',7:'Built area',8:'Bare ground',9:'Snow/ice',10:'Clouds',11:'Rangeland'};
 // Rangeland includes shrub/grass together; do not count it twice.
@@ -41,6 +42,7 @@ async function build(pt){
  return {schema:2,source:'Esri / Impact Observatory / Microsoft Sentinel-2 annual land cover',source_url:SVC,year:vintage,checked_at:new Date().toISOString(),byRadius,near1500Builtup,resM:200,grid,providerFailures:failures,class_note:'Rangeland includes grass and shrub; wetlands, trees, buildings and water excluded from candidate agriculture.',radii:Object.keys(byRadius).map(Number)};
 }
 export async function GET(request){
+ if(new URL(request.url).searchParams.get('kind')==='flood')return floodGET(request);
  const pt=pointFrom(request.url);if(!pt)return fail('Valid India lat/lon required');
  const key=pt.map(v=>v.toFixed(3)).join(','),force=new URL(request.url).searchParams.has('refresh'),old=cache.get(key);
  if(!force&&old&&Date.now()-old.t<864e5)return json(old.value,{cache:86400});

@@ -20,7 +20,7 @@ export function rainfall([lon, lat],{signal}={}) {
 
 export function soil([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('soil:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/soil?'+new URLSearchParams({lon,lat}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Soil raster failed');return d;});}
 
-export function flood([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('flood:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/flood?'+new URLSearchParams({lon,lat}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Flood screening failed');return d;});}
+export function flood([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('flood:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/landcover?'+new URLSearchParams({kind:'flood',lon,lat}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Flood screening failed');return d;});}
 
 function texture(sand, clay) {
   if (sand == null || clay == null) return 'unknown';

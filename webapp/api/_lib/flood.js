@@ -1,7 +1,7 @@
 import {fromUrl} from 'geotiff';
-import {json,fail,pointFrom,fetchJSON,km} from './_lib/util.js';
-import {withRequestBudget,upstream,requestSignal} from './_lib/upstream.js';
-import {FLOOD_GATE} from '../src/config/model-config.js';
+import {json,fail,pointFrom,fetchJSON,km} from './util.js';
+import {withRequestBudget,upstream,requestSignal} from './upstream.js';
+import {FLOOD_GATE} from '../../src/config/model-config.js';
 
 const STAC='https://planetarycomputer.microsoft.com/api/stac/v1/search',SAS='https://planetarycomputer.microsoft.com/api/sas/v1/token/jrc-gsw';
 const GSW_INFO='https://global-surface-water.appspot.com/',DEM_INFO='https://registry.opendata.aws/copernicus-dem/';

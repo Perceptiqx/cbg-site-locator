@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { floodMetrics, demTileUrl, GET, _test } from '../api/flood.js';
+import { floodMetrics, demTileUrl, GET, _test } from '../api/_lib/flood.js';
 import { floodGate, siteScore, decide, constraints } from '../src/sitescore.js';
 import { evaluateSite } from '../src/assessment.js';
 import { FLOOD_GATE } from '../src/config/model-config.js';
@@ -77,7 +77,7 @@ test('endpoint failure keeps the rest of the analysis working', async () => {
   _test.reset();
   const real = globalThis.fetch; globalThis.fetch = async () => { throw new Error('offline'); };
   try {
-    const r = await GET(new Request('http://x/api/flood?lon=80.243&lat=16.887'));
+    const r = await GET(new Request('http://x/api/landcover?kind=flood&lon=80.243&lat=16.887'));
     assert.equal(r.status, 502); assert.match((await r.json()).error, /Flood screening unavailable/);
   } finally { globalThis.fetch = real; }
 });
