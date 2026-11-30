@@ -341,3 +341,13 @@ User decision: Napier plant EPC is Rs 5 crore per TPD (was 6.5). Land, power con
 - Estimation writes `plantLandAcres`, `landLakhPerAcre`, `landCapexCr` (acres x rate x 1.15) and `preopCr`. User entries (manual overrides) win.
 - Engine adds land and `preopCr` to plant capital, and adds interest during construction (`idcCr`) to annualised capital. The cash-flow model capitalises its own interest, so IDC stays out of `fundedCapitalCr`.
 - Power line, water and pipeline stay separate lines as before.
+
+## Napier operating book (30 Nov 2026, within screening-7.3i; no score change)
+
+`src/napier-book.js`, shown at the top of the Farm procurement section and exported as `napier-operating-book.csv`.
+
+- Default Napier price has no lease line: Rs 1,100/t delivered at about 17.5 km less haul gives a farm-gate price; cost-plus delivered price = farm-gate + haul per straight-line km (two-way, road factor 1.35). Bands 5 to 30 km; flat Rs 1,100/t contract shown inside 20 km.
+- Own-lease alternative carries lease, establishment, manure, labour, misc and irrigation per acre plus harvest, loading, storage and haul per tonne, with no farmer margin. Buy / lease mix table (0 to 100% own lease), volumes (t/day, loads/day, acres, cuts/day, stock, farmer float), walk-away distance against the 50% feedstock budget, sensitivities and computed operating rules.
+- `farmCostAcreYr` (used when `ownFarmSharePct` > 0) was previously set equal to the buying price; it is now the real own-lease cost. Default own share is 0, so scores are unchanged.
+- Library constant `napier_book` (bands, cuts per year, own-share steps, budget share, sensitivity steps). All priors, not quotes.
+- Known finding: with the default growing-cost priors (about Rs 78,600/acre incl. lease and irrigation) the Rs 1,100/t market price does not cover a renting farmer. The book shows this reconciliation; enter real local farm costs to resolve it.

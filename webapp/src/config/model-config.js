@@ -26,6 +26,7 @@ export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
 export const ECONOMICS_SCALE = cfg('economics_scale');
 export const NAPIER_MILL_PRICE = cfg('napier_mill_price');
+export const NAPIER_BOOK = cfg('napier_book');
 export const PROJECT_COST = cfg('project_cost_priors');
 export const PROJECT_COST_RANGE = { low: GLOBALS.project_cost_priors.low, high: GLOBALS.project_cost_priors.high };
 export const OPEX = cfg('opex_priors');

@@ -504,3 +504,7 @@ These references support dataset meaning and cost scope. Generic numerical prior
 ## 7.3i: project cost build-up
 
 Napier EPC is Rs 5 cr/TPD (user decision 30 Nov 2026). On top: land (0.6 acres/TPD x Rs 30 lakh/acre x 1.15), pre-operative and contingency (6% of EPC), loan processing (1% of debt), interest during construction (half a year on the debt share), plus the separately modelled power connection, water and pipeline. All of these are planning priors; replace with a land valuation, sanction letter and EPC schedule.
+
+## Napier operating book
+
+Delivered Napier = farm-gate + haul per km. Farm-gate comes from the Rs 1,100/t delivered mill price within 15 to 20 km less haul (no lease line). Own-lease cost per tonne = (lease + inputs + irrigation) / yield + harvest + loading + storage + haul, no farmer margin. Walk-away km = (50% of gas price per tonne of Napier - base cost) / haul per km.

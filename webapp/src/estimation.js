@@ -7,6 +7,7 @@ import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS, competingPct}
 import {competitorPlants,competingT,feedCompetition} from './competition.js';
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
+import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
 import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE} from './config/model-config.js';
@@ -255,7 +256,8 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('feedstockRates.napier.haul',2*I.farmTruckKmRate/Math.max(1,I.farmPayloadT),6,18,'INR/t-km','Two-way vehicle rate / usable fresh-biomass payload');
   put('feedstockRates.napier.km',P.averageRoadKm,P.averageRoadKm*.8,P.averageRoadKm*1.4,'km','Cost-weighted farm-to-plant route; routed where available, otherwise geodesic × 1.35');
   put('supply.napier.annualT',P.totalAvailableT*I.safetyFactor/Math.max(.01,1-competingPct(I,'napier')/100),P.totalAvailableT*I.safetyFactor*.6,P.totalAvailableT*I.safetyFactor*1.3,'t/year','Water- and switching-adjusted catchment supply before reserve; no owner availability asserted',area?'land':'assumptions');
-  put('farmCostAcreYr',P.yieldT*P.deliveredPerT,P.yieldT*P.deliveredPerT*.7,P.yieldT*P.deliveredPerT*1.5,'INR/acre/year','All-in growing/lease/irrigation/harvest/storage/haul scenario for own-grown share');
+  {const ownAcre=ownFarmAcreCost(I,{irrigationAcreYr:irrigationFromProcurement(procurement,I),roadKm:P.averageRoadKm});
+   put('farmCostAcreYr',ownAcre,ownAcre*.8,ownAcre*1.3,'INR/acre/year','Own-leased acre: lease + establishment + manure + labour + misc + irrigation, plus harvest, loading, storage and haul per tonne at the catchment yield; no farmer margin (Napier operating book)');}
   I.procurementSummary={annualNapierCost:P.annualCost,score:P.score,coverage:P.coverage,shortfallT:P.shortfallT,deliveredPerT:P.deliveredPerT,averageRoadKm:P.averageRoadKm,volumeTpd:P.volumeTpd,downsideTpd:P.downsideTpd,landObserved:P.observed};
   const inventory=supplyPlan(I),dailyIntake=inventory.feeds.reduce((sum,f)=>sum+f.purchaseT,0)/I.days;
   const inventoryDays=dailyIntake>0?inventory.openingStockT/dailyIntake:0;
