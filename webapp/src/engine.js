@@ -1,6 +1,7 @@
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
 import {transportPay} from './delivery-model.js';
+import {priceStack} from './price-stack.js';
 import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST } from './config/model-config.js';
 import {deliveryCredit} from './delivery-model.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
@@ -247,7 +248,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     breakEvenUtilPct:breakEven,capitalRecoveryAnnual:capitalAnnual,cashOpexAnnual:cashCost*kg,annualProfit:displayable?A.annualProfit:null,annualFeedstockCost:A.feedAnnual,annualKg:kg,
     upfrontCr,fundedCapitalCr:projectCapital/1e7,idcCr:idcCapital/1e7,netFundedCr:projectCapital/1e7-aidCr,debtCr:debt/1e7,peakEquityCr:upfrontCr-debt/1e7-aidCr,subsidyBridgeCr:aidCr-preCodAidCr,
     capitalAid:aid,aidCr,aidSource:userGrant?'entered grant':'modelled central assistance',aidSchedule,stateCreditKg,stateEqAnnualCr:stateEqAnnual/1e7,deliveryCreditKg:D.selectedCredit,deliveryCredit:D.credit,priceScheme:I.priceScheme,priceBasisCorrected:I.priceBasisCorrected,
-    priceKg:netPriceKg,grossPriceKg:N.priceKg,financeDays,financeCostKg:A.financeAnnual/kg,creditCostKg:A.creditCostKg,procurement:I.procurementSummary};
+    priceKg:netPriceKg,grossPriceKg:N.priceKg,priceStack:priceStack(I,N.priceKg),financeDays,financeCostKg:A.financeAnnual/kg,creditCostKg:A.creditCostKg,procurement:I.procurementSummary};
 }
 // Monthly least-cost allocation from entered free supply. This is an indicative allocation, not a digester recipe.
 export function suggestMix(raw) {

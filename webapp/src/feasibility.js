@@ -20,7 +20,7 @@ import {industryHTML} from './industry-ui.js';
 import { rainfall, soil, flood } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
 import { investmentSummary } from './cashflow.js';
-import { decisionSummaryHTML, strategyHTML, costBreakdownHTML, investmentHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
+import { decisionSummaryHTML, strategyHTML, costBreakdownHTML, priceStackHTML, investmentHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
 import {evaluateSite} from './assessment.js';
 import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
@@ -138,6 +138,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="economics" role="tabpanel" aria-label="Costs and risk">
         <div class="view-heading"><h3>Costs & commercial risk</h3><p>Compare the base case, downside and capacity options.</p></div>
         ${commercialSummary(A)}
+        ${sec('pricestack','Gas price and delivery payments','<span class="sec-s">₹'+n2(A.economics.priceKg)+'/kg net</span>',priceStackHTML(A.economics))}
         ${sec('breakdown','Delivered cost breakdown','<span class="sec-s">₹'+n2(A.economics.costKg)+'/kg</span>',costBreakdownHTML(A.economics))}
         ${sec('strategy','Cost & margin score by route',partBadge('economics'),strategyHTML(S))}
         ${sec('sensitivity','What moves the margin and score','',sensitivityHTML(A.sensitivity,S))}

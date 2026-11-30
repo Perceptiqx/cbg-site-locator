@@ -86,6 +86,16 @@ export function investmentHTML(V) {
     <p class="hint">Monthly, pre-tax, ${CASHFLOW.constructionMonths}-month build drawn ${CASHFLOW.drawByQuarter.map(x => x * 100).join('/')}% by quarter with capitalised construction interest. Ramp ${CASHFLOW.rampByQuarter.map(x => x * 100).join('/')}% by quarter, then planned utilisation. Receivables at buyer payment days; feed inventory and payables at buffer and farmer days. Central assistance by tranche with the final tranche scaled to first-year PLF; unreceived aid bridged at interest + ${CASHFLOW.bridgeSpreadPct}%; early tranches under a bank guarantee (${BANK_GUARANTEE.feePctYr}%/yr, ${BANK_GUARANTEE.cashMarginShare * 100}% cash margin, unverified). Debt: ${CASHFLOW.moratoriumMonths}-month moratorium, equal principal. P90 = ${CASHFLOW.p90.map(k => esc(V.scenarios[k]?.label || k)).join(' + ')}.</p>`;
 }
 
+export function priceStackHTML(C) {
+  const P = C?.priceStack; if (!P) return '';
+  const t = P.transport, bands = t.bands.map(b => `${b.maxKm == null ? 'above' : 'up to'} ${b.maxKm ?? t.bands[t.bands.length - 2].maxKm} km: ₹${n(b.inrPerKg, 2)}/kg`).join('; ');
+  return `<table class="cmp mini price-stack"><thead><tr><th>Gas price and delivery payments</th><th>₹/kg</th><th>Status</th></tr></thead><tbody>
+    <tr><th>Administered price ₹${n(P.acp.inrPerMmbtu)}/MMBtu × ${P.acp.mmbtuPerKg} MMBtu/kg</th><td>${rs(P.acp.grossKg)}</td><td>Policy benchmark, about ₹${n(P.acp.refInrPerKg)}/kg at 95% methane; excludes taxes and compression. Each 1% of measured energy ≈ ₹${n(P.energyPerPct, 2)}/kg.</td></tr>
+    <tr><th>Quality and settlement allowance ${n(P.salesAllowancePct, 1)}%</th><td>−${rs(P.salesAllowanceKg)}</td><td>Modelling assumption</td></tr>
+    <tr class="grp"><th>Net gas price used in the model</th><td><b>${rs(P.netKg)}</b></td><td>${esc(P.netBasis)}</td></tr></tbody>
+    <tbody><tr class="grp"><th>Separate payments, if the agreement adopts them</th><td>Compression</td><td>Transport</td></tr>${P.routes.map(r => `<tr><th>${esc(r.label)}</th><td>+₹${n(r.compressionPay, 2)}</td><td>${r.mode === 'cascade' ? `+₹${n(r.transportPay, 2)} (${esc(t.bandLabel)}, ${n(t.oneWayRoadKm, 1)} km)` : 'none published'}<br><small>Policy arithmetic ₹${n(r.policyTotal, 2)}/kg before taxes and operating costs. ${esc(r.status)}.</small></td></tr>`).join('')}</tbody></table>
+  <p class="hint">Transport slab (${esc(bands)}). ${esc(t.note)}</p><p class="hint">${esc(P.compression.note)} Your compression electricity is ₹${n(P.compression.cashCostKg, 2)}/kg.</p><ul class="hint">${P.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+}
 export function costBreakdownHTML(C) {
   if (!C?.breakdown) return '';
   const group = (k, title) => {

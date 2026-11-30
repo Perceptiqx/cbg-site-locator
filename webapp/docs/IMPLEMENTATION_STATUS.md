@@ -355,3 +355,12 @@ User decision: Napier plant EPC is Rs 5 crore per TPD (was 6.5). Land, power con
 ### Standard Napier farm rates (30 Nov 2026)
 
 Reviewed against published AP/Telangana references (sources in `src/farm-defaults.js` `FARM_SOURCES`, shown on each estimate). Kept: lease Rs 25,000/acre/yr, yield 100 t/acre (ICAR APBN-1 is 105 to 119 t/acre in AP), harvest Rs 300/t, loading Rs 100/t, truck Rs 50/vehicle-km with 10 t payload. Trimmed to the TNAU/ICAR agronomy: establishment 7,500 to 4,000, manure/fertiliser 18,000 to 14,000, labour 12,000 to 10,000, misc 6,000 to 4,000 Rs/acre/yr (growing inputs Rs 43,500 to 32,000). The default buying price is the Rs 1,100/t market anchor, so scores do not change; the own-lease column and the book reconciliation use the new rates.
+
+## Gas price and delivery payments (30 Nov 2026)
+
+`src/price-stack.js`, returned as `economics().priceStack` and shown under Costs & commercial risk as "Gas price and delivery payments".
+
+- Gas price: Rs 2,110/MMBtu x 0.04645 MMBtu/kg = Rs 98.01/kg (policy benchmark at 95% methane, excluding taxes and compression; billing depends on measured energy and the approved arrangement). The Rs 95.07/kg used in the margin is a modelling figure: the benchmark less the 3% quality and settlement allowance.
+- Compression payments are separate income lines: cascade Rs 8, cascade-to-DCU Rs 8, CGD tie-in Rs 2 (GAIL schedule 1 Nov 2026 to 30 Apr 2027). The trunk Rs 2 is inferred from the CGD row. The plant's own compression electricity is a separate cost.
+- Cascade transport payment is Rs/kg by one-way km (0 to 50 including 50; above 50 to 75 Rs 1.50; above 75 Rs 2.50), cascade only. The Rs 2,110 price does not stop at 50 km; above 75 km does not guarantee acceptance; the Rs 2 pipeline figure is not a transport tariff; the 75 km pipeline-assistance limit is separate.
+- Policy-arithmetic totals (cascade Rs 106 / 107.50 / 108.50, CGD Rs 100) are shown as "if the agreement adopts them". Base case still includes the payments (user default 29 Nov), the downside excludes compression and keeps transport; all marked unverified under ACP. Scores unchanged.
