@@ -500,3 +500,7 @@ Only an allowlisted engineering field with exact unit, finite bounded value/rang
 - APCPDCL connection fee categories and separate service-line works: https://www.apcpdcl.in/faqs.php
 
 These references support dataset meaning and cost scope. Generic numerical priors above are explicitly project planning assumptions until a relevant source or quote replaces them. They must be calibrated against completed plant utility bills, pumping tests, farm yields and actual DISCOM quotations before a credible supervised model for these outcomes can be claimed.
+
+## 7.3i: project cost build-up
+
+Napier EPC is Rs 5 cr/TPD (user decision 30 Nov 2026). On top: land (0.6 acres/TPD x Rs 30 lakh/acre x 1.15), pre-operative and contingency (6% of EPC), loan processing (1% of debt), interest during construction (half a year on the debt share), plus the separately modelled power connection, water and pipeline. All of these are planning priors; replace with a land valuation, sanction letter and EPC schedule.

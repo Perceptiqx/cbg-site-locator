@@ -9,8 +9,8 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE} from './config/model-config.js';
-export const ESTIMATION_VERSION = 'screening-7.3h';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE} from './config/model-config.js';
+export const ESTIMATION_VERSION = 'screening-7.3i';
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
 export function plantCapexPrior(I) {
   const rates=CAPEX_CR_PER_TPD.value,rows=Object.entries(I.mix||{}).filter(([,v])=>v>0),total=rows.reduce((s,[,v])=>s+v,0);
@@ -202,7 +202,13 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const capex=plantCapexPrior(I);
   put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
   put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
-  put('landCapexCr',2,0,6,'crore INR','Generic land/access budget; no valuation');
+  {const PC=PROJECT_COST,R=PROJECT_COST_RANGE;
+   put('plantLandAcres',I.tpd*PC.landAcresPerTpd,I.tpd*PC.landAcresPerTpd*R.low,I.tpd*PC.landAcresPerTpd*R.high,'acres',`${PC.landAcresPerTpd} acres per TPD (library project_cost_priors)`);
+   put('landLakhPerAcre',PC.landLakhPerAcre,PC.landLakhPerAcre*R.low,PC.landLakhPerAcre*R.high,'lakh INR/acre','Agricultural land planning price; no valuation');
+   const land=I.plantLandAcres*I.landLakhPerAcre*(1+PC.landDevelopmentPct/100)/100;
+   put('landCapexCr',land,land*R.low,land*R.high,'crore INR',`${round(I.plantLandAcres)} acres x Rs ${I.landLakhPerAcre} lakh/acre plus ${PC.landDevelopmentPct}% registration and development`);
+   const base=I.plantCapexCr+I.landCapexCr,misc=I.plantCapexCr*PC.preopMiscPctEpc/100,fee=(base+misc)*I.debtSharePct/100*PC.loanProcessingPctDebt/100,pre=misc+fee;
+   put('preopCr',pre,pre*R.low,pre*R.high,'crore INR',`Pre-operative, engineering, commissioning and contingency ${PC.preopMiscPctEpc}% of EPC plus loan processing ${PC.loanProcessingPctDebt}% of debt; interest during construction is added to capital recovery`);}
   {const base=I.plantCapexCr+I.landCapexCr;put('availableEquityCr',base*AVAILABLE_EQUITY.value,base*AVAILABLE_EQUITY.low,base*AVAILABLE_EQUITY.high,'crore INR',`Planning prior: ${Math.round(AVAILABLE_EQUITY.value*100)}% of plant capital plus land. Replace with actual promoter equity`);}
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');
   {const L=(OPEX.staffBase+OPEX.staffPerTpd*I.tpd)*OPEX.lakhPerHead;put('labourLakhYr',L,L*OPEX_RANGE.low,L*OPEX_RANGE.high,'lakh INR/year',`Staffing: ${Math.round(OPEX.staffBase+OPEX.staffPerTpd*I.tpd)} on-roll staff at Rs ${OPEX.lakhPerHead} lakh each (library opex_priors); feedstock collection is in the feedstock cost`);}

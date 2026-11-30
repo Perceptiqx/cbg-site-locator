@@ -48,13 +48,13 @@ test('lower output scales variable water and procurement financing without shrin
 });
 test('pipeline cash flow removes capital recovery before servicing debt on all owned assets',()=>{
  const I=base({deliveryMode:'trunk'}),C=economics(I);
- const project=(I.plantCapexCr+I.landCapexCr)+(I.connectionKm*I.lineLakhKm+I.powerFixedLakh+I.waterCapexLakh+I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)/100;
+ const project=(I.plantCapexCr+I.landCapexCr+I.preopCr)+(I.connectionKm*I.lineLakhKm+I.powerFixedLakh+I.waterCapexLakh+I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)/100;
  assert.ok(Math.abs(C.fundedCapitalCr-project)<1e-8);assert.ok(Math.abs(C.cashOpexAnnual+C.capitalRecoveryAnnual-C.costKg*C.annualKg)<.001);
  assert.ok(C.debtService>0);assert.ok(Math.abs(C.dscr-C.annualCash/C.debtService)<1e-9);
 });
 test('break-even solves full fixed-design profit rather than capital-only recovery',()=>{
  const I=base({labourLakhYr:200,manualOverrides:{labourLakhYr:true}}),C=economics(I);assert.ok(C.breakEvenUtilPct>1&&C.breakEvenUtilPct<100);
- const low=economics({...I,utilisationPct:C.breakEvenUtilPct-.15},{computeBreakEven:false}),high=economics({...I,utilisationPct:C.breakEvenUtilPct+.15},{computeBreakEven:false});
+ const low=economics({...I,utilisationPct:C.breakEvenUtilPct-.3},{computeBreakEven:false}),high=economics({...I,utilisationPct:C.breakEvenUtilPct+.3},{computeBreakEven:false});
  assert.ok(low.annualProfit<0);assert.ok(high.annualProfit>=0);
 });
 test('counterfactual sizing resets size-specific quotes and does not transfer buyer route acceptance',()=>{

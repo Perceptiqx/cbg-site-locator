@@ -331,3 +331,13 @@ Settings shows only configured/missing booleans. API keys never go into browser 
 ## Validation
 
 Run `npm test` and `npm run build`. Tests include deterministic model cases, GA-independence, missing data, water-demand sensitivity, source adapters, key handling, source failures, per-site isolation and late panel responses. API tests mock external services; they are not claims of successful live source or paid-provider access. Browser layout/interaction QA and live upstream verification must run on a host that allows network access and a local/preview server.
+
+## screening-7.3i (30 Nov 2026): EPC Rs 5 cr/TPD plus separate project costs
+
+User decision: Napier plant EPC is Rs 5 crore per TPD (was 6.5). Land, power connection, pre-operative and miscellaneous charges, loan processing and interest during construction are costs on top of EPC.
+
+- `capex_inr_cr_per_tpd`: napier and default 5.0; paddy straw stays 6.5.
+- `project_cost_priors` (library): 0.6 acres/TPD, Rs 30 lakh/acre plus 15% registration and development, pre-operative and contingency 6% of EPC, loan processing 1% of debt, interest during construction on half a year of the debt share. All are planning priors, not quotes.
+- Estimation writes `plantLandAcres`, `landLakhPerAcre`, `landCapexCr` (acres x rate x 1.15) and `preopCr`. User entries (manual overrides) win.
+- Engine adds land and `preopCr` to plant capital, and adds interest during construction (`idcCr`) to annualised capital. The cash-flow model capitalises its own interest, so IDC stays out of `fundedCapitalCr`.
+- Power line, water and pipeline stay separate lines as before.

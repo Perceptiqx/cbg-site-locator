@@ -16,7 +16,7 @@ const ring = [4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34].map((d, 
 const site = (tap, extra = {}) => ({ pt: [80.243, 16.887], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: tap }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 }, ...extra });
 
 test('versions are a 7.3 phase and weights are unchanged', () => {
-  assert.match(SCORE_MODEL_VERSION, /^screening-7\.3[a-h]$/);
+  assert.match(SCORE_MODEL_VERSION, /^screening-7\.3[a-i]$/);
   assert.equal(ESTIMATION_VERSION, SCORE_MODEL_VERSION);
   assert.deepEqual(SITE_WEIGHTS, { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 });
 });
@@ -94,13 +94,13 @@ test('A2: with payments in the base case, the cascade credit (₹8) can outweigh
 });
 
 test('A3: capex prior is gas-share-weighted from the library', () => {
-  close(plantCapexPrior({ tpd: 15, mix: { napier: 100 } }).value, 97.5, 1e-9);
-  close(plantCapexPrior({ tpd: 15, mix: { napier: 75, press_mud: 25 } }).value, 15 * (0.75 * 6.5 + 0.25 * 5), 1e-9);
-  close(plantCapexPrior({ tpd: 15, mix: { napier: 75, press_mud: 25 } }).value, 91.875, 1e-9);
+  close(plantCapexPrior({ tpd: 15, mix: { napier: 100 } }).value, 75, 1e-9);
+  close(plantCapexPrior({ tpd: 15, mix: { napier: 75, press_mud: 25 } }).value, 15 * (0.75 * 5 + 0.25 * 5), 1e-9);
+  close(plantCapexPrior({ tpd: 15, mix: { napier: 75, press_mud: 25 } }).value, 75, 1e-9);
   const E = estimateSite({ tpd: 15 }, live, site(1.5)), r = E.records.plantCapexCr;
-  assert.equal(r.value, 97.5); close(r.low, 78, 1e-6); close(r.high, 121.88, 0.01);
-  close(E.inputs.maintenanceLakhYr, 97.5 * 4, 0.01, 'maintenance is 4% of EPC (7.3h opex_priors)');
-  close(E.inputs.machineryCapexCr, 9.75, 0.01);
+  assert.equal(r.value, 75, 'Napier EPC Rs 5 cr/TPD (user decision 30 Nov 2026)'); close(r.low, 60, 1e-6); close(r.high, 93.75, 0.01);
+  close(E.inputs.maintenanceLakhYr, 75 * 4, 0.01, 'maintenance is 4% of EPC (7.3h opex_priors)');
+  close(E.inputs.machineryCapexCr, 7.5, 0.01);
   const user = estimateSite({ tpd: 15, plantCapexCr: 84, manualOverrides: { plantCapexCr: true }, estimationVersion: 'screening-7.2' }, live, site(1.5));
   assert.equal(user.inputs.plantCapexCr, 84, 'user override wins');
 });
