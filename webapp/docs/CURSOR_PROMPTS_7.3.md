@@ -250,3 +250,59 @@ Audit all 7.3 changes:
 5. Run the app at 16.887, 80.243 (MLV-7) and 16.912, 80.401 (Dendukuru), 15 TPD Napier, and write the before/after table (score, parts, margin by route, DSCR) into docs/IMPLEMENTATION_STATUS.md.
 6. List every config value with status "verify" so they can be checked against the GOBARdhan handbook.
 ```
+
+---
+
+# 7.4 prompts (scoring diagnosis, 30 Nov 2026)
+
+Read `docs/SCORING_DIAGNOSIS_7.4.md` first. Keep PROMPT 0 rules. One prompt per run; `npm test && npm run build` after each.
+
+## PROMPT 8 — Route consistency, verified-only scoring price, cascade practicality (7.4a)
+```
+Implement F1, F2, F3 from docs/SCORING_DIAGNOSIS_7.4.md.
+- sitescore.js: Cost & margin uses the route returned by gailRoute() (trunk > CGD > cascade by reach and positive margin), not the highest-margin route. Keep confirmed offtake override. Show the highest-margin route as an info line.
+- price-stack.js / engine.js: add scoringPriceKg = energy price + payments whose library status is "verified". Payments with status "verify" go to an "upside" line, an "upside" investment scenario and the price stack, never into economicsFactors(), route selection or the base case. Delivery cost used for scoring = max(0, own delivery cost).
+- delivery-model.js: config cascade_practical { maxOutlets: 8, maxWeightedKm: 50, maxVehicles: 6 }. If exceeded: material constraint "Cascade not practical at this scale" and cascade market depth factor = 0. Cascade remains selectable as interim.
+- Tests: probe with tap-off 0.84 / 10.2 / 24 km and identical land, water and power must give strictly decreasing Cost & margin; cascade delivery cost never negative in scoring; unverified ₹8 payment changes neither score nor route; 14-outlet plan raises the constraint.
+- Bump to screening-7.4a; update ESTIMATION_MODEL.md and IMPLEMENTATION_STATUS.md.
+```
+
+## PROMPT 9 — Frozen scales and calibration harness (7.4a)
+```
+Implement F4 and F12.
+- feedstock_library.json economics_scale (₹/kg absolute, [scores 100, scores 0]): margin [40, 5], downside [20, -10], delivery [0, 8], feedstock [22, 40], power [6, 12], capital [15, 35]. Change economicsFactors() to score margin and downside in ₹/kg, not as a share of price.
+- New test/calibration.test.js with three synthetic pins (ideal, typical, poor as defined in the diagnosis §3 F12) built from the audit73 fixture. Expected total bands: ideal 80–88, typical 55–68, poor 25–40. Also assert each part stays inside 0–100 and Cost & margin differs by ≥ 5 points between tap-off 1 km and 20 km.
+- Add a comment in the library: "Do not re-peg scales to fit outputs; change inputs or recalibrate the harness with a written reason."
+```
+
+## PROMPT 10 — Feedstock realism and curve (7.4b)
+```
+Implement F5 and F6.
+- engine.js DEFAULTS.conv: {40: 2} (cropland 2%); grassland 30, shrub 20, bare 60 → 0. Add irrigated_grassland_share 0.5% applied only to zones with canal ≤ 3 km or (groundwater category safe and summer depth ≤ 15 m). Put all shares in the library with status "estimated" and source "user plan ~800 acres; screening adoption share".
+- procurement.js: primary radius = 15 km for scoring (config feedstock_primary_radius_km). 25 km is still computed and shown as an extension, with its haul cost.
+- Replace land criterion 1−exp(−c/0.8) with piecewise [[0.99,0],[1.0,0.30],[1.5,0.60],[2.0,0.80],[3.0,1.0]].
+- Remove the flat cap (0.80/0.95/0.50). Evidence instead sets low = score − 0.25 × (1 − evidence) and feeds evidenceIndex. Bottleneck (coverage < 1, water) stays.
+- When leased/contract acres are entered (farmParcels or supply.napier.annualT), they replace satellite potential as a ceiling.
+- Tests: grassland-only area gives ~0 supply; 7.5× coverage scores higher than 2.5×; coverage 1.5 gives land factor 0.60; observed land no longer forces 80.
+- Bump to screening-7.4b.
+```
+
+## PROMPT 11 — Utilisation, ACP horizon, bankability, post-tax (7.4c)
+```
+Implement F7, F8, F9.
+- Library: plf { steady: 0.75, low: 0.50, high: 0.85, rampByQuarter: [0.40, 0.55, 0.65], downside: 0.55, source: "PNGRB CBG pipeline note Nov 2026: 210 functional plants at 44% of capacity; CSE target >75%" }. Use steady PLF as the base utilisationPct prior via put(); existing user override wins. Per-kg fixed costs use actual kg.
+- ACP horizon: acp_end "2036-03-31"; months after it use price_schemes.sync_gail unless overridden. Show in the price stack.
+- cashflow.js: moratoriumMonths 12 (config). DSCR test on repayment years only: bankable if P90 avgDSCR ≥ 1.30 and minDSCR ≥ 1.10; report year-1 DSCR separately with a note. Add optional post-tax run (tax 25.17%, WDV depreciation 15% plant, 10% civil) reporting post-tax equity IRR.
+- Tests: base equity IRR for the audit fixture falls below 40%; P90 decision depends on repayment-year DSCR; post-ACP years use the sync price.
+- Bump to screening-7.4c.
+```
+
+## PROMPT 12 — Real uncertainty, site-specific capex, ranking view (7.4d)
+```
+Implement F10, F11, F13.
+- estimation.js put() priors with low/high become factors with known:'estimated' and their own band. composite() includes estimated bands in ulow/uhigh. decisionScore = round(lower bound of planning range). Compare ranks by decisionScore; headline shows "84 (planning 72–87)".
+- Saved-site inputs: landPriceCr, landAcres, existingKva, existingRoad (bool), existingBuildingsCr (credit), waterSource. capitalKg uses these; existingKva ≥ required kVA → power status "existing connection", connection cost = loadEnhancementFeeLakh (prior 0).
+- Compare: rank column, Δ vs best per part, top three ₹/kg drivers of the difference between sites.
+- Tests: Site with existingKva 2000 beats an identical site needing a 5 km 33 kV line on power and capital; decision score ≤ point score; ranking uses decision score.
+- Bump to screening-7.4d. Re-run the before/after table for Harini Textiles and Penuganchiprolu in IMPLEMENTATION_STATUS.md.
+```

@@ -12,7 +12,7 @@ export const SITE_WEIGHTS = { economics: 30, offtake: 25, feedstock: 25, water: 
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Cost & margin', offtake: 'Gas offtake & route access', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline' };
-export const SCORE_MODEL_VERSION = 'screening-7.3j';
+export const SCORE_MODEL_VERSION = 'screening-7.3k';
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));
@@ -42,14 +42,18 @@ function composite(factors, spread = 0.1) {
 const rs = v => `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(2)}`;
 const fin = Number.isFinite;
 
-/** Route the strategic score is based on: the confirmed route when offtake is confirmed, otherwise the
- * route with the highest base margin among cascade, CGD and trunk. Each route carries its own full economics. */
+/** Route the strategic score is based on: the confirmed route when offtake is confirmed, otherwise the GAIL route
+ * (trunk, then CGD DC unit, then cascade, first within reach with a positive margin), the same route that earns the
+ * offtake credit. The highest-margin route is kept as `highestMargin` for comparison. Each route carries its own full economics. */
 export function strategicRoute(I) {
   const routes = (I.routes || []).filter(r => fin(r.marginKg));
   const selected = routes.find(r => r.mode === I.deliveryMode);
   if (I.evidence?.offtake && selected) return { best: selected, routes, basis: 'confirmed delivery route' };
-  const best = routes.reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);
-  if (best) return { best, routes, basis: 'highest base margin of the three routes' };
+  const top = routes.reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);
+  // The same route that earns the GAIL offtake credit is the route that is costed: trunk, then CGD DC unit, then cascade.
+  const g = routes.length ? gailRoute(I, { routes }, GAIL_OFFTAKE) : null, pick = g && routes.find(r => r.mode === g.mode);
+  if (pick) return { best: pick, routes, highestMargin: top, basis: `GAIL route preference (trunk, then CGD, then cascade): ${ROUTE_NAMES[pick.mode] || pick.mode}${g.qualified ? '' : ', none qualifies so the last in the order'}` };
+  if (top) return { best: top, routes, highestMargin: top, basis: 'highest base margin of the three routes' };
   const C = I.economics;
   if (C && fin(C.marginKg)) return { best: { mode: I.deliveryMode || 'cascade', marginKg: C.marginKg, downsideMargin: C.downsideMargin, costKg: C.costKg, deliveryKg: I.deliveryCostKg, feedKg: C.costs?.feedstock, powerKg: C.costs?.power, capitalKg: C.costs?.capital, leadMonths: I.pipelineLeadMonths }, routes: [], basis: 'selected route only' };
   return { best: null, routes: [], basis: 'economics unavailable' };
@@ -122,7 +126,7 @@ export function siteScore(I) {
   let strategy = null;
   if (X) {
     const R = strategicRoute(I), best = R.best;
-    strategy = { bestRoute: best?.mode || null, basis: R.basis, selectedRoute: I.deliveryMode || null, priceKg: I.priceKg, routes: R.routes };
+    strategy = { bestRoute: best?.mode || null, highestMarginRoute: R.highestMargin?.mode || null, highestMarginKg: R.highestMargin?.marginKg ?? null, basis: R.basis, selectedRoute: I.deliveryMode || null, priceKg: I.priceKg, routes: R.routes };
     const ef = economicsFactors(I, R), ec = composite(ef, 0.08);
     parts.economics = { v: ec.v, low: ec.low, high: ec.high, ulow: ec.ulow, uhigh: ec.uhigh, unresolvedWeight: ec.unresolvedWeight, status: best ? (I.economics?.complete ? 'confirmed' : 'modelled') : 'unknown', factors: ef,
       short: best ? `${ROUTE_NAMES[best.mode] || best.mode}: margin ${rs(best.marginKg)}/kg, delivery ${fin(best.deliveryKg) ? rs(best.deliveryKg) : '–'}/kg` : 'Route economics unavailable',

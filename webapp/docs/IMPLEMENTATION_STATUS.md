@@ -378,3 +378,9 @@ After the full-price base case, Rs 5 cr/TPD EPC and the Rs 1,100/t Napier price,
 - Cost & margin: base margin 45% to 10% of price (100 to 0), downside 15% to -15%, delivery cost net of payments -Rs 6 to +Rs 3/kg, feedstock Rs 20 to 40/kg; power and capital unchanged.
 - Napier feedstock: land factor 1 - exp(-coverage/1.5) (was /0.8); affordability window 20% to 35% of the gas price (was 22% to 50%); logistics reaches 0 at 40 road km (was 60). The walk-away distance in the Napier book now uses the same 35% limit.
 - Synthetic spread on the same inputs: good site 76 (was 82+), mid site 63 (was 76), weak 28, poor 22; ideal synthetic site 85. Saved 7.3i sites show "reassess".
+
+## screening-7.3k (30 Nov 2026): one route for offtake and economics
+
+Compare-saved-sites showed Site 2 (trunk tap-off 0.84 km) with a Gas offtake score earned through the trunk but a Cost & margin score costed on cascade, because cascade had the highest margin (helped by the Rs 8/kg compression and Rs 1.50/kg transport payments, unverified under ACP). The strategic route is now the GAIL route that earns the offtake credit: trunk, then CGD DC unit, then cascade, first within reach (trunk 25 km, CGD 40 km) with a positive base margin. A confirmed offtake still fixes the contracted route. `strategicRoute().highestMargin` and `strategy.highestMarginRoute` keep the highest-margin alternative, shown as a note under the route table.
+
+Synthetic pair at the saved-site tap-offs: Harini (10.2 km tap-off) 67, Penuganchiprolu (0.84 km) 73. Saved 7.3j sites show "reassess".
