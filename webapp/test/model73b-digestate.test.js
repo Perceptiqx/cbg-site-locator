@@ -38,11 +38,11 @@ test('coverage 0.5 adds the disposal cost to the base margin and a material cons
 test('downside adds yield and pipeline-delay stress and is lower than the 7.3a formula', () => {
   for (const deliveryMode of ['cascade', 'trunk']) {
     const C = economics({ ...base, deliveryMode, fomAgriAcres: 1e6, roadKm: 150, cascadePayloadKg: 4000, pipelineKm: 5, truckKmRate: 40, pipelineRateLakhKm: 60, injectionSkidLakh: 300 });
-    const k = C.downside.shockScale, old = C.priceKg * 0.9 - (C.costKg + C.costs.feedstock * 0.2 + C.costs.power * 0.2) - C.deliveryCreditKg;
+    const k = C.downside.shockScale, old = C.downside.allowPriceKg * 0.9 - (C.costKg + C.costs.feedstock * 0.2 + C.costs.power * 0.2) - C.deliveryCreditKg;
     assert.ok(k > 0 && k < 1, 'RSS scale');
     assert.ok(C.downsideMargin > old, 'RSS combination is milder than stacking every shock at full size: ' + deliveryMode);
     assert.ok(C.downside.yieldPenaltyKg > 0);
-    approx(C.downsideMargin, C.priceKg * (1 + DOWNSIDE.price * k) - (C.costKg + C.costs.feedstock * DOWNSIDE.feed * k + C.costs.power * DOWNSIDE.power * k) - C.downside.yieldPenaltyKg * k - C.downside.lostCreditKg - C.downside.pipelineDelayKg, 1e-9);
+    approx(C.downsideMargin, C.downside.allowPriceKg * (1 + DOWNSIDE.price * k) - (C.costKg + C.costs.feedstock * DOWNSIDE.feed * k + C.costs.power * DOWNSIDE.power * k) - C.downside.creditKg - C.downside.yieldPenaltyKg * k - C.downside.lostCreditKg - C.downside.pipelineDelayKg, 1e-9);
   }
 });
 

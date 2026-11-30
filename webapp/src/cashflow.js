@@ -39,9 +39,10 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const M = CF.constructionMonths, ops = I.years * 12, T = M + ops, r = I.interestPct / 1200, rb = (I.interestPct + CF.bridgeSpreadPct) / 1200;
   const k0 = sc.rss ? C.downside.shockScale : 1; // independent shocks combined as root-sum-square
   const y = 1 + (sc.yield || 0) * k0, steady = knobs.steadyUtil ?? u, feedMult = (1 + (sc.feed || 0) * k0) * (knobs.feedMult ?? 1), powerMult = 1 + (sc.power || 0) * k0;
-  const priceKg = C.priceKg * (1 + (sc.price || 0) * k0);
+  // Base runs at the full top-line price; the downside (and P90) alone carry the sales allowance and buyer-credit allowance.
+  const priceKg = C.priceKg * (sc.rss ? C.downside.allowPriceKg / C.priceKg : 1) * (1 + (sc.price || 0) * k0);
   const fixedMonth = ((cash.powerDemand || 0) * powerMult + (cash.labour || 0) + (cash.maintenance || 0) + (cash.other || 0)) * C.annualKg / 12;
-  const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
+  const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.rss ? C.downside.creditKg : 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
   const feedFullMonth = (cash.feedstock || 0) * C.annualKg / u / 12;
   const disposalFullMonth = sc.fomZero ? P.digestateT * DISPOSAL_INR_T / 12 : (cash.digestateDisposal || 0) * C.annualKg / u / 12;
   const manureFullMonth = sc.fomZero ? 0 : I.manureNetLakhYr * 1e5 / 12;

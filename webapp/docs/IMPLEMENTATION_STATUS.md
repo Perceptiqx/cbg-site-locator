@@ -364,3 +364,9 @@ Reviewed against published AP/Telangana references (sources in `src/farm-default
 - Compression payments are separate income lines: cascade Rs 8, cascade-to-DCU Rs 8, CGD tie-in Rs 2 (GAIL schedule 1 Nov 2026 to 30 Apr 2027). The trunk Rs 2 is inferred from the CGD row. The plant's own compression electricity is a separate cost.
 - Cascade transport payment is Rs/kg by one-way km (0 to 50 including 50; above 50 to 75 Rs 1.50; above 75 Rs 2.50), cascade only. The Rs 2,110 price does not stop at 50 km; above 75 km does not guarantee acceptance; the Rs 2 pipeline figure is not a transport tariff; the 75 km pipeline-assistance limit is separate.
 - Policy-arithmetic totals (cascade Rs 106 / 107.50 / 108.50, CGD Rs 100) are shown as "if the agreement adopts them". Base case still includes the payments (user default 29 Nov), the downside excludes compression and keeps transport; all marked unverified under ACP. Scores unchanged.
+
+### Base case at the full price; allowances in the downside only (30 Nov 2026, user instruction)
+
+- Base = top line of a 100% successful project: gas price at the full ACP basis (Rs 98.01/kg) plus the compression and transport payments (cascade Rs 106 / 107.50 / 108.50, CGD Rs 100 when the agreement adopts them). No quality/settlement allowance and no buyer-credit allowance in the base margin, cash flow or score.
+- Downside charges them once: benchmark less the 3% allowance, then the price shock (RSS-scaled), plus the 1% buyer-credit allowance, with the other downside shocks unchanged. The P90 cash-flow scenario inherits this through the downside flag. `economics().downside` returns `priceKg`, `allowPriceKg` and `creditKg`.
+- `priceKg` is now the top-line price (equal to `grossPriceKg`). Scores rise slightly because the base margin is about Rs 3/kg higher; the downside margin is unchanged.

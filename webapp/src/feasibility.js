@@ -138,7 +138,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="economics" role="tabpanel" aria-label="Costs and risk">
         <div class="view-heading"><h3>Costs & commercial risk</h3><p>Compare the base case, downside and capacity options.</p></div>
         ${commercialSummary(A)}
-        ${sec('pricestack','Gas price and delivery payments','<span class="sec-s">₹'+n2(A.economics.priceKg)+'/kg net</span>',priceStackHTML(A.economics))}
+        ${sec('pricestack','Gas price and delivery payments','<span class="sec-s">₹'+n2(A.economics.priceKg)+'/kg base</span>',priceStackHTML(A.economics))}
         ${sec('breakdown','Delivered cost breakdown','<span class="sec-s">₹'+n2(A.economics.costKg)+'/kg</span>',costBreakdownHTML(A.economics))}
         ${sec('strategy','Cost & margin score by route',partBadge('economics'),strategyHTML(S))}
         ${sec('sensitivity','What moves the margin and score','',sensitivityHTML(A.sensitivity,S))}

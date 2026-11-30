@@ -6,12 +6,11 @@ import {normaliseInputs,economics} from '../src/engine.js';
 import {estimateSite} from '../src/estimation.js';
 import {priceStackHTML} from '../src/summary-ui.js';
 
-test('price stack: Rs 2,110/MMBtu is about Rs 98/kg; Rs 95/kg is the net modelling figure', () => {
+test('price stack: Rs 2,110/MMBtu is about Rs 98/kg; the base case carries it in full', () => {
   const I=normaliseInputs({tpd:15}),P=priceStack(I,2110*0.04645);
   assert.ok(Math.abs(P.acp.grossKg-98.01)<0.01);
-  assert.ok(Math.abs(P.netKg-P.acp.grossKg*(1-I.salesDeductionPct/100))<1e-9);
-  assert.ok(P.netKg>94.9&&P.netKg<95.2);
-  assert.match(P.netBasis,/Modelling assumption/);
+  assert.equal(P.netKg,P.acp.grossKg,'base is the full top-line price');
+  assert.match(P.netBasis,/100% successful/);
 });
 
 test('transport payment is Rs/kg by one-way km: 0 up to and including 50, 1.50 to 75, 2.50 above', () => {
@@ -32,12 +31,23 @@ test('price stack: policy arithmetic is gas + compression + transport, cascade o
 test('price stack: compression payment and own compression cost are separate lines in the economics output', () => {
   const I=normaliseInputs({tpd:15,compressionKwhKg:0.8,tariff:7}),C=economics(I);
   assert.ok(C.priceStack&&Math.abs(C.priceStack.compression.cashCostKg-5.6)<1e-9);
-  assert.ok(Math.abs(C.priceStack.netKg-C.priceKg)<1e-9);
+  assert.ok(Math.abs(C.priceStack.netKg-C.priceKg)<1e-9&&C.priceKg===C.grossPriceKg);
+  assert.ok(C.priceStack.downside.priceKg<C.priceKg,'only the downside carries the allowance');
+  assert.ok(Math.abs(C.downside.allowPriceKg-C.priceKg*(1-I.salesDeductionPct/100))<1e-9);
 });
 
 test('UI: the price stack renders the separate payments and caveats', () => {
   const live={land:{byRadius:Object.fromEntries([10,15,20,25,50].map(r=>[r,{40:Math.PI*r*r*.6}]))},gw:{stations:[],category:{category:'safe'}}};
   const I=estimateSite({tpd:15},live,{pt:[80.4,17],score:80,cng:{d:10},mother:{d:15},cgs:{d:18},tapoff:{d:3}}).inputs;
   const html=priceStackHTML(economics(I));
-  assert.match(html,/Administered price/); assert.match(html,/Modelling assumption/); assert.match(html,/Policy arithmetic/); assert.match(html,/not per km/);
+  assert.match(html,/Administered price/); assert.match(html,/Downside price/); assert.match(html,/Base case gas price/); assert.match(html,/Policy arithmetic/); assert.match(html,/not per km/);
+});
+
+test('no double deduction: base margin excludes the allowance, downside includes it once', () => {
+  const live={land:{byRadius:Object.fromEntries([10,15,20,25,50].map(r=>[r,{40:Math.PI*r*r*.6}]))},gw:{stations:[],category:{category:'safe'}}};
+  const an={pt:[80.4,17],score:80,cng:{d:10},mother:{d:15},cgs:{d:18},tapoff:{d:3}};
+  const mk=o=>economics(estimateSite({tpd:15,manualOverrides:{salesDeductionPct:true,creditLossPct:true},...o},live,an).inputs);
+  const a=mk({salesDeductionPct:0,creditLossPct:0}),b=mk({salesDeductionPct:5,creditLossPct:2});
+  assert.equal(a.marginKg,b.marginKg,'base margin unchanged by the allowances');
+  assert.ok(b.downsideMargin<a.downsideMargin);
 });

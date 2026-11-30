@@ -181,7 +181,9 @@ export function economics(raw,{computeBreakEven=true}={}) {
   const I=normaliseInputs(raw),N=needs(I),F=supplyPlan(I),factor=crf(I.interestPct/100,I.years);
   const plantCapital=(I.plantCapexCr+I.landCapexCr+I.preopCr)*1e7,powerCapital=(I.connectionKm*I.lineLakhKm+I.powerFixedLakh)*1e5,waterCapital=I.waterCapexLakh*1e5;
   const fixedFarming=N.acres*I.ownFarmSharePct/100*I.farmCostAcreYr;
-  const netPriceKg=N.priceKg*(1-I.salesDeductionPct/100),financeDays=Math.max(0,I.buyerPaymentDays-I.farmerPaymentDays)+I.seasonalBufferDays;
+  // Base case = full top-line price of a 100% successful project: no allowance is deducted. The quality/settlement allowance and the
+  // buyer-credit allowance are applied once, in the downside only.
+  const netPriceKg=N.priceKg,allowPriceKg=N.priceKg*(1-I.salesDeductionPct/100),downCreditKg=I.planningEstimate?allowPriceKg*I.creditLossPct/100:0,financeDays=Math.max(0,I.buyerPaymentDays-I.farmerPaymentDays)+I.seasonalBufferDays;
   // State incentive paid over its payout years, converted to an equal annual value over the recovery period.
   const rate=I.interestPct/100,aid=capitalAid(I);
   const stateEqAnnual=aid.stateYears?aid.stateAnnual*1e7*crf(rate,I.years)/crf(rate,aid.stateYears):0;
@@ -191,7 +193,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const u=util/100,D=delivery({...I,utilisationPct:util}),kg=D.annualKg,DG=digestateBalance(I,F,u);
     const feedAnnual=(F.annualCost-fixedFarming)*u+fixedFarming;
     const financeAnnual=I.planningEstimate?feedAnnual*financeDays/365*I.interestPct/100:0;
-    const creditCostKg=I.planningEstimate?netPriceKg*I.creditLossPct/100:0;
+    const creditCostKg=0;
     const costs={procurementFinance:financeAnnual/kg,creditAllowance:creditCostKg,feedstock:feedAnnual/kg,power:I.kwhPerKg*I.tariff+N.kva*I.demandChargeKvaMonth*12/kg,
       delivery:D.selected,water:(N.waterM3Day*I.days*u*I.waterPriceM3+waterCapital*factor)/kg,
       labour:I.labourLakhYr*1e5/kg,maintenance:I.maintenanceLakhYr*1e5/kg,other:I.otherOpexLakhYr*1e5/kg,capital:(plantCapital+powerCapital+idcCapital)*factor/kg,
@@ -215,11 +217,11 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const grossGap=D.cascade!=null&&D.pipeline!=null?Math.max(0,(D.cascade+(D.credit?.cascade??0))-(D.pipeline+(D.credit?.pipeline??0))):0;
     const pipelineDelayKg=grossGap*DOWNSIDE.pipelineDelayMonths/12/I.years*pipelineFraction;
     // Shocks are combined as the root of the sum of squares of their rupee impacts, each scaled by that ratio (independent P90-size deviations).
-    const impacts=[-netPriceKg*DOWNSIDE.price,costs.feedstock*DOWNSIDE.feed,costs.power*DOWNSIDE.power,yieldPenaltyKg],impactSum=impacts.reduce((a,b)=>a+b,0);
+    const impacts=[-allowPriceKg*DOWNSIDE.price,costs.feedstock*DOWNSIDE.feed,costs.power*DOWNSIDE.power,yieldPenaltyKg],impactSum=impacts.reduce((a,b)=>a+b,0);
     const shockScale=DOWNSIDE.combine==='root_sum_square'&&impactSum>0?Math.sqrt(impacts.reduce((a,b)=>a+b*b,0))/impactSum:1;
     const lostCreditKg=D.selectedCredit-(DOWNSIDE.keepTransportPay?D.credit.transportSelected||0:0);
-    const downsideKg=netPriceKg*(1+DOWNSIDE.price*shockScale)+netManure-(known+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
-    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
+    const downsidePriceKg=allowPriceKg*(1+DOWNSIDE.price*shockScale),downsideKg=downsidePriceKg+netManure-(known+downCreditKg+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
+    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,priceKg:downsidePriceKg,allowPriceKg,creditKg:downCreditKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;
   const gaps=[];
@@ -248,7 +250,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     breakEvenUtilPct:breakEven,capitalRecoveryAnnual:capitalAnnual,cashOpexAnnual:cashCost*kg,annualProfit:displayable?A.annualProfit:null,annualFeedstockCost:A.feedAnnual,annualKg:kg,
     upfrontCr,fundedCapitalCr:projectCapital/1e7,idcCr:idcCapital/1e7,netFundedCr:projectCapital/1e7-aidCr,debtCr:debt/1e7,peakEquityCr:upfrontCr-debt/1e7-aidCr,subsidyBridgeCr:aidCr-preCodAidCr,
     capitalAid:aid,aidCr,aidSource:userGrant?'entered grant':'modelled central assistance',aidSchedule,stateCreditKg,stateEqAnnualCr:stateEqAnnual/1e7,deliveryCreditKg:D.selectedCredit,deliveryCredit:D.credit,priceScheme:I.priceScheme,priceBasisCorrected:I.priceBasisCorrected,
-    priceKg:netPriceKg,grossPriceKg:N.priceKg,priceStack:priceStack(I,N.priceKg),financeDays,financeCostKg:A.financeAnnual/kg,creditCostKg:A.creditCostKg,procurement:I.procurementSummary};
+    priceKg:netPriceKg,grossPriceKg:N.priceKg,priceStack:priceStack(I,N.priceKg,A.downside),financeDays,financeCostKg:A.financeAnnual/kg,creditCostKg:A.creditCostKg,procurement:I.procurementSummary};
 }
 // Monthly least-cost allocation from entered free supply. This is an indicative allocation, not a digester recipe.
 export function suggestMix(raw) {

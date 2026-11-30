@@ -39,9 +39,9 @@ test('Napier surplus does not hide missing supply for another selected feedstock
 test('unobserved land has a conservative ceiling and never claims survey parcels',()=>{
  const E=analyse({},{});assert.ok(E.feedstock.value<=.5);assert.equal(E.procurement.selected.observed,false);assert.equal(E.inputs.farmParcels.length,0);
 });
-test('buyer delays and sales deductions reduce the net procurement/sales margin',()=>{
+test('buyer delays reduce the base margin; sales deductions reduce only the downside',()=>{
  const a=analyse({buyerPaymentDays:7,salesDeductionPct:0}),b=analyse({buyerPaymentDays:90,salesDeductionPct:8});
- assert.ok(economics(b.inputs).financeCostKg>economics(a.inputs).financeCostKg);assert.ok(economics(b.inputs).priceKg<economics(a.inputs).priceKg);assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
+ assert.ok(economics(b.inputs).financeCostKg>economics(a.inputs).financeCostKg);assert.equal(economics(b.inputs).priceKg,economics(a.inputs).priceKg,'base carries the full top-line price: no allowance deducted');assert.ok(economics(b.inputs).downsideMargin<economics(a.inputs).downsideMargin,'the sales allowance is charged in the downside only');assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg,'longer buyer payment adds financing cost to the base');
 });
 test('parcel import retains explicit owner/survey provenance and drops identity/contact fields',()=>{
  const [p]=parseFarmRecords({type:'Feature',geometry:{type:'Polygon',coordinates:[[[80,17],[80.001,17],[80.001,17.001],[80,17.001],[80,17]]]},properties:{survey_no:'12/A',pattadar_name:'Test owner',source_url:'https://bhubharati.telangana.gov.in/knowLandStatus',record_date:'2026-11-28',aadhaar:'private-id',phone:'private-phone'}});
