@@ -370,3 +370,11 @@ Reviewed against published AP/Telangana references (sources in `src/farm-default
 - Base = top line of a 100% successful project: gas price at the full ACP basis (Rs 98.01/kg) plus the compression and transport payments (cascade Rs 106 / 107.50 / 108.50, CGD Rs 100 when the agreement adopts them). No quality/settlement allowance and no buyer-credit allowance in the base margin, cash flow or score.
 - Downside charges them once: benchmark less the 3% allowance, then the price shock (RSS-scaled), plus the 1% buyer-credit allowance, with the other downside shocks unchanged. The P90 cash-flow scenario inherits this through the downside flag. `economics().downside` returns `priceKg`, `allowPriceKg` and `creditKg`.
 - `priceKg` is now the top-line price (equal to `grossPriceKg`). Scores rise slightly because the base margin is about Rs 3/kg higher; the downside margin is unchanged.
+
+## screening-7.3j (30 Nov 2026): scores re-spread after the cost-base changes
+
+After the full-price base case, Rs 5 cr/TPD EPC and the Rs 1,100/t Napier price, ordinary sites beat the 7.3d benchmarks, so Cost & margin factors and Napier feedstock saturated and nearly every site scored above 80. Re-pegged (library `economics_scale`, `procurement_score_scale`):
+
+- Cost & margin: base margin 45% to 10% of price (100 to 0), downside 15% to -15%, delivery cost net of payments -Rs 6 to +Rs 3/kg, feedstock Rs 20 to 40/kg; power and capital unchanged.
+- Napier feedstock: land factor 1 - exp(-coverage/1.5) (was /0.8); affordability window 20% to 35% of the gas price (was 22% to 50%); logistics reaches 0 at 40 road km (was 60). The walk-away distance in the Napier book now uses the same 35% limit.
+- Synthetic spread on the same inputs: good site 76 (was 82+), mid site 63 (was 76), weak 28, poor 22; ideal synthetic site 85. Saved 7.3i sites show "reassess".

@@ -46,8 +46,8 @@ test('confirmed offtake fixes the score basis to the contracted route', () => {
 });
 
 test('each cost element is scored against a fixed ₹/kg benchmark', () => {
-  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 10, downsideMargin: -10, deliveryKg: 1, feedKg: 60, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
-  const a = f({}), b = f({ deliveryKg: 4, marginKg: 7 });
+  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryKg: -4, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
+  const a = f({}), b = f({ deliveryKg: -1, marginKg: 20 });
   assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.3, '₹3/kg delivery difference is visible');
   assert.ok(a['Base margin, best route'] > b['Base margin, best route']);
   assert.equal(a['Feedstock cost'], 0.25);

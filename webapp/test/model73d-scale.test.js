@@ -24,9 +24,12 @@ test('7.3d benchmarks: linear between the library endpoints', () => {
 });
 
 test('7.3d: an achievable 7.3-cost-base route is not pinned to zero by stale benchmarks', () => {
-  // Ideal-site values from the 7.3c audit: margin ₹19.86, downside −₹16.60, capital ₹26.63 at ₹95/kg.
-  const F = route({ marginKg: 19.86, downsideMargin: -16.6, capitalKg: 26.63 });
-  assert.ok(val(F, 'Plant and connection') > 0.3);
-  assert.ok(val(F, 'Downside margin') > 0.3);
+  // Ideal-site values on the 7.3j cost base: margin ₹40.01 (41% of price), downside ₹12.68, capital ₹22.9.
+  const F = route({ marginKg: 40.01, downsideMargin: 12.68, capitalKg: 22.9 });
+  assert.ok(val(F, 'Plant and connection') > 0.6);
+  assert.ok(val(F, 'Downside margin') > 0.8);
   assert.ok(val(F, 'Base margin') > 0.8);
+  // An ordinary site does not saturate: margin 33%, downside 5% scores well below the ideal.
+  const M = route({ marginKg: 31.4, downsideMargin: 5, capitalKg: 22.9 });
+  assert.ok(val(M, 'Base margin') < val(F, 'Base margin') - 0.1 && val(M, 'Downside margin') < val(F, 'Downside margin') - 0.1);
 });

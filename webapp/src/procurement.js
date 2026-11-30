@@ -1,6 +1,6 @@
 // Procurement catchment model: representative zones are NOT cadastral parcels or farmer listings.
 import {needs,normaliseInputs,competingPct} from './engine.js';
-import {DAIRY_FODDER,NAPIER_MILL_PRICE} from './config/model-config.js';
+import {DAIRY_FODDER,NAPIER_MILL_PRICE,PROCUREMENT_SCALE} from './config/model-config.js';
 import {km,destination} from './lib/geo.js';
 const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const PROCUREMENT_WEIGHTS={land:25,irrigation:25,affordability:20,logistics:15,seasonality:10,evidence:5};
@@ -59,9 +59,9 @@ export function procurementPlan(raw,live={},base={}) {
   const deficitPrice=Math.max(1800,...choices.map(z=>z.deliveredPerT))*1.3;
   const blended=requiredT?(cost+remaining*deficitPrice)/requiredT:0;
   const avgWater=sourced?waterSum/sourced:.2,avgRoad=sourced?dist/sourced:radius*1.35;
-  const unitGasMass=I.napierRatio/(1-I.loss/100),budgetLow=N.priceKg*.22/unitGasMass*1000,budgetHigh=N.priceKg*.5/unitGasMass*1000;
+  const unitGasMass=I.napierRatio/(1-I.loss/100),budgetLow=N.priceKg*PROCUREMENT_SCALE.budgetShare[0]/unitGasMass*1000,budgetHigh=N.priceKg*PROCUREMENT_SCALE.budgetShare[1]/unitGasMass*1000;
   const observed=choices.length>0&&choices.every(z=>z.observedLand),evidence=I.evidence.feedstock&&I.farmParcels.length?.9:observed?.55:.25;
-  const criteria={land:1-Math.exp(-coverage/.8),irrigation:avgWater,affordability:clip((budgetHigh-blended)/Math.max(1,budgetHigh-budgetLow)),logistics:clip(1-avgRoad/60),seasonality:clip(.4+.4*avgWater-(I.seasonalBufferDays<15?.15:0)),evidence};
+  const criteria={land:1-Math.exp(-coverage/PROCUREMENT_SCALE.coverageScale),irrigation:avgWater,affordability:clip((budgetHigh-blended)/Math.max(1,budgetHigh-budgetLow)),logistics:clip(1-avgRoad/PROCUREMENT_SCALE.logisticsZeroKm),seasonality:clip(.4+.4*avgWater-(I.seasonalBufferDays<15?.15:0)),evidence};
   const composite=Object.entries(PROCUREMENT_WEIGHTS).reduce((s,[k,w])=>s+w*criteria[k],0)/100;
   const bottleneck=Math.min(1,coverage)*clip(.5+avgWater,.5,1),cap=observed?(I.evidence.feedstock&&I.farmParcels.length?.95:.8):.5;
   const score=Math.min(cap,composite*bottleneck),low=clip(score-(observed?.15:.25)),high=Math.min(cap,score+.12);
