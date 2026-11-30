@@ -2,6 +2,20 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 7.3h: Napier mill price, milder downside, equity test, opex priors — 30 November 2026
+
+**Napier.** User decision: Napier delivered to the mill within 15–20 km is ₹1,100/t. `napier_mill_price` in the library anchors the zone price: ex-farm = ₹1,100 less the two-way haul at the 17.5 km reference radius (road factor 1.35); zones further out add their own haul. Entering any farm cost input (lease, fertiliser, labour and so on) switches back to the bottom-up cost-plus build, which stays in each zone as `bottomUpPerT` (about ₹1,540/t ex-farm). At the Penuganchiprolu test pin the delivered cost fell from ₹1,674/t to ₹997/t and feedstock from ₹41.9 to ₹24.9/kg CBG. The feedstock evidence cap (0.8 for mapped, unverified land) now binds.
+
+**Downside.** Price, feed, power and yield shocks are combined as the root of the sum of squares of their rupee impacts (each scaled by that ratio), because they are independent P90-size deviations, not simultaneous worst cases. The cascade transport payment stays in the downside (handbook cl. 3.2.3, separately compensated); the compression payment and state incentive are excluded. The cash-flow downside and P90 use the same scale.
+
+**Equity test.** Applied only when promoter equity is entered. Otherwise the equity the base case needs is reported (the 15% prior was below the 30% the 70% debt share implies, so every site failed by construction).
+
+**Opex priors** (`opex_priors`, sources in the library): staff 15 + 1.25 × TPD at ₹4.3 lakh each; maintenance 4% of EPC; consumables ₹2 lakh/TPD plus insurance 0.3% of EPC. For 15 TPD these replace ₹60 lakh labour, 2% maintenance and ₹30 lakh other.
+
+**Not changed (no source):** 6-month debt moratorium and 100% base utilisation. Both flatter the base case; year-1 DSCR includes the ramp year.
+
+**Effect, Penuganchiprolu pin, 15 TPD:** base margin ₹16.6 → ₹28.5/kg; downside −₹19.7 → +₹4.5/kg; equity IRR 54%; P90 minimum DSCR 0.35 (year-1 ramp), still not bankable on screening.
+
 ## Model 7.3g: GA residual caps CGD-route GAIL offtake — 29 November 2026
 
 **User decision.** Apply GOBARdhan handbook cl. 5.3.1. A CGD-route firm request may not exceed the residual intake capacity of the primary GA or adjacent secondary GAs (cl. 5.1.1: GAs sharing a boundary), and one request may select several GAs (process step 1). The trunk route has no such cap (cl. 7). This replaces the earlier rule that GA residual was information only.

@@ -1,3 +1,7 @@
+# Model 7.3h (30 November 2026)
+
+Napier is priced at ₹1,100/t delivered within 15–20 km (`napier_mill_price`, user decision) unless farm cost inputs are entered. The downside combines price, feed, power and yield shocks as root-sum-square and keeps the cascade transport payment. Promoter equity is tested only when entered. Opex priors (`opex_priors`): staff 15 + 1.25 × TPD at ₹4.3 lakh, maintenance 4% of EPC, insurance 0.3% of EPC plus ₹2 lakh/TPD consumables.
+
 # Model 7.3e–g: GAIL offtake by route (29 November 2026)
 
 GAIL is the buyer on every route (user rule). The offtake route is the first of trunk tap-off (≤ 25 km), CGD network injection through a DC unit (city gate ≤ 40 km) and cascade that is within reach and has a positive base margin. The "GAIL offtake quantity" factor (25% of Gas offtake & route access) credits 100% on every route (`gail_offtake` in `feedstock_library.json`, 7.3f): per the GOBARdhan handbook, firm offtake on the trunk and CGD routes, including cascade delivery chosen by the CGD entity, is a Tripartite Agreement with GAIL as Synchro Operator and payer (cl. 2.3.1, 3.2 vi, 4.2, 4.3, 7.1, 8.3.2). On the CGD and cascade routes the credit is multiplied by min(1, residual intake summed over the pin's GA and adjacent GAs / plant TPD) per handbook cl. 5.3.1 (7.3g); adjacent GAs are approximated by the GAs of registered plants and gas stations within 60 km. Trunk is uncapped. Unknown GA capacity on a CGD route is unresolved. An entered quantity overrides the default.

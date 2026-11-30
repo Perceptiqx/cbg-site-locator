@@ -25,6 +25,9 @@ export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
 export const ECONOMICS_SCALE = cfg('economics_scale');
+export const NAPIER_MILL_PRICE = cfg('napier_mill_price');
+export const OPEX = cfg('opex_priors');
+export const OPEX_RANGE = { low: GLOBALS.opex_priors.low, high: GLOBALS.opex_priors.high };
 export const GAIL_OFFTAKE = cfg('gail_offtake');
 export const DIGESTATE_MASS = cfg('digestate_mass_factor');
 export const FOM_MARKET = cfg('fom_market');
@@ -35,7 +38,7 @@ export const CASHFLOW = cfg('cashflow');
 export const BANK_GUARANTEE = cfg('bank_guarantee');
 export const AVAILABLE_EQUITY = { ...GLOBALS.available_equity_share };
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
-export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late, delivery payments excluded`;
+export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

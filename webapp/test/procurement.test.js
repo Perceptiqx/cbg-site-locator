@@ -13,7 +13,7 @@ const fixture=()=>({land:{byRadius:Object.fromEntries([10,15,20,25,50].map(r=>[r
 const analyse=(raw={},live=fixture())=>estimateSite(raw,live,{pt:[80.4,17],score:80,cng:{d:10},tapoff:{d:5}});
 const score=E=>siteScore({estimates:E,analysis:{score:80},needAcres:needs(E.inputs).acres,napierAble25:E.potentialAcres,waterM3Day:150,feedCoverage:null});
 test('large mapped crop acreage cannot alone give Napier a perfect score',()=>{
- const E=analyse();assert.ok(E.procurement.selected.coverage>1);assert.ok(score(E).parts.feedstock.v<.8);assert.equal(E.procurement.zones.length,20);assert.equal(E.procurement.zones[0].geometryKind.includes('not a surveyed parcel'),true);
+ const E=analyse();assert.ok(E.procurement.selected.coverage>1);assert.ok(score(E).parts.feedstock.v<=.8);assert.equal(E.procurement.zones.length,20);assert.equal(E.procurement.zones[0].geometryKind.includes('not a surveyed parcel'),true);
 });
 test('higher lease costs increase full procurement cost and reduce affordability/score',()=>{
  const a=analyse({leaseRateAcreYr:15000,manualOverrides:{leaseRateAcreYr:true}}),b=analyse({leaseRateAcreYr:100000,manualOverrides:{leaseRateAcreYr:true}});

@@ -5,7 +5,7 @@ import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T } from './config/mod
 const CF = CASHFLOW;
 export const SCENARIOS = {
   base: { label: 'Base' },
-  downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true },
+  downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true, rss: true },
   acpOff: { label: 'ACP not active (sync price)', priceScheme: 'sync_gail' },
   subsidyDelay: { label: `Subsidy delayed ${CF.subsidyDelayScenarioMonths} months`, aidDelayMonths: CF.subsidyDelayScenarioMonths },
   fomZero: { label: 'No FOM sales, all digestate disposed', fomZero: true },
@@ -37,10 +37,11 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   if (!P) return { ok: false, reason: 'Economics incomplete' };
   const { I, C, D, u, fullKg, cash, grossGap } = P;
   const M = CF.constructionMonths, ops = I.years * 12, T = M + ops, r = I.interestPct / 1200, rb = (I.interestPct + CF.bridgeSpreadPct) / 1200;
-  const y = 1 + (sc.yield || 0), steady = knobs.steadyUtil ?? u, feedMult = (1 + (sc.feed || 0)) * (knobs.feedMult ?? 1), powerMult = 1 + (sc.power || 0);
-  const priceKg = C.priceKg * (1 + (sc.price || 0));
+  const k0 = sc.rss ? C.downside.shockScale : 1; // independent shocks combined as root-sum-square
+  const y = 1 + (sc.yield || 0) * k0, steady = knobs.steadyUtil ?? u, feedMult = (1 + (sc.feed || 0) * k0) * (knobs.feedMult ?? 1), powerMult = 1 + (sc.power || 0) * k0;
+  const priceKg = C.priceKg * (1 + (sc.price || 0) * k0);
   const fixedMonth = ((cash.powerDemand || 0) * powerMult + (cash.labour || 0) + (cash.maintenance || 0) + (cash.other || 0)) * C.annualKg / 12;
-  const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? D.selectedCredit : 0);
+  const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
   const feedFullMonth = (cash.feedstock || 0) * C.annualKg / u / 12;
   const disposalFullMonth = sc.fomZero ? P.digestateT * DISPOSAL_INR_T / 12 : (cash.digestateDisposal || 0) * C.annualKg / u / 12;
   const manureFullMonth = sc.fomZero ? 0 : I.manureNetLakhYr * 1e5 / 12;
@@ -134,10 +135,12 @@ function computeCase(raw) {
   const avgFeedPrice = P.purchasedT > 0 ? P.C.annualFeedstockCost / (P.purchasedT * P.u) : null;
   const breakEvenUtil = solve(x => npv({ steadyUtil: x }), 0.05, 1);
   const p90 = runs.p90, available = I.availableEquityCr;
-  const dscrOk = p90.ok && p90.minDscr != null && p90.minDscr >= CF.minDscr, equityOk = B.peakEquityCr <= available;
+  // The equity test applies only to promoter equity you enter; otherwise the equity needed is reported as information.
+  const equityEntered = I.manualOverrides?.availableEquityCr === true;
+  const dscrOk = p90.ok && p90.minDscr != null && p90.minDscr >= CF.minDscr, equityOk = !equityEntered || B.peakEquityCr <= available;
   const reasons = [!dscrOk && `P90 minimum DSCR ${p90.minDscr == null ? 'not computed' : p90.minDscr.toFixed(2)} < ${CF.minDscr}`, !equityOk && `peak equity ₹${B.peakEquityCr.toFixed(1)} Cr > available ₹${available.toFixed(1)} Cr`].filter(Boolean);
   return {
-    ok: true, scenarios: runs, availableEquityCr: available, minDscrRequired: CF.minDscr, discountRatePct: CF.discountRatePct,
+    ok: true, scenarios: runs, availableEquityCr: available, equityEntered, equityRequiredCr: B.peakEquityCr, minDscrRequired: CF.minDscr, discountRatePct: CF.discountRatePct,
     breakEven: { feedMultiplier: feedMult, feedPriceInrT: feedMult != null && avgFeedPrice != null ? feedMult * avgFeedPrice : null, avgFeedPriceInrT: avgFeedPrice, utilisationPct: breakEvenUtil == null ? null : breakEvenUtil * 100 },
     bankable: dscrOk && equityOk, decision: dscrOk && equityOk ? 'Bankable on screening' : 'Not bankable on screening', reasons,
   };

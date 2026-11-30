@@ -9,8 +9,8 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY} from './config/model-config.js';
-export const ESTIMATION_VERSION = 'screening-7.3g';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE} from './config/model-config.js';
+export const ESTIMATION_VERSION = 'screening-7.3h';
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
 export function plantCapexPrior(I) {
   const rates=CAPEX_CR_PER_TPD.value,rows=Object.entries(I.mix||{}).filter(([,v])=>v>0),total=rows.reduce((s,[,v])=>s+v,0);
@@ -205,9 +205,9 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('landCapexCr',2,0,6,'crore INR','Generic land/access budget; no valuation');
   {const base=I.plantCapexCr+I.landCapexCr;put('availableEquityCr',base*AVAILABLE_EQUITY.value,base*AVAILABLE_EQUITY.low,base*AVAILABLE_EQUITY.high,'crore INR',`Planning prior: ${Math.round(AVAILABLE_EQUITY.value*100)}% of plant capital plus land. Replace with actual promoter equity`);}
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');
-  put('labourLakhYr',I.tpd*4,I.tpd*2.5,I.tpd*6,'lakh INR/year','Staffing planning allowance');
-  put('maintenanceLakhYr',I.plantCapexCr*2,I.plantCapexCr,I.plantCapexCr*4,'lakh INR/year','2% of EPC/civil capital per year');
-  put('otherOpexLakhYr',I.tpd*2,I.tpd,I.tpd*4,'lakh INR/year','Consumables/insurance planning allowance');
+  {const L=(OPEX.staffBase+OPEX.staffPerTpd*I.tpd)*OPEX.lakhPerHead;put('labourLakhYr',L,L*OPEX_RANGE.low,L*OPEX_RANGE.high,'lakh INR/year',`Staffing: ${Math.round(OPEX.staffBase+OPEX.staffPerTpd*I.tpd)} on-roll staff at Rs ${OPEX.lakhPerHead} lakh each (library opex_priors); feedstock collection is in the feedstock cost`);}
+  {const M=I.plantCapexCr*OPEX.maintenancePctCapex;put('maintenanceLakhYr',M,M*OPEX_RANGE.low,M*OPEX_RANGE.high,'lakh INR/year',`${OPEX.maintenancePctCapex}% of EPC/civil capital per year (library opex_priors)`);}
+  {const O=I.tpd*OPEX.consumablesLakhPerTpd+I.plantCapexCr*OPEX.insurancePctCapex;put('otherOpexLakhYr',O,O*OPEX_RANGE.low,O*OPEX_RANGE.high,'lakh INR/year',`Consumables Rs ${OPEX.consumablesLakhPerTpd} lakh/TPD plus insurance ${OPEX.insurancePctCapex}% of EPC capital (library opex_priors)`);}
   {
     const R=FOM_MARKET.radiusKm,c25=live.land?.byRadius?.[25]?.[40],c50=live.land?.byRadius?.[50]?.[40],circle=Math.PI*R*R*247.10538;
     const km2=Number.isFinite(c25)&&Number.isFinite(c50)?c25+(c50-c25)*(R*R-625)/(2500-625):Number.isFinite(c25)?c25*R*R/625:null;
@@ -245,7 +245,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   if(!I.manualOverrides?.['supply.napier.monthlyWeights']){const peak=Math.max(1,...procurement.monthlyMm);I.supply.napier.monthlyWeights=procurement.monthlyMm.map(mm=>1-.35*(1-P.averageWater)*mm/peak);}
   put('napierYield',P.yieldT,Math.max(30,P.yieldT*.65),Math.min(180,P.yieldT*1.2),'t/acre/year','Catchment water/soil reliability-adjusted Napier yield');
   const autoPrice=Math.max(0,P.deliveredPerT-P.haulPerT);
-  put('feedstockRates.napier.price',autoPrice,autoPrice*.7,autoPrice*1.5,'INR/t','Growing + lease + irrigation + harvest + loading + storage + farmer margin; shortfall carries explicit external-supply allowance');
+  put('feedstockRates.napier.price',autoPrice,autoPrice*.7,autoPrice*1.5,'INR/t','Mill price Rs 1,100/t delivered within 15 to 20 km less haul (user, library napier_mill_price); shortfall carries explicit external-supply allowance');
   put('feedstockRates.napier.haul',2*I.farmTruckKmRate/Math.max(1,I.farmPayloadT),6,18,'INR/t-km','Two-way vehicle rate / usable fresh-biomass payload');
   put('feedstockRates.napier.km',P.averageRoadKm,P.averageRoadKm*.8,P.averageRoadKm*1.4,'km','Cost-weighted farm-to-plant route; routed where available, otherwise geodesic × 1.35');
   put('supply.napier.annualT',P.totalAvailableT*I.safetyFactor/Math.max(.01,1-competingPct(I,'napier')/100),P.totalAvailableT*I.safetyFactor*.6,P.totalAvailableT*I.safetyFactor*1.3,'t/year','Water- and switching-adjusted catchment supply before reserve; no owner availability asserted',area?'land':'assumptions');

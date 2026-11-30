@@ -75,13 +75,21 @@ test('break-evens return equity NPV of zero', () => {
   near(cashflow(base, SCENARIOS.base, { steadyUtil: V.breakEven.utilisationPct / 100 }).equityNpvCr, 0, 0.5);
 });
 
-test('bankability needs P90 minimum DSCR ≥ 1.2 and base peak equity within available equity', () => {
-  const V = investmentCase(base);
+test('bankability needs P90 minimum DSCR ≥ 1.2 and, when entered, base peak equity within available equity', () => {
+  const entered = { ...base, availableEquityCr: 40, manualOverrides: { availableEquityCr: true } };
+  const V = investmentCase(entered);
   const expectOk = V.scenarios.p90.minDscr >= 1.2 && V.scenarios.base.peakEquityCr <= 40;
-  assert.equal(V.bankable, expectOk);
-  const poor = investmentCase({ ...base, availableEquityCr: 1 });
+  assert.equal(V.bankable, expectOk); assert.equal(V.equityEntered, true);
+  const poor = investmentCase({ ...base, availableEquityCr: 1, manualOverrides: { availableEquityCr: true } });
   assert.equal(poor.bankable, false); assert.match(poor.reasons.join(), /peak equity/);
   assert.equal(poor.decision, 'Not bankable on screening');
+});
+
+test('promoter equity is only tested when entered; otherwise the equity needed is reported', () => {
+  const auto = investmentCase({ ...base, availableEquityCr: 1 });
+  assert.equal(auto.equityEntered, false); assert.ok(auto.equityRequiredCr > 1);
+  assert.ok(!auto.reasons.join().includes('peak equity'));
+  assert.equal(auto.bankable, auto.scenarios.p90.minDscr >= 1.2);
 });
 
 test('saved snapshots carry the investment summary for equity-NPV ranking', () => {

@@ -1,6 +1,6 @@
 // Procurement catchment model: representative zones are NOT cadastral parcels or farmer listings.
 import {needs,normaliseInputs,competingPct} from './engine.js';
-import {DAIRY_FODDER} from './config/model-config.js';
+import {DAIRY_FODDER,NAPIER_MILL_PRICE} from './config/model-config.js';
 import {km,destination} from './lib/geo.js';
 const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const PROCUREMENT_WEIGHTS={land:25,irrigation:25,affordability:20,logistics:15,seasonality:10,evidence:5};
@@ -34,12 +34,14 @@ export function procurementPlan(raw,live={},base={}) {
    const fixed=I.leaseRateAcreYr+I.farmEstablishmentAcreYr+I.farmFertilizerAcreYr+I.farmLabourAcreYr+I.farmMiscAcreYr+irrCost;
    const derivedPrice=(fixed/Math.max(1,yieldT)+I.farmHarvestT)*(1+I.farmerMarginPct/100)+I.farmLoadingT+I.farmStorageTMonth*I.farmStorageMonths;
    const quoted=I.manualOverrides?.['feedstockRates.napier.price']||I.feedstockRates.napier?.confirmed;
-   const price=quoted?(+I.feedstockRates.napier?.price||0):derivedPrice;
+   const refHaul=2*NAPIER_MILL_PRICE.referenceRadiusKm*NAPIER_MILL_PRICE.roadFactor*I.farmTruckKmRate/Math.max(1,I.farmPayloadT),anchorPrice=Math.max(0,NAPIER_MILL_PRICE.deliveredInrPerT-refHaul);
+   const farmInputsEntered=['leaseRateAcreYr','farmEstablishmentAcreYr','farmFertilizerAcreYr','farmLabourAcreYr','farmMiscAcreYr','farmHarvestT','farmerMarginPct','farmLoadingT','farmStorageTMonth'].some(k=>I.manualOverrides?.[k]);
+   const price=quoted?(+I.feedstockRates.napier?.price||0):farmInputsEntered?derivedPrice:anchorPrice;
    const route=live.routes?.routes?.find(r=>r.id===id),routed=route?.roadKm!=null;
    const roadKm=I.manualOverrides?.['feedstockRates.napier.km']?(+I.feedstockRates.napier?.km||0):routed?route.roadKm:distance*1.35;
    const haul=I.manualOverrides?.['feedstockRates.napier.haul']?roadKm*(+I.feedstockRates.napier?.haul||0):2*roadKm*I.farmTruckKmRate/Math.max(1,I.farmPayloadT),cost=price+haul;
    const available=usable*yieldT/I.safetyFactor*(1-napierCompetition/100);
-   zones.push({id,radius,innerRadius:prev,sector,at,distance,roadKm,routed,usableAcres:usable,potentialAcres:annular/4,yieldT,water,groundwater:G,canalLead:!!canalLead,annualIrrM3:annualIrrMm*4.046856*usable,peakIrrM3Day:peakMm*4.046856*usable/30.4,pumpingPrice,irrigationCostAcreYr:irrCost,growingCostAcreYr:fixed,exFarmPerT:price,haulPerT:haul,deliveredPerT:cost,availableT:available,observedLand:!!area,geometryKind:'representative catchment zone; not a surveyed parcel'});
+   zones.push({bottomUpPerT:derivedPrice,id,radius,innerRadius:prev,sector,at,distance,roadKm,routed,usableAcres:usable,potentialAcres:annular/4,yieldT,water,groundwater:G,canalLead:!!canalLead,annualIrrM3:annualIrrMm*4.046856*usable,peakIrrM3Day:peakMm*4.046856*usable/30.4,pumpingPrice,irrigationCostAcreYr:irrCost,growingCostAcreYr:fixed,exFarmPerT:price,haulPerT:haul,deliveredPerT:cost,availableT:available,observedLand:!!area,geometryKind:'representative catchment zone; not a surveyed parcel'});
   }
   prev=radius;
  }

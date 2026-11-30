@@ -16,7 +16,7 @@ const ring = [4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34].map((d, 
 const site = (tap, extra = {}) => ({ pt: [80.243, 16.887], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: tap }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 }, ...extra });
 
 test('versions are a 7.3 phase and weights are unchanged', () => {
-  assert.match(SCORE_MODEL_VERSION, /^screening-7\.3[a-g]$/);
+  assert.match(SCORE_MODEL_VERSION, /^screening-7\.3[a-h]$/);
   assert.equal(ESTIMATION_VERSION, SCORE_MODEL_VERSION);
   assert.deepEqual(SITE_WEIGHTS, { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 });
 });
@@ -99,7 +99,7 @@ test('A3: capex prior is gas-share-weighted from the library', () => {
   close(plantCapexPrior({ tpd: 15, mix: { napier: 75, press_mud: 25 } }).value, 91.875, 1e-9);
   const E = estimateSite({ tpd: 15 }, live, site(1.5)), r = E.records.plantCapexCr;
   assert.equal(r.value, 97.5); close(r.low, 78, 1e-6); close(r.high, 121.88, 0.01);
-  close(E.inputs.maintenanceLakhYr, 97.5 * 2, 0.01, 'maintenance stays 2% of EPC');
+  close(E.inputs.maintenanceLakhYr, 97.5 * 4, 0.01, 'maintenance is 4% of EPC (7.3h opex_priors)');
   close(E.inputs.machineryCapexCr, 9.75, 0.01);
   const user = estimateSite({ tpd: 15, plantCapexCr: 84, manualOverrides: { plantCapexCr: true }, estimationVersion: 'screening-7.2' }, live, site(1.5));
   assert.equal(user.inputs.plantCapexCr, 84, 'user override wins');

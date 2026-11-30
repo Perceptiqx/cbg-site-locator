@@ -1,6 +1,7 @@
 import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
-import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE } from './config/model-config.js';
+import {transportPay} from './delivery-model.js';
+import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES } from './config/model-config.js';
 import {deliveryCredit} from './delivery-model.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
@@ -77,7 +78,10 @@ export function routeCredits(I) {
   const cascade = manual ? I.deliveryCreditKg : auto('cascade'), pipeline = manual ? I.deliveryCreditKg : auto(pipeRoute);
   const fraction = Math.min(1, I.interimDays / I.days);
   const selected = I.deliveryMode === 'cascade' ? cascade : I.deliveryMode === 'interim' ? fraction * cascade + (1 - fraction) * pipeline : pipeline;
-  return {cascade, pipeline, selected, manual};
+  // Transport payment share of the credit (cascade only): kept in the downside, handbook cl. 3.2.3.
+  const tp = route => manual || !INCLUDE_DELIVERY_PAY || !TRANSPORT_PAY_ROUTES.includes(route) ? 0 : transportPay(I.roadKm);
+  const tCascade = tp('cascade'), tSelected = I.deliveryMode === 'cascade' ? tCascade : I.deliveryMode === 'interim' ? fraction * tCascade : 0;
+  return {cascade,pipeline,selected,manual,transportSelected:tSelected};
 }
 /** Central GOBARdhan assistance and state capital incentive, ₹ crore. plf = achieved plant load factor (0–1). */
 export function capitalAid(raw, plantCapexCr = null, plf = null) {
@@ -207,8 +211,12 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const yieldPenaltyKg=fixedKg*(1/(1+DOWNSIDE.yield)-1);
     const grossGap=D.cascade!=null&&D.pipeline!=null?Math.max(0,(D.cascade+(D.credit?.cascade??0))-(D.pipeline+(D.credit?.pipeline??0))):0;
     const pipelineDelayKg=grossGap*DOWNSIDE.pipelineDelayMonths/12/I.years*pipelineFraction;
-    const downsideKg=netPriceKg*(1+DOWNSIDE.price)+netManure-(known+costs.feedstock*DOWNSIDE.feed+costs.power*DOWNSIDE.power)-yieldPenaltyKg-D.selectedCredit-pipelineDelayKg;
-    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
+    // Shocks are combined as the root of the sum of squares of their rupee impacts, each scaled by that ratio (independent P90-size deviations).
+    const impacts=[-netPriceKg*DOWNSIDE.price,costs.feedstock*DOWNSIDE.feed,costs.power*DOWNSIDE.power,yieldPenaltyKg],impactSum=impacts.reduce((a,b)=>a+b,0);
+    const shockScale=DOWNSIDE.combine==='root_sum_square'&&impactSum>0?Math.sqrt(impacts.reduce((a,b)=>a+b*b,0))/impactSum:1;
+    const lostCreditKg=D.selectedCredit-(DOWNSIDE.keepTransportPay?D.credit.transportSelected||0:0);
+    const downsideKg=netPriceKg*(1+DOWNSIDE.price*shockScale)+netManure-(known+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
+    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;
   const gaps=[];
