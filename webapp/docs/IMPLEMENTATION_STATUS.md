@@ -351,3 +351,7 @@ User decision: Napier plant EPC is Rs 5 crore per TPD (was 6.5). Land, power con
 - `farmCostAcreYr` (used when `ownFarmSharePct` > 0) was previously set equal to the buying price; it is now the real own-lease cost. Default own share is 0, so scores are unchanged.
 - Library constant `napier_book` (bands, cuts per year, own-share steps, budget share, sensitivity steps). All priors, not quotes.
 - Known finding: with the default growing-cost priors (about Rs 78,600/acre incl. lease and irrigation) the Rs 1,100/t market price does not cover a renting farmer. The book shows this reconciliation; enter real local farm costs to resolve it.
+
+### Standard Napier farm rates (30 Nov 2026)
+
+Reviewed against published AP/Telangana references (sources in `src/farm-defaults.js` `FARM_SOURCES`, shown on each estimate). Kept: lease Rs 25,000/acre/yr, yield 100 t/acre (ICAR APBN-1 is 105 to 119 t/acre in AP), harvest Rs 300/t, loading Rs 100/t, truck Rs 50/vehicle-km with 10 t payload. Trimmed to the TNAU/ICAR agronomy: establishment 7,500 to 4,000, manure/fertiliser 18,000 to 14,000, labour 12,000 to 10,000, misc 6,000 to 4,000 Rs/acre/yr (growing inputs Rs 43,500 to 32,000). The default buying price is the Rs 1,100/t market anchor, so scores do not change; the own-lease column and the book reconciliation use the new rates.
