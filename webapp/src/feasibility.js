@@ -6,7 +6,9 @@ import {viewFor,applyAnalysisView} from './analysis-views.js';
 // recalculates instantly; live data is fetched once per point and cached.
 import { app, esc } from './app.js';
 import { normaliseInputs, needs, economics, supplyPlan, waterPlan, suggestMix, delivery } from './engine.js';
-import { siteScenario, setDraft, persistScenario } from './site-state.js';
+import { siteScenario, setDraft, persistScenario, savedLiveSnapshots } from './site-state.js';
+import { getScoringModel, getRouteWeights, MODEL_81_VERSION } from './config/scoring-mode.js';
+import { extractSiteLiveSnapshots, hydrateLiveFromSnapshots } from './live/site-snapshots.js';
 import { evidenceHTML, supplyHTML, deliveryHTML, deliveryOverviewHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
 import { refreshUserSites } from './tools.js';
 import { toast } from './app.js';
@@ -14,6 +16,10 @@ import { store } from './lib/store.js';
 import { km, fmtKm } from './lib/geo.js';
 import { landStats, toAcres, WC_CLASSES } from './live/landcover.js';
 import { osmAround, kvLabel } from './live/osm.js';
+import { livestockAround } from './live/livestock.js';
+import { loadSnapshot } from './live/snapshots.js';
+import { censusFor } from './livestock-sites.js';
+import { livestockHTML } from './livestock-ui.js';
 import {osmDiagnostics} from './live/osm-diagnostics.js';
 import {industryData,mergeUtilities,currentIndustryRows,industrySummary,industrySnapshot} from './live/industries.js';
 import {industryHTML} from './industry-ui.js';
@@ -47,7 +53,7 @@ const n2 = v => Number.isFinite(v)?v.toLocaleString('en-IN',{minimumFractionDigi
 const n0 = v => Math.round(v).toLocaleString('en-IN');
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 export const SRC_LABEL = { CGWB: 'CGWB', TGGWD: 'TG GWD telemetry', APGWD: 'AP GWD telemetry', APWRIMS: 'APWRIMS telemetry' };
-const fmtDate = (t, short) => new Date(t.slice(0, 10)).toLocaleDateString('en-IN', short ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDate = (t, short) => t ? new Date(String(t).slice(0, 10)).toLocaleDateString('en-IN', short ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) : 'date unknown';
 const chg = s => {
   const v = s.trend30 ?? (s.last_year ? s.latest.depth - s.last_year.depth : null);
   return v == null ? '–' : `${v > 0 ? '▼' : '▲'}${n1(Math.abs(v))}<small> ${s.trend30 != null ? '30 d' : '1 y'}</small>`;
@@ -64,7 +70,7 @@ const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === fals
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
 
-const TASK_MS = { place: 35000, land: 120000, gw: 100000, rain: 40000, osm: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000 };
+const TASK_MS = { place: 35000, land: 120000, gw: 100000, rain: 40000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000 };
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
 /**
@@ -85,10 +91,11 @@ export function mountFeasibility(el, pt, opts = {}) {
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all'};
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
-  const live = { industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, place: null, err: {} };
+  const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, place: null, err: {} };
+  hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
   let aiErr = '';
   const token = Symbol(); el._token = token;
-  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);};
+  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas']) };
   let fitDone = true;
@@ -100,7 +107,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const reading=captureReadingPosition(el);
     const activeKey=document.activeElement?.dataset?.k;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
-    const A=evaluateSite(I,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;I=A.inputs;progress.calculated();
+    const A=evaluateSite({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()},live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;I=A.inputs;progress.calculated();
     const N=A.needs,SI=A.scoreInputs,S=A.score,D=A.decision;
     workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
@@ -124,6 +131,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
         ${opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : ''}
         ${sec('feed','Napier procurement and land',partBadge('feedstock'),feedHTML(N))}
+        ${sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I,model81:estimates.version===MODEL_81_VERSION}))}
         ${sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
         ${sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())}
         ${sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
@@ -158,8 +166,9 @@ export function mountFeasibility(el, pt, opts = {}) {
       </section>
 `;
     const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,strategy:S.strategy,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:A.economics,investment:investmentSummary(A.investment),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
-    setDraft(pt,I,snapshot);
-    el._scenario={inputs:I,snapshot};
+    const liveSnapshots=extractSiteLiveSnapshots(live);
+    setDraft(pt,I,snapshot,liveSnapshots);
+    el._scenario={inputs:I,snapshot,liveSnapshots};
     if(activeKey){const f=el.querySelector(`[data-k="${CSS.escape(activeKey)}"]`);f?.focus({preventScroll:true});}
     applyAnalysisView(el,selectedView);
     restoreReadingPosition(el,reading);
@@ -175,7 +184,8 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const methodText = 'Cost & margin 30% (best of cascade, CGD and trunk), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.';
+  const m81 = getScoringModel() === '8.1';
+  const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; ACP base, sync-sensitive downside' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.1 (GAIL assumed to buy from any nearby CGD); spur laying, compression pay and offtake credit drive cost.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
   function verdictHTML(S, D) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
@@ -291,10 +301,10 @@ export function mountFeasibility(el, pt, opts = {}) {
   let lastPts = [];
   function updateMap() {
     setFocusView({ land:view.land,groups:[...view.groups] });
-    const fingerprint=[live.industries,live.utilities,industryFilter.category,industryFilter.role,live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
+    const fingerprint=[live.livestock,live.industries,live.utilities,industryFilter.category,industryFilter.role,live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
     if(mapFingerprint&&fingerprint.every((v,i)=>v===mapFingerprint[i]))return;mapFingerprint=fingerprint;
     const fit = !fitDone; fitDone = true;
-    showFocus(pt, I.radius, { industries:{records:currentIndustryRows(live,pt,I.radius).filter(r=>(industryFilter.category==='all'||r.profile.category===industryFilter.category)&&(industryFilter.role==='all'||r.profile.role===industryFilter.role))},utilities:live.utilities,land: live.land, gw: live.gw, osm: {...live.osm,industries:[]},farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
+    showFocus(pt, I.radius, { industries:{records:currentIndustryRows(live,pt,I.radius).filter(r=>(industryFilter.category==='all'||r.profile.category===industryFilter.category)&&(industryFilter.role==='all'||r.profile.role===industryFilter.role))},utilities:live.utilities,livestock:live.livestock,land: live.land, gw: live.gw, osm: {...live.osm,industries:[]},farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
       lastPts = f;
@@ -357,7 +367,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const R=live.rain,need=waterPlan(I,R).irrigationMm; // Sum dry-month deficits and include irrigation efficiency.
       out.push(`<p>Rainfall ${esc(R.years)}: <b>${n0(R.mean)} mm/yr</b> (range ${n0(R.min)}–${n0(R.max)}); reference evapotranspiration ≈ ${n0(R.et0)} mm/yr.
         Gross Napier irrigation (monthly balance) ≈ <b>${n0(need)} mm/yr</b> ≈ ${n0(need * 4.0469)} m³ per acre per year, so ${n0(need * 4.0469 * N.acres / 1e6 * 1000)} thousand m³/yr for ${n0(N.acres)} acres.</p>
-        <div class="bars12">${R.monthly.map((m, i) => `<i style="height:${Math.min(100, m / 3)}%" title="${'JFMAMJJASOND'[i]}: ${n0(m)} mm"></i>`).join('')}</div>`);
+        ${Array.isArray(R.monthly) && R.monthly.length ? `<div class="bars12">${R.monthly.map((m, i) => `<i style="height:${Math.min(100, m / 3)}%" title="${'JFMAMJJASOND'[i]}: ${n0(m)} mm"></i>`).join('')}</div>` : ''}`);
     } else if (live.err.rain) out.push(`<p class="muted">Rainfall unavailable: ${esc(live.err.rain)}</p>`);
     else out.push(spin('Fetching 10 years of rainfall (Open-Meteo)…'));
     if (live.soil) out.push(`<p>Soil (SoilGrids modelled pH, 0–5 cm): <b>${esc(live.soil.texture)}</b>; clay ${Number.isFinite(live.soil.clay)?n0(live.soil.clay)+'%':'not fetched'}, sand ${Number.isFinite(live.soil.sand)?n0(live.soil.sand)+'%':'not fetched'}, pH ${Number.isFinite(live.soil.phh2o)?n1(live.soil.phh2o):'not covered'}.</p>`);
@@ -371,7 +381,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function gwHTML() {
-    if (live.err.gw) return `<p class="muted">Groundwater levels unavailable (${esc(live.err.gw)}).</p>`;
+    if (live.err.gw && !live.gw) return `<p class="muted">Groundwater levels unavailable (${esc(live.err.gw)}).</p>`;
     if (!live.gw) return spin('Reading groundwater: CGWB wells, state telemetry piezometers, mandal category…');
     const N = needs(I), out = [gwCatHTML(live.gw.category, N)];
     if(live.gw.errors?.length)out.push(`<p class="validation">Partial source coverage: ${esc(live.gw.errors.join('; '))}</p>`);
@@ -426,7 +436,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (live.place) out.push(`Place: ${live.place.display}`);
     out.push(`Plant ${I.tpd} TPD CBG; Napier need ${n0(N.tDay)} t/day, ${n0(N.acres)} acres`);
     if (live.land) out.push('Land cover within 25 km (acres): ' + Object.entries(live.land.byRadius[25] || {}).map(([c, v]) => `${WC_CLASSES[c]?.[0] || c} ${n0(toAcres(v))}`).join(', '));
-    const g = nearestGW(live.gw); if (g) out.push(`Best groundwater station: ${g.name} (${SRC_LABEL[g.source] || g.source}), ${g.d} km, ${g.latest.depth} m on ${g.latest.t.slice(0, 10)}${g.deepest ? `, dry-season ${g.deepest.depth} m` : ''}`);
+    const g = nearestGW(live.gw); if (g) out.push(`Best groundwater station: ${g.name} (${SRC_LABEL[g.source] || g.source}), ${g.d} km, ${g.latest.depth} m on ${g.latest.t ? String(g.latest.t).slice(0, 10) : 'undated'}${g.deepest ? `, dry-season ${g.deepest.depth} m` : ''}`);
     const c = live.gw?.category; if (c) out.push(`CGWB ${c.year} groundwater category: ${c.unit} (${c.district}) ${c.category}, stage of extraction ${c.stage_pct}%. Already known: do not research the category again.`);
     if (live.osm) {
       out.push('OSM substations: ' + (live.osm.substations.slice(0, 6).map(s => `${s.name} ${kvLabel(s.voltage)} ${n1(s.d)} km`).join('; ') || 'none within 25 km'));
@@ -486,7 +496,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.act) return;
     if(renderTimer&&(b.hasAttribute('data-save-scenario')||b.hasAttribute('data-export-report')||b.hasAttribute('data-export-brief')))render();
-    if (b.hasAttribute('data-save-scenario')) {if(persistScenario(opts.siteId,I,el._scenario?.snapshot)){refreshUserSites();toast('Scenario saved in this browser');}else toast('Scenario could not be saved');}
+    if (b.hasAttribute('data-save-scenario')) {if(persistScenario(opts.siteId,I,el._scenario?.snapshot,el._scenario?.liveSnapshots)){refreshUserSites();toast('Scenario saved in this browser');}else toast('Scenario could not be saved');}
     else if(b.dataset.applyScenario){const row=workbenchRows?.find(r=>r.id===b.dataset.applyScenario);if(!row)return;I=normaliseInputs(structuredClone(row.inputs));render();toast(`Applied ${row.tpd} TPD / ${row.mode}; save explicitly to keep it.`);}
     else if(b.hasAttribute('data-export-scenarios')){if(!workbenchRows)return;const rows=workbenchRows.map(({inputs,warnings,resetQuotes,...r})=>({...r,warnings:warnings.join('; '),resetQuotes:resetQuotes.join('; ')}));downloadCSV('cbg-capacity-delivery-scenarios.csv',toCSV(rows,Object.keys(rows[0])));}
     else if(b.hasAttribute('data-export-napier-book')){const {rows,columns}=bookRows(napierBookFor(I,estimates.procurement));downloadCSV('napier-operating-book.csv',toCSV(rows,columns));}
@@ -543,22 +553,24 @@ export function mountFeasibility(el, pt, opts = {}) {
     });
   }
   const queueRender=()=>{if(!isActive()||renderTimer)return;renderTimer=setTimeout(render,60);};
-  const failed=(k,e)=>{if(!isActive()||e?.name==='AbortError')return;live.err[k]=e.message||String(e);queueRender();};
+  const failed=(k,e)=>{if(!isActive()||e?.name==='AbortError')return;if(live[k]?.fromSnapshot){live[k]={...live[k],stale:true,error:e.message||String(e)};}else{live.err[k]=e.message||String(e);}queueRender();};
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));
   // One bounded server query reports partial failures; retry is user-controlled.
   const loadOsm = (force=false) => tracked('osm',s=>osmAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;queueRender();}).catch(e=>failed('osm',e));
+  const loadLivestock=(force=false)=>tracked('livestock',s=>livestockAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;live.livestock=v;delete live.err.livestock;queueRender();}).catch(e=>failed('livestock',e));
+  const loadCensus=()=>loadSnapshot('livestock').then(e=>{if(!isActive())return;live.livestockCensus=censusFor(e?.data,live.place);queueRender();}).catch(()=>{});
   const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
   const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;queueRender();}}).catch(e=>failed('utilities',e));
   const loadPlace=()=>tracked('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;
-    live.place = p;delete live.err.place;
+    live.place = p;delete live.err.place;loadCensus();
     loadIndustries();
     const g = opts.reanalyse && gaFromPlace(p, pt);
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     queueRender();
   }).catch(e => { if(isActive()&&e?.name!=='AbortError'){live.err.place = e.message || String(e); loadIndustries();queueRender();} });
-  const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s,force:true}))),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
+  const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s,force:true}))),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),livestock:()=>loadLivestock(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
   function cancelSources(){for(const [kind,ctl] of [...taskCtl])ctl.abort(Object.assign(new Error('Cancelled. Retry this source when needed.'),{name:'CancelledError'}));}
   function exportBrief(){
     if(!lastA)return;
@@ -572,6 +584,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const parcels=parseFarmRecords(JSON.parse(await file.text()));I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});
   document.addEventListener('research-provider-changed',render);
   document.addEventListener('research-unlocked',render);
+  document.addEventListener('scoring-model-changed',render);
   function estimateFarms(){
     if(!live.gw&&!live.err.gw)return;
     for(const p of I.farmParcels){
@@ -616,6 +629,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   loadPlace();
   loadUtilities();
   loadOsm();
+  loadLivestock();
   done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s})));
   done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s})));
   done('rain',tracked('rain',s=>rainfall(pt,{signal:s})));

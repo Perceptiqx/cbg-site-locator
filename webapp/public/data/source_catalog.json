@@ -114,6 +114,14 @@
       "integration": "Live same-origin WCS pH raster at 250 m model resolution (0–5 cm); REST is not used. Texture and lab measurements remain unavailable."
     },
     {
+      "id": "osm_livestock",
+      "name": "OpenStreetMap goshalas, dairy farms and cattle sheds",
+      "url": "https://www.openstreetmap.org/",
+      "provides": "Mapped goshalas, dairy and cattle farms and cattle sheds within 50 km as possible cow-dung sources",
+      "access": "Public OSM data through Overpass mirrors; no service guarantee. Mapping in rural India is incomplete, so a count is a floor",
+      "integration": "Separate source check (api/osm?parts=livestock). OSM carries no herd size: herd, collectable dung and the share an owner would supply are planning priors in the library (livestock_sites). A mapped site is not a supply agreement"
+    },
+    {
       "id": "osm",
       "name": "OpenStreetMap / OSRM",
       "url": "https://project-osrm.org/docs/v26.5.0/http",

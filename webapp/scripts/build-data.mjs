@@ -132,5 +132,6 @@ if (fs.existsSync(FEAS)) {
 fs.copyFileSync(path.join(DATA, 'states.json'), path.join(OUT, 'states.geojson'));
 console.log('  states.geojson         copied');
 
-fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ built: new Date().toISOString(), counts }, null, 1));
+const prevManifest = fs.existsSync(path.join(OUT, 'manifest.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')) : {};
+fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({ ...prevManifest, built: new Date().toISOString(), counts }, null, 1));
 console.log('Done → public/data');

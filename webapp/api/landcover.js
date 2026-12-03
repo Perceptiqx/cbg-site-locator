@@ -30,13 +30,18 @@ async function build(pt){
  const d=50/(111.32*Math.cos(pt[1]*Math.PI/180));
  const rq=new URLSearchParams({bbox:[pt[0]-d,pt[1]-d,pt[0]+d,pt[1]+d].join(','),bboxSR:'4326',imageSR:'4326',size:'512,512',format:'tiff',pixelType:'U8',interpolation:'RSP_NearestNeighbor',mosaicRule:JSON.stringify({where:`Year = ${vintage}`}),renderingRule:JSON.stringify({rasterFunction:'None'}),f:'image'});
  let grid=null;try{grid=await readRaster(SVC+'/exportImage?'+rq,{crosswalk:CROSSWALK});}catch(e){failures.push('Spatial pixels: '+e.message);}let near1500Builtup=null;
- for(const r of RADII){
+ const t0=Date.now(),failed=[];
+ const radiusAreas=async r=>{
   const px=r<=1.5?30:r<=25?120:200;
-  try{
-   const body=new URLSearchParams({geometry:JSON.stringify({rings:[circleRing(pt,r)],spatialReference:{wkid:4326}}),geometryType:'esriGeometryPolygon',pixelSize:JSON.stringify({x:px,y:px,spatialReference:{wkid:3857}}),mosaicRule:JSON.stringify({where:`Year = ${vintage}`}),f:'json'});
-   const d=await fetchJSON(SVC+'/computeHistograms',{method:'POST',body},9000),areas=histogramAreas(d,pt,px,r);
-   if(r===1.5)near1500Builtup=areas[50]||0;else byRadius[r]=areas;
-  }catch(e){failures.push(`${r} km: ${e.message}`);}
+  const body=new URLSearchParams({geometry:JSON.stringify({rings:[circleRing(pt,r)],spatialReference:{wkid:4326}}),geometryType:'esriGeometryPolygon',pixelSize:JSON.stringify({x:px,y:px,spatialReference:{wkid:3857}}),mosaicRule:JSON.stringify({where:`Year = ${vintage}`}),f:'json'});
+  const d=await fetchJSON(SVC+'/computeHistograms',{method:'POST',body},9000),areas=histogramAreas(d,pt,px,r);
+  if(r===1.5)near1500Builtup=areas[50]||0;else byRadius[r]=areas;
+ };
+ for(const r of RADII){try{await radiusAreas(r);}catch(e){failed.push([r,e.message]);}}
+ // One retry per failed radius, one at a time (never more than the usual two upstream operations), only while the request budget has room.
+ for(const [r,msg] of failed){
+  if(Date.now()-t0>30000){failures.push(`${r} km: ${msg}`);continue;}
+  try{await radiusAreas(r);}catch(e){failures.push(`${r} km: ${e.message}`);}
  }
  if(!Object.keys(byRadius).length)throw new Error(failures.join('; '));
  return {schema:2,source:'Esri / Impact Observatory / Microsoft Sentinel-2 annual land cover',source_url:SVC,year:vintage,checked_at:new Date().toISOString(),byRadius,near1500Builtup,resM:200,grid,providerFailures:failures,class_note:'Rangeland includes grass and shrub; wetlands, trees, buildings and water excluded from candidate agriculture.',radii:Object.keys(byRadius).map(Number)};

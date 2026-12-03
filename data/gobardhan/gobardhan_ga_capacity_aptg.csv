@@ -1,21 +1,21 @@
 ﻿gaId,gaName,stateName,cgdEntityName,cgdCode,gaCapacityTpd,intakeCapacityTpd,committedOfftakeTpd,residualCapacityTpd,contributionPercent,category
-10.01,Anantapur and YSR (Kadapa) Districts,Andhra Pradesh,"AGP City Gas Private Limited, IOCL",D-ACGPL,23.93,11.97,0,11.97,0.17,MEDIUM
-10.02,Sri Potti Sriramulu Nellore District,Andhra Pradesh,AGP City Gas Private Limited,D-ACGPL,8.59,4.3,0,4.3,0.06,LOW
-10.03,"Chittoor, Kolar and Vellore Districts","Andhra Pradesh, Karnataka, Tamil Nadu",AGP City Gas Private Limited,D-ACGPL,29.97,14.99,0,14.99,0.22,MEDIUM
-1.04,Kakinada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,6.8,3.4,0,3.4,0.05,LOW
-11.01,"Kurnool, Guntur, and Prakasam districts",Andhra Pradesh,IOCL,D-IOCL,11.21,5.61,0,5.61,0.08,LOW
-11.54,"Nizamabad, Adilabad, Nirmal, Mancherial Kumuram Bheem Asifabad and Kamareddy districts",Telangana,Maharashtra Natural Gas Limited,D-MNGL,9.02,4.51,0,4.51,0.07,LOW
-11.55,"Jogulamba Gadwal, Nagarkurnool, Mahabubnagar, Narayanpet, Wanaparthy and Yadgir districts","Karnataka, Telangana",Megha City Gas Distribution Private Limited,D-MCGDP,7.67,3.84,6,0,0,LOW
-5.03,East Godavari District (EAAA),Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,5.1,2.55,0,2.55,0.04,LOW
-5.04,West Godavari District,Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,6.03,3.02,0,3.02,0.04,LOW
-5.06,Krishna District (EAAA),Andhra Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,27.83,13.92,0,13.92,0.2,MEDIUM
-9.01,"Srikakulam, Visakhapatnam & Vizianagaram Districts",Andhra Pradesh,IOCL,D-IOCL,12.15,6.08,0,6.08,0.09,LOW
-9.67,Tiruppur District,Telangana,Adani Total Gas Ltd,D-ATGL,14.56,7.28,0,7.28,0.11,LOW
-9.68,Bhadradri Kothagudem & Khamman Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,10.75,5.38,0,5.38,0.08,LOW
-9.69,"Jagtial, Peddapalli, Karimnagar & Rajanna Sircilla Districts",Telangana,IOCL,D-IOCL,4.9,2.45,0,2.45,0.04,LOW
-9.70,"Jangaon, Jayashankar Bhupalpally, Mahabubabad, Warangal Urban & Warangal Rural Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,10.15,5.08,0,5.08,0.07,LOW
-9.71,"Medak, Siddipet & Sangareddy Districts",Telangana,Torrent Gas Limited,D-TGL,13.91,6.96,0,6.96,0.1,LOW
-9.72,"Medchal-Malkajgiri, Ranga Reddy & Vikarabad Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,22.77,11.39,0,11.39,0.17,MEDIUM
-9.73,Nalgonda Suryapet & Yadadri Bhuvanagiri Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,12.82,6.41,0,6.41,0.09,LOW
-99.06,Vijaywada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,20.37,10.19,0,10.19,0.15,MEDIUM
-99.09,Hyderabad,Telangana,Bhagyanagar Gas Limited,D-BGL,141.33,70.67,0,70.67,1.03,HIGH
+10.01,Anantapur and YSR (Kadapa) Districts,Andhra Pradesh,AGP City Gas Private Limited,D-ACGPL,23.85,11.93,0.0,11.93,0.09,MEDIUM
+10.02,Sri Potti Sriramulu Nellore District,Andhra Pradesh,AGP City Gas Private Limited,D-ACGPL,17.17,8.59,0.0,8.59,0.06,LOW
+10.03,"Chittoor, Kolar and Vellore Districts","Andhra Pradesh, Karnataka, Tamil Nadu",AGP City Gas Private Limited,D-ACGPL,59.93,29.97,0.0,29.97,0.22,MEDIUM
+1.04,Kakinada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,13.6,6.8,0.0,6.8,0.05,LOW
+11.01,"Kurnool, Guntur, and Prakasam districts",Andhra Pradesh,IOCL,D-IOCL,22.42,11.21,0.0,11.21,0.08,MEDIUM
+11.54,"Nizamabad, Adilabad, Nirmal, Mancherial Kumuram Bheem Asifabad and Kamareddy districts",Telangana,Maharashtra Natural Gas Limited,D-MNGL,9.02,9.02,0.0,9.02,0.07,LOW
+11.55,"Jogulamba Gadwal, Nagarkurnool, Mahabubnagar, Narayanpet, Wanaparthy and Yadgir districts","Karnataka, Telangana",Megha City Gas Distribution Private Limited,D-MCGDP,15.33,7.67,6.0,1.67,0.01,LOW
+5.03,East Godavari District (EAAA),Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,10.19,5.1,0.0,5.1,0.04,LOW
+5.04,West Godavari District,Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,12.06,6.03,0.0,6.03,0.04,LOW
+5.06,Krishna District (EAAA),Andhra Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,55.66,27.83,0.0,27.83,0.2,MEDIUM
+9.01,"Srikakulam, Visakhapatnam & Vizianagaram Districts",Andhra Pradesh,IOCL,D-IOCL,24.3,12.15,0.0,12.15,0.09,MEDIUM
+9.67,Tiruppur District,Telangana,Adani Total Gas Ltd,D-ATGL,29.12,14.56,0.0,14.56,0.11,MEDIUM
+9.68,Bhadradri Kothagudem & Khamman Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,21.49,10.75,0.0,10.75,0.08,MEDIUM
+9.69,"Jagtial, Peddapalli, Karimnagar & Rajanna Sircilla Districts",Telangana,IOCL,D-IOCL,9.79,4.9,0.0,4.9,0.04,LOW
+9.70,"Jangaon, Jayashankar Bhupalpally, Mahabubabad, Warangal Urban & Warangal Rural Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,20.3,10.15,0.0,10.15,0.07,MEDIUM
+9.71,"Medak, Siddipet & Sangareddy Districts",Telangana,Torrent Gas Limited,D-TGL,27.82,13.91,0.0,13.91,0.1,MEDIUM
+9.72,"Medchal-Malkajgiri, Ranga Reddy & Vikarabad Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,45.53,22.77,0.0,22.77,0.17,MEDIUM
+9.73,Nalgonda Suryapet & Yadadri Bhuvanagiri Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,25.63,12.82,0.0,12.82,0.09,MEDIUM
+99.06,Vijaywada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,40.73,20.37,0.0,20.37,0.15,MEDIUM
+99.09,Hyderabad,Telangana,Bhagyanagar Gas Limited,D-BGL,282.66,141.33,0.0,141.33,1.03,HIGH

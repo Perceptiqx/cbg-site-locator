@@ -1,0 +1,625 @@
+{
+ "generatedAt": "2026-11-30T15:45:47.223Z",
+ "source": "GOBARdhan Handbook 2026 (docs/reference/GOBARdhan_Handbook_2026.txt)",
+ "clauseScope": "H5, H6, H7, H8",
+ "status": "verified",
+ "count": 33,
+ "constants": {
+  "acpInrPerMmbtu": {
+   "key": "acpInrPerMmbtu",
+   "value": 2110,
+   "unit": "INR/MMBtu",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.1: ACP excluding taxes and compression charges"
+  },
+  "acpInrPerKg": {
+   "key": "acpInrPerKg",
+   "value": 98,
+   "unit": "INR/kg",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.1: Rs 2,110/MMBtu at 95% CH4 (0.04645 MMBtu/kg)"
+  },
+  "acpMmbtuPerKg": {
+   "key": "acpMmbtuPerKg",
+   "value": 0.04645,
+   "unit": "MMBtu/kg",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 net calorific conversion at 95% CH4"
+  },
+  "acpEnd": {
+   "key": "acpEnd",
+   "value": "2036-03-31",
+   "unit": "ISO date",
+   "clause": "H6/3.3.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.3.4: ACP minimum valid till 31 Mar 2036; reviewed annually"
+  },
+  "cpiIndexationDefault": {
+   "key": "cpiIndexationDefault",
+   "value": false,
+   "unit": "boolean",
+   "clause": "H6/3.3.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.3.4: CPI review is discretionary, off by default"
+  },
+  "cascadeTransportCompDefault": {
+   "key": "cascadeTransportCompDefault",
+   "value": 0,
+   "unit": "INR/kg",
+   "clause": "H6/3.2.3",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.3: separately compensated by CGD entity, no rate published; defaults to 0 in score and base"
+  },
+  "compressionChargePayDefault": {
+   "key": "compressionChargePayDefault",
+   "value": 0,
+   "unit": "INR/kg",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.1: ACP excludes compression charges and no ACP compression rate is quantified; defaults to 0 in score and base"
+  },
+  "acpMonitoringCapexLakh": {
+   "key": "acpMonitoringCapexLakh",
+   "value": 120,
+   "unit": "lakh INR",
+   "clause": "H6/3.1.2-3.1.6",
+   "status": "estimated",
+   "asOf": "2026-11-30",
+   "source": "Mandatory SCADA, online GC and interlock allowance per GOBARdhan Handbook ch. 6 cl. 3.1.2-3.1.6"
+  },
+  "minIntakeShareOfDemand": {
+   "key": "minIntakeShareOfDemand",
+   "value": 0.5,
+   "unit": "share of preceding-quarter CNG-T + PNG-D",
+   "clause": "H5/5.2.1-5.2.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 5/5.2.1-5.2.5: minimum intake = 50% of preceding-quarter CNG-T + PNG-D"
+  },
+  "topShareFromYear2": {
+   "key": "topShareFromYear2",
+   "value": 0.9,
+   "unit": "share of ANQ",
+   "clause": "H5/App-I-1.6",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 App. I 1.6: Take-or-Pay 90% of ANQ from year 2, none in year 1"
+  },
+  "sopShareFromYear2": {
+   "key": "sopShareFromYear2",
+   "value": 0.5,
+   "unit": "share of ACQ",
+   "clause": "H5/App-I-1.7",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 App. I 1.7: Supply-or-Pay 50% of ACQ from year 2, none in year 1"
+  },
+  "sopShortfallPenaltyShare": {
+   "key": "sopShortfallPenaltyShare",
+   "value": 0.1,
+   "unit": "share of ACP on shortfall",
+   "clause": "H5/App-I-2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 App. I 2.1: producer shortfall penalty 10% of ACP"
+  },
+  "subICrPerTpd": {
+   "key": "subICrPerTpd",
+   "value": 1.25,
+   "unit": "crore INR/TPD",
+   "clause": "H7/4.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.1: Sub-I capital assistance Rs 1.25 Cr/TPD"
+  },
+  "subIIMachineryShare": {
+   "key": "subIIMachineryShare",
+   "value": 0.5,
+   "unit": "share of approved machinery cost",
+   "clause": "H7/5.2",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/5.2: Sub-II 50% of actual machinery cost, capped at Rs 0.75 Cr/TPD"
+  },
+  "subIICapCrPerTpd": {
+   "key": "subIICapCrPerTpd",
+   "value": 0.75,
+   "unit": "crore INR/TPD",
+   "clause": "H7/5.2",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/5.2: Sub-II cap Rs 0.75 Cr/TPD"
+  },
+  "centralAidCapCr": {
+   "key": "centralAidCapCr",
+   "value": 30,
+   "unit": "crore INR per project",
+   "clause": "H7/2.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/2.4: total capital assistance cap Rs 30 Cr per project"
+  },
+  "tranches": {
+   "key": "tranches",
+   "value": [
+    0.25,
+    0.25,
+    0.5
+   ],
+   "unit": "share of Sub-I assistance (T1, T2, T3)",
+   "clause": "H7/4.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.5: 25% at CTE, 25% at first sale, 50% after 3+ months and 24-hour PLF test"
+  },
+  "plfTestThresholds": {
+   "key": "plfTestThresholds",
+   "value": {
+    "full": 0.75,
+    "zero": 0.5
+   },
+   "unit": "24-hour PLF test thresholds",
+   "clause": "H7/4.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.5: >=75% full T3, 50-75% pro-rata, <50% nil and BGs encashed"
+  },
+  "bgValidityMonths": {
+   "key": "bgValidityMonths",
+   "value": {
+    "t1": 48,
+    "t2": 24
+   },
+   "unit": "months",
+   "clause": "H7/4.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.5: bank guarantee 48 months on T1, 24 months on T2"
+  },
+  "inPrincipleFirstSaleMonths": {
+   "key": "inPrincipleFirstSaleMonths",
+   "value": 18,
+   "unit": "months",
+   "clause": "H7/4.6.15",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.6.15: first sale within 18 months of in-principle approval"
+  },
+  "firstSalePerformanceMonths": {
+   "key": "firstSalePerformanceMonths",
+   "value": 18,
+   "unit": "months",
+   "clause": "H7/4.6.25",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.6.25: performance milestone within 18 months of first sale"
+  },
+  "liquidFeedMaxShare": {
+   "key": "liquidFeedMaxShare",
+   "value": 0.5,
+   "unit": "share of feed",
+   "clause": "H7/3.10-3.13",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/3.10-3.13: predominantly liquid/gaseous feed ineligible"
+  },
+  "mswSewageMaxShare": {
+   "key": "mswSewageMaxShare",
+   "value": 0.5,
+   "unit": "share of feed (excluded at >= 50%)",
+   "clause": "H7/3.10-3.13",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/3.10-3.13: >=50% MSW/sewage ineligible"
+  },
+  "cgdPipeFaShare": {
+   "key": "cgdPipeFaShare",
+   "value": 0.5,
+   "unit": "share of CGD connectivity cost",
+   "clause": "H8/4.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: 50% financial assistance for CGD connectivity"
+  },
+  "cgdSteelNormCrKm": {
+   "key": "cgdSteelNormCrKm",
+   "value": 1,
+   "unit": "crore INR/km",
+   "clause": "H8/4.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: CGD steel pipeline cost norm Rs 1 Cr/km (FA cap Rs 50 L/km)"
+  },
+  "cgdMdpeNormCrKm": {
+   "key": "cgdMdpeNormCrKm",
+   "value": 0.15,
+   "unit": "crore INR/km",
+   "clause": "H8/4.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: CGD MDPE pipeline cost norm Rs 0.15 Cr/km (FA cap Rs 7.5 L/km)"
+  },
+  "cgdMaxDistKm": {
+   "key": "cgdMaxDistKm",
+   "value": 75,
+   "unit": "km",
+   "clause": "H8/4.1.8",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.8: CGD pipeline eligibility up to 75 km"
+  },
+  "cgdCommissioningMonths": {
+   "key": "cgdCommissioningMonths",
+   "value": 18,
+   "unit": "months",
+   "clause": "H8/4.1.8",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.8: CGD pipeline commissioning norm 18 months"
+  },
+  "plantProgressMinShareForConnect": {
+   "key": "plantProgressMinShareForConnect",
+   "value": 0.25,
+   "unit": "share of physical progress",
+   "clause": "H8/3.9-3.10",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/3.9-3.10: connectivity requires >=25% plant physical progress"
+  },
+  "clusterMinPlants": {
+   "key": "clusterMinPlants",
+   "value": 2,
+   "unit": "plants",
+   "clause": "H8/5.1.1-5.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.1.1-5.1.5: trunk cluster at published IP requires >=2 plants (preferably >=20 TPD)"
+  },
+  "clusterPrefTpd": {
+   "key": "clusterPrefTpd",
+   "value": 20,
+   "unit": "TPD aggregate cluster capacity",
+   "clause": "H8/5.1.1-5.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.1.1-5.1.5: preferred cluster size >=20 TPD"
+  },
+  "trunkMaxEffectiveKm": {
+   "key": "trunkMaxEffectiveKm",
+   "value": 75,
+   "unit": "km effective length per plant",
+   "clause": "H8/5.3.3-5.3.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.3.3-5.3.4: FA up to 75 km effective length per plant"
+  },
+  "trunkCommissioningMonths": {
+   "key": "trunkCommissioningMonths",
+   "value": 24,
+   "unit": "months from sanction",
+   "clause": "H8/5.4.2-5.4.3",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.4.2-5.4.3: trunk cluster GAIL builds, owns, operates; commissioning within 24 months"
+  }
+ },
+ "entries": [
+  {
+   "key": "acpInrPerMmbtu",
+   "value": 2110,
+   "unit": "INR/MMBtu",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.1: ACP excluding taxes and compression charges"
+  },
+  {
+   "key": "acpInrPerKg",
+   "value": 98,
+   "unit": "INR/kg",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.1: Rs 2,110/MMBtu at 95% CH4 (0.04645 MMBtu/kg)"
+  },
+  {
+   "key": "acpMmbtuPerKg",
+   "value": 0.04645,
+   "unit": "MMBtu/kg",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 net calorific conversion at 95% CH4"
+  },
+  {
+   "key": "acpEnd",
+   "value": "2036-03-31",
+   "unit": "ISO date",
+   "clause": "H6/3.3.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.3.4: ACP minimum valid till 31 Mar 2036; reviewed annually"
+  },
+  {
+   "key": "cpiIndexationDefault",
+   "value": false,
+   "unit": "boolean",
+   "clause": "H6/3.3.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.3.4: CPI review is discretionary, off by default"
+  },
+  {
+   "key": "cascadeTransportCompDefault",
+   "value": 0,
+   "unit": "INR/kg",
+   "clause": "H6/3.2.3",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.3: separately compensated by CGD entity, no rate published; defaults to 0 in score and base"
+  },
+  {
+   "key": "compressionChargePayDefault",
+   "value": 0,
+   "unit": "INR/kg",
+   "clause": "H6/3.2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 6/3.2.1: ACP excludes compression charges and no ACP compression rate is quantified; defaults to 0 in score and base"
+  },
+  {
+   "key": "acpMonitoringCapexLakh",
+   "value": 120,
+   "unit": "lakh INR",
+   "clause": "H6/3.1.2-3.1.6",
+   "status": "estimated",
+   "asOf": "2026-11-30",
+   "source": "Mandatory SCADA, online GC and interlock allowance per GOBARdhan Handbook ch. 6 cl. 3.1.2-3.1.6"
+  },
+  {
+   "key": "minIntakeShareOfDemand",
+   "value": 0.5,
+   "unit": "share of preceding-quarter CNG-T + PNG-D",
+   "clause": "H5/5.2.1-5.2.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 5/5.2.1-5.2.5: minimum intake = 50% of preceding-quarter CNG-T + PNG-D"
+  },
+  {
+   "key": "topShareFromYear2",
+   "value": 0.9,
+   "unit": "share of ANQ",
+   "clause": "H5/App-I-1.6",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 App. I 1.6: Take-or-Pay 90% of ANQ from year 2, none in year 1"
+  },
+  {
+   "key": "sopShareFromYear2",
+   "value": 0.5,
+   "unit": "share of ACQ",
+   "clause": "H5/App-I-1.7",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 App. I 1.7: Supply-or-Pay 50% of ACQ from year 2, none in year 1"
+  },
+  {
+   "key": "sopShortfallPenaltyShare",
+   "value": 0.1,
+   "unit": "share of ACP on shortfall",
+   "clause": "H5/App-I-2.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 App. I 2.1: producer shortfall penalty 10% of ACP"
+  },
+  {
+   "key": "subICrPerTpd",
+   "value": 1.25,
+   "unit": "crore INR/TPD",
+   "clause": "H7/4.1",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.1: Sub-I capital assistance Rs 1.25 Cr/TPD"
+  },
+  {
+   "key": "subIIMachineryShare",
+   "value": 0.5,
+   "unit": "share of approved machinery cost",
+   "clause": "H7/5.2",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/5.2: Sub-II 50% of actual machinery cost, capped at Rs 0.75 Cr/TPD"
+  },
+  {
+   "key": "subIICapCrPerTpd",
+   "value": 0.75,
+   "unit": "crore INR/TPD",
+   "clause": "H7/5.2",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/5.2: Sub-II cap Rs 0.75 Cr/TPD"
+  },
+  {
+   "key": "centralAidCapCr",
+   "value": 30,
+   "unit": "crore INR per project",
+   "clause": "H7/2.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/2.4: total capital assistance cap Rs 30 Cr per project"
+  },
+  {
+   "key": "tranches",
+   "value": [
+    0.25,
+    0.25,
+    0.5
+   ],
+   "unit": "share of Sub-I assistance (T1, T2, T3)",
+   "clause": "H7/4.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.5: 25% at CTE, 25% at first sale, 50% after 3+ months and 24-hour PLF test"
+  },
+  {
+   "key": "plfTestThresholds",
+   "value": {
+    "full": 0.75,
+    "zero": 0.5
+   },
+   "unit": "24-hour PLF test thresholds",
+   "clause": "H7/4.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.5: >=75% full T3, 50-75% pro-rata, <50% nil and BGs encashed"
+  },
+  {
+   "key": "bgValidityMonths",
+   "value": {
+    "t1": 48,
+    "t2": 24
+   },
+   "unit": "months",
+   "clause": "H7/4.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.5: bank guarantee 48 months on T1, 24 months on T2"
+  },
+  {
+   "key": "inPrincipleFirstSaleMonths",
+   "value": 18,
+   "unit": "months",
+   "clause": "H7/4.6.15",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.6.15: first sale within 18 months of in-principle approval"
+  },
+  {
+   "key": "firstSalePerformanceMonths",
+   "value": 18,
+   "unit": "months",
+   "clause": "H7/4.6.25",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/4.6.25: performance milestone within 18 months of first sale"
+  },
+  {
+   "key": "liquidFeedMaxShare",
+   "value": 0.5,
+   "unit": "share of feed",
+   "clause": "H7/3.10-3.13",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/3.10-3.13: predominantly liquid/gaseous feed ineligible"
+  },
+  {
+   "key": "mswSewageMaxShare",
+   "value": 0.5,
+   "unit": "share of feed (excluded at >= 50%)",
+   "clause": "H7/3.10-3.13",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 7/3.10-3.13: >=50% MSW/sewage ineligible"
+  },
+  {
+   "key": "cgdPipeFaShare",
+   "value": 0.5,
+   "unit": "share of CGD connectivity cost",
+   "clause": "H8/4.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: 50% financial assistance for CGD connectivity"
+  },
+  {
+   "key": "cgdSteelNormCrKm",
+   "value": 1,
+   "unit": "crore INR/km",
+   "clause": "H8/4.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: CGD steel pipeline cost norm Rs 1 Cr/km (FA cap Rs 50 L/km)"
+  },
+  {
+   "key": "cgdMdpeNormCrKm",
+   "value": 0.15,
+   "unit": "crore INR/km",
+   "clause": "H8/4.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: CGD MDPE pipeline cost norm Rs 0.15 Cr/km (FA cap Rs 7.5 L/km)"
+  },
+  {
+   "key": "cgdMaxDistKm",
+   "value": 75,
+   "unit": "km",
+   "clause": "H8/4.1.8",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.8: CGD pipeline eligibility up to 75 km"
+  },
+  {
+   "key": "cgdCommissioningMonths",
+   "value": 18,
+   "unit": "months",
+   "clause": "H8/4.1.8",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/4.1.8: CGD pipeline commissioning norm 18 months"
+  },
+  {
+   "key": "plantProgressMinShareForConnect",
+   "value": 0.25,
+   "unit": "share of physical progress",
+   "clause": "H8/3.9-3.10",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/3.9-3.10: connectivity requires >=25% plant physical progress"
+  },
+  {
+   "key": "clusterMinPlants",
+   "value": 2,
+   "unit": "plants",
+   "clause": "H8/5.1.1-5.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.1.1-5.1.5: trunk cluster at published IP requires >=2 plants (preferably >=20 TPD)"
+  },
+  {
+   "key": "clusterPrefTpd",
+   "value": 20,
+   "unit": "TPD aggregate cluster capacity",
+   "clause": "H8/5.1.1-5.1.5",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.1.1-5.1.5: preferred cluster size >=20 TPD"
+  },
+  {
+   "key": "trunkMaxEffectiveKm",
+   "value": 75,
+   "unit": "km effective length per plant",
+   "clause": "H8/5.3.3-5.3.4",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.3.3-5.3.4: FA up to 75 km effective length per plant"
+  },
+  {
+   "key": "trunkCommissioningMonths",
+   "value": 24,
+   "unit": "months from sanction",
+   "clause": "H8/5.4.2-5.4.3",
+   "status": "verified",
+   "asOf": "2026-11-30",
+   "source": "GOBARdhan Handbook 2026 cl. 8/5.4.2-5.4.3: trunk cluster GAIL builds, owns, operates; commissioning within 24 months"
+  }
+ ]
+}

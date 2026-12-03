@@ -1,0 +1,7300 @@
+{
+ "fetchedAt": "2026-11-30T15:39:35.328Z",
+ "status": "partial",
+ "counts": {
+  "total": 426,
+  "byOperator": {
+   "Megha City Gas": 263,
+   "Bhagyanagar Gas": 118,
+   "Torrent Gas": 20,
+   "MNGL": 11,
+   "AGP City Gas": 14
+  },
+  "byType": {
+   "CNG": 401,
+   "mother": 16,
+   "CGS": 9
+  }
+ },
+ "operatorStatus": {
+  "Megha City Gas": {
+   "status": "fallback",
+   "records": 263,
+   "fallbackUsed": true,
+   "error": "Curated reference snapshot",
+   "url": ""
+  },
+  "Bhagyanagar Gas": {
+   "status": "fallback",
+   "records": 118,
+   "fallbackUsed": true,
+   "error": "Curated reference snapshot",
+   "url": ""
+  },
+  "Torrent Gas": {
+   "status": "fallback",
+   "records": 20,
+   "fallbackUsed": true,
+   "error": "Curated reference snapshot",
+   "url": ""
+  },
+  "MNGL": {
+   "status": "fallback",
+   "records": 11,
+   "fallbackUsed": true,
+   "error": "Curated reference snapshot",
+   "url": ""
+  },
+  "AGP City Gas": {
+   "status": "fallback",
+   "records": 14,
+   "fallbackUsed": true,
+   "error": "Curated reference snapshot",
+   "url": ""
+  }
+ },
+ "stations": [
+  {
+   "id": "cng_op-0",
+   "name": "Sriram Petroleum & Co",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.148935,
+    16.889446
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-1",
+   "name": "Madurai meenakshi agncies",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    81.001948,
+    16.420676
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-2",
+   "name": "Sri Ravi Durga Agencies",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.765018,
+    16.436886
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-3",
+   "name": "Sri balaji Bharat filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.280438,
+    16.782777
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-4",
+   "name": "BP-Ibrahimpatnam",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.511611,
+    16.600111
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-5",
+   "name": "Kiranya filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.687505,
+    16.447611
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-6",
+   "name": "Sha Gulabchand jivavat & co",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    81.019015,
+    16.428303
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-7",
+   "name": "Sai Roadways",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.501358,
+    16.60343
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-8",
+   "name": "Sri Balaji tractor service station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.817008,
+    16.547964
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-9",
+   "name": "Rahaman fuels station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.9187,
+    16.334948
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-10",
+   "name": "HPCL COCO",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.772485,
+    16.429183
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-11",
+   "name": "Siva subramanyeswara Agencies",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    81.144439,
+    16.246574
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-12",
+   "name": "Pavan siva sai Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.955318,
+    16.632276
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-13",
+   "name": "Akshaya filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.858315,
+    16.761427
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-14",
+   "name": "Maruthi filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.617517,
+    16.552902
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-15",
+   "name": "DBS Vijayawada Bus stand",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.61226,
+    16.507718
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-16",
+   "name": "Dolphin Auto Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.824614,
+    16.384404
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-17",
+   "name": "BP PARITALA",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.430215,
+    16.641507
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-18",
+   "name": "SAI VENKATA KRISHNA FLG STN",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.64851,
+    16.756101
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-19",
+   "name": "Kanchi Seetharamaiah & Sons",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.614915,
+    17.101181
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-20",
+   "name": "Sri sai Durga Servicing station Pamarru",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.952003,
+    16.325839
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-21",
+   "name": "Gowri filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.753018,
+    16.444775
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-22",
+   "name": "The krishna district lorry owners association",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.732205,
+    16.511128
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-25",
+   "name": "HPCL COCO (2)",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.372914,
+    16.693084
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-28",
+   "name": "SRI SAI GREEN FUEL AGENCIES-DODO",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    81.121324,
+    16.169795
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-30",
+   "name": "Himaja filling Station (DODO)",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.61715,
+    16.551408
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-31",
+   "name": "Indrakiladri Energy Station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.734345,
+    16.574004
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-32",
+   "name": "Kanuru DBS",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.685154,
+    16.484532
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-38",
+   "name": "Ragavendra Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.165014,
+    17.251309
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-39",
+   "name": "TSRTC Kothagudem Fuel Outlet",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.614098,
+    17.54832
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-40",
+   "name": "M/s. Vani Auto Service",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.890119,
+    17.672151
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-41",
+   "name": "Divya Lakshmi Ganapathi filling station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.146235,
+    17.264166
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-42",
+   "name": "Nava Durga Auto fills",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.119328,
+    17.25733
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-43",
+   "name": "Sri Venkateshwar Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.683474,
+    17.588616
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-44",
+   "name": "Prashanthi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.136058,
+    17.250305
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-45",
+   "name": "Sri Sai Filling Station (Madhira)",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.366144,
+    16.915297
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-46",
+   "name": "Janapriya filling station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.329655,
+    17.584388
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-47",
+   "name": "Sona Filling Station Khammam",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.136375,
+    17.235122
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-48",
+   "name": "SR Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.603432,
+    17.531199
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-49",
+   "name": "Shri Balaji Filling Station (DODO)",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.1173,
+    17.215937
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-56",
+   "name": "M/s. Hitech Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.727833,
+    16.962878
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-57",
+   "name": "M/s. Sundaraiah Son's Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.326447,
+    17.162631
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-58",
+   "name": "M/s. Neethu Petrofills",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.577285,
+    17.149382
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-59",
+   "name": "M/s Highway petroplaza",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.378792,
+    17.02118
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-60",
+   "name": "M/s. Shiva Sai Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.458207,
+    17.157417
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-61",
+   "name": "M/s. Satya Sai Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.137382,
+    17.225936
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-62",
+   "name": "M/s. Manohara Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.763707,
+    17.469228
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-63",
+   "name": "M/s. Sri Hari Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.579204,
+    16.858424
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-64",
+   "name": "M/s. SLNS Filing Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.927078,
+    17.527084
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-65",
+   "name": "M/s. Sai Ram Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.834268,
+    17.264803
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-66",
+   "name": "M/s. Elvee Petroplaza",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.751439,
+    17.292581
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-67",
+   "name": "M/s. Kamala Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.988427,
+    16.713445
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-68",
+   "name": "M/s. Sri Venkateshwara Swamy Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.00354,
+    16.982141
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-69",
+   "name": "M/s. TS Agro Karshak FS",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.262196,
+    17.072545
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-70",
+   "name": "M/s. GVV Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.63325,
+    17.136206
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-71",
+   "name": "M/s. Sri Balaji Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.088047,
+    17.667051
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-72",
+   "name": "M/s. Durga Bhawani Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.606212,
+    17.151229
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-80",
+   "name": "M/s. Padmavathi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.82418,
+    17.345383
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-97",
+   "name": "M/s. RP Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.258854,
+    17.179648
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-98",
+   "name": "M/s. Srinivasa Agencies",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.580229,
+    16.861792
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-104",
+   "name": "jagadish petro mart",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.945396,
+    17.576351
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-110",
+   "name": "M/s. Bhargavi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.009918,
+    17.601949
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-111",
+   "name": "M/s. Sri Ramana Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.496912,
+    17.970244
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-112",
+   "name": "M/s. TSSP Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.596438,
+    17.919569
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-113",
+   "name": "M/s. Sri Prataprudra Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.555561,
+    17.99987
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-114",
+   "name": "M/s. Ap Prison",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.591439,
+    17.994349
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-115",
+   "name": "Sunitha Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.839362,
+    18.380098
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-116",
+   "name": "M/s. Sri Venkateswara FS",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.364269,
+    17.845212
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-117",
+   "name": "M/s. Thirumala Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.53378,
+    18.045903
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-118",
+   "name": "M/s. Kalyani Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.661551,
+    18.049071
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-127",
+   "name": "M/s. Nidigonda Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.218332,
+    17.735232
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-128",
+   "name": "Adithya Filling Station Hanamkonda",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.477287,
+    17.951542
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-131",
+   "name": "M/S. Sai Durga Filling Station - IOCL",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.653938,
+    17.176446
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-132",
+   "name": "GV Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.504394,
+    16.978195
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-133",
+   "name": "M/s. Kanakam Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.595205,
+    17.679825
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-134",
+   "name": "Sri raghavendra filling station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.138567,
+    17.45366
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-135",
+   "name": "M/s. Saryu Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.669189,
+    17.527442
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-136",
+   "name": "M/s Hadi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.611858,
+    17.280987
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-137",
+   "name": "M/s. Sharfan and Sons Filling Station Pahadishareef",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.473773,
+    17.278343
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-138",
+   "name": "M/s. Bandi Lakshmi Kantham Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.729801,
+    17.462702
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-139",
+   "name": "M/s. SVR Enterprises",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.23898,
+    17.088899
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-140",
+   "name": "Sri Sai Balaji Filling Point HPCL",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.211038,
+    17.055155
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-141",
+   "name": "M/s. Perala Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.743966,
+    17.463747
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-142",
+   "name": "M/s. SVR Fuel Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.197642,
+    17.020996
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-143",
+   "name": "M/s. Kanaka Durga Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.473063,
+    17.064942
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-144",
+   "name": "M/s. Sai Ram Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.871381,
+    17.167145
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-145",
+   "name": "Shamshabad airport filling station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.473886,
+    17.249498
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-146",
+   "name": "Sai Filling Station IOCL Yacharam",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.666679,
+    17.056202
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-147",
+   "name": "M/s. Syed Imtiyazuddin G.Patel",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.986437,
+    17.296948
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-148",
+   "name": "Totabai service station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.317994,
+    17.339271
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-149",
+   "name": "COCO Thimmapur",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.292436,
+    17.155704
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-150",
+   "name": "M/s. BP Medchal",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.489038,
+    17.66467
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-151",
+   "name": "M/s. Prabhu Leela Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.570367,
+    17.631581
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-152",
+   "name": "RGIA Airport FS",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.430487,
+    17.241811
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-153",
+   "name": "Farhan Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.615299,
+    17.546961
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-154",
+   "name": "M/s. RK Petromart",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.529492,
+    16.856874
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-158",
+   "name": "M/s. Bahujan Fuels Dharur",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.786069,
+    17.312822
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-160",
+   "name": "M/s. Charminar Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.368104,
+    17.243031
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-179",
+   "name": "VSY Filling Station Nadargul",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.539268,
+    17.266402
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-184",
+   "name": "M/s. Swastic Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.140739,
+    17.240626
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-186",
+   "name": "M/s. Vaibhav Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.144936,
+    17.306064
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-196",
+   "name": "sri ala sai fuel station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.006987,
+    16.653158
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-197",
+   "name": "Highway 79 Gas Station BPCL",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.138879,
+    16.789086
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-198",
+   "name": "Hazi gaffer filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.992608,
+    16.74736
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-199",
+   "name": "Saradhi filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.97501,
+    15.985243
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-200",
+   "name": "Ayyappa filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.498415,
+    16.674348
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-201",
+   "name": "Tirumalagutta service station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.975696,
+    16.757504
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-202",
+   "name": "TS Agro",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.050384,
+    16.364544
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-203",
+   "name": "Sri Rama Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.733493,
+    16.602556
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-204",
+   "name": "Raghuvamsi filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.016289,
+    15.884362
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-205",
+   "name": "DKR Alivelamma Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.967191,
+    16.586526
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-207",
+   "name": "SS Enterprise",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.950302,
+    16.166918
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-208",
+   "name": "NLK filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.948582,
+    16.33661
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-23",
+   "name": "sankar filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Cng Equipment Wip",
+   "stage": "Under construction",
+   "coords": [
+    80.12603,
+    16.895491
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-24",
+   "name": "Surya & sons filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.945356,
+    16.122683
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-26",
+   "name": "IOCL NRO",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.677336,
+    16.534547
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-27",
+   "name": "HPCL NRO",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    80.787832,
+    16.530042
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-29",
+   "name": "Unnamed proposed site",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.83911,
+    16.371068
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-33",
+   "name": "DODO - Hayagriva filling station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.752611,
+    16.513111
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-34",
+   "name": "Sanjana FS",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.563917,
+    16.651417
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-35",
+   "name": "DODO - Thrimaan Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.742222,
+    16.453361
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-36",
+   "name": "GRS Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.790972,
+    16.950556
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-37",
+   "name": "DODO - Sri Sai Green Fuel Agencies",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    81.147306,
+    16.189361
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-50",
+   "name": "Amrutha Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.818954,
+    17.938175
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-51",
+   "name": "Maruthi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    81.126585,
+    17.235256
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-52",
+   "name": "Lakshmi Srinivasa filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.969171,
+    16.985219
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-53",
+   "name": "Gayathri Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.843597,
+    17.206641
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-54",
+   "name": "Stambhadri Police Welfare Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.300851,
+    17.2184
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-55",
+   "name": "NRO",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.484286,
+    17.162207
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-73",
+   "name": "M/s. Vamshi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Cng Equipment Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.870718,
+    17.258685
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-74",
+   "name": "M/s. Chandra Eshwara FS",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Cng Equipment Wip",
+   "stage": "Under construction",
+   "coords": [
+    79.027418,
+    17.632837
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-75",
+   "name": "M/s. Venkata sai Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.9342,
+    16.695698
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-76",
+   "name": "M/S. HP PUMP",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.094981,
+    17.28564
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-77",
+   "name": "M/s. Sri Balaji Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.479105,
+    16.82962
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-78",
+   "name": "M/S. HPCL Pump",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.256977,
+    17.455826
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-79",
+   "name": "M/S. JAGDAMBA Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.696737,
+    16.886727
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-81",
+   "name": "M/S. IOCL Pump",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.709485,
+    17.563558
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-82",
+   "name": "M/s. Hanu Viswas FS",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.641615,
+    16.724185
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-83",
+   "name": "M/S. GBR Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.106455,
+    16.863522
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-84",
+   "name": "M/S. Nalgonda Petroworld",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.338303,
+    17.024019
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-85",
+   "name": "M/s. Lavanya Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.331415,
+    16.786606
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-86",
+   "name": "M/S. Tej Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.995624,
+    17.228917
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-87",
+   "name": "M/s Kanaka Durga Anjaneya Fs",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.744921,
+    17.29418
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-88",
+   "name": "M/s. Vinodhini Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.862723,
+    16.906916
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-89",
+   "name": "M/S. Kalyani Straw Board's",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    80.045,
+    16.955104
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-90",
+   "name": "M/S. Chatrapathi Shivaji FS",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.212576,
+    16.7282
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-91",
+   "name": "M/s. Palle Saritha Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.872424,
+    17.022644
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-92",
+   "name": "M/s. Manchala Auto Service",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.890068,
+    17.518594
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-93",
+   "name": "M/S. HPCL Pump (2)",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.81133,
+    17.170985
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-94",
+   "name": "M/S. Laxmi Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.936153,
+    17.431222
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-95",
+   "name": "M/S. Laxmi Narsimha",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.853777,
+    16.780301
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-96",
+   "name": "Myhomes Construction Pvt Ltd",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.968922,
+    16.97597
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-99",
+   "name": "Unnamed proposed site A",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.12399,
+    16.491638
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-100",
+   "name": "Unnamed proposed site B",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.145963,
+    16.487688
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-101",
+   "name": "M/S Adhoc Durga Power Fuels",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    79.862698,
+    16.906924
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-102",
+   "name": "M/S. Kondal Reddy Fuel service",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Cng Equipment Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.92332,
+    17.245442
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-103",
+   "name": "M/S. Laxmi Saraswathi filling station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.167365,
+    17.211159
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-105",
+   "name": "Sai Ratna Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.265556,
+    17.041654
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-106",
+   "name": "M/S. Sri Sai Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.440333,
+    17.462389
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-107",
+   "name": "M/s. Kamala Sai FS",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.436725,
+    17.162397
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-108",
+   "name": "Kethan Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.203472,
+    17.393222
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-109",
+   "name": "Raghu Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.622833,
+    17.151639
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-119",
+   "name": "M/s. Srinivasa Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.171285,
+    17.723854
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-120",
+   "name": "Lakshmi Narsimha Fuels",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.629218,
+    17.966087
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-121",
+   "name": "Saritha Quality Fuels",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.639603,
+    17.962893
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-122",
+   "name": "Laxminarsimha Swamy Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.639311,
+    17.598407
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-123",
+   "name": "M/s. Orugallu Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.573951,
+    17.985437
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-124",
+   "name": "Sai Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.450185,
+    18.094828
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-125",
+   "name": "M/s Navya Fuel Services",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.608702,
+    17.978844
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-126",
+   "name": "Sri Venkateswara FS (Rural)",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.885367,
+    17.924333
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-129",
+   "name": "Shanmuka Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.248583,
+    17.752972
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-130",
+   "name": "SS ADHOC- JC Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    79.930654,
+    18.188568
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-155",
+   "name": "M/s. Arfath Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.269499,
+    17.118809
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-156",
+   "name": "M/s. Shree Bandeshwara Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    77.535886,
+    17.051448
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-157",
+   "name": "M/s. Vimala Patil Filling Station Paddashapur",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.335423,
+    17.211719
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-159",
+   "name": "M/s. JS Fuels Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.205097,
+    17.067123
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-161",
+   "name": "M/s. Akshara Filling Station Chevella",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.134385,
+    17.31607
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-162",
+   "name": "Tuba Filling Station BPCL",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.30866,
+    17.189423
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-163",
+   "name": "M/s. Sri Venkateshwara Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.1352,
+    17.173399
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-164",
+   "name": "M/s. Manasapally Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.375024,
+    17.138953
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-165",
+   "name": "M/s. Satya Krishna Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.566803,
+    17.284002
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-166",
+   "name": "M/s. GM Patel Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Cng Equipment Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.029397,
+    17.097162
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-167",
+   "name": "M/s. Vishnu Vardhan Reddy Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.518863,
+    17.63009
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-168",
+   "name": "M/s. Lalitha Parameswari Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.125583,
+    17.451932
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-169",
+   "name": "Sulochana Filling Station Kacharam",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.305547,
+    17.253871
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-170",
+   "name": "M/s. Parnika Petro Mart",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.44501,
+    17.630083
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-171",
+   "name": "GMR Airport Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.458557,
+    17.244855
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-172",
+   "name": "M/s. VBS Fuel Points",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.234984,
+    17.386521
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-173",
+   "name": "M/s. Sri Manikanta Service Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.427373,
+    17.132562
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-174",
+   "name": "M/s. Sri Lakshmi Venkateshwara",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.485559,
+    17.642929
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-175",
+   "name": "M/s. Sri Venkateshwara Filling Station (2)",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.311029,
+    17.161724
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-176",
+   "name": "M/s. Tulja Bhavani Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.301004,
+    17.397773
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-177",
+   "name": "M/s. Sri Laxmi Balaji Petro Fills",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.513276,
+    17.208415
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-178",
+   "name": "M/s. TS Police site",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.288899,
+    17.331761
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-180",
+   "name": "M/s. Jay Hanuman Filling Point",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.477207,
+    17.215136
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-181",
+   "name": "Patel Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.761466,
+    17.239279
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-182",
+   "name": "M/s. Vekata Sai Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.148973,
+    17.381965
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-183",
+   "name": "M/s. Faiyaz & CO",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.576232,
+    17.271644
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-185",
+   "name": "Unnamed proposed site",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.802301,
+    17.25603
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-187",
+   "name": "M/s. Shree Ram Swamy Energy Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.918317,
+    17.32825
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-188",
+   "name": "Sree Kashi Viswanath Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.597941,
+    17.668494
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-189",
+   "name": "Sri Lakshmi Filling Station HPCL Rajabollaram",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.531919,
+    17.633286
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-190",
+   "name": "New DODO station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.27838,
+    17.12841
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-191",
+   "name": "M/s. Likhitha SS",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.471848,
+    17.186301
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-192",
+   "name": "New Retail Outlet A",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.3284,
+    17.18788
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-193",
+   "name": "New Retail Outlet B",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.39697,
+    17.23833
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-194",
+   "name": "M/s. Priyadarshini Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.6358,
+    17.09637
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-195",
+   "name": "New Retail Outlet C",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.19433,
+    17.22596
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-206",
+   "name": "Uttara Enterprises",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Civil Wip",
+   "stage": "Under construction",
+   "coords": [
+    78.17804,
+    16.910356
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-209",
+   "name": "SLN Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.345746,
+    16.463777
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-210",
+   "name": "Srinivasa Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.16295,
+    16.866874
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-211",
+   "name": "Maruthi filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.685767,
+    16.566708
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-212",
+   "name": "BP Rangareddy guda petrol pump",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.173928,
+    16.897086
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-213",
+   "name": "Amadabakula Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.9497,
+    16.334031
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-214",
+   "name": "TSSP 10th battalion filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.915605,
+    16.152236
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-215",
+   "name": "PVR Fuel Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.149475,
+    16.749518
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-216",
+   "name": "sri sainath fuel Park",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.409702,
+    16.725403
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-217",
+   "name": "HiTech Fuel Point",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.026453,
+    16.752927
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-218",
+   "name": "UNI Traders",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.898002,
+    16.086362
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-219",
+   "name": "Purnima Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.170837,
+    16.766549
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-220",
+   "name": "Jadcherla filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.123534,
+    16.765267
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-221",
+   "name": "Sri sai filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.504005,
+    16.665225
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-222",
+   "name": "Seven hills Highway FS",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.140719,
+    16.793155
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-223",
+   "name": "Kailas Auto Supplies",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.023971,
+    16.753346
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-224",
+   "name": "Sri Balaji Petrolium",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.07142,
+    16.7209
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-225",
+   "name": "Aakarapu Balakrishnamma FS",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.295529,
+    16.495923
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-226",
+   "name": "Sai baba filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.138583,
+    16.770817
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-227",
+   "name": "Premalatha filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.499861,
+    16.74109
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-228",
+   "name": "Hasim Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.993061,
+    16.763144
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-229",
+   "name": "Sree Laxmi Filing Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.988609,
+    16.737486
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-230",
+   "name": "Satyabala Pure Fuels",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.952982,
+    16.2996
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-231",
+   "name": "Venkata manjunatha FS",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.680834,
+    16.531927
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-232",
+   "name": "JK fuel Terminus",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.18509,
+    16.956048
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-233",
+   "name": "Kanakadurga Filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.015159,
+    15.949109
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-234",
+   "name": "SankarLingam Filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.647372,
+    16.401554
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-235",
+   "name": "Balaji filling Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.38506,
+    16.869974
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-236",
+   "name": "Military filling station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.659806,
+    16.402122
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-237",
+   "name": "Laxmi venkateswara filling Station (IOCL)",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.159243,
+    16.76567
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-238",
+   "name": "SNS Filling Station (IOCL)",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.975786,
+    16.179284
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-239",
+   "name": "Adoc Sudha Fuel Station",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.490115,
+    16.742586
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-240",
+   "name": "COCO Bijinepalli (IOCL)",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    78.197898,
+    16.539879
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_wip-241",
+   "name": "Sudha F/s Mahabubnagar",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "CNG",
+   "status": "Proposed",
+   "stage": "Under construction",
+   "coords": [
+    77.996306,
+    16.732914
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-242",
+   "name": "Mother station Nunna",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.674617,
+    16.557418
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-243",
+   "name": "Mother station Yanamalakuduru",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.680159,
+    16.476877
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-244",
+   "name": "Mother station Vedurupavuluru",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.736183,
+    16.575079
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-245",
+   "name": "APGENCO MCGDPL COCO",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "mother",
+   "status": "Proposed",
+   "stage": "Proposed",
+   "coords": [
+    80.52148,
+    16.593646
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-246",
+   "name": "Mother station Kommala",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.751731,
+    17.95161
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-247",
+   "name": "Mother station Warangal",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "mother",
+   "status": "Proposed",
+   "stage": "Proposed",
+   "coords": [
+    79.609734,
+    17.979253
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-248",
+   "name": "Mother station Kothur",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.273247,
+    17.141726
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-249",
+   "name": "Mother station Potharam",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.670493,
+    17.661828
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-250",
+   "name": "Mother station Maheswaram",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.417129,
+    17.128634
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-251",
+   "name": "Mother station Rajapur",
+   "operator": "Megha City Gas",
+   "ga": "Mahabubnagar-Gadwal (TG) 11.55",
+   "gaCode": "11.55",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.156176,
+    16.839013
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-252",
+   "name": "Mother station Chityala",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.0908,
+    17.231416
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-253",
+   "name": "Mother station Miryalaguda",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "mother",
+   "status": "Ready For Commissioning",
+   "stage": "Unknown",
+   "coords": [
+    79.567023,
+    16.87369
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-254",
+   "name": "Mother station Kodad (Khammam GA)",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.117404,
+    17.215969
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-255",
+   "name": "CGS cum Mother Station, Agiripalli (Chopparametla)",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.805567,
+    16.67839
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-256",
+   "name": "CGS, Nangegadda",
+   "operator": "Megha City Gas",
+   "ga": "Krishna (AP) 5.06",
+   "gaCode": "5.06",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.940812,
+    15.961905
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-257",
+   "name": "CGS cum Mother Station, Thammarabandapalem (Kodad)",
+   "operator": "Megha City Gas",
+   "ga": "Khammam-Bhadradri (TG) 9.68",
+   "gaCode": "9.68",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.993592,
+    17.017902
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-258",
+   "name": "CGS cum Mother Station, Valigonda (Sunkishala)",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.021461,
+    17.401282
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-259",
+   "name": "CGS, Gunjuloor",
+   "operator": "Megha City Gas",
+   "ga": "Nalgonda-Suryapet-Yadadri (TG) 9.73",
+   "gaCode": "9.73",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.751854,
+    17.098357
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-260",
+   "name": "CGS, Narsampet",
+   "operator": "Megha City Gas",
+   "ga": "Warangal (TG) 9.70",
+   "gaCode": "9.70",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.909196,
+    17.933739
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-261",
+   "name": "CGS, Ghanpur",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.52822,
+    17.637409
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-262",
+   "name": "CGS cum Mother Station, Burugupalli",
+   "operator": "Megha City Gas",
+   "ga": "Rangareddy-Medchal-Vikarabad (TG) 9.72",
+   "gaCode": "9.72",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.90854,
+    17.553083
+   ],
+   "precision": "operator GIS",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-264",
+   "name": "Medchal (BGL-2)",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.486942,
+    17.633786
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-265",
+   "name": "Hakimpet (BGL-3 TSRTC depot)",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.536181,
+    17.546006
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-266",
+   "name": "Cantonment (BGL-4 TSRTC depot)",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.498214,
+    17.447711
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-267",
+   "name": "Saroornagar (BGL-5)",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.545139,
+    17.355672
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-268",
+   "name": "Lalitha Devi Petrol Pump RP Road",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.4929,
+    17.432833
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-269",
+   "name": "Sapthagiri FS Meerpet",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.518483,
+    17.317706
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-270",
+   "name": "Chakra FS Nampally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.474377,
+    17.388752
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-271",
+   "name": "KVS SS Bowenpally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.473803,
+    17.47365
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-272",
+   "name": "Auto Prime Chadarghat",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.492771,
+    17.38195
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-273",
+   "name": "Kukatpally SS",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.411139,
+    17.487683
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-274",
+   "name": "Attapur Auto Services",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.446625,
+    17.361758
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-275",
+   "name": "HPCL Miyapur",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.3537,
+    17.4915
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-276",
+   "name": "Hy-tech Fuel Station Kishanbagh",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.442722,
+    17.359028
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-277",
+   "name": "Rajashree SS Bahadurpura",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.452039,
+    17.348603
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-278",
+   "name": "Pendhota Brothers FS Katedan",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.431586,
+    17.307982
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-279",
+   "name": "Sri Balaji Kailash FS Hasthinapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.552842,
+    17.329828
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-280",
+   "name": "Sri Mallikarjuna SS RC Puram-1",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.316503,
+    17.495783
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-281",
+   "name": "Sidharth FS Bahadurpally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.424611,
+    17.569028
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-282",
+   "name": "Sri Sai Narsimha Fuels Chandrayangutta",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.477347,
+    17.325642
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-283",
+   "name": "Sri Venkateswara FS Balanagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.437056,
+    17.469992
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-284",
+   "name": "GMR FS Mailardevpally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.459139,
+    17.314806
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-286",
+   "name": "Sri SSV Petroleum Peerzadiguda",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.5844,
+    17.404108
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-287",
+   "name": "Sainath SS Vanasthalipuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.567722,
+    17.339083
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-288",
+   "name": "Hayat FS Hayathnagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.611414,
+    17.322397
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-289",
+   "name": "Sai Ram FS Chintal",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.466778,
+    17.505972
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-290",
+   "name": "Star Quality Fuel Pet-Basheerbagh",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.479694,
+    17.515197
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-291",
+   "name": "Sainath FS Attapur",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.424597,
+    17.357439
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-292",
+   "name": "Shaktinagar FS",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.551667,
+    17.336111
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-293",
+   "name": "Jayleela FS Uppal",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.57375,
+    17.402111
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-294",
+   "name": "Janata SS Hassan Nagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.442219,
+    17.334522
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-295",
+   "name": "Bhargavi FS Nagaram-1",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.6,
+    17.486889
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-296",
+   "name": "Nacharam FS",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.565194,
+    17.441333
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-297",
+   "name": "Sai Nikhil SS Champapet-1",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.513361,
+    17.349167
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-298",
+   "name": "Ramanthapur FS",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.533583,
+    17.397889
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-299",
+   "name": "Sri Siddhi Vinayaka FS Parvathapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.589714,
+    17.396439
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-300",
+   "name": "Highway 9 Chaithanyapuri",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.533494,
+    17.368692
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-301",
+   "name": "PBH Petro Hub Narapally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.635006,
+    17.419
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-302",
+   "name": "Madannapet FS",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.506639,
+    17.351778
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-303",
+   "name": "Ramaram FS Gajularamaram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.424747,
+    17.523456
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-304",
+   "name": "Rayyan Fuels Moinbagh",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.494056,
+    17.344278
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-305",
+   "name": "JMR FS Mansoorabad",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.555608,
+    17.354072
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-306",
+   "name": "Kailash FS Alkapuri-Nagole",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.557506,
+    17.367481
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-307",
+   "name": "Sri Venkateswara FS Nagaram-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.600325,
+    17.486617
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-308",
+   "name": "Shri Bhavani Ganesh SS Patancheru-1",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.291019,
+    17.513011
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-309",
+   "name": "Sri Laxmi FS Bachupally-1",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.36775,
+    17.540094
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-310",
+   "name": "Srikanth FS Yapral",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.541344,
+    17.508411
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-311",
+   "name": "My Nation FS Cherlapally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.589242,
+    17.472881
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-312",
+   "name": "MG SS Ghatkesar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.683194,
+    17.443417
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-313",
+   "name": "Sai Priya FS RTC X Road",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.497944,
+    17.409306
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-314",
+   "name": "TS Civil Supplies Hafeezpet-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.353917,
+    17.489306
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-315",
+   "name": "Onus Petro Services Alwin X Road",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.35275,
+    17.493972
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-316",
+   "name": "Yogitha FS Bachupally-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.35925,
+    17.538944
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-317",
+   "name": "Metro Filling Point Shaheen Nagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.476972,
+    17.297833
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-318",
+   "name": "SV Goud Fuel Point Balapur X Road",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.520361,
+    17.331194
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-319",
+   "name": "Tas FS Jillelaguda",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.525972,
+    17.326694
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-320",
+   "name": "Balaji FS IDA Bollaram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.349667,
+    17.549556
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-321",
+   "name": "Nikhil Fuel Point Dhoolapally",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.473653,
+    17.544683
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-322",
+   "name": "Medchal FS Medchal-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.489961,
+    17.604975
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-323",
+   "name": "Avinash Enterprises Serilingampalli",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.318644,
+    17.479361
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-324",
+   "name": "Krishna FS Thummukunta",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.557844,
+    17.570783
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-325",
+   "name": "Sri Vijaya SS Satamrai",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.411242,
+    17.281872
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-326",
+   "name": "Mahmood FS Yousufguda",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.429156,
+    17.436333
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-327",
+   "name": "Isnapur FS",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.222628,
+    17.543289
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-328",
+   "name": "Auto Supplies Champapet-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.514333,
+    17.342883
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-329",
+   "name": "MSA Auto Services Nanakramguda",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.335028,
+    17.427139
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-330",
+   "name": "Krishna SS RC Puram-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.315225,
+    17.496906
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-331",
+   "name": "Malakpet SS Pedda Amberpet",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.6513,
+    17.319875
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-332",
+   "name": "Cyber FS Madinaguda",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.336636,
+    17.495033
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-333",
+   "name": "Aaradya FS Batasingaram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.734478,
+    17.303333
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-334",
+   "name": "BP Rudraram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.178303,
+    17.560372
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-335",
+   "name": "HP Auto Care Osmania Tarnaka",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.523806,
+    17.41975
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-336",
+   "name": "Vara Siddi Vinayaka FS Patancheru-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.267953,
+    17.5284
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-337",
+   "name": "COCO Hitech City IOC Madhapur",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.376898,
+    17.444037
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-338",
+   "name": "Thumu Venkateshwara FS Moosapet",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.427028,
+    17.471167
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-339",
+   "name": "Maruti Fill Well Uppal-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.5765,
+    17.40175
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-341",
+   "name": "JP Fuel Station Kakinada",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.23648,
+    16.953432
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-342",
+   "name": "Sri Vivekananda Agencies Sarpavaram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.242884,
+    16.994327
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-343",
+   "name": "Tirumala Agencies Peddapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.121769,
+    17.07571
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-344",
+   "name": "Swamy Auto Care Nadakuduru",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.207636,
+    16.917078
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-345",
+   "name": "Varalakshmi Petroleum Gollaprolu",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.28112,
+    17.148577
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-346",
+   "name": "Ujwala FS Achampeta",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.236036,
+    17.024038
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-347",
+   "name": "Lakshmi Ganapathi Agencies Pithapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.254818,
+    17.132376
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-348",
+   "name": "Sri Lakshmi Srinivasa Agencies Vetlapalem",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.142311,
+    17.026299
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-349",
+   "name": "Raja FS Turangi",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.228327,
+    16.932684
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-350",
+   "name": "TSN Reddy Agencies Uppalanka",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.238613,
+    16.912439
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-351",
+   "name": "Ambica Fuels Samalkot",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.164087,
+    17.059549
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-352",
+   "name": "Naga Jyothi FS Samalkot",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.200853,
+    17.030438
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-354",
+   "name": "Ravindra Oil Co Bhavanipuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.598,
+    16.533
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-355",
+   "name": "Basaweswara FS Ajit Singh Nagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.64,
+    16.536
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-356",
+   "name": "Radha Krishna SS Tadepalli",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.601,
+    16.48
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-357",
+   "name": "APSRTC Depot Vidyadharapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.593,
+    16.527
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-358",
+   "name": "APSRTC Depot Governorpet-2",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.627,
+    16.513
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-359",
+   "name": "APSRTC Depot Ibrahimpatnam",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.522,
+    16.59
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-360",
+   "name": "GSR Vanadurga FS Gollapudi",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.585,
+    16.54
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-361",
+   "name": "Prakash Fuel Point Autonagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.668,
+    16.502
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-362",
+   "name": "SCR Diesel Loco Shed",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.632,
+    16.52
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-363",
+   "name": "Nava Bhargava FS Ibrahimpatnam NH-9",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.531,
+    16.585
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-364",
+   "name": "Andhra Engineering Co Bhavanipuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.601,
+    16.534
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-365",
+   "name": "Ravi SS Ibrahimpatnam",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.526,
+    16.592
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-366",
+   "name": "Sai Krishna FS Nunna-Payakapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.655,
+    16.551
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-367",
+   "name": "Sri Srinivasa FS Prasadampadu",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.701,
+    16.531
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-368",
+   "name": "Vijayalakshmi Oil Nidamanuru",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.725,
+    16.511
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-369",
+   "name": "JNR & Son FS Bhavanipuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.594,
+    16.536
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-370",
+   "name": "Radha Krishna SS Kundavari Kandrika",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.642,
+    16.541
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-371",
+   "name": "Jay Ramanjaneya SS Kanuru",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.69,
+    16.49
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-372",
+   "name": "Siri Sri Fuels Ambapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.62,
+    16.556
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-373",
+   "name": "SVK Fuel Ambapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.623,
+    16.557
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-374",
+   "name": "K Rama Mohan Rao Works Autonagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.664,
+    16.501
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-375",
+   "name": "District Jail HPCL RO Gandhinagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.625,
+    16.515
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-376",
+   "name": "Ravi Kiran FS Enikepadu",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.735,
+    16.52
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-377",
+   "name": "Bharathi Raghava Fuels Ambapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.617,
+    16.558
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-378",
+   "name": "Siva Parvati FS Prasadampadu",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.703,
+    16.529
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-379",
+   "name": "Chennupati Vinay RO Autonagar",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.67,
+    16.504
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-380",
+   "name": "Ramalingeswara Fuels Yanamalakuduru",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.671,
+    16.481
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-263",
+   "name": "Shamirpet (BGL-1 Mother station)",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.543847,
+    17.597053
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-285",
+   "name": "Hi Tech FS Hafeezpet-1 (Mother station)",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Hyderabad (TG) 99.09",
+   "gaCode": "99.09",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.357944,
+    17.485972
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "mother-353",
+   "name": "Mother station Vidyadharapuram",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Vijayawada (AP) 99.06",
+   "gaCode": "99.06",
+   "type": "mother",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    80.596,
+    16.528
+   ],
+   "precision": "approx (locality)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cgs-340",
+   "name": "CGS cum Mother Station Vakalapudi",
+   "operator": "Bhagyanagar Gas",
+   "ga": "Kakinada (AP) 1.04",
+   "gaCode": "1.04",
+   "type": "CGS",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    82.27544,
+    17.008209
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-388",
+   "name": "Sri Sai Filling Station (HPCL), Sangareddy-Narsapur Rd",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.3,
+    17.68
+   ],
+   "precision": "approx (pin 502313)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-389",
+   "name": "Goel Fuel Station (BPCL), NH-44 Masaipet",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.4634,
+    17.90685
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-390",
+   "name": "Medak Filling Station (HPCL), Avusulapally",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.26,
+    18.04
+   ],
+   "precision": "approx (Medak town)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-391",
+   "name": "Sri Sai Ram FS (HPCL), Gummadidala",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.36722,
+    17.68229
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-392",
+   "name": "Tejas Filling Station (HPCL), Manoharabad",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.46674,
+    17.76661
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-393",
+   "name": "COCO Bandamailaram (Torrent)",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.50662,
+    17.69445
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-394",
+   "name": "Balaji Filling Station (BPCL), Lingareddipalli",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.85,
+    18.03
+   ],
+   "precision": "approx",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-395",
+   "name": "Jayraj FS (IOCL), Kuknoorpally",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.7957,
+    17.89117
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-396",
+   "name": "KJV Fuels (HPCL), Pregnapur, Gajwel",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.68,
+    17.86
+   ],
+   "precision": "approx",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-397",
+   "name": "Laxmi & Narayana (HPCL), Lakshmakkapalli",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.63,
+    17.72
+   ],
+   "precision": "approx",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-398",
+   "name": "Savitha Filling Station (BPCL), Siddipet",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.89611,
+    18.00559
+   ],
+   "precision": "town",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-399",
+   "name": "Torrent Gas Station, Indresham",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.26302,
+    17.56661
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-400",
+   "name": "BP Peddapur (BPCL), NH-65",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.02812,
+    17.61331
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-401",
+   "name": "BP Zaheerabad (BPCL)",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.61531,
+    17.6794
+   ],
+   "precision": "town",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-402",
+   "name": "Expressway FS (IOCL), Malkapur NH-65",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.05638,
+    17.58123
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-403",
+   "name": "Harika (HPCL), Nandikandi, Sadashivpet bypass",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.99182,
+    17.61247
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-404",
+   "name": "Mahalakshmi FS (HPCL), Narayankhed",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    77.7773,
+    18.03479
+   ],
+   "precision": "town",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-405",
+   "name": "Sai Krishna Shashank FS (BPCL), Jogipet",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.06,
+    17.84
+   ],
+   "precision": "approx (town)",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-406",
+   "name": "Sri Balaji FS (BPCL), Kollur",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.2516,
+    17.44447
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-407",
+   "name": "Sri Durga Bhavani FS (HPCL), Fasalwadi",
+   "operator": "Torrent Gas",
+   "ga": "Medak-Siddipet-Sangareddy (TG) 9.71",
+   "gaCode": "9.71",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.12312,
+    17.64038
+   ],
+   "precision": "village",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-408",
+   "name": "Sri Kanakadurga Service Station, Tekriyal",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.30716,
+    18.349587
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-409",
+   "name": "Rani Jhalakri Filling Station, Devunipally",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.31173,
+    18.324145
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-410",
+   "name": "Harish Enterprises, Nadipally",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.187091,
+    18.624716
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-411",
+   "name": "Goamukhi Filling Station, Madhavnagar",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.126857,
+    18.655717
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-412",
+   "name": "Shri Vijaya Durga FS, Kammajiwadi",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.230298,
+    18.449328
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-413",
+   "name": "Sarang Autolines, Dichpally",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.223775,
+    18.587775
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-414",
+   "name": "Pervez Filling Station, Perkit",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.314398,
+    18.803772
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-415",
+   "name": "Girijan Filling Station, Sofinagar",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    78.350145,
+    19.067876
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-416",
+   "name": "Sri Padmavathi Balaji FS (BPCL), Srirampur",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.489939,
+    18.857185
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-417",
+   "name": "Sri Srinivasa Filling Station, Jannaram",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.004217,
+    19.116477
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-418",
+   "name": "Guru Raj Prasad Automobiles (BPCL), Keslapur",
+   "operator": "MNGL",
+   "ga": "Nizamabad-Adilabad (TG) 11.54",
+   "gaCode": "11.54",
+   "type": "CNG",
+   "status": "Operational",
+   "stage": "Operational",
+   "coords": [
+    79.308431,
+    19.356303
+   ],
+   "precision": "operator map pin",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-419",
+   "name": "AGP station(s): Tirupati",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    79.42317,
+    13.63164
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-420",
+   "name": "AGP station(s): Tirumala",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    79.35241,
+    13.68682
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-421",
+   "name": "AGP station(s): Srikalahasti",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    79.70023,
+    13.7518
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-422",
+   "name": "AGP station(s): Chittoor",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    79.09728,
+    13.21612
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-423",
+   "name": "AGP station(s): V. Kota",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    78.48686,
+    13.00198
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-424",
+   "name": "AGP station(s): Kuppam",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    78.34433,
+    12.74523
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-425",
+   "name": "AGP station(s): Madanapalle",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    78.50149,
+    13.55582
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-426",
+   "name": "AGP station(s): Palamaner",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    78.72928,
+    13.14904
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-427",
+   "name": "AGP station(s): Kadapa LCNG, Putlampalli IDA",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    78.86255,
+    14.43626
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-428",
+   "name": "AGP station(s): Puttaparthi (CNG-cum-DCU)",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    77.8125,
+    14.16368
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-429",
+   "name": "AGP station(s): Proddatur",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    78.55015,
+    14.7556
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-430",
+   "name": "AGP station(s): Vinjamur",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    79.58061,
+    14.83684
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-431",
+   "name": "AGP station(s): Tada (DBS)",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    80.03614,
+    13.58857
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  },
+  {
+   "id": "cng_op-432",
+   "name": "AGP station(s): Menakuru (Naidupeta)",
+   "operator": "AGP City Gas",
+   "ga": "Rayalaseema / Nellore (AP)",
+   "gaCode": "",
+   "type": "CNG",
+   "status": "Operational (reported)",
+   "stage": "Operational",
+   "coords": [
+    79.84151,
+    13.91694
+   ],
+   "precision": "town-level",
+   "source": "",
+   "sourceDate": "2026-11-30T15:39:35.328Z"
+  }
+ ]
+}

@@ -306,3 +306,66 @@ Implement F10, F11, F13.
 - Tests: Site with existingKva 2000 beats an identical site needing a 5 km 33 kV line on power and capital; decision score ≤ point score; ranking uses decision score.
 - Bump to screening-7.4d. Re-run the before/after table for Harini Textiles and Penuganchiprolu in IMPLEMENTATION_STATUS.md.
 ```
+
+---
+
+# 8.0 prompts — Site Netback Model (one metric)
+
+Read `docs/SITE_NETBACK_MODEL_8.md`. It **supersedes 7.4 Prompts 8, 9 and 10** (route choice, scales, feedstock). Prompts 11 (utilisation, ACP horizon, bankability) and 12 (uncertainty, site capex, ranking) still apply; if already done, keep them and wire them into M. PROMPT 0 rules apply, except rule 1: the total score now comes from M, and the five tiles become explanatory ₹/kg tiles.
+
+## PROMPT 13 — Offtake portfolio D (8.0a)
+```
+Implement section 2 of docs/SITE_NETBACK_MODEL_8.md as a pure module src/offtake-portfolio.js.
+- routeTrunk(analysis, I, cfg) → { c, v:1, p, tMonths } using tap-off distance, tap-off status (operational/planned/SV), cluster TPD within 25 km, pipelineRateLakhKm, injectionSkidLakh, CRF, 98-bar compression kWh.
+- routeStations(outlets, Q, I, cfg): per-station cost c_j = (2·R_j·truckKmRate + tripFixedCost)/payloadKg + fleet share + 250-bar compression delta; fill by lowest c_j (change cascadeAllocation sort key to cost); core radius 25 km, extended 50 km; return v, c, p (0.85 × fragmentation penalty), station rows.
+- routeDcu(points, Q, I, cfg): mother stations, CGS and user-flagged dcu points; capacity bays × 2,700 kg/day; p 0.8 confirmed / 0.4 to be built; +6 months if to be built.
+- combine(): interim mix of B/C by cost, pipeShare = p_A × max(0, H − lead)/H over the ACP horizon, D = pipeShare·c_A + (1 − pipeShare)·[v_I·c_I + (1 − v_I)·P].
+- Delivery costs use own costs only; verified payments are reduced from P upstream, unverified payments never enter D.
+- All constants in feedstock_library.json under offtake_portfolio with status "estimated" and sources.
+- Tests: D strictly increases with tap-off distance 1→10→24 km (all else equal); 6 stations at 5 km give lower D than 15 stations at 50 km; Q larger than total station + DCU capacity gives v_I < 1 and D includes the unsold price loss; confirmed DCU lowers D vs to-be-built.
+- UI: Supply tab "Offtake portfolio" table (A/B/C: cost, share, probability, start) and the D result. Do not change the score yet.
+```
+
+## PROMPT 14 — Feedstock supply curve F with villages, competition, breakeven (8.0b)
+```
+Implement section 3 as src/feed-curve.js, reusing procurement.js zones.
+- Net land per ring = cropland − settlement mask (OSM place buffers hamlet 0.2, village 0.5, town 1.5, city 3 km; residential/industrial landuse; built-up class) − water/forest. Compute the mask area with turf-style circle intersections on the ring grid already used by land-intelligence (no new heavy deps).
+- adoptionShare 2% (+0.5% irrigation lead), switchFactor, yield, safetyFactor as today.
+- Competitor gravity take per ring (section 3.2) using competition.js plant list; ex-farm uplift 1 + 0.5 × competedShare.
+- Delivered price per ring; P_max from P − D − E − W − S − C − targetMargin; dependable, shortfall at 1.3 × P_max; F.
+- Constraints: material if dependable < required; critical gate if < 0.6 × required.
+- Tests: adding a village buffer reduces net acres; a competing Napier plant 8 km away raises F; all supply within 10 km gives lower F than the same supply at 20–25 km; supply priced above P_max is excluded.
+- UI: Feedstock tab cost curve chart (₹/t vs cumulative t, P_max line) and ring table.
+```
+
+## PROMPT 15 — Power E, water W, site S in ₹/kg (8.0c)
+```
+Implement section 4.
+- E: add outage cost (library outage_hours by supply type, dg_cost_inr_kwh prior 22) and existing-connection credit (existingKva ≥ required → line cost = loadEnhancementFeeLakh).
+- W: pFail by groundwater category, tankerShare (prior 0.5 of demand during failure months), tankerInrM3 (prior 60), canal/river licence override.
+- S: landPriceCr, development lakh/acre (prior 2), approach road km × roadLakhKm (prior 40), existingInfraCreditCr (buildings, compound, internal roads, water), approval delay months by state (library).
+- Each returns { valueKg, low, high, rows[] } for the waterfall.
+- Tests: Harini-like site (2,000 kVA, roads, godowns) has lower E and S than a bare plot needing 3 km of 33 kV and 1 km of road; critical groundwater raises W.
+```
+
+## PROMPT 16 — Site Netback Margin M and the new score (screening-8.0)
+```
+Implement sections 1, 5, 6.
+- src/netback.js: M = P − D − F − E − W − S − C with base, low and high (RSS of pessimistic deltas → M_P10).
+- siteScore(): total = 100 × clamp((M − M0)/(M1 − M0)), M0 0 and M1 35 from library netback_scale; decisionScore from M_P10. Tiles: offtake lin(D, 0.5, 12), feedstock lin(F, 22, 40), power lin(E, 7, 14), water lin(W, 0.05, 1.5), site lin(S, 1, 6); display only.
+- Gates and constraints as today plus the feedstock gate from PROMPT 14. Gates set the verdict regardless of score.
+- Compare: rank by decisionScore; columns D, F, E, W, S, M (₹/kg and ₹ Cr/yr); Δ vs best; top three drivers.
+- Summary: netback waterfall chart.
+- Migration: SCORE_MODEL_VERSION 'screening-8.0'; saved sites show "Older model — reassess".
+- Calibration test (update test/calibration.test.js): ideal pin (tap-off 1 km, 6 stations ≤ 10 km, supply all ≤ 10 km at 2× need, safe water, existing 11 kV) decision score 75–90; typical 45–65; poor (tap-off 30 km, stations 50+ km, competitor-heavy, critical water) ≤ 30. Do not tune M0/M1 to pass; fix inputs or report.
+- Update ESTIMATION_MODEL.md (new top section) and IMPLEMENTATION_STATUS.md with the Harini vs Penuganchiprolu before/after table.
+```
+
+## PROMPT 17 — Audit
+```
+1. npm test && npm run build pass.
+2. Grep: no route choice or score uses status "verify" payments.
+3. For pins at tap-off 1, 5, 10, 20 km with everything else fixed, print D, M and score; must be monotonic.
+4. For Harini Textiles and Penuganchiprolu, print the waterfall and list the inputs that most change the ranking (one-at-a-time low/high).
+5. List every library value with status "estimated" or "verify" that moves M by more than ₹1/kg; these are the field-verification priorities.
+```

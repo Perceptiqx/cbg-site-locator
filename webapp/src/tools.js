@@ -15,7 +15,7 @@ export const changed = () => document.dispatchEvent(new CustomEvent('data-change
 // ---------- saved candidate sites ----------
 const siteFeature = s => ({
   type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-  properties: { id: s.id, name: s.name, label: s.name, user: true, status: 'Saved by you', precision: 'Placed on the map', notes: s.notes || '', inputs: s.inputs, snapshot:s.snapshot, _layer: 'sites' },
+  properties: { id: s.id, name: s.name, label: s.name, user: true, status: 'Saved by you', precision: 'Placed on the map', notes: s.notes || '', inputs: s.inputs, snapshot:s.snapshot, liveSnapshots:s.liveSnapshots, _layer: 'sites' },
 });
 function syncSites() {
   const saved = store.get('userSites', []);
@@ -27,7 +27,7 @@ export function loadUserSites() { syncSites(); }
 export function addUserSite([lon, lat], name) {
   const list = store.get('userSites', []);
   const draft=getDraft([lon,lat]);
-  const s = { id: 'user-' + crypto.randomUUID(), name, lon: +lon.toFixed(6), lat: +lat.toFixed(6), inputs:draft?.inputs, snapshot:draft?.snapshot, updatedAt:new Date().toISOString() };
+  const s = { id: 'user-' + crypto.randomUUID(), name, lon: +lon.toFixed(6), lat: +lat.toFixed(6), inputs:draft?.inputs, snapshot:draft?.snapshot, liveSnapshots:draft?.liveSnapshots||undefined, updatedAt:new Date().toISOString() };
   list.push(s); if(!store.set('userSites', list)){toast('Browser storage is full; site was not saved.',5000);return null;} syncSites();
   toast(`Saved "${name}". It's in the compare table.`);
   return app.raw.sites.features.find(f => f.properties.id === s.id);
@@ -42,7 +42,7 @@ export function removeUserSite(id) {if(!store.set('userSites',store.get('userSit
 // Saved sites travel between browsers/devices as a GeoJSON file (until cloud sync exists).
 export function exportSavedSites() {
   const list = store.get('userSites', []);
-  const fc = { type: 'FeatureCollection', features: list.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { saved_site: true, id: s.id, name: s.name, notes: s.notes || '', inputs:s.inputs, snapshot:s.snapshot, updatedAt:s.updatedAt } })) };
+  const fc = { type: 'FeatureCollection', features: list.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: { saved_site: true, id: s.id, name: s.name, notes: s.notes || '', inputs:s.inputs, snapshot:s.snapshot, liveSnapshots:s.liveSnapshots, updatedAt:s.updatedAt } })) };
   download('cbg-saved-sites.geojson', JSON.stringify(fc, null, 1), 'application/geo+json');
   toast(`Exported ${list.length} saved sites`);
 }

@@ -6,6 +6,10 @@ export const cfg = name => {
   if (!(name in GLOBALS)) throw new Error(`Missing model constant: ${name}`);
   return GLOBALS[name].value;
 };
+export const meta = name => {
+  if (!(name in GLOBALS)) throw new Error(`Missing model constant: ${name}`);
+  return GLOBALS[name];
+};
 
 export const PRICE_SCHEMES = cfg('price_schemes');
 export const DEFAULT_PRICE_SCHEME = cfg('default_price_scheme');
@@ -33,14 +37,28 @@ export const PROJECT_COST_RANGE = { low: GLOBALS.project_cost_priors.low, high: 
 export const OPEX = cfg('opex_priors');
 export const OPEX_RANGE = { low: GLOBALS.opex_priors.low, high: GLOBALS.opex_priors.high };
 export const GAIL_OFFTAKE = cfg('gail_offtake');
+export const ROUTE_PORTFOLIO = cfg('route_portfolio');
 export const DIGESTATE_MASS = cfg('digestate_mass_factor');
 export const FOM_MARKET = cfg('fom_market');
 export const FOM_CROPLAND_PRIOR = { ...GLOBALS.fom_cropland_share_prior };
+export const LAND_ACCOUNTING = cfg('land_accounting');
+export const LIVESTOCK_SITES = cfg('livestock_sites');
+export const SEASONALITY_81 = cfg('procurement_seasonality_81');
+export const INTERIM_INJECTION_81 = cfg('interim_injection_81');
+export const OFFTAKE_COSTING_81 = cfg('offtake_costing_81');
 export const DISPOSAL_INR_T = cfg('digestate_disposal_inr_per_t');
 export const DOWNSIDE = cfg('downside');
 export const CASHFLOW = cfg('cashflow');
 export const BANK_GUARANTEE = cfg('bank_guarantee');
 export const AVAILABLE_EQUITY = { ...GLOBALS.available_equity_share };
+export const APTG_GRID_BBOX = cfg('aptg_grid_bbox');
+export const APTG_TILE_DEG = cfg('aptg_tile_deg');
+export const GA_ABSORPTION_BAND = cfg('ga_station_absorption_band');
+export const BUILDINGS_MIN_CONFIDENCE = cfg('buildings_min_confidence');
+export const CROPLAND_NDVI_THRESHOLD = cfg('cropland_ndvi_threshold');
+export const GRID_CELL_M = cfg('grid_cell_m');
+export const SNAPSHOT_STALE_DAYS = cfg('snapshot_stale_days');
+export const HANDBOOK_POLICY_2026 = cfg('handbook_policy_2026');
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
 export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
 

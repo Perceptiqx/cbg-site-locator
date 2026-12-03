@@ -19,6 +19,7 @@ import { store } from './lib/store.js';
 import { initSettings, restorePublicSnapshot, refreshOnStart } from './settings.js';
 import { fmtLL } from './lib/geo.js';
 import { industrySnapshot } from './live/industries.js';
+import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
@@ -120,6 +121,10 @@ async function boot() {
   });
 
   setTimeout(refreshOnStart,500);
+  // Non-blocking snapshot warm-up; missing snapshots cleanly fall back to library defaults.
+  Promise.all([loadManifest(), loadSnapshot('policy'), loadSnapshot('ga_station_absorption'), loadSnapshot('livestock')]).then(([m]) => {
+    if (m && typeof m === 'object') app.manifest = { ...(app.manifest || {}), ...m };
+  }).catch(() => {});
   window.__atlas = app; // handy in the browser console while developing
 }
 

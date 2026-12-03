@@ -3,7 +3,9 @@ import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' 
 import {transportPay} from './delivery-model.js';
 import {priceStack} from './price-stack.js';
 import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST } from './config/model-config.js';
-import {deliveryCredit} from './delivery-model.js';
+// sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside).
+import {deliveryCredit,cgdConnectivityAid} from './delivery-model.js';
+import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
 export const OFFTAKE_ARRANGEMENTS = ['none', 'reasonable_endeavours', 'firm'];
@@ -75,12 +77,14 @@ export const competingPct = (I, feedId) => Number.isFinite(I.competingByFeed?.[f
 export function routeCredits(I) {
   const manual = I.manualOverrides?.deliveryCreditKg === true;
   const pipeRoute = I.deliveryMode === 'cgd' || I.deliveryMode === 'trunk' ? I.deliveryMode : I.pipelineTarget;
-  const auto = route => INCLUDE_DELIVERY_PAY ? deliveryCredit(route, I.roadKm) : 0;
+  // Model 8.1: transport payment summed per outlet distance band (set by estimation.js); null keeps one slab at the weighted km.
+  const perOutlet = !manual && INCLUDE_DELIVERY_PAY && Number.isFinite(I.cascadeTransportPayKg) ? I.cascadeTransportPayKg : null;
+  const auto = route => INCLUDE_DELIVERY_PAY ? deliveryCredit(route, I.roadKm, undefined, route === 'cascade' ? perOutlet : null) : 0;
   const cascade = manual ? I.deliveryCreditKg : auto('cascade'), pipeline = manual ? I.deliveryCreditKg : auto(pipeRoute);
   const fraction = Math.min(1, I.interimDays / I.days);
   const selected = I.deliveryMode === 'cascade' ? cascade : I.deliveryMode === 'interim' ? fraction * cascade + (1 - fraction) * pipeline : pipeline;
   // Transport payment share of the credit (cascade only): kept in the downside, handbook cl. 3.2.3.
-  const tp = route => manual || !INCLUDE_DELIVERY_PAY || !TRANSPORT_PAY_ROUTES.includes(route) ? 0 : transportPay(I.roadKm);
+  const tp = route => manual || !INCLUDE_DELIVERY_PAY || !TRANSPORT_PAY_ROUTES.includes(route) ? 0 : route === 'cascade' && perOutlet != null ? perOutlet : transportPay(I.roadKm);
   const tCascade = tp('cascade'), tSelected = I.deliveryMode === 'cascade' ? tCascade : I.deliveryMode === 'interim' ? fraction * tCascade : 0;
   return {cascade,pipeline,selected,manual,transportSelected:tSelected};
 }
@@ -114,8 +118,13 @@ export function delivery(raw,N=needs(raw)) {
   const trips=I.cascadePayloadKg>0 ? Math.ceil(dayKg/I.cascadePayloadKg) : null;
   const cascadeKnown=trips!=null && I.roadKm>0 && (I.truckKmRate>0||I.tripFixedCost>0);
   const credit=routeCredits(I);
-  const cascade=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg+I.compressionKwhKg*I.tariff-credit.cascade : null;
-  const pipelineCapital=I.pipelineKm*I.pipelineRateLakhKm*1e5+I.injectionSkidLakh*1e5;
+  // Haul and fleet cost before compression energy and payments; per one-way km it is the average cost of distance.
+  const cascadeHaulKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
+  const cascade=cascadeKnown ? cascadeHaulKg+I.compressionKwhKg*I.tariff-credit.cascade : null;
+  // Model 8.1: handbook connectivity aid on the CGD spur pipe (not the skid). The 7.3k figures are unchanged.
+  const pipeInr=I.pipelineKm*I.pipelineRateLakhKm*1e5, aidOn=activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&I.pipelineTarget==='cgd';
+  const pipelineAidInr=aidOn?cgdConnectivityAid(I.pipelineKm,pipeInr):0;
+  const pipelineCapital=pipeInr+I.injectionSkidLakh*1e5-pipelineAidInr;
   const pipelineKnown=I.pipelineKm>0&&I.pipelineRateLakhKm>0&&I.injectionSkidLakh>0;
   const pipelineCapitalKg=pipelineKnown?pipelineCapital*capitalFactor/annualKg:null;
   const pipeline=pipelineKnown ? pipelineCapitalKg+I.pipelineAnnualLakh*1e5/annualKg+I.compressionKwhKg*I.tariff-credit.pipeline : null;
@@ -123,7 +132,7 @@ export function delivery(raw,N=needs(raw)) {
   const selected=I.deliveryMode==='cascade'?cascade:I.deliveryMode==='interim'?(cascade!=null&&pipeline!=null?fraction*cascade+(1-fraction)*pipeline:null):pipeline;
   const pipelineShare=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-fraction:1;
   const selectedCapital=selected==null?null:pipelineShare*(pipelineCapitalKg||0);
-  return {cascade,pipeline,selected,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,pipelineShare,credit,selectedCredit:credit.selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
+  return {cascade,cascadeHaulKg,pipelineAidInr,pipeline,selected,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,pipelineShare,credit,selectedCredit:credit.selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
     warnings:['Road/pipeline routes and operator acceptance require verification.',!I.roadVerified&&'Road km are unverified.',I.deliveryMode==='trunk'&&'Cluster members, pressure, allocation and commissioning date require agreement.'].filter(Boolean)};
 }
 export function supplyPlan(raw) {
@@ -220,7 +229,11 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const impacts=[-allowPriceKg*DOWNSIDE.price,costs.feedstock*DOWNSIDE.feed,costs.power*DOWNSIDE.power,yieldPenaltyKg],impactSum=impacts.reduce((a,b)=>a+b,0);
     const shockScale=DOWNSIDE.combine==='root_sum_square'&&impactSum>0?Math.sqrt(impacts.reduce((a,b)=>a+b*b,0))/impactSum:1;
     const lostCreditKg=D.selectedCredit-(DOWNSIDE.keepTransportPay?D.credit.transportSelected||0:0);
-    const downsidePriceKg=allowPriceKg*(1+DOWNSIDE.price*shockScale),downsideKg=downsidePriceKg+netManure-(known+downCreditKg+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
+    const shockedPriceKg=allowPriceKg*(1+DOWNSIDE.price*shockScale);
+    // Model 8.1: downside realisation also cannot sit above the GAIL sync price (both workbook prices enter the score).
+    const sync=PRICE_SCHEMES.sync_gail, syncFloorKg=sync.inrPerMmbtu*sync.mmbtuPerKg*(1-I.salesDeductionPct/100);
+    const downsidePriceKg=activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&DOWNSIDE.syncPriceFloor81!==false?Math.min(shockedPriceKg,syncFloorKg):shockedPriceKg;
+    const downsideKg=downsidePriceKg+netManure-(known+downCreditKg+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
     return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,priceKg:downsidePriceKg,allowPriceKg,creditKg:downCreditKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;

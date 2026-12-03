@@ -2,6 +2,7 @@
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry]
 import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
+import {classifyLivestock} from '../shared/livestock-classify.js';
 
 const MIRRORS = [
   'https://ovp.dresel.systems/api-as/interpreter',
@@ -18,6 +19,13 @@ export function industryQuery([lon,lat],radiusKm=50){
  const box=[Math.max(-90,lat-dy),Math.max(-180,lon-dx),Math.min(90,lat+dy),Math.min(180,lon+dx)].join(',');
  return '[out:json][timeout:5];(nwr('+box+')[industrial];nwr('+box+')[man_made=works];nwr('+box+')[landuse=industrial][name];nwr('+box+')[craft~"^(sugar|oil_mill|rice|dairy|mill)$"];);out center;';
 }
+// Goshalas, dairy and cattle farms: tagged features plus name matches on a few tag families (a bare name scan of a 50 km box is too slow).
+export function livestockQuery([lon,lat],radiusKm=50){
+ const dy=radiusKm/111.32,dx=radiusKm/(111.32*Math.max(.01,Math.cos(lat*Math.PI/180)));
+ const b=[Math.max(-90,lat-dy),Math.max(-180,lon-dx),Math.min(90,lat+dy),Math.min(180,lon+dx)].join(',');
+ const gosh='["name"~"gau ?-?shala|go ?-?shala|go ?-?sala|gau ?sadan|pinjra ?pol|panjrapol",i]',farm='["name"~"dairy farm|milk farm|cow farm|buffalo farm|cattle farm|cattle unit|cow shelter",i]';
+ return '[out:json][timeout:5];(nwr('+b+')[amenity=animal_shelter];nwr('+b+')[amenity=animal_breeding];nwr('+b+')[building=cowshed];nwr('+b+')[landuse=farmyard][animal~"cow|cattle|buffalo"];nwr('+b+')[farm=dairy];nwr('+b+')'+gosh+';nwr('+b+')[landuse=farmyard]'+farm+';nwr('+b+')[building~"^(farm|farm_auxiliary|barn)$"]'+farm+';);out center;';
+}
 // Independent parts run with at most two upstream operations.
 function queries([lon, lat]) {
   const a = (r) => `(around:${r},${lat},${lon})`;
@@ -28,6 +36,7 @@ function queries([lon, lat]) {
     water: `${head}(way${a(12000)}[waterway~"^(river|canal|stream)$"];nwr${a(12000)}[natural=water][name];);out geom;`,
     roads: `${head}way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
     industry: industryQuery([lon,lat]),
+    livestock: livestockQuery([lon,lat]),
   };
 }
 
@@ -37,11 +46,11 @@ async function overpass(q,seed=0,part,pt){
  const errors=[],t0=Date.now();
  for(let n=0;n<3;n++){
   const hostURL=MIRRORS[n===0?0:1+((seed+n-1)%(MIRRORS.length-1))],host=new URL(hostURL).host;
-  const query=n===2?(part==='industry'?industryQuery(pt,15):q.replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000')):q;
+  const query=n===2?(part==='industry'?industryQuery(pt,15):part==='livestock'?livestockQuery(pt,15):q.replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000')):q;
   try{const r=await fetchT(hostURL,{method:'POST',body:new URLSearchParams({data:query.replace('[timeout:22]','[timeout:5]')}),headers:{accept:'application/json'}},6500);
    if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();
    if(data.remark||!Array.isArray(data.elements))throw Error(data.remark||'Malformed Overpass response');
-   return {data,mirror:host,ms:Date.now()-t0,limited:n===2,...(part==='industry'?{radiusKm:n===2?15:50}:part==='power'?{stationRadiusKm:n===2?15:30,lineRadiusKm:n===2?6:12}:{}),fetched:new Date().toISOString()};
+   return {data,mirror:host,ms:Date.now()-t0,limited:n===2,...(part==='industry'||part==='livestock'?{radiusKm:n===2?15:50}:part==='power'?{stationRadiusKm:n===2?15:30,lineRadiusKm:n===2?6:12}:{}),fetched:new Date().toISOString()};
   }catch(e){errors.push(host+': '+e.message);}
  }
  throw Error(errors.join('; '));
@@ -86,12 +95,22 @@ function industryType(t) {
   return 'Other industry';
 }
 
+// One place is often mapped as a node and a way; keep one record per kind, name and 250 m.
+function dedupeLivestock(list){
+ const out=[];
+ for(const s of list.sort((a,b)=>a.d-b.d)){
+  const nm=String(s.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!out.some(o=>o.kind===s.kind&&(o.name?String(o.name).toLowerCase().replace(/[^a-z0-9]/g,''):'')===nm&&km(o.at,s.at)<.25))out.push(s);
+ }
+ return out;
+}
 export const GET=request=>withRequestBudget(()=>handle(request),42000);
 async function handle(request) {
   const pt = pointFrom(request.url);
   if (!pt) return fail('lat and lon are required');
   const want = new URL(request.url).searchParams.get('parts')?.split(',');
-  const parts = Object.entries(queries(pt)).filter(([k]) => !want || want.includes(k));
+  // Livestock sources are a separate, opt-in source check so the other parts keep their time budget.
+  const parts = Object.entries(queries(pt)).filter(([k]) => want ? want.includes(k) : k !== 'livestock');
   if (!parts.length) return fail('unknown parts');
   const force=new URL(request.url).searchParams.has('refresh');
   const runPart=async([part,q],i)=>{
@@ -106,12 +125,19 @@ async function handle(request) {
   if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason.message).join('; '),502);
   const els=results.flatMap(r=>r.status==='fulfilled'?r.value.data.elements:[]);
 
-  const substations = [], lines = [], places = [], roads = [], industries = [], water = [];
+  const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], wantLivestock = parts.some(([k]) => k === 'livestock');
   let residential = { d: Infinity, at: null, name: null };
   const seen = new Set();
   for (const el of els) {
     const t = el.tags || {}, id = `${el.type}/${el.id}`;
     if (seen.has(id)) continue; seen.add(id);
+    const lv = wantLivestock && !t.power && !t.waterway ? classifyLivestock(t) : null;
+    if (lv) {
+      const c = centre(el); if (!c) continue;
+      const d = km(pt, c); if (d > (status.livestock?.radiusKm || 50)) continue;
+      livestock.push({ id, name: t.name || t['name:en'] || '', kind: lv.kind, head: lv.head, operator: t.operator || '', at: c, d: +d.toFixed(2) });
+      continue;
+    }
     if (t.power === 'substation' || t.power === 'plant') {
       const c = centre(el); if (!c) continue;
       substations.push({ id, kind: t.power, name: t.name || t.operator || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage_kv: kv(t.voltage), voltages_kv: String(t.voltage||'').split(';').map(Number).filter(v=>v>0).map(v=>v/1000), operator: t.operator || '', sub_type: t.substation || t['plant:source'] || '', at: c, d: +km(pt, c).toFixed(2) });
@@ -135,6 +161,7 @@ async function handle(request) {
     } else if (t.amenity || t.shop || t.office || t.tourism || t.leisure || /bus (depot|stand)/i.test(t.name || '')) {
       continue; // name matches like "Food Court" or "Milk Booth" are not feedstock sources
     } else {
+      if (!parts.some(([k]) => k === 'industry')) continue;
       const c = centre(el); if (!c) continue;
       const d = km(pt, c); if (d > (status.industry?.radiusKm||50)) continue;
       industries.push({ id, name: t.name || t.operator || '(unnamed works)', type: industryType(t), product: t.product || '', operator: t.operator || '', at: c, d: +d.toFixed(2) });
@@ -159,6 +186,8 @@ async function handle(request) {
     places: places.sort(byD).slice(0, 10),
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
     roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(roads, fn) })).filter(x => x.nearest),
+    livestockCount: livestock.length, livestockTruncated: livestock.length > 150,
+    livestock: dedupeLivestock(livestock).sort(byD).slice(0, 150),
     industryCount: industries.length, industryTruncated: industries.length>60,
     industries: industries.sort(byD).slice(0, 60),
   }, { cache: !want && Object.values(status).every(s => s.ok) ? 43200 : 0 });

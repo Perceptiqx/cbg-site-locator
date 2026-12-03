@@ -2,6 +2,79 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.1: phased offtake (cascade → injection) and Excel costing — 3 December 2026
+
+Under `8.1 (beta)` only; `7.3k` is unchanged.
+
+- **Commercial path.** Default score basis is **interim**: cascade to any nearby CGD from COD for about 6–12 months (mid 9, `interim_injection_81`), then pipeline injection with no haul. Spur laying (₹1 Cr/km steel), injection skid (₹2.5 Cr), compression pay (₹8 cascade / ₹2 pipe) and firm offtake credit drive cost. Lay duration is not scored as a risk. Priors from Marga 15 TPD Napier CBG Financial Model.xlsx.
+- **Any nearby CGD.** City-gate access is not limited to the primary GA. `capByGaResidual81` is empty — GA residual stays on the card as context; GAIL is assumed to buy wherever demand needs it.
+- **Prices.** Base case stays ACP ₹2,110/MMBtu. Downside realisation is floored at the GAIL sync price ₹1,478/MMBtu (`syncPriceFloor81`), so both workbook prices enter the score.
+- **Transport.** Cascade road km uses volume-weighted outlets; short routed trips shrink toward detour 1.35 under 8.1 so a ~10 km calibration cannot set 40 km outlets.
+- **Cluster.** Select “Your registered project” so the own plant is not counted as a neighbour; the card warns when a registered plant is within 5 km and none is selected.
+- **Data.** GOBARdhan locator refreshed 2026-12-01T01:09 IST; Krishna 5.06 residual 27.83 TPD, Khammam 9.68 residual 10.75 TPD.
+- Tests: `test/model81g-offtake-phased.test.js`; portfolio tests updated for interim default.
+
+## Model 8.1: cow-dung sources, census density and water counted once — 1 December 2026
+
+Under `8.1 (beta)` only; `7.3k` is unchanged.
+
+- **Goshalas, dairy farms and cattle sheds (new source check "Cow dung sites").** `api/osm.js` has an opt-in `livestock` part (`/api/osm?parts=livestock`, 50 km box, 15 km fallback); no new function file (still 12). Tag searches (`amenity=animal_shelter|animal_breeding`, `building=cowshed`, cattle `landuse=farmyard`, `farm=dairy`) plus narrow name searches (gaushala, goshala, pinjrapol; dairy/cattle farm). `shared/livestock-classify.js` keeps goshalas, dairy farms and sheds and drops dairy plants, chilling centres, sweet shops, restaurants and dog pounds. The default `/api/osm` call does not run it, so the other parts keep their time budget. **Not verified against live Overpass**: this sandbox's Overpass mirror returns empty data for every query (including New York), so the query is covered by classifier and string tests only; the UI was checked with a mocked response.
+- **Dung supply (`src/livestock-sites.js`, library constant `livestock_sites`, status `estimated`).** OSM never carries a herd, so each site gets a herd prior (goshala 100 head, dairy farm 40, shed 15; low/high bands), a tagged `capacity` replaces it, dung per head follows the cattle/buffalo mix from the library, a collectable share (0.5-0.75 for stalled animals) and a share the owner would actually supply (0.5, 0.25-0.8). Mapped sites are a floor. Sites inside the supply radius feed `supply.cattle_dung.annualT` (a user-entered figure wins), the competition gross for dung, and the cow-dung feedstock score with a band from the low/high priors. No mapped site leaves dung unresolved, not zero. Cow dung only affects the score when the mix gives it a gas share. Scale check: dung needs about 50 t per t of CBG, so a 100-head goshala supports about 0.007 TPD; dung is a co-substrate, not a main feed.
+- **Panel and map.** New section "Cow dung: goshalas and dairy farms" (Supply tab) with counts, herd, dung, TPD it could support, site table and the priors' source; map group "Goshalas and dairy farms".
+- **District bovine density.** `live.livestockCensus` is the district row of the Livestock Census snapshot; under 8.1 it fills `dairyDensityPerKm2` (Napier switching x clamp(1 - density/400, 0.6, 1)). Only Khammam has a head count; its area (4,361 km2) was verified on the district portal today, density 117/km2 (about -29% Napier switching for Khammam pins). The head count's basis year is unverified (`district_context.csv` says 2012/2017). Other districts stay blank until `DATA_GOV_LIVESTOCK_RESOURCE` is supplied; the panel says so.
+- **Water counted once.** Water still limits usable acres, yield and the irrigation criterion. 8.1 removes the zone water score from the seasonality criterion (now `procurement_seasonality_81`: how uneven the irrigation need is, minus a short-buffer penalty) and from the supply bottleneck multiplier. Effect on the standard fixture, Napier score at well depth 5/15/30 m: 7.3k 0.776/0.734/0.648; 8.1 0.731/0.695/0.620 (8.1 also uses the stricter land accounting).
+- Not done: non-registered biomass buyers as competition (no volumes, and sugar mills and power plants do not buy Napier), and dairy-farm fodder demand from mapped herds.
+- Tests: `test/model81f-livestock-water.test.js`.
+
+## Model 8.1: CGD connectivity aid, headline basis and land accounting — 1 December 2026
+
+Under `8.1 (beta)` only; `7.3k` is unchanged.
+
+- **GA-derived station absorption was removed (user decision, 1 Dec 2026).** Cascade outlets use the general CGD station value again: 1,000 kg/day per CNG station and 2,000 per mother station, with the low/high spread. The `ga_station_absorption` dataset stays in the data pipeline but the model does not read it.
+- **CGD connectivity aid (H8/4.1.5, 4.1.8).** The CGD spur pipe gets 50% financial assistance, capped at the steel norm (₹1 cr/km, so ₹50 lakh/km) and limited to 75 km. The planning pipe rate is treated as steel. Skid, metering and compression are not aided. `cgdConnectivityAid()` in `delivery-model.js`; `delivery().pipelineAidInr`; net `pipelineCapital` in `engine.js`. Trunk is not aided: H8/5.3.3 says the trunk cluster is built and owned by GAIL, so the plant's spur clause is unconfirmed.
+- **Headline basis.** The decision summary's "Delivered cost and margin" block adds the route-portfolio base and downside margins that the score uses.
+- **Land accounting and the feedstock band (`src/land-accounts.js`, `land_accounting` constant).** Candidate land is cultivated agricultural land only. Within the catchment radius X the class map is split into cropland, built area (buildings, roads, industry), water and flooded vegetation, trees, and rangeland plus bare ground (unused or non-agricultural); everything except cropland is removed. Inside the crop pixels, roads, tracks, canals, bunds, farmsteads, small industrial plots and fallow cannot be seen on a 10 m map, so two planning priors remove them (sub-pixel loss 5%, pessimistic 10%, optimistic 3%; cultivated share 85%, 70%, 95%; status `estimated`). Procurable acres are cultivated acres × the procurable share (`conv[40]`, 5%). This replaces the class conversion of 7.3k, which also counted 30% of rangeland, 20% shrub and 10% bare ground. The feedstock band is now the Napier score recomputed with land at its pessimistic and optimistic accounting (`landBand`); it is widest where land roughly meets demand. The Feedstock panel shows the accounting table.
+- **Land cover unavailable.** The accounting uses the cropland-share prior (35% of the circle, range 10–60%) with the same allowances instead of the 0.5% catchment fallback, and the whole band is counted as unresolved: the feedstock unresolved range was zero-width in this case before. `7.3k` keeps its zero-width band and 0.5% fallback.
+- **Missing land ring.** Under 8.1, if one radius ring times out (the 20 km ring often does), `landAreaAt()` in `land-accounts.js` interpolates its class areas from the neighbouring observed rings by circle area, and the feedstock evidence cap (0.5 when any ring up to the selected radius is unobserved) no longer applies; 7.3k keeps the cap. `api/landcover.js` also retries failed rings one at a time within a 30 s budget. Trunk-adjacent pin check (16.880975, 80.238148): site score 63 → 70 (planning range 61–78); the remaining shortfall is the equal-weight route portfolio (pipeline access 61, cascade depth 30, delivery 28).
+- Real check (Penuganchiprolu pin, 25 km default radius): procurable acres 28,965 under 7.3k and 15,050 under 8.1; Napier score 0.755 → 0.715.
+- Tests: `test/model81d-cgd-aid.test.js`, `test/model81e-land-accounting.test.js`.
+
+Still open: `7.3k` keeps the flat absorption, the old unabsorbed-gas rule, the 0.5% land fallback and the zero-width unresolved band. The two land priors are not measured; replace them with Dharani/Bhoomi cultivated-area records when available.
+
+## Model 8.1 cascade transport payment per outlet — 30 November 2026
+
+Under `8.1 (beta)` only. The outlet search already reaches 120 km straight line (80 outlets, 100 km road); gas that nearer outlets cannot absorb goes to the next stations out and is never treated as unsold. The transport slab (₹0 up to 50 km, ₹1.50 above 50 up to 75, ₹2.50 above 75, one-way road km, `transport_pay_bands`, status `verify`) is now credited per outlet band: `cascadeAllocation()` returns `bands` and `transportPayKg`, estimation stores `cascadeTransportPayKg`, and `routeCredits()` uses it instead of one slab at the weighted distance. A manual road distance override keeps the single slab. `7.3k` is unchanged. Haul and fleet cost is exposed as `delivery().cascadeHaulKg`; the outlet plan panel shows it per kg and per one-way km, the payment bands and each outlet's payment. Tests: `test/model81c-cascade-pay.test.js`.
+
+Gas that the nearest outlets cannot absorb is costed at the 100 km search limit under 8.1 (it was costed at about 1.5× the farthest outlet used, which made a small cluster look cheap). `7.3k` keeps the old rule and should get the same fix only after user sign-off. The plan panel also states the payments minus haul cost, in ₹/kg, for each cluster.
+
+Still open: GA-derived absorption per station (449 / 414 kg/day) is not wired into the allocation (flat 1,000 kg/day CNG, 2,000 mother); handbook pipeline aid (CGD connectivity 50% FA, ₹50 lakh/km steel, ₹7.5 lakh/km MDPE, up to 75 km) is not applied to the pipeline route capital.
+
+## Model 8.1 route portfolio (offtake price generalised over routes) — 30 November 2026
+
+**Problem.** `gailRoute()` picked one route by straight-line reach (trunk ≤ 25 km, then CGD DC unit ≤ 40 km, then cascade, each with a positive margin) and used it for both Cost & margin (30%) and the offtake credit (25%). Which route GAIL or the CGD entity actually assigns is unknown and no probability is published, so the single pick was a hidden assumption: scores jumped at the 25/40 km thresholds, and the GA-residual cap never applied beside a trunk (GA 2 TPD scored the same as 13.9 TPD).
+
+**Change (only under `8.1 (beta)`; 7.3k is untouched).** `routePortfolio()` in `src/sitescore.js` values every feasible route together with user-editable relative weights (`route_portfolio` in `feedstock_library.json`, equal by default; Settings > Route weights; stored as `routeWeights`):
+- feasible = trunk within 25 km, CGD within 40 km, cascade, each with a positive base margin; infeasible routes are dropped and the rest share their weight (equal share if no weighted route is feasible);
+- base margin, delivery, feedstock, power, capital, lead time and the GAIL offtake credit are the weighted mean; the downside margin is the worst feasible route;
+- the GA-residual cap now applies to the CGD and cascade members, so a small GA lowers the credit even beside a trunk;
+- Pipeline injection access is the route-weighted mean of trunk and CGD access, and timing is route-weighted;
+- a confirmed delivery route still overrides the portfolio.
+The price stack is unchanged: ₹98.01/kg ACP on every route, plus the route payments (cascade ₹8/kg, CGD ₹2/kg, trunk ₹2/kg inferred), all unverified under ACP; cascade keeps ₹8/kg in the base case (user decision 30 Nov 2026). Tests: `test/model81b-portfolio.test.js`.
+
+**Known limit.** The portfolio does not reward having several independent routes, and cascade is assumed to find outlets, so a site with no pipeline within 60 km still scores about the same as a trunk-adjacent one while the ₹8/kg payment stands (at ₹2/kg it falls to 62 against 64).
+
+## Model 8.1a: Data pipeline, manifest & safe rollout — 30 November 2026
+
+**Safe rollout toggle.** Added `src/config/scoring-mode.js` and a Settings toggle **Scoring model: `7.3k` | `8.1 (beta)`** (default `7.3k`). `SCORE_MODEL_VERSION` stays `screening-7.3k` until B7 calibration passes; `MODEL_81_VERSION = '8.1a'` activates when `8.1 (beta)` is selected, and `savedAssessment()` flags version mismatches as `"Older model — reassess"`.
+
+**Constants metadata (`feedstock_library.json`).** All `globals` entries now carry `{ value, unit, source, clause?, status: verified|estimated|verify, asOf }`, including `aptg_grid_bbox`, `aptg_tile_deg`, `ga_station_absorption_band`, `buildings_min_confidence`, `cropland_ndvi_threshold`, `grid_cell_m`, `snapshot_stale_days`, and `handbook_policy_2026` (33 clause-referenced GOBARdhan Handbook 2026 constants).
+
+**Pipeline (`scripts/data/`).** Added shared runner (`run.mjs`), manifest validator (`lib/manifest.mjs`), concurrency-2 I/O (`lib/io.mjs`), shared tile math (`shared/grid-tile.js`), multi-operator CGD station parsers (`shared/cgd-adapters.js`), derived GA absorption (`shared/ga-absorption.js`), and 10 dataset fetchers (`gobardhan`, `cgd_stations`, `ga_station_absorption`, `settlements`, `buildings`, `cropland_irrigation`, `waterways`, `power_assets`, `livestock`, `policy`). Added npm scripts `data:live`, `data:monthly`, `data:heavy`, `data:all` and `.github/workflows/data-refresh.yml` (weekly `data:live`, monthly 1st `data:monthly`, PR from `data/auto`, never pushing directly to `main`).
+
+**Initial seeded snapshots.** Seeded verified local snapshots (`gobardhan`: 1,602 records; `cgd_stations`: 426 stations; `ga_station_absorption`: 312 GAs — Krishna `5.06` 449 kg/day across 31 operational stations, Khammam `9.68` 414 kg/day across 13 operational stations; `livestock`: Khammam Census counts from `district_context.csv`; `policy`: 33 handbook constants).
+
+**App integration & Vercel limits.** `src/live/snapshots.js` loads `manifest.json`, `snapshots/*.json`, and `grids/*/*.json.gz` non-blocking with `feedstock_library.json` fallback (`status: 'estimated'`). `src/live/site-snapshots.js` caches per-saved-site `flood`, `groundwater`, `soil`, `weather`, and `routes`. Extended existing `api/refresh.js` (keeping total `api/*.js` functions at 12, respecting Vercel Hobby limit and 2-job concurrency) and upgraded Settings → **Data & sources** with manifest age badges, source links, and **Refresh now**. Tests: `test/data-pipeline.test.js`, `test/model81a-rollout.test.js`.
+
 ## Model 7.3h: Napier mill price, milder downside, equity test, opex priors — 30 November 2026
 
 **Napier.** User decision: Napier delivered to the mill within 15–20 km is ₹1,100/t. `napier_mill_price` in the library anchors the zone price: ex-farm = ₹1,100 less the two-way haul at the 17.5 km reference radius (road factor 1.35); zones further out add their own haul. Entering any farm cost input (lease, fertiliser, labour and so on) switches back to the bottom-up cost-plus build, which stays in each zone as `bottomUpPerT` (about ₹1,540/t ex-farm). At the Penuganchiprolu test pin the delivered cost fell from ₹1,674/t to ₹997/t and feedstock from ₹41.9 to ₹24.9/kg CBG. The feedstock evidence cap (0.8 for mapped, unverified land) now binds.

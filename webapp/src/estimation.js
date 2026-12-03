@@ -10,8 +10,12 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE} from './config/model-config.js';
+import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
+import {landAccount,landAreaAt} from './land-accounts.js';
+import {livestockSupply} from './livestock-sites.js';
 export const ESTIMATION_VERSION = 'screening-7.3k';
+export {MODEL_81_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
 export function plantCapexPrior(I) {
   const rates=CAPEX_CR_PER_TPD.value,rows=Object.entries(I.mix||{}).filter(([,v])=>v>0),total=rows.reduce((s,[,v])=>s+v,0);
@@ -174,32 +178,54 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('waterStorageM3',N.waterM3Day*2,N.waterM3Day,N.waterM3Day*3,'m3','Two days of plant makeup demand');
   put('waterCapexLakh',bores*(I.boreDepthM*.012+2)+I.waterStorageM3*.018,bores*2,bores*10+I.waterStorageM3*.04,'lakh INR','Depth × drilling allowance + pumps + storage; untested planning scenario');
   const dist=x=>Number.isFinite(x?.d)?x.d:null;
+  const is81=activeModelVersion(raw.scoringModel)===MODEL_81_VERSION;
+  // Model 8.1 default commercial path: cascade to any nearby CGD until injection, then pipeline (no haul).
+  // Prefer the nearer of trunk tap-off (within reach) and CGS; trunk wins ties. User override of deliveryMode is kept.
+  const reach=GAIL_OFFTAKE.reachKm||{}, tapKm=dist(analysis.tapoff), cgsKm=dist(analysis.cgs);
+  const trunkOk=Number.isFinite(tapKm)&&tapKm<=(reach.trunk??25), cgdOk=Number.isFinite(cgsKm)&&cgsKm<=(reach.cgd??40);
+  if(is81&&!overrides.pipelineTarget){
+    if(trunkOk&&(!cgdOk||tapKm<=cgsKm))I.pipelineTarget='trunk';
+    else if(cgdOk)I.pipelineTarget='cgd';
+  }
+  // Auto-pick interim only from the cascade default; an explicit trunk/cgd/interim choice (or UI override) is kept.
+  if(is81&&!overrides.deliveryMode&&(raw.deliveryMode==null||raw.deliveryMode==='cascade')){
+    I.deliveryMode=(trunkOk||cgdOk)?'interim':'cascade';
+  }
+  if(is81&&!overrides.interimDays){
+    const mo=INTERIM_INJECTION_81.months, days=Math.round(I.days*(mo/12));
+    put('interimDays',days,Math.round(I.days*(INTERIM_INJECTION_81.lowMonths/12)),Math.round(I.days*(INTERIM_INJECTION_81.highMonths/12)),'days',`Model 8.1: cascade for about ${mo} months (${INTERIM_INJECTION_81.lowMonths}–${INTERIM_INJECTION_81.highMonths}) after COD, then pipeline injection; Marga workbook / user decision 3 Dec 2026`);
+  }
   const pipelineTarget=I.deliveryMode==='cgd'?'cgd':I.deliveryMode==='trunk'?'trunk':I.pipelineTarget;
   const pipelineLead=pipelineTarget==='cgd'?analysis.cgs:analysis.tapoff;
   const gasRoute=live.routes?.routes?.find(r=>r.id==='gas-cng');
   // Many outlets share the output; the nearest station alone cannot absorb a plant's daily production.
-  const detour=detourFactor(gasRoute?.roadKm,dist(analysis.cng));
+  const detour=detourFactor(gasRoute?.roadKm,dist(analysis.cng),{shrink:is81});
   const dayKg=I.tpd*1000*I.utilisationPct/100,outlets=analysis.cascadeOutlets||[];
   const fallbackKm=gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*detour;
-  const alloc=outlets.length?cascadeAllocation(outlets,dayKg,{detour}):null,allocLow=outlets.length?cascadeAllocation(outlets,dayKg,{detour,absorption:'high'}):null,allocHigh=outlets.length?cascadeAllocation(outlets,dayKg,{detour,absorption:'low'}):null;
+  const shortfallMode=is81?'limit':'farthest';
+  const alloc=outlets.length?cascadeAllocation(outlets,dayKg,{detour,shortfallMode}):null,allocLow=outlets.length?cascadeAllocation(outlets,dayKg,{detour,absorption:'high',shortfallMode}):null,allocHigh=outlets.length?cascadeAllocation(outlets,dayKg,{detour,absorption:'low',shortfallMode}):null;
   const road=alloc?.weightedKm??fallbackKm;
-  put('roadKm',Math.max(.1,road),Math.max(.1,allocLow?.weightedKm??road/1.35),Math.max(road,allocHigh?.weightedKm??road*1.5),'km',alloc?`Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}); straight line × ${detour.toFixed(2)} ${gasRoute?.roadKm?'(calibrated from the routed distance to the nearest outlet)':'detour'}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Buyer acceptance unconfirmed`:'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed',outlets.length?'Network dataset':'assumptions');
+  const detourNote=is81&&gasRoute?.roadKm?'(8.1: short routed trips shrink toward 1.35 so one near station does not set far outlets)':gasRoute?.roadKm?'(calibrated from the routed distance to the nearest outlet)':'detour / default 1.35';
+  put('roadKm',Math.max(.1,road),Math.max(.1,allocLow?.weightedKm??road/1.35),Math.max(road,allocHigh?.weightedKm??road*1.5),'km',alloc?`Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}); straight line × ${detour.toFixed(2)} ${detourNote}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Excel check ~₹${OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km}/kg haul at 40 km. Buyer acceptance unconfirmed`:'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed',outlets.length?'Network dataset':'assumptions');
+  // Model 8.1: pay the transport slab per outlet distance band (stations beyond 50 km earn 1.50, beyond 75 km 2.50). 7.3k keeps one slab at the weighted km.
+  I.cascadeTransportPayKg=is81&&alloc&&!overrides.roadKm?round(alloc.transportPayKg):null;
   const payload=CASCADE_WATER_LITRES.base*USABLE_KG_PER_WATER_LITRE.base;
   put('cascadePayloadKg',payload,400,CASCADE_WATER_LITRES.high*USABLE_KG_PER_WATER_LITRE.high,'kg/trip',`${CASCADE_WATER_LITRES.base.toLocaleString('en-IN')} water-litre Type-I cascade × ${USABLE_KG_PER_WATER_LITRE.base} kg/L usable (methane 250 bar fill to ~20 bar booster residual); MGL reports ~400 kg actual, vendors 510 kg; 4,500 L ≈ 720 kg, Type-IV 9,360 L ≈ 1,450 kg`);
   put('cascadeCycleHours',2*I.roadKm/30+2,2*I.roadKm/36+1.5,2*I.roadKm/25+5,'hours','Round trip at 30 km/h rural average (25–36) + 2 h connect/fill/swap with a drop-and-swap cascade; waiting for a 3.5–4 h decant is the high case');
-  put('truckKmRate',15,12,25,'INR/km','LCV running cost: fuel ≈ ₹9.4, tyres ₹1.0, maintenance ₹0.5, tolls ≈ ₹2 per km (Tata 712 LPT TCO, 2025); crew and finance are in the fleet cost');
+  put('truckKmRate',15,12,25,'INR/km','LCV running cost: fuel ≈ ₹9.4, tyres ₹1.0, maintenance ₹0.5, tolls ≈ ₹2 per km (Tata 712 LPT TCO, 2025); crew and finance are in the fleet cost. Marga Excel cascade logistics ~₹4.7/kg at 40 km is the order-of-magnitude check');
   put('tripFixedCost',300,100,800,'INR/trip','Handling, permits and station coordination allowance');
   const fleet=cascadeFleet({dayKg,payloadKg:I.cascadePayloadKg,oneWayKm:I.roadKm,speedKmh:2*I.roadKm/Math.max(.1,I.cascadeCycleHours-2),handlingHours:2});
   const vehicles=fleet?.vehicles??Math.max(1,Math.ceil(dayKg/Math.max(1,I.cascadePayloadKg)*I.cascadeCycleHours/20*1.1));
   put('cascadeAnnualCost',vehicles*14e5,Math.max(1,vehicles-1)*10e5,(vehicles+1)*18e5,'INR/year',`${vehicles} vehicles (trips × cycle hours ÷ 20 working hours + 10% spare) × ₹14 lakh/year: LCV ₹15 lakh + two 3,000 L Type-I cascades at ₹12.3 lakh each (HPCL GeM) annualised, two-shift crew and insurance; km running cost charged separately`);
-  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,weightedKm:alloc.weightedKm,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,detour,vehicles,trips:fleet?.trips??null,rows:alloc.rows.slice(0,25)}:null;
+  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,weightedKm:alloc.weightedKm,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,detour,detourRouted:Number.isFinite(gasRoute?.roadKm)&&dist(analysis.cng)>0.5,detourShrink:is81,transportPayKg:alloc.transportPayKg,bands:alloc.bands,perOutletPay:I.cascadeTransportPayKg!=null,vehicles,trips:fleet?.trips??null,rows:alloc.rows.slice(0,25)}:null;
   const pipeOpts={trunk:pipelineOption('trunk',dist(analysis.tapoff)),cgd:pipelineOption('cgd',dist(analysis.cgs))},PO=pipeOpts[pipelineTarget];
   I.pipelineOptions=pipeOpts;
   put('pipelineKm',PO.km,PO.kmLow,PO.kmHigh,'km',`${PO.label[0].toUpperCase()+PO.label.slice(1)}${PO.straightKm==null?' unavailable; 25 km fallback':` ${PO.straightKm.toFixed(1)} km straight`} × ${PIPELINE.routeFactor.base} route factor (${PIPELINE.routeFactor.low}–${PIPELINE.routeFactor.high}); operator route, pressure and eligibility unconfirmed`,PO.straightKm==null?'assumptions':'Network dataset');
-  put('pipelineRateLakhKm',PO.rateLakhKm,PO.rateLow,PO.rateHigh,'lakh INR/km',`${pipelineTarget==='trunk'?'High-pressure steel spur to a trunk tap-off':'Steel spur to the CGD network'}: installed planning allowance; diameter, crossings and ROW unverified`);
-  put('injectionSkidLakh',PO.skidLakh,PO.skidLow,PO.skidHigh,'lakh INR',pipelineTarget==='trunk'?'Tap-off / hot-tap and valve works, metering, gas chromatograph, moisture/H₂S analysers, odorisation and tie-in: planning allowance':'CGD tie-in, metering, gas-quality analysers and odorisation: planning allowance');
-  put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02,3,40,'lakh INR/year','2% of planning pipeline capital');
-  put('pipelineLeadMonths',PO.leadMonths,PO.leadLow,PO.leadHigh,'months',pipelineTarget==='trunk'?'Trunk connectivity approval, tap-off works and commissioning: planning schedule; no operator commitment':'CGD acceptance and tie-in: planning schedule; no operator commitment');
+  put('pipelineRateLakhKm',PO.rateLakhKm,PO.rateLow,PO.rateHigh,'lakh INR/km',`${pipelineTarget==='trunk'?'High-pressure steel spur to a trunk tap-off':'Steel spur to the CGD network'}: ₹${OFFTAKE_COSTING_81.steelSpurCrPerKm} Cr/km steel planning norm (GOBARdhan / Marga Excel); diameter, crossings and ROW unverified`);
+  put('injectionSkidLakh',PO.skidLakh,PO.skidLow,PO.skidHigh,'lakh INR',pipelineTarget==='trunk'?`Tap-off / hot-tap and valve works, metering, GC, moisture/H₂S, odorisation: Marga Excel prior ₹${OFFTAKE_COSTING_81.injectionSkidCr} Cr`:`CGD tie-in, metering, gas-quality analysers and odorisation: Marga Excel prior ₹${OFFTAKE_COSTING_81.injectionSkidCr} Cr`);
+  const injOm=is81?OFFTAKE_COSTING_81.injectionOmInrPerKg:0;
+  put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02+injOm*dayKg*I.days/1e5,3,40,'lakh INR/year',is81?`2% of planning pipeline capital plus ₹${injOm}/kg injection O&M / network fee placeholder (Marga Excel)`:'2% of planning pipeline capital');
+  put('pipelineLeadMonths',is81?INTERIM_INJECTION_81.months:PO.leadMonths,is81?INTERIM_INJECTION_81.lowMonths:PO.leadLow,is81?INTERIM_INJECTION_81.highMonths:PO.leadHigh,'months',is81?`Model 8.1: pipeline injection assumed ${INTERIM_INJECTION_81.lowMonths}–${INTERIM_INJECTION_81.highMonths} months after COD (user decision 3 Dec 2026); cascade covers the interim. Lay duration is not scored as a risk`:(pipelineTarget==='trunk'?'Trunk connectivity approval, tap-off works and commissioning: planning schedule; no operator commitment':'CGD acceptance and tie-in: planning schedule; no operator commitment'));
   const capex=plantCapexPrior(I);
   put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
   put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
@@ -221,25 +247,34 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     if(km2!=null)put('fomAgriAcres',km2*247.10538,km2*247.10538*.7,km2*247.10538*1.3,'acres',`Satellite cropland within ${R} km, interpolated between the 25 and 50 km rings`);
     else put('fomAgriAcres',circle*FOM_CROPLAND_PRIOR.value,circle*FOM_CROPLAND_PRIOR.low,circle*FOM_CROPLAND_PRIOR.high,'acres',`Planning prior: ${Math.round(FOM_CROPLAND_PRIOR.value*100)}% of the ${R} km circle in cropland (land cover unavailable)`);
   }
-  const area=live.land?.byRadius?.[I.radius];
-  const potential=area?Object.entries(I.conv).reduce((s,[cls,pct])=>s+(area[cls]||0)*247.10538*pct/100,0):Math.PI*I.radius**2*247.10538*.005;
-  const landLow=potential*(area?.5:.2),landHigh=potential*(area?1.3:3);
+  const land81=activeModelVersion(raw.scoringModel)===MODEL_81_VERSION,gotArea=land81?landAreaAt(live.land?.byRadius,I.radius):null;
+  const area=land81?gotArea?.area:live.land?.byRadius?.[I.radius];
+  const acct=land81?landAccount(area,I.radius,(+I.conv?.[40]||0)/100,gotArea):null;
+  const potential=acct?acct.interestedAcres.base:area?Object.entries(I.conv).reduce((s,[cls,pct])=>s+(area[cls]||0)*247.10538*pct/100,0):Math.PI*I.radius**2*247.10538*.005;
+  const landLow=acct?acct.interestedAcres.low:potential*(area?.5:.2),landHigh=acct?acct.interestedAcres.high:potential*(area?1.3:3);
+  // 8.1: mapped goshalas and dairy farms inside the supply radius give an estimated cow-dung supply (planning priors, never a contract).
+  const lvx=land81&&live.livestock?.sites?livestockSupply(live.livestock.sites,I.radius):null,dungAuto=!!lvx&&lvx.count>0;
   for(const f of FEEDSTOCKS) {
     put(`feedstockRates.${f.id}.price`,f.price_inr_per_t,f.price_inr_per_t*.7,f.price_inr_per_t*1.5,'INR/t','Feedstock library planning benchmark');
     put(`feedstockRates.${f.id}.haul`,4,2,7,'INR/t-km','Feedstock road-haul planning allowance');
     put(`feedstockRates.${f.id}.km`,I.radius*.65,I.radius*.3,I.radius,'km','Area catchment planning distance');
     // No mill-specific surplus is invented: zero scenario means unproven supply for non-Napier.
+    if(f.id==='cattle_dung'&&dungAuto){put('supply.cattle_dung.annualT',lvx.annualT.base,lvx.annualT.low,lvx.annualT.high,'t/year',`${lvx.count} mapped goshala, dairy and cattle sites within ${I.radius} km: herd × dung per head × collectable share × share the owner would supply. OSM has no herd size, so these are planning priors and a floor (unmapped sites add to it)`,'osm');continue;}
     put(`supply.${f.id}.annualT`,f.id==='napier'?potential*I.napierYield:0,f.id==='napier'?landLow*45:0,f.id==='napier'?landHigh*125:0,'t/year',f.id==='napier'?'Potential convertible acres × estimated Napier yield; not contracted':'Unquantified: no surplus evidence. Not counted as available; the score treats it as unresolved, not as zero',area?'land':'assumptions');
   }
   const validHit=hit&&Date.now()-Date.parse(hit.searched_at)<7*864e5;
   const si=validHit?hit.result?.score_inputs:null;
   const sourceMatch=si&&(hit.sources||[]).some(s=>s.url===si.source)&&Date.now()-Date.parse(si.data_date)<3*365*864e5&&si.locality&&String(si.locality).toLowerCase().includes(String(live.place?.district||'__unknown').toLowerCase());
   const procBase={pt:analysis.pt,weather,irrigationMm:irrMm,predictGroundwater:groundwaterEstimate,competition:sourceMatch?si.competing_cash_crops:'unknown'};
-  put('dairyDensityPerKm2',0,0,DAIRY_FODDER.densityZeroPerKm2,'bovines/km²',`Not entered: Napier switching unchanged. Enter the Livestock Census 2019 district bovine density; switching × clamp(1 − density/${DAIRY_FODDER.densityZeroPerKm2}, ${DAIRY_FODDER.minFactor}, 1)`);
+  // 8.1: district bovine density from the Livestock Census snapshot, when the district has both head count and area.
+  const census=land81?live.livestockCensus:null,censusDensity=census&&Number.isFinite(census.dairyDensityPerKm2)&&census.dairyDensityPerKm2>0?census.dairyDensityPerKm2:null;
+  if(censusDensity!=null)put('dairyDensityPerKm2',censusDensity,censusDensity*.8,censusDensity*1.2,'bovines/km²',`Livestock Census ${census.censusYear||'2019'}, ${census.district} district: ${Math.round(census.totalBovines).toLocaleString('en-IN')} bovines over ${Math.round(census.areaKm2).toLocaleString('en-IN')} km² (district average, not the catchment); switching × clamp(1 − density/${DAIRY_FODDER.densityZeroPerKm2}, ${DAIRY_FODDER.minFactor}, 1)`,census.source||'https://data.gov.in/','Medium');
+  else put('dairyDensityPerKm2',0,0,DAIRY_FODDER.densityZeroPerKm2,'bovines/km²',`Not entered: Napier switching unchanged. Enter the Livestock Census 2019 district bovine density; switching × clamp(1 − density/${DAIRY_FODDER.densityZeroPerKm2}, ${DAIRY_FODDER.minFactor}, 1)`);
   // Registered plants: gross supply is measured with no competition, then each feed gets its own allocation.
   const rivals=competitorPlants(analysis,I.ownPlantId),manualComp=overrides.competingSupplyPct===true||(!I.estimationVersion&&+raw.competingSupplyPct>0);
   const napierRivalT=I.mix.napier>0?competingT('napier',analysis.pt,I.radius,rivals,I):0;
   const grossByFeed=Object.fromEntries(FEEDSTOCKS.map(f=>[f.id,overrides[`supply.${f.id}.annualT`]===true||I.evidence.feedstock===true?+I.supply[f.id]?.annualT||0:null]));
+  if(dungAuto&&grossByFeed.cattle_dung==null)grossByFeed.cattle_dung=lvx.annualT.base;
   if(napierRivalT>0&&!(overrides['supply.napier.annualT']===true))grossByFeed.napier=procurementPlan({...I,competingByFeed:{...I.competingByFeed,napier:0},manualOverrides:{...overrides}},live,procBase).selected.totalAvailableT*I.safetyFactor;
   const competition=feedCompetition(I,analysis.pt,rivals,grossByFeed);
   const autos=Object.values(competition.byFeed).map(x=>x.autoPct).filter(Number.isFinite),maxAuto=autos.length?Math.max(...autos):0;
@@ -267,22 +302,27 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const napierFraction=I.napierShare/100;
   // Unquantified non-Napier supply is unresolved (0–1 band), never scored as zero or as available.
   const others=FEEDSTOCKS.filter(f=>f.id!=='napier'&&(I.mix[f.id]||0)>0).map(f=>{
-    const share=I.mix[f.id]/100,quantified=overrides[`supply.${f.id}.annualT`]===true||I.evidence.feedstock===true;
+    const share=I.mix[f.id]/100,manualQ=overrides[`supply.${f.id}.annualT`]===true||I.evidence.feedstock===true,auto=!manualQ&&f.id==='cattle_dung'&&dungAuto,quantified=manualQ||auto;
     const required=I.tpd*share*f.t_per_tpd_cbg*I.days/(1-(f.storage_loss_pct||0)/100),available=(+I.supply[f.id]?.annualT||0)*(1-competingPct(I,f.id)/100)/I.safetyFactor;
-    return {id:f.id,name:f.name,share,quantified,coverage:quantified?available/Math.max(1,required):null};
+    const cov=a=>a/Math.max(1,required);
+    // Auto dung: the band comes from the low and high herd, collectable and supplied-share priors, with the same competition and reserve.
+    const covLow=auto?cov(lvx.annualT.low*(1-competingPct(I,f.id)/100)/I.safetyFactor):null,covHigh=auto?cov(lvx.annualT.high*(1-competingPct(I,f.id)/100)/I.safetyFactor):null;
+    return {id:f.id,name:f.name,share,quantified,auto,coverage:quantified?cov(available):null,coverageLow:covLow,coverageHigh:covHigh};
   });
   const otherFeedScore=others.reduce((s,o)=>s+o.share*(o.quantified?clamp(o.coverage):.5),0);
   const unresolvedShare=others.filter(o=>!o.quantified).reduce((s,o)=>s+o.share,0);
-  const otherLow=others.reduce((s,o)=>s+(o.quantified?o.share*clamp(o.coverage)*.8:0),0),otherHigh=others.reduce((s,o)=>s+(o.quantified?o.share*clamp(o.coverage):o.share),0);
+  const otherLow=others.reduce((s,o)=>s+(o.quantified?o.share*clamp(o.auto?o.coverageLow:o.coverage*.8):0),0),otherHigh=others.reduce((s,o)=>s+(o.quantified?o.share*clamp(o.auto?o.coverageHigh:o.coverage):o.share),0);
   const feedstock={value:P.score*napierFraction+otherFeedScore,low:P.low*napierFraction+otherLow,high:P.high*napierFraction+otherHigh,napierFraction,otherFeedScore,others,unresolvedShare};
   const water=waterAssessment(G,live.gw?.category,N.waterM3Day*I.days/1e4,I);
-  I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=ESTIMATION_VERSION;I.planningEstimate=true;
-  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,inputs:I,version:ESTIMATION_VERSION,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  const modelVersion=activeModelVersion(raw.scoringModel);
+  I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=modelVersion;I.planningEstimate=true;
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.energy!=null,tariff:tariff||null,plantState,
     water,
-    coverage:{land:!!area,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
-    warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!option&&'No eligible mapped 11/33 kV candidate: connection budget is a fallback scenario.',unresolvedShare>0&&`${Math.round(unresolvedShare*100)}% of gas output relies on feedstock with no quantified surplus; treated as unresolved.`,!area&&'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.',!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
+    livestock:lvx?{...lvx,fetched:live.livestock.fetched,truncated:live.livestock.truncated,partial:Object.values(live.livestock.parts||{}).some(p=>!p.ok||p.limited)}:null,
+    coverage:{land:!!area,livestock:!!lvx,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
+    warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!option&&'No eligible mapped 11/33 kV candidate: connection budget is a fallback scenario.',unresolvedShare>0&&`${Math.round(unresolvedShare*100)}% of gas output relies on feedstock with no quantified surplus; treated as unresolved.`,!area&&(acct?'Land-cover lookup pending/unavailable: cropland prior with the same sub-pixel and fallow allowances, counted as unresolved.':'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.'),!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
 }
 
 // Sensitivity uses cost-input bounds with unchanged output/mix, not probabilistic simulation.

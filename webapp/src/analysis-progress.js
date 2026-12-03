@@ -1,4 +1,4 @@
-export const ANALYSIS_TASKS=[['place','Location'],['land','Land cover'],['gw','Groundwater'],['rain','Climate'],['osm','Local map'],['utilities','Utility GIS'],['soil','Soil'],['flood','Flood screen'],['industries','Industries'],['routes','Road routes']];
+export const ANALYSIS_TASKS=[['place','Location'],['land','Land cover'],['gw','Groundwater'],['rain','Climate'],['osm','Local map'],['livestock','Cow dung sites'],['utilities','Utility GIS'],['soil','Soil'],['flood','Flood screen'],['industries','Industries'],['routes','Road routes']];
 export function analysisProgress(){
  const tasks=Object.fromEntries(ANALYSIS_TASKS.map(([id,label])=>[id,{label,state:'queued',message:''}]));let calculating=true,disposed=false;
  return {start(id){if(!disposed&&tasks[id])tasks[id]={...tasks[id],state:'loading',message:''};},settle(id,state='ready',message=''){if(!disposed&&tasks[id])tasks[id]={...tasks[id],state,message};},calculating(){if(!disposed)calculating=true;},calculated(){if(!disposed)calculating=false;},dispose(){disposed=true;},snapshot(){
