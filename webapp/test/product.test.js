@@ -16,6 +16,7 @@ test('thematic masters and presets cover gas, feedstock and clean hunts',()=>{
  assert.ok(FOCUS_MASTERS.some(m=>m.id==='land'));
  assert.ok(MAP_PRESETS.find(p=>p.id==='injection')?.layers.gasgrid);
  assert.equal(MAP_PRESETS.find(p=>p.id==='clean')?.layers.industry,false);
+ assert.equal(MAP_PRESETS.find(p=>p.id==='injection')?.layers.sites,true,'injection keeps saved sites visible');
 });
 test('focus prefs drive analysis overlays without inventing scores',()=>{
  const prefs=setFocusPrefs({land:true,water:false,power:true,livestock:false,focusIndustry:true});

@@ -68,8 +68,9 @@ function presetsHTML() {
 
 function focusOverlaysHTML() {
   const prefs = getFocusPrefs();
-  return `<section><h4>Analysis overlays</h4>
-    <p class="hint">Shown around an open pin. Theme masters stay in Map layers above.</p>
+  const live = !!document.getElementById('panel')?.classList.contains('open');
+  return `<section><h4>Around an open pin</h4>
+    <p class="hint">${live ? 'These overlays draw inside the analysis radius of the open site.' : 'Open a site first. These do not change the permanent map themes above.'}</p>
     ${FOCUS_MASTERS.map(m => {
       const on = focusMasterState(m.id, prefs) === 'on';
       return `<label class="sw"><input type="checkbox" data-focus-master="${m.id}" ${on ? 'checked' : ''}><span></span>${esc(m.label)} <small>${esc(m.note)}</small></label>`;
@@ -128,7 +129,10 @@ export function refreshLayersPanel() {
 
 export function initLayersPanel() {
   const el = $('#layers-body');
-  $('#btn-layers').onclick = () => toggleLayers();
+  $('#btn-layers').onclick = () => {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    toggleLayers(true);
+  };
   $('#layers-close').onclick = () => toggleLayers(false);
   const applyTheme = (id, force) => {
     const group = MAP_GROUPS.find(g => g.id === id);
@@ -205,5 +209,12 @@ export function initLayersPanel() {
 
 export function toggleLayers(on) {
   const el = $('#layers'); const v = on ?? !el.classList.contains('open');
-  el.classList.toggle('open', v); $('#btn-layers').classList.toggle('active', v);
+  el.classList.toggle('open', v); $('#btn-layers')?.classList.toggle('active', v);
+  if (v) {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    // Full filter drawer owns the right edge; keep site panel but do not stack the quick menu too.
+    document.body.classList.add('layers-open');
+  } else {
+    document.body.classList.remove('layers-open');
+  }
 }

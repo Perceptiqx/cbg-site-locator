@@ -39,6 +39,10 @@ function open(html) {
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
+  const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+  document.getElementById('layers')?.classList.remove('open');
+  document.getElementById('btn-layers')?.classList.remove('active');
+  document.dispatchEvent(new CustomEvent('analysis-opened'));
 }
 
 function dropPin(pt) {
