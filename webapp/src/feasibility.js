@@ -26,7 +26,8 @@ import {industryHTML} from './industry-ui.js';
 import { rainfall, soil, flood } from './live/env.js';
 import { load, researchCached, researchReady, researchStatus } from './live.js';
 import { investmentSummary } from './cashflow.js';
-import { decisionSummaryHTML, strategyHTML, costBreakdownHTML, priceStackHTML, investmentHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
+import { decisionBriefHTML, decisionSummaryHTML, strategyHTML, costBreakdownHTML, priceStackHTML, investmentHTML, loadTableHTML, connectionTableHTML, connectionCostDetailHTML, waterFactorsHTML, sensitivityHTML, briefMarkdown } from './summary-ui.js';
+import { focusViewFromPrefs, getFocusPrefs, toggleFocusMaster } from './product-state.js';
 import {evaluateSite} from './assessment.js';
 import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
@@ -40,7 +41,7 @@ import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
-import { showFocus, setFocusView, resetFocus, LAND_STYLE, GROUPS, landAcres, depthColor } from './sitemap.js';
+import { showFocus, setFocusView, resetFocus, LAND_STYLE, landAcres, depthColor } from './sitemap.js';
 import { researchHTML, runResearch, isRunning } from './fieldresearch.js';
 const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
 const SUGAR_SEASON_DAYS = 150, PRESS_MUD_SHARE = 0.035; // 3.5% of cane crushed, 150-day season
@@ -95,9 +96,16 @@ export function mountFeasibility(el, pt, opts = {}) {
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
   let aiErr = '';
   const token = Symbol(); el._token = token;
-  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
+  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
-  const view = { land: false, groups: new Set(['gas']) };
+  const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
+  const applyFocusPrefs = () => {
+    const fv = focusViewFromPrefs(getFocusPrefs());
+    view.land = fv.land;
+    view.groups = new Set(fv.groups);
+  };
+  applyFocusPrefs();
   let fitDone = true;
 
   const render = () => {
@@ -118,12 +126,18 @@ export function mountFeasibility(el, pt, opts = {}) {
       <div data-analysis-progress>${progressHTML(progress.snapshot())}</div>
       <div class="scenario-toolbar"><label>Plant capacity <input type="number" data-k="tpd" value="${I.tpd}" min="1" max="100" step="1"> <span>TPD CBG</span></label><details><summary>Site actions</summary><div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin · saved only when you choose.</span>'}<button class="chip" data-export-brief>Export feasibility brief</button><button class="chip" data-export-report>Export assessment data</button><button class="chip" data-fit-site>Show radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div></details></div>
       <section data-analysis-view="summary" role="tabpanel" aria-label="Site summary">
-        ${verdictHTML(S, D)}
-        ${decisionSummaryHTML(A,{pending:!progress.snapshot().complete})}
-        <div class="overview-label"><h3>What shapes this site</h3><span>Click a score for its calculation</span></div>
-        ${tilesHTML(S)}
-        ${overviewMetrics(A)}
-        <div class="summary-explore"><button data-goto="feed"><b>Supply & buyers</b><small>Land, Napier, industries and delivery</small></button><button data-goto="power"><b>Water & power</b><small>Demand, nearby assets and connection plan</small></button><button data-goto="score"><b>Evidence & assumptions</b><small>${D.gaps.length} checks to resolve · all inputs and sources</small></button></div>
+        ${decisionBriefHTML(A,{pending:!progress.snapshot().complete})}
+        <details class="full-detail" data-sec="full-detail">
+          <summary><span class="sec-t">Full detail</span><span class="sec-s">Verdict, part scores, economics and checks</span></summary>
+          <div class="sec-b">
+            ${verdictHTML(S, D)}
+            ${decisionSummaryHTML(A,{pending:!progress.snapshot().complete})}
+            <div class="overview-label"><h3>What shapes this site</h3><span>Click a score for its calculation</span></div>
+            ${tilesHTML(S)}
+            ${overviewMetrics(A)}
+            <div class="summary-explore"><button data-goto="feed"><b>Supply & buyers</b><small>Land, Napier, industries and delivery</small></button><button data-goto="power"><b>Water & power</b><small>Demand, nearby assets and connection plan</small></button><button data-goto="score"><b>Evidence & assumptions</b><small>${D.gaps.length} checks to resolve · all inputs and sources</small></button></div>
+          </div>
+        </details>
       </section>
       <section data-analysis-view="supply" role="tabpanel" aria-label="Supply and buyers">
         <div class="view-heading"><h3>Supply, land and gas buyers</h3><p>Assess the catchment and delivery route together.</p></div>
@@ -235,16 +249,15 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   function mapCtlHTML(N) {
     const r = I.radius, la = landAcres(live.land, r);
-    const counts = {}; for (const f of lastPts) counts[f.properties.group] = (counts[f.properties.group] || 0) + 1;
     const cover = estimates?.procurement.selected.coverage;
     return `<div class="mapctl">
-      <div class="mc-h"><b>On the map</b><span class="seg">${RADII.map(x => `<button class="${x === r ? 'on' : ''}" data-rad="${x}">${x} km</button>`).join('')}</span></div>
-      <div class="mc-land">
-        <button class="lg ${view.land ? 'on' : ''}" data-land><i style="background:${LAND_STYLE.farm.hex}"></i>Farmland <b>${la ? n0(la.farm) : '…'}</b> ac</button>
-        <button class="lg ${view.land ? 'on' : ''}" data-land><i style="background:${LAND_STYLE.open.hex}"></i>Grass, scrub, fallow <b>${la ? n0(la.open) : '…'}</b> ac</button>
+      <div class="mc-h"><b>Catchment radius</b><span class="seg">${RADII.map(x => `<button class="${x === r ? 'on' : ''}" data-rad="${x}">${x} km</button>`).join('')}</span></div>
+      <div class="mc-land mc-land--facts">
+        <span class="lg fact"><i style="background:${LAND_STYLE.farm.hex}"></i>Farmland <b>${la ? n0(la.farm) : '…'}</b> ac</span>
+        <span class="lg fact"><i style="background:${LAND_STYLE.open.hex}"></i>Grass, scrub, fallow <b>${la ? n0(la.open) : '…'}</b> ac</span>
       </div>
       ${la ? `<p class="hint">Within ${r} km: Napier needs <b>${n0(N.acres)} acres</b>, ${n1(N.acres / la.farm * 100)}% of the farmland. ${cover != null ? `Water/competition-adjusted supply after reserve covers procurement need ${n1(cover)}×; ownership and farmer availability remain unconfirmed.` : ''}</p>` : ''}
-      <div class="mc-pts">${Object.entries(GROUPS).map(([g, m]) => `<button class="lg ${view.groups.has(g) ? 'on' : ''}" data-grp="${g}"><i class="dot" style="background:${m.hex}"></i>${m.label} <b>${counts[g] || 0}</b></button>`).join('')}</div>
+      <p class="hint">Map overlays (land shade, wells, power, livestock, industries) are controlled from <b>Map layers</b> in the header — not here.</p>
       ${wellsStrip()}
     </div>`;
   }
@@ -299,12 +312,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   let lastPts = [];
-  function updateMap() {
-    setFocusView({ land:view.land,groups:[...view.groups] });
-    const fingerprint=[live.livestock,live.industries,live.utilities,industryFilter.category,industryFilter.role,live.land,live.gw,live.osm,I.radius,JSON.stringify(I.farmParcels),JSON.stringify(I.plantParcel)];
-    if(mapFingerprint&&fingerprint.every((v,i)=>v===mapFingerprint[i]))return;mapFingerprint=fingerprint;
+  function updateMap(force = false) {
+    applyFocusPrefs();
+    setFocusView({ land: view.land, groups: [...view.groups] });
+    const fingerprint = [live.livestock, live.industries, live.utilities, industryFilter.category, industryFilter.role, live.land, live.gw, live.osm, I.radius, JSON.stringify(I.farmParcels), JSON.stringify(I.plantParcel), view.land, [...view.groups].sort().join(',')];
+    if (!force && mapFingerprint && fingerprint.every((v, i) => v === mapFingerprint[i])) return;
+    mapFingerprint = fingerprint;
     const fit = !fitDone; fitDone = true;
-    showFocus(pt, I.radius, { industries:{records:currentIndustryRows(live,pt,I.radius).filter(r=>(industryFilter.category==='all'||r.profile.category===industryFilter.category)&&(industryFilter.role==='all'||r.profile.role===industryFilter.role))},utilities:live.utilities,livestock:live.livestock,land: live.land, gw: live.gw, osm: {...live.osm,industries:[]},farms:I.farmParcels,plantParcel:I.plantParcel }, { fit }).then(f => {
+    showFocus(pt, I.radius, { industries: { records: currentIndustryRows(live, pt, I.radius).filter(r => (industryFilter.category === 'all' || r.profile.category === industryFilter.category) && (industryFilter.role === 'all' || r.profile.role === industryFilter.role)) }, utilities: live.utilities, livestock: live.livestock, land: live.land, gw: live.gw, osm: { ...live.osm, industries: [] }, farms: I.farmParcels, plantParcel: I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
       lastPts = f;
@@ -516,14 +531,12 @@ export function mountFeasibility(el, pt, opts = {}) {
       const proof=el.querySelector('details[data-score-proof]');if(proof){proof.open=true;el.querySelectorAll('[data-score-part]').forEach(n=>n.classList.toggle('highlighted',n.dataset.scorePart===b.dataset.breakdown));jumpToAnalysis('score');}
     }
     else if (b.dataset.goto) {jumpToAnalysis(b.dataset.goto);}
-    else if (b.hasAttribute('data-land')) { view.land = !view.land; render(); }
-    else if (b.dataset.grp) { const g = b.dataset.grp; view.groups.has(g) ? view.groups.delete(g) : view.groups.add(g); render(); }
     else if (b.hasAttribute('data-auto-reset')) {I.manualOverrides={};I.estimationVersion='reset';render();}
     else if (b.hasAttribute('data-reset')) { I = normaliseInputs(); render(); }
     else if (b.hasAttribute('data-retry-land')) {delete live.err.land;RETRY.land();render();}
     else if (b.dataset.retrySource&&RETRY[b.dataset.retrySource]) {delete live.err[b.dataset.retrySource];RETRY[b.dataset.retrySource]();paintProgress();}
     else if (b.hasAttribute('data-cancel-sources')) cancelSources();
-    else if (b.hasAttribute('data-industry-map')) {view.groups.add('industry');render();}
+    else if (b.hasAttribute('data-industry-map')) { toggleFocusMaster('focusIndustry', true); toast('Pin industries overlay on — toggle from Map layers'); }
     else if (b.hasAttribute('data-industry-refresh')) {loadIndustries(true);loadUtilities(true);}
     else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(true); }
@@ -585,6 +598,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   document.addEventListener('research-provider-changed',render);
   document.addEventListener('research-unlocked',render);
   document.addEventListener('scoring-model-changed',render);
+  document.addEventListener('focus-prefs-changed',onFocusPrefs);
   function estimateFarms(){
     if(!live.gw&&!live.err.gw)return;
     for(const p of I.farmParcels){

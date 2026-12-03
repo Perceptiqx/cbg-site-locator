@@ -18,7 +18,7 @@ export const COST_LABELS = {
 };
 
 /** Ordered next actions: unresolved inputs with the largest score or margin effect first. */
-export function nextActions(A, limit = 3) {
+export function nextActions(A, limit = 5) {
   const D = A.decision, S = A.score, sens = A.sensitivity, out = [];
   const effect = {};
   for (const u of sens?.unresolved || []) effect[u.part] = (effect[u.part] || 0) + u.points * 4;
@@ -29,6 +29,63 @@ export function nextActions(A, limit = 3) {
   for (const c of D.constraints || []) out.push({ weight: 1000, text: c.kind === 'economics' ? 'Rework price, feedstock cost or delivery route; the base or downside margin is negative.' : c.text, go: c.kind === 'supply' ? 'feed' : 'economics' });
   for (const v of D.verify.filter(v => v.bad)) out.push({ weight: (effect[v.k] || 0) + (S.parts[v.k]?.status === 'unknown' ? 50 : 0) + ((S.weights || SITE_WEIGHTS)[v.k] || 2), text: v.text, go: PART[v.k]?.[1] || 'checks' });
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit);
+}
+
+const PATH_LABEL = {
+  interim: 'Interim cascade → injection',
+  cascade: 'Cascade',
+  cgd: 'CGD DC unit',
+  trunk: 'Trunk injection',
+  portfolio: 'Route portfolio',
+};
+
+/**
+ * Progressive decision brief: strip → why bars/actions → caller keeps full detail collapsed.
+ * Uses only evaluateSite() numbers; no new scores.
+ */
+export function decisionBriefHTML(A, { pending = false } = {}) {
+  const S = A.score, D = A.decision, C = A.economics, W = S.weights || SITE_WEIGHTS;
+  const actions = nextActions(A, 5);
+  const nextLine = actions[0]?.text || D.summary || 'Review evidence and confirm offtake.';
+  const route = S.strategy?.selectedRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
+  const pathLabel = PATH_LABEL[route] || ROUTE_NAMES[route] || route || 'Delivery path pending';
+  const parts = Object.keys(W).map(k => {
+    const p = S.parts[k];
+    const v = p ? Math.round(p.v * 100) : null;
+    const sentence = p?.status === 'unknown'
+      ? `Unresolved · planning ${Math.round((p.low || 0) * 100)}–${Math.round((p.high || 1) * 100)}`
+      : (p?.short || p?.note || 'Loading');
+    return `<button type="button" class="why-bar ${p?.status === 'unknown' ? 'unresolved' : ''}" data-breakdown="${k}" style="--c:${p ? (p.v >= 0.7 ? '#188038' : p.v >= 0.5 ? '#7cb342' : p.v >= 0.35 ? '#f9ab00' : '#e8710a') : '#bdc1c6'}">
+      <span class="why-bar__head"><span>${PART[k][0]}</span><small>${W[k]}%</small><b>${p?.status === 'unknown' ? '—' : (v ?? '…')}<span>/100</span></b></span>
+      <span class="why-bar__track"><i style="width:${v ?? 0}%"></i></span>
+      <span class="why-bar__note">${esc(sentence)}</span>
+    </button>`;
+  }).join('');
+
+  return `<section class="decision-brief" aria-label="Decision brief">
+    <div class="decision-strip ${pending ? 'grey' : esc(D.tone)}">
+      <div class="decision-strip__score"><b>${S.score ?? '–'}</b><small>/100</small></div>
+      <div class="decision-strip__body">
+        <span class="decision-strip__k">${pending ? 'Provisional verdict' : 'Verdict'}</span>
+        <strong>${pending ? 'Source checks still running' : esc(D.investigate || D.title)}</strong>
+        <p>${pending ? 'Score and cost range update as evidence arrives.' : esc(D.title)}${S.range ? ` · planning range ${S.range.join('–')}` : ''}</p>
+        <p class="decision-strip__next"><span>What to do next</span> ${esc(nextLine)}</p>
+      </div>
+    </div>
+    <div class="why-site">
+      <div class="why-site__head"><h3>Why this site</h3><span>Click a bar for the calculation</span></div>
+      <div class="why-bars">${parts}</div>
+      <div class="margin-chips" aria-label="Commercial snapshot">
+        <button type="button" class="margin-chip" data-goto="economics"><span>Base margin</span><b class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</b></button>
+        <button type="button" class="margin-chip" data-goto="economics"><span>Downside</span><b class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</b></button>
+        <button type="button" class="margin-chip" data-goto="delivery"><span>Delivery path</span><b>${esc(pathLabel)}</b></button>
+      </div>
+      <article class="next-actions" aria-label="Next actions">
+        <h4>Next actions</h4>
+        <ol>${actions.length ? actions.map(a => `<li><button type="button" class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('') : '<li class="hint">No urgent blockers in the modelled inputs.</li>'}</ol>
+      </article>
+    </div>
+  </section>`;
 }
 
 export function decisionSummaryHTML(A, { pending = false } = {}) {
@@ -61,7 +118,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
       ${unresolved.length ? `<p>Score effect: unresolved inputs alone could move the score between <b>${S.unresolvedRange?.join(' and ') ?? '–'}</b>${S.tierChangePossible ? ', which crosses a decision tier' : ''}.</p>` : ''}
       <ul>${unresolved.map(([k, p]) => `<li><button class="text-action" data-breakdown="${k}">${PART[k][0]}</button>: ${p.unresolvedWeight || 100}% of this part has no observed value; planning band ${Math.round((p.ulow ?? p.low ?? 0) * 100)}–${Math.round((p.uhigh ?? p.high ?? 1) * 100)}.</li>`).join('')}${D.verify.filter(v => v.bad).map(v => `<li>${esc(v.text)}</li>`).join('')}</ul></article>
     ${(D.flags || []).length ? `<article class="ds-info"><h4>Information</h4><ul>${D.flags.map(f => `<li>${esc(f.text)}</li>`).join('')}</ul><p class="hint">Context only: not part of the score, gates or verdict.</p></article>` : ''}
-    <article class="ds-actions"><h4>Next three actions</h4><ol>${actions.map(a => `<li><button class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('')}</ol></article>
+    <article class="ds-actions"><h4>Next actions</h4><ol>${actions.map(a => `<li><button class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('')}</ol></article>
     <p class="hint">Evidence confidence <b>${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : esc(D.confidence)}</b>, scored separately from site attractiveness. Model ${esc(S.modelVersion || X.version)}.</p>
   </section>`;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAP_GROUPS,initialVisibility,groupState,groupCount} from '../src/product-state.js';
+import {MAP_GROUPS,MAP_PRESETS,FOCUS_MASTERS,initialVisibility,groupState,groupCount,focusViewFromPrefs,setFocusPrefs} from '../src/product-state.js';
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition} from '../src/panel-navigation.js';
 test('first product launch starts clean without deleting saved-site visibility or records',()=>{
  const layers=[{id:'sites'},{id:'pipelines'},{id:'cng'}],saved={pipelines:true,cng:true};
@@ -8,8 +8,23 @@ test('first product launch starts clean without deleting saved-site visibility o
  assert.deepEqual(initialVisibility(layers,{cng:true},true),{sites:true,pipelines:false,cng:true});
 });
 test('group toggles reflect partial selection and count underlying records honestly',()=>{
- const g=MAP_GROUPS.find(g=>g.id==='buyers');assert.equal(groupState(g,{}),'off');assert.equal(groupState(g,{cng:true}),'mixed');assert.equal(groupState(g,Object.fromEntries(g.layers.map(l=>[l,true]))),'on');
+ const g=MAP_GROUPS.find(g=>g.id==='cgd');assert.equal(groupState(g,{}),'off');assert.equal(groupState(g,{cng:true}),'mixed');assert.equal(groupState(g,Object.fromEntries(g.layers.map(l=>[l,true]))),'on');
  assert.equal(groupCount(g,{cng:{features:[{},{}]},cgs:{features:[{}]}}),3);
+});
+test('thematic masters and presets cover gas, feedstock and clean hunts',()=>{
+ assert.deepEqual(MAP_GROUPS.map(g=>g.id),['gasgrid','cgd','plants','industry','sites']);
+ assert.ok(FOCUS_MASTERS.some(m=>m.id==='land'));
+ assert.ok(MAP_PRESETS.find(p=>p.id==='injection')?.layers.gasgrid);
+ assert.equal(MAP_PRESETS.find(p=>p.id==='clean')?.layers.industry,false);
+});
+test('focus prefs drive analysis overlays without inventing scores',()=>{
+ const prefs=setFocusPrefs({land:true,water:false,power:true,livestock:false,focusIndustry:true});
+ const v=focusViewFromPrefs(prefs);
+ assert.equal(v.land,true);
+ assert.ok(v.groups.includes('power'));
+ assert.ok(v.groups.includes('industry'));
+ assert.ok(!v.groups.includes('water'));
+ assert.ok(!v.groups.includes('livestock'));
 });
 test('section navigation opens the target and scrolls only the panel viewport',()=>{
  let called;const target={open:false,getBoundingClientRect:()=>({top:550})};
