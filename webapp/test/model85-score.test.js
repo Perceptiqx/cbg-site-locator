@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { economicsFactors, offtakeFactors, feedstockFactors85, powerFactors85, siteScore, SCORE_MODEL_VERSION, PART_NAMES } from '../src/sitescore.js';
 import { ESTIMATION_VERSION } from '../src/estimation.js';
-import { MODEL_81_VERSION, DEFAULT_SCORING_MODEL, normaliseScoringModel, activeModelVersion } from '../src/config/scoring-mode.js';
+import { MODEL_85_VERSION, DEFAULT_SCORING_MODEL, normaliseScoringModel, activeModelVersion } from '../src/config/scoring-mode.js';
 import { evaluateSite } from '../src/assessment.js';
 import { SITE_SCORE_WEIGHTS } from '../src/config/model-config.js';
 
@@ -29,7 +29,7 @@ const nearAnalysis = (tap = 0.8) => ({
 test('8.5 model version aliases and part names', () => {
   assert.equal(SCORE_MODEL_VERSION, 'screening-8.5');
   assert.equal(ESTIMATION_VERSION, 'screening-8.5');
-  assert.equal(MODEL_81_VERSION, '8.5');
+  assert.equal(MODEL_85_VERSION, '8.5');
   assert.equal(DEFAULT_SCORING_MODEL, '8.5');
   assert.equal(normaliseScoringModel('8.4'), '8.5');
   assert.equal(activeModelVersion('8.1'), '8.5');

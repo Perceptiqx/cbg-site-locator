@@ -4,10 +4,9 @@ import {transportPay} from './delivery-model.js';
 import {priceStack} from './price-stack.js';
 import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST, OPERATING_BASE, NAPIER_BOOK, MARGA_15TPD, FLOOD_MITIGATION, HABITATION_SETBACK } from './config/model-config.js';
 export { FLOOD_MITIGATION, HABITATION_SETBACK };
-// sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside). Model 8.4 turns the floor off.
+// The configured downside can use the sync_gail price as a floor; Model 8.5 keeps it off.
 import {deliveryCredit,cgdConnectivityAid} from './delivery-model.js';
 import {GAIL_OFFTAKE} from './config/model-config.js';
-import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import { cascadeLogisticsInrPerKg, fomNetInrPerKg } from './marga-finmodel.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
@@ -17,7 +16,7 @@ const SCHEME_FIELDS = {priceMmbtu: 'inrPerMmbtu', energyMmbtuKg: 'mmbtuPerKg'};
 const LEGACY_PRICE = {priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES.sync_gail.mmbtuPerKg};
 export const DEFAULTS = {
   ...FARM_DEFAULTS,
-  // Model 8.4: Napier ratio includes 5% silage (marga_15tpd); separate 12% storage loss removed (double-count).
+  // Model 8.5: Napier ratio includes 5% silage (marga_15tpd); separate 12% storage loss removed (double-count).
   tpd: 15, napierShare: 100, napierRatio: NAPIER_BOOK.ratioTPerTCbg ?? 29.4, napierYield: MARGA_15TPD?.napier?.yieldTPerAcreYr ?? 150, days: 330, loss: 0, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: HABITATION_SETBACK.km ?? 1.5, priceScheme: DEFAULT_PRICE_SCHEME,
   priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', fomAgriAcres: 0, availableEquityCr: 0, machineryCapexCr: 0,
@@ -84,7 +83,7 @@ export function normaliseInputs(raw = {}) {
 }
 /** Competition allocation for one feed, %: its own automatic value, else the global input. */
 export const competingPct = (I, feedId) => Number.isFinite(I.competingByFeed?.[feedId]) ? I.competingByFeed[feedId] : I.competingSupplyPct;
-/** Share of project life spent on interim cascade before steady pipeline (Model 8.4.1). */
+/** Share of project life spent on interim cascade before steady pipeline. */
 export function interimFraction(I) {
   const days = Math.max(1, Number(I?.days) || 330);
   const years = Math.max(1, Number(I?.years) || 15);
@@ -95,7 +94,7 @@ export function interimFraction(I) {
 export function routeCredits(I) {
   const manual = I.manualOverrides?.deliveryCreditKg === true;
   const pipeRoute = I.deliveryMode === 'cgd' || I.deliveryMode === 'trunk' ? I.deliveryMode : I.pipelineTarget;
-  // Model 8.1: transport payment summed per outlet distance band (set by estimation.js); null keeps one slab at the weighted km.
+  // Transport payment summed per outlet distance band (set by estimation.js); null keeps one slab at the weighted km.
   const perOutlet = !manual && INCLUDE_DELIVERY_PAY && Number.isFinite(I.cascadeTransportPayKg) ? I.cascadeTransportPayKg : null;
   const auto = route => INCLUDE_DELIVERY_PAY ? deliveryCredit(route, I.roadKm, undefined, route === 'cascade' ? perOutlet : null) : 0;
   const cascade = manual ? I.deliveryCreditKg : auto('cascade'), pipeline = manual ? I.deliveryCreditKg : auto(pipeRoute);
@@ -127,9 +126,8 @@ export function needs(raw) {
   const I=normaliseInputs(raw), napierTpd=I.tpd*I.napierShare/100, tDay=napierTpd*I.napierRatio, tYr=tDay*I.days;
   const acres=tYr/I.napierYield/(1-I.loss/100), priceKg=I.priceMmbtu*I.energyMmbtuKg;
   const kwhDay=I.tpd*1000*I.kwhPerKg, averageKw=kwhDay/24, loadFactor=I.loadFactor, powerFactor=I.powerFactor, peakKw=averageKw/loadFactor;
-  // Model 8.4 Phase A2: contracted demand = 130 kVA × TPD (workbook); else peak/PF.
-  const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
-  const kva=m84&&MARGA_15TPD?.power?.contractedKvaPerTpd ? MARGA_15TPD.power.contractedKvaPerTpd*I.tpd : (I.contractedKva>0?I.contractedKva:peakKw/powerFactor);
+  // Contracted demand = 130 kVA × TPD from the Marga workbook.
+  const kva=MARGA_15TPD?.power?.contractedKvaPerTpd ? MARGA_15TPD.power.contractedKvaPerTpd*I.tpd : (I.contractedKva>0?I.contractedKva:peakKw/powerFactor);
   return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*priceKg/1e7,kwhDay,kva,averageKw,peakKw,loadFactor,powerFactor,
     powerCostCr:kwhDay*I.days*I.tariff/1e7,powerDemandCostCr:kva*I.demandChargeKvaMonth*12/1e7,waterM3Day:I.tpd*I.waterPerTpd,trucks:Math.ceil(tDay/10)};
 }
@@ -139,27 +137,25 @@ export function delivery(raw,N=needs(raw)) {
   const trips=I.cascadePayloadKg>0 ? Math.ceil(dayKg/I.cascadePayloadKg) : null;
   const cascadeKnown=trips!=null && I.roadKm>0 && (I.truckKmRate>0||I.tripFixedCost>0);
   const credit=routeCredits(I);
-  const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
   // Haul and fleet cost before compression energy and payments; per one-way km it is the average cost of distance.
-  // Model 8.4 score path: workbook logistics hire (1.5 + 0.08×km); truck-by-truck build-up stays in the detail view only.
+  // Workbook logistics hire (1.5 + 0.08×km); truck-by-truck build-up stays in the detail view only.
   const cascadeHaulTruckKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
-  const cascadeHaulKg=m84&&I.roadKm>0 ? cascadeLogisticsInrPerKg(I.roadKm) : cascadeHaulTruckKg;
+  const cascadeHaulKg=I.roadKm>0 ? cascadeLogisticsInrPerKg(I.roadKm) : cascadeHaulTruckKg;
   const compressionEnergyKg=I.compressionKwhKg*I.tariff;
-  // Gross cost-to-serve before GAIL payments (Model 8.2 scoring basis for the delivery factor).
+  // Gross cost-to-serve before GAIL payments (Model 8.5 Location cost delivery factor).
   const cascadeGrossKg=cascadeHaulKg!=null ? cascadeHaulKg+compressionEnergyKg : null;
   const cascade=cascadeGrossKg!=null ? cascadeGrossKg-credit.cascade : null;
-  // Model 8.1/8.2: handbook connectivity aid on the CGD spur pipe (not the skid). Standalone trunk only when trunkStandaloneAid is true.
+  // Handbook connectivity aid applies to the CGD spur pipe (not the skid). Standalone trunk only when trunkStandaloneAid is true.
   const pipeInr=I.pipelineKm*I.pipelineRateLakhKm*1e5;
-  const m82=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
-  const trunkAidOn=m82&&I.pipelineTarget==='trunk'&&GAIL_OFFTAKE.trunkStandaloneAid&&(I.tpd||0)>(GAIL_OFFTAKE.trunkStandaloneMinTpd??10);
-  const aidOn=m82&&(I.pipelineTarget==='cgd'||trunkAidOn);
+  const trunkAidOn=I.pipelineTarget==='trunk'&&GAIL_OFFTAKE.trunkStandaloneAid&&(I.tpd||0)>(GAIL_OFFTAKE.trunkStandaloneMinTpd??10);
+  const aidOn=I.pipelineTarget==='cgd'||trunkAidOn;
   const pipelineAidInr=aidOn?cgdConnectivityAid(I.pipelineKm,pipeInr):0;
   const pipelineCapital=pipeInr+I.injectionSkidLakh*1e5-pipelineAidInr;
   const pipelineKnown=I.pipelineKm>0&&I.pipelineRateLakhKm>0&&I.injectionSkidLakh>0;
   const pipelineCapitalKg=pipelineKnown?pipelineCapital*capitalFactor/annualKg:null;
   const pipelineGrossKg=pipelineKnown ? pipelineCapitalKg+I.pipelineAnnualLakh*1e5/annualKg+compressionEnergyKg : null;
   const pipeline=pipelineKnown ? pipelineGrossKg-credit.pipeline : null;
-  // Model 8.4.1: interim = life-share blend of cascade then steady pipeline (not min(1, interimDays/days)).
+  // Interim = life-share blend of cascade then steady pipeline (not min(1, interimDays/days)).
   const fraction=interimFraction(I);
   const selectedGross=I.deliveryMode==='cascade'?cascadeGrossKg:I.deliveryMode==='interim'?(cascadeGrossKg!=null&&pipelineGrossKg!=null?fraction*cascadeGrossKg+(1-fraction)*pipelineGrossKg:null):pipelineGrossKg;
   const selected=I.deliveryMode==='cascade'?cascade:I.deliveryMode==='interim'?(cascade!=null&&pipeline!=null?fraction*cascade+(1-fraction)*pipeline:null):pipeline;
@@ -256,9 +252,8 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const pipelineFraction=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-interimFraction(I):1;
     const pipelineRecovery=D.pipelineCapital*factor*pipelineFraction;
     const capitalAnnual=(plantCapital+powerCapital+waterCapital+idcCapital)*factor+pipelineRecovery;
-    // Model 8.3/8.4: FOM net income unless the user overrides manureNetLakhYr. 8.4 uses workbook 3.2 kg FOM/kg CBG.
-    const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
-    const margaFomKg=m84?fomNetInrPerKg():null;
+    // FOM net income unless the user overrides manureNetLakhYr; workbook basis uses 3.2 kg FOM/kg CBG.
+    const margaFomKg=fomNetInrPerKg();
     const manureAnnual=I.manualOverrides?.manureNetLakhYr?I.manureNetLakhYr*1e5*u:(margaFomKg!=null?margaFomKg*kg:(DG.fomNetAnnual||0));
     const netManure=manureAnnual/kg;
     const fomSalesKg=netManure>0?-netManure:null;
@@ -272,9 +267,9 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const total=g=>Object.values(g).reduce((s,v)=>s+(v??0),0);
     // FOM sales is a revenue line shown under cash; exclude it from cash-operating total so costKg stays gas-side.
     const cashOperatingKg=total(breakdown.cash)-(fomSalesKg??0);
-    // Downside: price, feed, power and (8.4) load-factor −10 pts or (legacy) yield stress; pipeline delay spread over project life.
+    // Downside: price, feed, power and load-factor stress; pipeline delay spread over project life.
     const fixedKg=costs.capital+waterCapitalKg+(D.selectedCapital??0)+costs.labour+costs.maintenance+costs.other+powerDemandKg;
-    const lfPts=DOWNSIDE.loadFactorPts, lfShock=m84&&Number.isFinite(lfPts);
+    const lfPts=DOWNSIDE.loadFactorPts, lfShock=Number.isFinite(lfPts);
     // Load-factor −10 pts at steady 90% → util 80%: fixed cost per kg rises by 90/80 − 1.
     const utilFrac=Math.max(0.01,u), utilStressed=lfShock?Math.max(0.01,utilFrac+lfPts):utilFrac;
     const yieldPenaltyKg=lfShock?fixedKg*(utilFrac/utilStressed-1):fixedKg*(1/(1+(DOWNSIDE.yield||0))-1);
@@ -285,9 +280,9 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const shockScale=DOWNSIDE.combine==='root_sum_square'&&impactSum>0?Math.sqrt(impacts.reduce((a,b)=>a+b*b,0))/impactSum:1;
     const lostCreditKg=D.selectedCredit-(DOWNSIDE.keepTransportPay?D.credit.transportSelected||0:0);
     const shockedPriceKg=allowPriceKg*(1+DOWNSIDE.price*shockScale);
-    // Model 8.1–8.3: downside realisation also cannot sit above the GAIL sync price. Model 8.4: syncPriceFloor81 false.
+    // Apply the configured downside sync-price floor when enabled.
     const sync=PRICE_SCHEMES.sync_gail, syncFloorKg=sync.inrPerMmbtu*sync.mmbtuPerKg*(1-I.salesDeductionPct/100);
-    const downsidePriceKg=m84&&DOWNSIDE.syncPriceFloor81!==false?Math.min(shockedPriceKg,syncFloorKg):shockedPriceKg;
+    const downsidePriceKg=DOWNSIDE.syncPriceFloor81!==false?Math.min(shockedPriceKg,syncFloorKg):shockedPriceKg;
     const downsideKg=downsidePriceKg+netManure-(known+downCreditKg+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
     return {D,kg,costs,breakdown,cashOperatingKg,financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,priceKg:downsidePriceKg,allowPriceKg,creditKg:downCreditKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };

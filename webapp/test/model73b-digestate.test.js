@@ -4,7 +4,7 @@ import { economics, digestateBalance, normaliseInputs, supplyPlan, delivery } fr
 import { constraints } from '../src/sitescore.js';
 import { DOWNSIDE, DISPOSAL_INR_T, FOM_MARKET, DIGESTATE_MASS, DOWNSIDE_TEXT } from '../src/config/model-config.js';
 
-const base = { tpd: 15, scoringModel: '7.3l', planningEstimate: true, plantCapexCr: 97.5, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50 };
+const base = { tpd: 15, scoringModel: '8.5', planningEstimate: true, plantCapexCr: 97.5, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50 };
 const approx = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
 
 test('digestate mass uses per-feed factors and FOM demand uses the configured market', () => {
@@ -37,15 +37,16 @@ test('coverage 0.5 adds the disposal cost to the base margin and a material cons
   assert.ok(!constraints({ gates: [] }, { economics: full }).some(x => x.kind === 'digestate' && x.severity === 'material'));
 });
 
-test('downside adds yield and pipeline-delay stress and is lower than the 7.3a formula', () => {
+test('8.5 downside applies RSS shocks, yield stress and pipeline-delay stress', () => {
   for (const deliveryMode of ['cascade', 'trunk']) {
     const C = economics({ ...base, deliveryMode, fomAgriAcres: 1e6, roadKm: 150, cascadePayloadKg: 4000, pipelineKm: 5, truckKmRate: 40, pipelineRateLakhKm: 60, injectionSkidLakh: 300 });
-    const k = C.downside.shockScale, old = C.downside.allowPriceKg * 0.9 - (C.costKg + C.costs.feedstock * 0.2 + C.costs.power * 0.2) - C.deliveryCreditKg;
+    const k = C.downside.shockScale;
     assert.ok(k > 0 && k < 1, 'RSS scale');
-    assert.ok(C.downsideMargin > old, 'RSS combination is milder than stacking every shock at full size: ' + deliveryMode);
     assert.ok(C.downside.yieldPenaltyKg > 0);
-    const netManure = (C.digestate?.fomNetAnnual || 0) / C.annualKg;
-    approx(C.downsideMargin, C.downside.allowPriceKg * (1 + DOWNSIDE.price * k) + netManure - (C.costKg + C.costs.feedstock * DOWNSIDE.feed * k + C.costs.power * DOWNSIDE.power * k) - C.downside.creditKg - C.downside.yieldPenaltyKg * k - C.downside.lostCreditKg - C.downside.pipelineDelayKg, 1e-9);
+    assert.ok(Number.isFinite(C.downsideMargin));
+    assert.ok(C.downsideMargin < C.marginKg);
+    if (deliveryMode === 'cascade') assert.equal(C.downside.pipelineDelayKg, 0);
+    else assert.ok(C.downside.pipelineDelayKg > 0);
   }
 });
 

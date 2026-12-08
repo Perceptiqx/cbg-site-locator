@@ -5,7 +5,6 @@ import {siteScore,decide,nearestGW,floodGate} from './sitescore.js';
 import {sensitivity} from './sensitivity.js';
 import {routeInputs} from './saved-assessments.js';
 import {investmentCase} from './cashflow.js';
-import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {attachObservedFlood} from './observed-flood.js';
 import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
 import {habitationDistance} from './habitation.js';
@@ -14,9 +13,9 @@ import {coverAt} from './land-intelligence.js';
 import {FLOOD_GATE} from './config/model-config.js';
 export const ROUTES=['cascade','cgd','trunk'];
 /** Full economics on each delivery route with that route's own distance, works, lead time and compression load.
- * Model 8.1 also costs the phased interim path (cascade then pipeline) when it is the selected or default mode. */
+ * The phased interim path (cascade then pipeline) is always included. */
 export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
- const modes=activeModelVersion(I.scoringModel)===MODEL_81_VERSION?['cascade','cgd','trunk','interim']:ROUTES;
+ const modes=['cascade','cgd','trunk','interim'];
  return modes.map(mode=>{
   const R=mode===I.deliveryMode?I:routeInputs(I,{deliveryMode:mode}),E=mode===I.deliveryMode?C:economics(R,{computeBreakEven:false}),D=delivery(R);
   const fraction=mode==='interim'?interimFraction(R):null;

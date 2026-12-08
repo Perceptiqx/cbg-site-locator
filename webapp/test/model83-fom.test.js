@@ -5,7 +5,7 @@ import { DIGESTATE_MASS, FOM_MARKET, GLOBALS } from '../src/config/model-config.
 import { digestateBalance, economics, normaliseInputs, supplyPlan } from '../src/engine.js';
 
 const base = {
-  tpd: 15, scoringModel: '8.4', planningEstimate: true, plantCapexCr: 97.5,
+  tpd: 15, scoringModel: '8.5', planningEstimate: true, plantCapexCr: 97.5,
   labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50,
   fomAgriAcres: 200000,
 };

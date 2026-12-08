@@ -42,34 +42,29 @@ test('unavailable land cover: a cropland prior with a wide band, flagged as unre
   assert.ok(/unresolved/.test(a.basis));
 });
 
-test('8.1 counts procurable acres from cultivated land; 7.3k keeps the class conversion', () => {
+test('8.5 counts procurable acres from cultivated land', () => {
   const land = landFor(1);
-  const old = site(land, '7.3k'), A = site(land, '8.1');
-  const legacy = Object.entries(old.inputs.conv).reduce((s, [c, pct]) => s + (land.byRadius[old.inputs.radius][c] || 0) * 247.10538 * pct / 100, 0);
-  assert.ok(Math.abs(old.estimate.potentialAcres - legacy) < 1e-6, '7.3k unchanged');
-  assert.ok(A.estimate.potentialAcres < old.estimate.potentialAcres, 'unused rangeland is no longer counted');
+  const A = site(land, '8.5');
   assert.ok(A.estimate.procurement.landAccounting.observed);
-  assert.equal(old.estimate.procurement.landAccounting, null);
+  assert.ok(Math.abs(A.estimate.potentialAcres - A.estimate.procurement.landAccounting.interestedAcres.base) < 1e-6);
 });
 
-test('8.1 feedstock band comes from the land accounting and brackets the score', () => {
-  const A = site(landFor(0.3), '8.1');
+test('8.5 feedstock band comes from the land accounting and brackets the score', () => {
+  const A = site(landFor(0.3), '8.5');
   const P = A.estimate.procurement.selected;
   assert.ok(P.landBand.low <= P.score && P.score <= P.landBand.high);
   assert.ok(P.low <= P.score && P.score <= P.high);
-  const plentiful = site(landFor(1), '8.1').estimate.procurement.selected, hopeless = site(landFor(0.02), '8.1').estimate.procurement.selected;
+  const plentiful = site(landFor(1), '8.5').estimate.procurement.selected, hopeless = site(landFor(0.02), '8.5').estimate.procurement.selected;
   assert.ok(P.high - P.low > plentiful.high - plentiful.low, 'land uncertainty matters most when land roughly meets demand, not when it is plentiful');
   assert.ok(P.high - P.low > hopeless.high - hopeless.low, 'and not when land is hopelessly short');
 });
 
-test('unresolved band no longer collapses when land cover is unavailable (8.1); 7.3k unchanged', () => {
-  const A = site(undefined, '8.1'), F = A.score.parts.feedstock;
+test('8.5 unresolved band does not collapse when land cover is unavailable', () => {
+  const A = site(undefined, '8.5'), F = A.score.parts.feedstock;
   assert.ok(F.uhigh - F.ulow > 0.2, `band ${F.ulow}-${F.uhigh}`);
   assert.ok(F.unresolvedWeight > 0);
   assert.ok(F.ulow <= F.v && F.v <= F.uhigh);
-  const old = site(undefined, '7.3k').score.parts.feedstock;
-  assert.equal(old.ulow, old.uhigh, '7.3k keeps its zero-width band');
-  const seen = site(landFor(1), '8.1').score.parts.feedstock;
+  const seen = site(landFor(1), '8.5').score.parts.feedstock;
   assert.equal(seen.unresolvedWeight, 0, 'observed land with every quantity known has nothing unresolved');
 });
 
@@ -87,14 +82,12 @@ test('a land ring the provider did not return is interpolated from its neighbour
   assert.equal(landAreaAt(undefined, 20), null);
 });
 
-test('8.1: a timed-out 20 km ring no longer caps the feedstock score or marks it unobserved; 7.3k unchanged', () => {
+test('8.5 interpolates a timed-out 20 km ring without marking land unobserved', () => {
   const full = landFor(1), missing = { byRadius: { ...full.byRadius } };
   delete missing.byRadius[20];
-  const a = site(full, '8.1'), b = site(missing, '8.1');
+  const a = site(full, '8.5'), b = site(missing, '8.5');
   assert.equal(b.estimate.procurement.selected.observed, true, 'interpolated rings are satellite-derived');
   assert.ok(b.estimate.procurement.selected.landEvidenceCap > 0.5, 'the 0.5 evidence cap applies only when land is truly unobserved');
   assert.ok(Math.abs(b.score.parts.feedstock.v - a.score.parts.feedstock.v) < 0.03, `feedstock ${b.score.parts.feedstock.v} vs ${a.score.parts.feedstock.v}`);
   assert.notEqual(b.score.parts.feedstock.status, 'unknown');
-  const old = site(missing, '7.3k').estimate.procurement.selected;
-  assert.equal(old.observed, false, '7.3k keeps its behaviour (flagged for sign-off)');
 });

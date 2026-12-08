@@ -9,7 +9,7 @@ import { clearEnvCache } from './live/env.js';
 import { clearOsmCache } from './live/osm.js';
 import { clearIndustryCache } from './live/industries.js';
 import { loadManifest, snapshotAgeInfo } from './live/snapshots.js';
-import { getScoringModel, setScoringModel, SCORING_MODELS, getRouteWeights, setRouteWeights, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
+import { SCORING_MODELS, getRouteWeights, setRouteWeights, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { ROUTE_PORTFOLIO } from './config/model-config.js';
 import { locatorLayers, kvkLayers, gobardhanLayerIds } from '../shared/refresh-data.js';
 import { GOBARDHAN_FEATURE_TYPES } from '../shared/gobardhan-features.js';
@@ -125,16 +125,12 @@ const routeWeightValues = () => getRouteWeights() || ROUTE_PORTFOLIO.weights;
 const routeShareText = () => { const s = normaliseRouteWeights(routeWeightValues()); return 'Share of each route when all are feasible: ' + ROUTE_MODES.map(m => `${ROUTE_LABELS[m]} ${Math.round(s[m] * 100)}%`).join(' · ') + '. A route that is out of reach or has a negative margin at a site is left out and the rest share its weight.'; };
 
 export function showSettings() {
-  const mode = getScoringModel();
   modal(`<h2>Settings and data</h2><p>Saved sites and their scenarios stay in this browser. Nothing is pre-saved or uploaded as a site record.</p>
     <h3>Scoring model</h3>
-    <p class="hint">Default is Model 8.5 (pin-driven site score). Legacy 7.3l stays selectable and is not auto-migrated from a stored preference. Saved snapshots from a different model version show "Older model — reassess". Export field <code>modelVersion</code> is the version string on the card and brief (<code>8.5</code> or <code>screening-7.3l</code>); Settings store key <code>scoringModel</code> is the radio id.</p>
-    <div class="seg" role="radiogroup" aria-label="Scoring model">
-      <label><input type="radio" name="scoring-model" value="7.3l" ${mode === '7.3l' ? 'checked' : ''}> ${esc(SCORING_MODELS['7.3l'].label)} (${esc(SCORING_MODELS['7.3l'].version)})</label>
-      <label><input type="radio" name="scoring-model" value="8.5" ${mode === '8.5' ? 'checked' : ''}> ${esc(SCORING_MODELS['8.5'].label)} (${esc(SCORING_MODELS['8.5'].version)})</label>
-    </div>
+    <p class="hint">Model <b>8.5</b> (pin-driven site score) is the only scoring model. Stored preferences <code>7.3k</code>/<code>7.3l</code>/<code>8.1</code>–<code>8.4</code> force-migrate to 8.5. Saved assessment snapshots keep their own <code>modelVersion</code> label and show "Older model — reassess" when it differs.</p>
+    <p class="hint">Active: ${esc(SCORING_MODELS['8.5'].label)} (${esc(SCORING_MODELS['8.5'].version)}).</p>
     <h4>Route weights (8.5)</h4>
-    <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. Model 8.5 keeps portfolio what-if weights for offtake credit; Location cost scores ₹/kg factors only. Legacy 7.3l is unaffected.</p>
+    <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. Model 8.5 keeps portfolio what-if weights for offtake credit; Location cost scores ₹/kg factors only.</p>
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>
     <h3>Data &amp; sources</h3><p class="hint">Live site work uses a two-job queue. Precomputed snapshots and 0.25° grid tiles never block pin evaluation; missing snapshots fall back to library defaults (status <b>estimated</b>). <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>
@@ -149,13 +145,6 @@ export function showSettings() {
     <div id="key-status" class="hint">Checking server configuration…</div>
     <label class="inp"><span>Unlock manual AI research for 8 hours</span><input id="research-pass" type="password" autocomplete="off"></label><button class="chip" id="save-research-pass">Use passcode</button>
     <p class="hint">API keys belong in the host's server environment: OPENAI_API_KEY, optional OPENAI_RESEARCH_MODEL, ANTHROPIC_API_KEY and RESEARCH_PASSCODE. They are never stored in browser storage or included in a build. After unlocking, research runs only when you click Run. Current, cited, bounded engineering estimates can update calculations; field measurements and confirmations remain separate.</p>`);
-
-  document.querySelectorAll('input[name="scoring-model"]').forEach(el => {
-    el.onchange = e => {
-      const next = setScoringModel(e.target.value);
-      toast(`Scoring model set to ${SCORING_MODELS[next].label} (${SCORING_MODELS[next].version}).`);
-    };
-  });
 
   const weightInputs = [...document.querySelectorAll('[data-route-weight]')];
   weightInputs.forEach(el => {

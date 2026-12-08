@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normaliseInputs,supplyPlan,waterPlan,economics,needs} from '../src/engine.js';
+import {normaliseInputs,supplyPlan,waterPlan,economics,needs,delivery} from '../src/engine.js';
 import {evaluateSite} from '../src/assessment.js';
 import {estimateSite,ESTIMATION_VERSION} from '../src/estimation.js';
 import {activeModelVersion} from '../src/config/scoring-mode.js';
@@ -23,17 +23,18 @@ test('duplicate harvest months are sanitised and empty months mean no available 
  const none=supplyPlan({tpd:1,supply:{napier:{annualT:30000,months:[]}}});assert.equal(none.feeds[0].annualPurchasedT,0);assert.equal(none.coverage,0);
 });
 test('explicit Napier supply ceiling overrides abundant mapped cropland, including zero',()=>{
- const A=evaluateSite({ scoringModel: '7.3l', supply:{napier:{annualT:1000}},manualOverrides:{'supply.napier.annualT':true}},live,analysis);
- assert.ok(A.estimate.procurement.selected.totalAvailableT<=1000/1.5+.01);assert.ok(A.score.parts.feedstock.v<.1);
- const B=evaluateSite({ scoringModel: '7.3l', supply:{napier:{annualT:0}},manualOverrides:{'supply.napier.annualT':true},evidence:{feedstock:true}},live,analysis);
- assert.equal(B.score.parts.feedstock.v,0);assert.ok(B.score.gates.some(g=>g.ok===false));
+ const A=evaluateSite({ scoringModel: '8.5', supply:{napier:{annualT:1000}},manualOverrides:{'supply.napier.annualT':true}},live,analysis);
+ assert.ok(A.estimate.procurement.selected.totalAvailableT<=1000/1.5+.01);
+ assert.equal(A.score.parts.feedstock.factors.find(f=>/coverage/i.test(f.label)).value,0);
+ const B=evaluateSite({ scoringModel: '8.5', supply:{napier:{annualT:0}},manualOverrides:{'supply.napier.annualT':true},evidence:{feedstock:true}},live,analysis);
+ assert.equal(B.score.parts.feedstock.factors.find(f=>/coverage/i.test(f.label)).value,0);assert.ok(B.score.gates.some(g=>g.ok===false));
 });
 test('confirmed zero water remains zero despite an assumed bore discharge',()=>{
  const I=base({waterSupplyM3Day:0,boreYieldLpm:200,manualOverrides:{waterSupplyM3Day:true},evidence:{water:true}});
- assert.equal(waterPlan(I).available,0);const A=evaluateSite({...I,scoringModel:'7.3l'},live,analysis);assert.equal(A.score.parts.water.v,0);assert.equal(A.score.have,5);assert.ok(A.score.gates.some(g=>g.ok===false));
+ assert.equal(waterPlan(I).available,0);const A=evaluateSite({...I,scoringModel:'8.5'},live,analysis);assert.equal(A.score.parts.water.v,0);assert.equal(A.score.have,5);assert.ok(A.score.gates.some(g=>g.ok===false));
 });
 test('invalid recipe totals prevent a profitability claim and produce a constraint',()=>{
- const A=evaluateSite({ scoringModel: '7.3l', mix:{napier:75}},live,analysis);assert.equal(A.economics.costKg,null);assert.equal(A.economics.marginKg,null);assert.ok(A.score.gates.some(g=>g.ok===false));
+ const A=evaluateSite({ scoringModel: '8.5', mix:{napier:75}},live,analysis);assert.equal(A.economics.costKg,null);assert.equal(A.economics.marginKg,null);assert.ok(A.score.gates.some(g=>g.ok===false));
 });
 test('CGD and trunk pipeline cases use different source leads',()=>{
  const a=estimateSite({deliveryMode:'cgd'},live,analysis),b=estimateSite({deliveryMode:'trunk'},live,analysis);
@@ -48,10 +49,10 @@ test('lower output scales variable water and procurement financing without shrin
  assert.ok(b.costs.labour>a.costs.labour);
 });
 test('pipeline cash flow removes capital recovery before servicing debt on all owned assets',()=>{
- // Use 7.3l so trunk spur aid (8.4 trunkStandaloneAid) does not change funded capital in this check.
- const I=base({deliveryMode:'trunk',scoringModel:'7.3l'}),C=economics({...I,scoringModel:'7.3l'});
+ const I=base({deliveryMode:'trunk',scoringModel:'8.5'}),C=economics({...I,scoringModel:'8.5'});
  const project=(I.plantCapexCr+I.landCapexCr+I.preopCr)+(I.connectionKm*I.lineLakhKm+I.powerFixedLakh+I.waterCapexLakh+I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)/100;
- assert.ok(Math.abs(C.fundedCapitalCr-project)<1e-8);assert.ok(Math.abs(C.cashOpexAnnual+C.capitalRecoveryAnnual-C.costKg*C.annualKg)<.001);
+ const pipelineAidCr=delivery(I).pipelineAidInr/1e7;
+ assert.ok(Math.abs(C.fundedCapitalCr-(project-pipelineAidCr))<1e-8);assert.ok(Math.abs(C.cashOpexAnnual+C.capitalRecoveryAnnual-C.costKg*C.annualKg)<.001);
  assert.ok(C.debtService>0);assert.ok(Math.abs(C.dscr-C.annualCash/C.debtService)<1e-9);
 });
 test('break-even solves full fixed-design profit rather than capital-only recovery',()=>{

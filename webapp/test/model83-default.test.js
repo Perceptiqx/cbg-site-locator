@@ -2,19 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SCORING_MODEL,
-  MODEL_81_VERSION,
-  MODEL_82_VERSION,
-  MODEL_83_VERSION,
-  SCORE_MODEL_73,
+  MODEL_85_VERSION,
   SCORING_MODELS,
   activeModelVersion,
-  dismissLegacyModelBanner,
   getScoringModel,
-  isLegacyScoringModel,
   normaliseScoringModel,
   resetScoringModelOverride,
   setScoringModel,
-  shouldShowLegacyModelBanner,
 } from '../src/config/scoring-mode.js';
 import { evaluateSite } from '../src/assessment.js';
 import { store } from '../src/lib/store.js';
@@ -54,20 +48,16 @@ function freshStore() {
   store.del('legacyModelBannerDismissed');
 }
 
-test('Phase 1: fresh store defaults to Model 8.3 with 8.2 features active', () => {
+test('fresh store defaults to the single Model 8.5 path', () => {
   freshStore();
   assert.equal(DEFAULT_SCORING_MODEL, '8.5');
-  assert.equal(MODEL_83_VERSION, '8.5');
-  assert.equal(MODEL_82_VERSION, '8.5');
-  assert.equal(MODEL_81_VERSION, '8.5');
+  assert.equal(MODEL_85_VERSION, '8.5');
   assert.equal(getScoringModel(), '8.5');
   assert.equal(activeModelVersion(), '8.5');
-  assert.equal(SCORING_MODELS['7.3l'].id, '7.3l');
-  assert.equal(SCORING_MODELS['7.3l'].label, '7.3l');
-  assert.equal(normaliseScoringModel('7.3k'), '7.3l');
+  assert.deepEqual(Object.keys(SCORING_MODELS), ['8.5']);
+  assert.equal(normaliseScoringModel('7.3k'), '8.5');
   assert.equal(normaliseScoringModel('8.1'), '8.5');
   assert.equal(normaliseScoringModel('8.2'), '8.5');
-  assert.equal(shouldShowLegacyModelBanner(), false);
 
   const A = evaluateSite({ tpd: 15 }, live, analysis);
   assert.equal(A.score.modelVersion, '8.5');
@@ -79,23 +69,17 @@ test('Phase 1: fresh store defaults to Model 8.3 with 8.2 features active', () =
   assert.ok(A.score.strategy?.routes?.some(r => r.mode === 'trunk') || A.score.strategy?.bestRoute);
 });
 
-test('Phase 1: stored 7.3k keeps legacy 7.3l and shows the switch banner once', () => {
+test('stored and requested legacy model values force-migrate to 8.5', () => {
   freshStore();
   store.set('scoringModel', '7.3k');
-  assert.equal(getScoringModel(), '7.3l');
-  assert.equal(activeModelVersion(), SCORE_MODEL_73);
-  assert.equal(isLegacyScoringModel(), true);
-  assert.equal(shouldShowLegacyModelBanner(), true);
+  assert.equal(getScoringModel(), '8.5');
+  assert.equal(store.get('scoringModel'), '8.5');
+  assert.equal(activeModelVersion(), MODEL_85_VERSION);
 
-  const legacy = evaluateSite({ tpd: 15, scoringModel: '7.3l' }, live, analysis);
-  assert.equal(legacy.score.modelVersion, SCORE_MODEL_73);
-  assert.equal(legacy.inputs.cascadePlan?.competitorsConsidered ?? 0, 0, '7.3l does not run cascade competition');
-
-  dismissLegacyModelBanner();
-  assert.equal(shouldShowLegacyModelBanner(), false);
-  assert.equal(getScoringModel(), '7.3l', 'dismiss does not migrate the model');
+  const migrated = evaluateSite({ tpd: 15, scoringModel: '7.3l' }, live, analysis);
+  assert.equal(migrated.score.modelVersion, MODEL_85_VERSION);
+  assert.ok((migrated.inputs.cascadePlan?.competitorsConsidered ?? 0) >= 1);
 
   setScoringModel('8.3');
   assert.equal(getScoringModel(), '8.5');
-  assert.equal(shouldShowLegacyModelBanner(), false);
 });

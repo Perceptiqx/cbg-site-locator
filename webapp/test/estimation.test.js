@@ -28,7 +28,10 @@ test('bores sized to meet demand do not create a perfect water score',()=>{
  const E=estimateSite({tpd:20},fixtures);assert.ok(E.bores>1);assert.ok(E.water.value<1);assert.notEqual(scored(E).parts.water.v,1);
 });
 test('km² land raster areas are converted to acres, not hectares',()=>{
- const E=estimateSite({scoringModel:'7.3l'},fixtures);assert.ok(Math.abs(E.potentialAcres-1235.5269)<.01);
+ const E=estimateSite({scoringModel:'8.5'},fixtures);
+ const expected=100*.95*.85*.05*247.10538;
+ assert.ok(Math.abs(E.potentialAcres-expected)<.01);
+ assert.ok(Math.abs(E.potentialAcres-E.procurement.landAccounting.interestedAcres.base)<.01);
 });
 test('multi-voltage substations are eligible, unknown voltages are not fabricated',()=>{
  const sub={kind:'substation',d:.5,voltage_kv:132,voltages_kv:[132,33],name:'132/33 kV'};

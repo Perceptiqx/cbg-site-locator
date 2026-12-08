@@ -3,7 +3,6 @@ import {needs,normaliseInputs,competingPct} from './engine.js';
 import {DAIRY_FODDER,NAPIER_MILL_PRICE,PROCUREMENT_SCALE,SEASONALITY_81} from './config/model-config.js';
 import {km,destination} from './lib/geo.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
-import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const PROCUREMENT_WEIGHTS={land:25,irrigation:25,affordability:20,logistics:15,seasonality:10,evidence:5};
 export function procurementPlan(raw,live={},base={}) {
@@ -13,13 +12,13 @@ export function procurementPlan(raw,live={},base={}) {
  const peakMm=Math.max(...monthlyMm),meanMm=monthlyMm.reduce((a,b)=>a+b,0)/12,irrSwing=meanMm>0?Math.max(1,peakMm/meanMm):1,radii=[10,15,20,25,50],allRadii=[...new Set([...radii,I.radius])].sort((a,b)=>a-b),zones=[];
  const competition=base.competition||'unknown',cropSwitch={low:1,medium:.75,high:.5,unknown:.65}[competition]??.65;
  const dairyFactor=I.dairyDensityPerKm2>0?clip(1-I.dairyDensityPerKm2/DAIRY_FODDER.densityZeroPerKm2,DAIRY_FODDER.minFactor,1):1,switchFactor=cropSwitch*dairyFactor,napierCompetition=competingPct(I,'napier');
- const m81=activeModelVersion(I.scoringModel)===MODEL_81_VERSION,interested=(+I.conv?.[40]||0)/100;
- // Model 8.1: candidate land is cultivated agricultural land only (see land-accounts.js); the band comes from that accounting, not fixed offsets.
- const gotSel=m81?landAreaAt(live.land?.byRadius,I.radius):null,acctSel=m81?landAccount(gotSel?.area,I.radius,interested,gotSel):null;
+ const interested=(+I.conv?.[40]||0)/100;
+ // Candidate land is cultivated agricultural land only; the band comes from that accounting, not fixed offsets.
+ const gotSel=landAreaAt(live.land?.byRadius,I.radius),acctSel=landAccount(gotSel?.area,I.radius,interested,gotSel);
  let prev=0,priorPotential=0;
  for(const radius of allRadii){
-  const got=m81?landAreaAt(live.land?.byRadius,radius):null,area=m81?got?.area:live.land?.byRadius?.[radius];
-  const potential=m81?landAccount(area,radius,interested,got).interestedAcres.base:area?Object.entries(I.conv).reduce((s,[cls,pct])=>s+(area[cls]||0)*247.10538*pct/100,0):Math.PI*radius**2*247.10538*.005;
+  const got=landAreaAt(live.land?.byRadius,radius),area=got?.area;
+  const potential=landAccount(area,radius,interested,got).interestedAcres.base;
   const annular=Math.max(0,potential-priorPotential);priorPotential=Math.max(priorPotential,potential);
   for(let sector=0;sector<4;sector++){
    const distance=Math.sqrt((prev**2+radius**2)/2),at=destination(pt,distance,45+sector*90),id=`${radius}:${sector}`;
@@ -68,15 +67,15 @@ export function procurementPlan(raw,live={},base={}) {
   const unitGasMass=I.napierRatio/(1-I.loss/100),budgetLow=N.priceKg*PROCUREMENT_SCALE.budgetShare[0]/unitGasMass*1000,budgetHigh=N.priceKg*PROCUREMENT_SCALE.budgetShare[1]/unitGasMass*1000;
   const observed=choices.length>0&&choices.every(z=>z.observedLand),evidence=I.evidence.feedstock&&I.farmParcels.length?.9:observed?.55:.25;
   const seasonality81=clip(1-SEASONALITY_81.swingSlope*(irrSwing-1)-(I.seasonalBufferDays<SEASONALITY_81.bufferShortDays?SEASONALITY_81.bufferPenalty:0),SEASONALITY_81.floor,SEASONALITY_81.ceiling);
-  const criteria={land:1-Math.exp(-coverage/PROCUREMENT_SCALE.coverageScale),irrigation:avgWater,affordability:clip((budgetHigh-blended)/Math.max(1,budgetHigh-budgetLow)),logistics:clip(1-avgRoad/PROCUREMENT_SCALE.logisticsZeroKm),seasonality:m81?seasonality81:clip(.4+.4*avgWater-(I.seasonalBufferDays<15?.15:0)),evidence};
+  const criteria={land:1-Math.exp(-coverage/PROCUREMENT_SCALE.coverageScale),irrigation:avgWater,affordability:clip((budgetHigh-blended)/Math.max(1,budgetHigh-budgetLow)),logistics:clip(1-avgRoad/PROCUREMENT_SCALE.logisticsZeroKm),seasonality:seasonality81,evidence};
   const composite=Object.entries(PROCUREMENT_WEIGHTS).reduce((s,[k,w])=>s+w*criteria[k],0)/100;
-  // 8.1: water already limits usable acres, yield and the irrigation criterion, so it is not applied again to seasonality or to the bottleneck.
-  const bottleneck=m81?Math.min(1,coverage):Math.min(1,coverage)*clip(.5+avgWater,.5,1),cap=observed?(I.evidence.feedstock&&I.farmParcels.length?.95:.8):.5;
+  // Water already limits usable acres, yield and the irrigation criterion, so it is not applied again to seasonality or the bottleneck.
+  const bottleneck=Math.min(1,coverage),cap=observed?(I.evidence.feedstock&&I.farmParcels.length?.95:.8):.5;
   const score=Math.min(cap,composite*bottleneck),low=clip(score-(observed?.15:.25)),high=Math.min(cap,score+.12);
   const volumeTpd=requiredT?I.tpd*I.napierShare/100*Math.min(1,coverage):0;
   return {explicitLimit,potentialT,radius,score,low,high,criteria,observed,coverage,totalAvailableT:total,requiredT,sourcedT:sourced,shortfallT:remaining,shortfallPricePerT:deficitPrice,deliveredPerT:blended,exFarmPerT:sourced?price/sourced:1200,haulPerT:sourced?haul/sourced:radius*1.35*10,averageRoadKm:avgRoad,yieldT:sourced?yieldSum/sourced:I.napierYield*.7,averageWater:avgWater,allocatedAcres:acres,availableAcres:choices.reduce((s,z)=>s+z.usableAcres,0),annualCost:cost+remaining*deficitPrice,volumeTpd,downsideTpd:volumeTpd*.65,allocated,landEvidenceCap:cap};
  }
- // Model 8.1 band: the score when cultivated land is at its pessimistic / optimistic accounting, other inputs unchanged.
+ // Score band when cultivated land is at its pessimistic / optimistic accounting, other inputs unchanged.
  const withBand=r=>{const b=allocation(r);if(!acctSel)return b;const lo=allocation(r,'low'),hi=allocation(r,'high');return {...b,low:Math.min(b.score,lo.score),high:Math.max(b.score,hi.score),landBand:{low:lo.score,high:hi.score}};};
  const byRadius=allRadii.map(withBand),selected=byRadius.find(x=>x.radius===I.radius),supported=selected.shortfallT>1?'Supply gap inside selected radius':'Potential supply; farmer agreements unconfirmed';
  const viable=byRadius.filter(r=>r.coverage>=1),bestCost=viable.length?Math.min(...viable.map(r=>r.deliveredPerT)):null;

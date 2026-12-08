@@ -58,11 +58,10 @@ test('goshala and dairy-farm supply: radius filter, mapped herd replaces the pri
   assert.equal(livestockSupply([], 25).count, 0);
 });
 
-test('8.1: mapped sites quantify cow dung; no sites keeps it unresolved; 7.3k ignores them', () => {
+test('8.5 mapped sites quantify cow dung; no sites keeps it unresolved', () => {
   const mix = { napier: 50, cattle_dung: 50 };
-  const withSites = site('8.1', { mix }, { livestock: { sites, parts: {} } });
-  const none = site('8.1', { mix }, { livestock: { sites: [], parts: {} } });
-  const old = site('7.3l', { mix }, { livestock: { sites, parts: {} } });
+  const withSites = site('8.5', { mix }, { livestock: { sites, parts: {} } });
+  const none = site('8.5', { mix }, { livestock: { sites: [], parts: {} } });
   const dung = r => r.estimate.feedstock.others.find(o => o.id === 'cattle_dung');
   assert.equal(dung(withSites).quantified, true);
   assert.equal(dung(withSites).auto, true);
@@ -70,36 +69,32 @@ test('8.1: mapped sites quantify cow dung; no sites keeps it unresolved; 7.3k ig
   assert.equal(withSites.estimate.livestock.count, 3);
   assert.ok(withSites.estimate.inputs.supply.cattle_dung.annualT > 0);
   assert.equal(dung(none).quantified, false, 'no mapped sites is not proof of no supply: unresolved, not zero');
-  assert.equal(dung(old).quantified, false, '7.3k never sized dung from OSM');
   assert.ok(withSites.estimate.feedstock.unresolvedShare < none.estimate.feedstock.unresolvedShare);
   assert.ok(withSites.estimate.feedstock.high >= withSites.estimate.feedstock.value && withSites.estimate.feedstock.low <= withSites.estimate.feedstock.value);
 });
 
 test('a user-entered dung supply wins over the mapped-site estimate', () => {
-  const r = site('8.1', { mix: { napier: 50, cattle_dung: 50 }, supply: { cattle_dung: { annualT: 99999 } }, manualOverrides: { 'supply.cattle_dung.annualT': true } }, { livestock: { sites, parts: {} } });
+  const r = site('8.5', { mix: { napier: 50, cattle_dung: 50 }, supply: { cattle_dung: { annualT: 99999 } }, manualOverrides: { 'supply.cattle_dung.annualT': true } }, { livestock: { sites, parts: {} } });
   assert.equal(r.estimate.inputs.supply.cattle_dung.annualT, 99999);
   assert.equal(r.estimate.feedstock.others.find(o => o.id === 'cattle_dung').auto, false);
 });
 
-test('8.1 stops counting water in seasonality and the supply bottleneck', () => {
-  const shallow = site('8.1', {}, {}, 5).estimate.procurement.selected, deep = site('8.1', {}, {}, 30).estimate.procurement.selected;
+test('8.5 does not double-count water in seasonality or the supply bottleneck', () => {
+  const shallow = site('8.5', {}, {}, 5).estimate.procurement.selected, deep = site('8.5', {}, {}, 30).estimate.procurement.selected;
   assert.ok(shallow.criteria.irrigation > deep.criteria.irrigation, 'irrigation criterion still sees the water');
   assert.equal(shallow.criteria.seasonality, deep.criteria.seasonality, 'seasonality no longer follows zone water');
   for (const p of [shallow, deep]) {
     const composite = Object.entries({ land: 25, irrigation: 25, affordability: 20, logistics: 15, seasonality: 10, evidence: 5 }).reduce((s, [k, w]) => s + w * p.criteria[k], 0) / 100;
     assert.ok(Math.abs(p.score - Math.min(p.landEvidenceCap, composite * Math.min(1, p.coverage))) < 1e-9, 'no second water multiplier');
   }
-  const o1 = site('7.3l', {}, {}, 5).estimate.procurement.selected, o2 = site('7.3l', {}, {}, 30).estimate.procurement.selected;
-  assert.notEqual(o1.criteria.seasonality, o2.criteria.seasonality, '7.3k is unchanged');
 });
 
-test('8.1: district bovine density from the census snapshot drives fodder competition; missing data stays off', () => {
+test('8.5 district bovine density drives fodder competition; missing data stays off', () => {
   const dense = { state: 'Andhra Pradesh', district: 'NTR', totalBovines: 800000, areaKm2: 3500, dairyDensityPerKm2: 228.57, censusYear: '2019', source: 'https://data.gov.in/' };
-  const on = site('8.1', {}, { livestockCensus: dense }), off = site('8.1', {}, { livestockCensus: { ...dense, areaKm2: null, dairyDensityPerKm2: null } }), legacy = site('7.3l', {}, { livestockCensus: dense });
+  const on = site('8.5', {}, { livestockCensus: dense }), off = site('8.5', {}, { livestockCensus: { ...dense, areaKm2: null, dairyDensityPerKm2: null } });
   assert.equal(on.estimate.inputs.dairyDensityPerKm2, 228.57);
   assert.ok(on.estimate.procurement.dairyFactor < 1);
   assert.equal(off.estimate.procurement.dairyFactor, 1);
-  assert.equal(legacy.estimate.procurement.dairyFactor, 1, '7.3k does not read the snapshot');
   assert.ok(on.estimate.procurement.selected.totalAvailableT < off.estimate.procurement.selected.totalAvailableT);
   const snap = { byDistrict: { 'andhra pradesh|ntr': dense, 'telangana|khammam': { state: 'Telangana', district: 'Khammam', totalBovines: 1 } } };
   assert.equal(censusFor(snap, { state: 'Andhra Pradesh', district: 'NTR district' })?.district, 'NTR');

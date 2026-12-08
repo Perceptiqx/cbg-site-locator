@@ -49,16 +49,16 @@ test('Phase 4: Upside scenario restores 100% util and 22 t/t; equity IRR above r
   assert.ok(Math.abs(U.years[1].kg - 15 * 1000 * 330) < 1, 'Upside steady year at 100% nameplate');
 });
 
-test('Model 8.4.1: Napier yield is not a sensitivity row', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.4' }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: true });
+test('Model 8.5: Napier yield is not a sensitivity row', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: true });
   assert.ok(!A.sensitivity.rows.some(r => r.path === 'napierYield' || /Napier yield/i.test(r.label)));
 });
 
 test('Phase 4 calibration: good site Cost & margin ≈80 after re-peg (before/after note)', () => {
   // Before Phase 4 (100%/22, old scales): good Cost & margin ~63. After (88%/25, new scales): target ≈80.
-  const good = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: false });
-  const mid = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.25, 10), analysis(30, 12, 8), null, { withSensitivity: false });
-  const poor = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.03, 30), analysis(120, 60, 1), null, { withSensitivity: false });
+  const good = evaluateSite({ tpd: 15, scoringModel: '8.5' }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: false });
+  const mid = evaluateSite({ tpd: 15, scoringModel: '8.5' }, mkLive(0.25, 10), analysis(30, 12, 8), null, { withSensitivity: false });
+  const poor = evaluateSite({ tpd: 15, scoringModel: '8.5' }, mkLive(0.03, 30), analysis(120, 60, 1), null, { withSensitivity: false });
   const g = parts(good).economics, m = parts(mid).economics, p = parts(poor).economics;
   // Model 8.5 Location cost: calibrated p10/p90 can put a strong corridor pin at 100 on ₹/kg (Phase 4 ≈80 no longer applies).
   assert.ok(g >= 55 && g <= 100, `good Location cost after 8.5 calibration, got ${g}`);

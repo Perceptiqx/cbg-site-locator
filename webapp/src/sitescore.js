@@ -1,20 +1,18 @@
-// screening-7.3b. Three separate outputs:
+// Three separate outputs:
 //   A. strategic site score (weighted parts; cost & margin uses the site's cheapest available route),
 //   B. evidence completeness and confidence,
 //   C. critical constraints and commercial viability.
 // GA residual enters only through the GAIL offtake credit on CGD and cascade routes (gailRoute).
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
-import { CASCADE_LIMITS } from './delivery-model.js';
-import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, INJECTION_POINT_STATUS, FLOOD_MITIGATION, SITE_SCORE_WEIGHTS, SITE_SCORE_SCALES, LAND_USE_GATE, ROAD_ACCESS_GATE } from './config/model-config.js';
-import { MODEL_81_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
+import { FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, FLOOD_MITIGATION, SITE_SCORE_WEIGHTS, SITE_SCORE_SCALES } from './config/model-config.js';
+import { MODEL_85_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { setbackGate } from './habitation.js';
-import { featureStatus, injectionAccessMultiplier, normaliseInjectionStatus } from './injection-status.js';
+import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 import { scaleByPercentiles, assessmentField } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
-export { featureStatus, injectionAccessMultiplier, injectionLeadExtraMonths, normaliseInjectionStatus } from './injection-status.js';
+export { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
-const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = {
   economics: SITE_SCORE_WEIGHTS.economics ?? 30,
   offtake: SITE_SCORE_WEIGHTS.offtake ?? 25,
@@ -27,7 +25,7 @@ export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10
 export const PART_NAMES = { economics: 'Location cost', offtake: 'Gas offtake', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline', portfolio: 'Route portfolio' };
 export const SCORE_MODEL_VERSION = 'screening-8.5';
-export { MODEL_81_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
+export { MODEL_85_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
 const clamp = (v, l = 0, h = 1) => Math.max(l, Math.min(h, v));
@@ -57,7 +55,7 @@ function composite(factors, spread = 0.1) {
 const rs = v => `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(2)}`;
 const fin = Number.isFinite;
 
-/** Route the strategic score is based on: the confirmed route when offtake is confirmed; under Model 8.1 the phased
+/** Route the strategic score is based on: the confirmed route when offtake is confirmed; otherwise the phased
  * interim path (cascade then pipeline) when reachable; otherwise the GAIL preference order. Custom routeWeights still
  * open the what-if route portfolio. The highest-margin forever-route is kept as `highestMargin` for comparison. */
 export function strategicRoute(I) {
@@ -66,13 +64,12 @@ export function strategicRoute(I) {
   if (I.evidence?.offtake && selected) return { best: selected, routes, basis: 'confirmed delivery route' };
   const top = routes.filter(r => r.mode !== 'interim').reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);
   const interim = routes.find(r => r.mode === 'interim' && r.marginKg > 0);
-  const m81 = activeModelVersion(I.scoringModel) === MODEL_81_VERSION;
   const customWeights = !!(I.routeWeights && Object.values(I.routeWeights).some(v => +v > 0));
-  // Model 8.1 default: cascade to any nearby CGD until injection, then steady pipeline (user 3 Dec 2026).
-  if (m81 && interim && I.deliveryMode === 'interim' && !customWeights) {
-    return { best: interim, routes, highestMargin: top, basis: 'Model 8.1 phased path: cascade to nearby CGD until pipeline injection (about 6–12 months after COD), then steady injection with no haul. Spur laying, compression pay and offtake credit drive cost; lay duration is not scored as a risk' };
+  // Default: cascade to any nearby CGD until injection, then steady pipeline (user 3 Dec 2026).
+  if (interim && I.deliveryMode === 'interim' && !customWeights) {
+    return { best: interim, routes, highestMargin: top, basis: 'Model 8.5 phased path: cascade to nearby CGD until pipeline injection (about 6–12 months after COD), then steady injection with no haul. Spur laying, compression pay and offtake credit drive cost; lay duration is not scored as a risk' };
   }
-  // What-if portfolio when the user set custom forever-route weights under 8.1.
+  // What-if portfolio when the user set custom forever-route weights.
   if (portfolioOn(I) && customWeights) {
     const P = routePortfolio(I, { routes: routes.filter(r => r.mode !== 'interim') }, offtakeCfg(I));
     if (P) return { best: P.route, routes, highestMargin: top, portfolio: P, basis: portfolioBasis(P) };
@@ -80,72 +77,56 @@ export function strategicRoute(I) {
   const forever = { routes: routes.filter(r => r.mode !== 'interim') };
   const g = forever.routes.length ? gailRoute(I, forever, offtakeCfg(I)) : null, pick = g && routes.find(r => r.mode === g.mode);
   if (pick) return { best: pick, routes, highestMargin: top, basis: `GAIL route preference (trunk, then CGD, then cascade): ${ROUTE_NAMES[pick.mode] || pick.mode}${g.qualified ? '' : ', none qualifies so the last in the order'}` };
-  if (interim) return { best: interim, routes, highestMargin: top, basis: 'Model 8.1 phased path (interim)' };
+  if (interim) return { best: interim, routes, highestMargin: top, basis: 'Model 8.5 phased path (interim)' };
   if (top) return { best: top, routes, highestMargin: top, basis: 'highest base margin of the three routes' };
   const C = I.economics;
   if (C && fin(C.marginKg)) return { best: { mode: I.deliveryMode || 'cascade', marginKg: C.marginKg, downsideMargin: C.downsideMargin, costKg: C.costKg, deliveryKg: I.deliveryCostKg, feedKg: C.costs?.feedstock, powerKg: C.costs?.power, capitalKg: C.costs?.capital, leadMonths: I.pipelineLeadMonths }, routes: [], basis: 'selected route only' };
   return { best: null, routes: [], basis: 'economics unavailable' };
 }
 
-/** GAIL offtake config: under 8.1 residual capacity does not cap credit (GAIL buys wherever demand needs it). */
+/** GAIL offtake config: residual capacity does not cap route credit; capacity is a separate 8.5 factor. */
 export function offtakeCfg(I, G = GAIL_OFFTAKE) {
-  if (activeModelVersion(I?.scoringModel) !== MODEL_81_VERSION) return G;
+  void I;
   return { ...G, capByGaResidual: G.capByGaResidual81 || [], reachKm: G.reachKm };
 }
 
 export { ECONOMICS_SCALE };
 /** Model 8.5 Location cost: ₹/kg factors only (p10→100, p90→0). Margins stay for verdict, not the score. */
 export function economicsFactors(I, R = strategicRoute(I)) {
-  const r = R.best, price = I.priceKg, S = ECONOMICS_SCALE, route = r ? ROUTE_NAMES[r.mode] || r.mode : '';
-  const pct = v => r && price > 0 && fin(v) ? v / price : null;
-  const f = (label, weight, x, [good, bad], basis, fmt) => fin(x) ? { label, weight, value: lin(x, good, bad), basis: `${basis(x)} ${fmt(good)} scores 100, ${fmt(bad)} scores 0.` } : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint.' };
-  const p = v => `${Math.round(v * 100)}%`, kg = v => `₹${v}/kg`;
+  const r = R.best, route = r ? ROUTE_NAMES[r.mode] || r.mode : '';
   const dist = r?.mode === 'cascade' ? (fin(r.distanceKm) ? ` over ${r.distanceKm.toFixed(1)} km weighted road distance` : '') : fin(r?.distanceKm) ? ` with a ${r.distanceKm.toFixed(1)} km spur (₹${(r.worksCr || 0).toFixed(2)} cr works)` : '';
-  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION) {
-    const W = SITE_SCORE_WEIGHTS.location_cost || { feedstock: 35, delivery: 30, power: 15, siteWorks: 10, fomCredit: 10 };
-    const Sc = SITE_SCORE_SCALES;
-    const floodReview = (I.flood && floodGate(I.flood, I.evidence?.flood, FLOOD_GATE, { mitigation: I.floodMitigation === true, inputs: I }).status === 'review');
-    const works = siteWorksInrPerKg(I, { roadAccessKm: I.roadAccessKm, floodReview });
-    const feed = r?.feedKg ?? I.economics?.costs?.feedstock;
-    const gross = fin(r?.deliveryGrossKg) ? r.deliveryGrossKg : fin(r?.deliveryKg) && fin(r?.creditKg) ? r.deliveryKg + r.creditKg : r?.deliveryKg;
-    const power = r?.powerKg ?? I.economics?.costs?.power;
-    const fom = fomCreditInrPerKg(I);
-    const pctScale = (x, band, invert = false) => {
-      if (!fin(x) || !band) return { value: 0.5, known: false };
-      return scaleByPercentiles(x, band.p10, band.p90, { invert });
-    };
-    const row = (label, weight, x, band, basis, invert = false) => {
-      const s = pctScale(x, band, invert);
-      return fin(x) && s.known !== false
-        ? { label, weight, value: s.value, basis: `${basis(x)} p10 ₹${band.p10}/kg → 100, p90 ₹${band.p90}/kg → 0.` }
-        : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint (never scored as 0).' };
-    };
-    const fields = locationCostFields(I, works, r);
-    const factors = [
-      row('Delivered feedstock ₹/kg', W.feedstock, feed, Sc.feedstockInrPerKg, x => `${route}: delivered feedstock ${rs(x)}/kg CBG.`),
-      row('Delivery ₹/kg (gross)', W.delivery, gross, Sc.deliveryGrossInrPerKg, x => `${route} gross delivery ${rs(x)}/kg${dist} before GAIL payments.`),
-      row('Power ₹/kg', W.power, power, Sc.powerInrPerKg, x => `Energy and demand ${rs(x)}/kg at this route's compression.`),
-      row('Site works ₹/kg', W.siteWorks, works.inrPerKg, Sc.siteWorksInrPerKg, x => `Land, approach, water works and flood platform annualised ${rs(x)}/kg.`),
-      row('FOM credit ₹/kg', W.fomCredit, fom, Sc.fomCreditInrPerKg, x => `Net FOM income ${rs(x)}/kg (higher is better).`),
-    ];
-    factors._fields = fields;
-    factors._works = works;
-    return factors;
-  }
-  // Legacy 7.3l / earlier: score gross cost-to-serve (before GAIL payments). Payments stay in margin/downside only.
+  const W = SITE_SCORE_WEIGHTS.location_cost || { feedstock: 35, delivery: 30, power: 15, siteWorks: 10, fomCredit: 10 };
+  const Sc = SITE_SCORE_SCALES;
+  const floodReview = (I.flood && floodGate(I.flood, I.evidence?.flood, FLOOD_GATE, { mitigation: I.floodMitigation === true, inputs: I }).status === 'review');
+  const works = siteWorksInrPerKg(I, { roadAccessKm: I.roadAccessKm, floodReview });
+  const feed = r?.feedKg ?? I.economics?.costs?.feedstock;
   const gross = fin(r?.deliveryGrossKg) ? r.deliveryGrossKg : fin(r?.deliveryKg) && fin(r?.creditKg) ? r.deliveryKg + r.creditKg : r?.deliveryKg;
-  const grossScale = S.deliveryGross || S.delivery;
-  return [
-    f('Base margin, best route', 35, pct(r?.marginKg), S.margin, x => `${route}: ${rs(r.marginKg)}/kg = ${p(x)} of net price after full cost and annualised capital.`, p),
-    f('Downside margin', 15, pct(r?.downsideMargin), S.downside, x => `${rs(r.downsideMargin)}/kg (${p(x)}) at ${DOWNSIDE_TEXT}.`, p),
-    f('Delivery cost-to-serve', 20, gross, grossScale, x => `${route} gross delivery ${rs(x)}/kg${dist}${fin(r?.creditKg) && r.creditKg > 0 ? ` (GAIL payments +${rs(r.creditKg)}/kg stay in margin, not here)` : ''}.`, kg),
-    f('Feedstock cost', 15, r?.feedKg, S.feedstock, x => `Delivered feedstock ${rs(x)}/kg CBG.`, kg),
-    f('Electricity cost', 7, r?.powerKg, S.power, x => `Energy and demand charges ${rs(x)}/kg at this route's compression pressure.`, kg),
-    f('Plant and connection capital', 8, r?.capitalKg, S.capital, x => `EPC, land and power connection recovery ${rs(x)}/kg (route works are in delivery).`, kg),
+  const power = r?.powerKg ?? I.economics?.costs?.power;
+  const fom = fomCreditInrPerKg(I);
+  const pctScale = (x, band, invert = false) => {
+    if (!fin(x) || !band) return { value: 0.5, known: false };
+    return scaleByPercentiles(x, band.p10, band.p90, { invert });
+  };
+  const row = (label, weight, x, band, basis, invert = false) => {
+    const s = pctScale(x, band, invert);
+    return fin(x) && s.known !== false
+      ? { label, weight, value: s.value, basis: `${basis(x)} p10 ₹${band.p10}/kg → 100, p90 ₹${band.p90}/kg → 0.` }
+      : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint (never scored as 0).' };
+  };
+  const fields = locationCostFields(I, works, r);
+  const factors = [
+    row('Delivered feedstock ₹/kg', W.feedstock, feed, Sc.feedstockInrPerKg, x => `${route}: delivered feedstock ${rs(x)}/kg CBG.`),
+    row('Delivery ₹/kg (gross)', W.delivery, gross, Sc.deliveryGrossInrPerKg, x => `${route} gross delivery ${rs(x)}/kg${dist} before GAIL payments.`),
+    row('Power ₹/kg', W.power, power, Sc.powerInrPerKg, x => `Energy and demand ${rs(x)}/kg at this route's compression.`),
+    row('Site works ₹/kg', W.siteWorks, works.inrPerKg, Sc.siteWorksInrPerKg, x => `Land, approach, water works and flood platform annualised ${rs(x)}/kg.`),
+    row('FOM credit ₹/kg', W.fomCredit, fom, Sc.fomCreditInrPerKg, x => `Net FOM income ${rs(x)}/kg (higher is better).`),
   ];
+  factors._fields = fields;
+  factors._works = works;
+  return factors;
 }
 
-/** Trunk feasibility under Model 8.2: TPD > trunkStandaloneMinTpd is standalone; ≤ needs a cluster partner at the same IP. */
+/** Trunk feasibility: TPD > trunkStandaloneMinTpd is standalone; ≤ needs a cluster partner at the same IP. */
 export function trunkFeasibility(I, G = GAIL_OFFTAKE) {
   const A = I.analysis || {}, min = G.trunkStandaloneMinTpd ?? 10, tpd = I.tpd || 0;
   const TC = A.tapCluster, partners = TC?.plants || 0, partnerTpd = TC?.tpd || 0;
@@ -164,24 +145,24 @@ export function trunkFeasibility(I, G = GAIL_OFFTAKE) {
   return { ok: false, mode: 'needs_cluster_partner', partners: 0, combined: tpd, capacityFlag: null, text: 'Needs cluster partner: TPD ≤ 10 requires ≥ 2 plants at the same injection point.' };
 }
 
-/** A route is feasible when its listed point is within reach and its base margin is positive. Under 8.2, trunk also needs standalone TPD or a cluster partner. */
+/** A route is feasible when its listed point is within reach and its base margin is positive. Trunk also needs standalone TPD or a cluster partner. */
 export function routeUsable(I, R, G, mode) {
   const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, r = (R.routes || []).find(x => x.mode === mode), reach = G.reachKm[mode];
   const inReach = reach == null || (fin(dist[mode]) && dist[mode] <= reach);
   const marginOk = !R.routes?.length || (r && r.marginKg > 0);
   if (!inReach || !marginOk) return false;
-  if (mode === 'trunk' && activeModelVersion(I.scoringModel) === MODEL_81_VERSION) return trunkFeasibility(I, G).ok;
+  if (mode === 'trunk') return trunkFeasibility(I, G).ok;
   return true;
 }
 
-/** Model 8.1 values every feasible delivery route together. A confirmed delivery route still overrides it. */
-export const portfolioOn = I => activeModelVersion(I.scoringModel) === MODEL_81_VERSION && !(I.evidence?.offtake && (I.routes || []).some(r => r.mode === I.deliveryMode));
+/** Values every feasible delivery route together. A confirmed delivery route still overrides it. */
+export const portfolioOn = I => !(I.evidence?.offtake && (I.routes || []).some(r => r.mode === I.deliveryMode));
 
-/** Route portfolio (Model 8.1). Nobody publishes the probability that GAIL or the CGD entity assigns a plant to trunk injection,
+/** Route portfolio. Nobody publishes the probability that GAIL or the CGD entity assigns a plant to trunk injection,
  * a CGD DC unit or cascade to a station, so each feasible route gets the user's relative weight (equal by default).
  * Base economics and the GAIL offtake credit are the weighted mean over the feasible routes; the downside margin is the worst of them.
  * When no weighted route is feasible the feasible routes share equally; when none is feasible the last GAIL preference is used. */
-export function routePortfolio(I, R, G = GAIL_OFFTAKE) {
+export function routePortfolio(I, R, G = offtakeCfg(I)) {
   const routes = (R.routes || []).filter(r => fin(r.marginKg));
   if (!routes.length) return null;
   const Rf = { routes }, A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, byMode = Object.fromEntries(routes.map(r => [r.mode, r]));
@@ -212,13 +193,13 @@ export function routePortfolio(I, R, G = GAIL_OFFTAKE) {
 const portfolioBasis = P => `Route portfolio, because no probability is published for which route GAIL or the CGD entity assigns: ${P.members.map(m => `${ROUTE_NAMES[m.mode]} ${Math.round(m.weight * 100)}%`).join(', ')}${P.basis === 'equal' ? ' (no weighted route is feasible here, so the feasible routes share equally)' : P.basis === 'none' ? ' (no route is feasible, so the last GAIL preference is shown)' : ''}. Base margin is the weighted mean (${P.route.spread[0] === P.route.spread[1] ? 'one route' : `${rs(P.route.spread[0])} to ${rs(P.route.spread[1])}/kg across routes`}); the downside margin is the worst feasible route`;
 
 /** GAIL offtake route: the first route in the preference order that is within reach and has a positive base margin;
- * the last route in the order when none qualifies. Model 8.1 returns the route portfolio instead. */
+ * the last route in the order when none qualifies. */
 export function gailRoute(I, R = strategicRoute(I), G = offtakeCfg(I)) {
   if (portfolioOn(I) && I.routeWeights) { const P = routePortfolio(I, R, G); if (P) return P.gail; }
   const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, byMode = Object.fromEntries((R.routes || []).map(r => [r.mode, r]));
   const usable = mode => routeUsable(I, R, G, mode);
   // Phased interim path: only when the plan/score basis is interim — not merely because an interim row exists.
-  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION && I.deliveryMode === 'interim') {
+  if (I.deliveryMode === 'interim') {
     const inj = G.routePreference.find(m => m !== 'cascade' && usable(m)) || (usable('cascade') ? 'cascade' : G.routePreference.at(-1));
     return { mode: 'interim', credit: G.credit[inj] ?? 1, ga: null, distanceKm: dist[inj] ?? dist.trunk ?? dist.cgd ?? null, leadMonths: byMode.interim?.leadMonths ?? I.pipelineLeadMonths ?? null, qualified: true };
   }
@@ -236,44 +217,23 @@ export function gaCapacity(I) {
 }
 
 export function offtakeFactors(I, R = strategicRoute(I)) {
-  const E = I.evidence || {}, A = I.analysis || {}, G = gailRoute(I, R), mode = E.offtake ? R.best?.mode || I.deliveryMode || 'cascade' : G.mode;
-  const m81 = activeModelVersion(I.scoringModel) === MODEL_81_VERSION;
-  const quantityKnown = I.offtakeCoverage != null, gaUnknown = !quantityKnown && G.credit == null, share = quantityKnown ? clamp(I.offtakeCoverage) : gaUnknown ? 0.5 : G.credit, arrangement = I.offtakeArrangement || 'none';
-  const quantity = arrangement === 'reasonable_endeavours' ? REASONABLE_ENDEAVOURS_FACTOR * share : share;
-  const terms = arrangement === 'firm' ? ' under a firm arrangement' : arrangement === 'reasonable_endeavours' ? ` under reasonable endeavours (× ${REASONABLE_ENDEAVOURS_FACTOR})` : '';
+  const A = I.analysis || {};
   const tap = A.tapoff?.d, cgs = A.cgs?.d;
   const trunkStatus = normaliseInjectionStatus(featureStatus(A.tapoff) ?? I.injectionPointStatusTrunk);
   const cgdStatus = normaliseInjectionStatus(featureStatus(A.cgs) ?? I.injectionPointStatusCgd);
-  const trunkMult = injectionAccessMultiplier(trunkStatus), cgdMult = injectionAccessMultiplier(cgdStatus);
-  const trunk = fin(tap) ? lin(tap, 1, 25) * trunkMult : 0, cgd = fin(cgs) ? 0.85 * lin(cgs, 2, 40) * cgdMult : 0;
-  const PF = G.portfolio, psh = PF?.shares, pipeW = psh ? psh.trunk + psh.cgd : 0;
-  const access = PF && pipeW > 0 ? (psh.trunk * trunk + psh.cgd * cgd) / pipeW : Math.max(trunk, cgd);
-  const pct0 = v => `${Math.round(v * 100)}%`;
-  const gaCtx = A.gaOptions?.length ? A.gaOptions.map(g => `${g.code}${g.own ? ' own' : ''} ${g.residual_tpd ?? g.residual ?? '—'} TPD`).join(', ') : (A.ga ? `${A.ga.code} ${A.ga.residual_tpd ?? A.ga.residual ?? '—'} TPD` : 'no GA data');
   const plan = I.estimates?.inputs?.cascadePlan, stations = (A.cng50 ?? 0) + (fin(A.mother?.d) && A.mother.d <= 50 ? 1 : 0);
   const depth = plan && fin(plan.weightedKm) ? (1 - clamp((plan.shortfallPct || 0) / 100)) * lin(plan.weightedKm, 15, 80) : clamp(stations / 6);
-  const months = mode === 'cascade' ? 0 : (E.offtake ? R.best?.leadMonths : G.leadMonths) || I.pipelineLeadMonths || 12;
-  // 8.1: cascade from COD; injection assumed online in 6–12 months — score near 100, not a long lay penalty.
-  const timing = mode === 'cascade' ? 0.9 : m81 || mode === 'interim' ? clamp(1 - (Math.max(6, months) - 6) / 18) : clamp(1 - (months - 6) / 24);
-  const TC = A.tapCluster, clusterKnown = !!TC && fin(tap), combined = (TC?.tpd || 0) + (I.tpd || 0);
-  const cluster = !clusterKnown ? 0.5 : tap > 25 ? 0 : TC.plants >= 1 ? (combined >= 20 ? 1 : 0.6) : 0.25;
-  const pressure = E.offtake ? 1 : 0.8;
-  const nearPlant = A.plant?.d != null && A.plant.d <= 5 && !I.ownPlantId;
-  const winningStatus = trunk >= cgd ? trunkStatus : cgdStatus;
-  const tapStatusNote = fin(tap) ? ` (status ${trunkStatus}, ×${trunkMult})` : '';
-  const cgsStatusNote = fin(cgs) ? ` (status ${cgdStatus}, ×${cgdMult})` : '';
   // Model 8.5: injection distance, route feasible, capacity headroom, interim cascade depth.
   // Assume GAIL injection when in reach; tap-off status is a check only (never a score penalty).
-  if (m81) {
-    const cfg = offtakeCfg(I);
-    const W = SITE_SCORE_WEIGHTS.offtake_factors || { injectionDistance: 60, routeFeasible: 15, capacityHeadroom: 15, interimCascade: 10 };
-    const Sc = SITE_SCORE_SCALES;
-    const reachTrunk = cfg.reachKm?.trunk ?? 25, reachCgd = cfg.reachKm?.cgd ?? 40;
-    const trunkInReach = fin(tap) && tap <= reachTrunk;
-    const cgdInReach = fin(cgs) && cgs <= reachCgd;
-    const TF = trunkFeasibility(I, cfg);
-    const trunkOk = trunkInReach && TF.ok;
-    const injFeasible = trunkOk || cgdInReach;
+  const cfg = offtakeCfg(I);
+  const W = SITE_SCORE_WEIGHTS.offtake_factors || { injectionDistance: 60, routeFeasible: 15, capacityHeadroom: 15, interimCascade: 10 };
+  const Sc = SITE_SCORE_SCALES;
+  const reachTrunk = cfg.reachKm?.trunk ?? 25, reachCgd = cfg.reachKm?.cgd ?? 40;
+  const trunkInReach = fin(tap) && tap <= reachTrunk;
+  const cgdInReach = fin(cgs) && cgs <= reachCgd;
+  const TF = trunkFeasibility(I, cfg);
+  const trunkOk = trunkInReach && TF.ok;
+  const injFeasible = trunkOk || cgdInReach;
     const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
     const injStatus = fin(tap) && (!fin(cgs) || tap <= cgs) ? trunkStatus : cgdStatus;
     const injScale = Sc.injectionKm || { good: 1, bad: 25 };
@@ -315,20 +275,11 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
     const interimBasis = fin(interimKm)
       ? `Interim cascade volume-weighted ${interimKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0).`
       : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.`;
-    return [
-      { label: 'Injection distance', weight: W.injectionDistance, value: injDist, basis: injBasis },
-      { label: 'Route feasible', weight: W.routeFeasible, value: routeFeasible, known: routeKnown, basis: routeBasis },
-      { label: 'Capacity headroom', weight: W.capacityHeadroom, value: headroom, known: headKnown, basis: headBasis },
-      { label: 'Interim cascade depth', weight: W.interimCascade, value: interimVal, basis: interimBasis },
-    ];
-  }
   return [
-    { label: 'Pipeline injection access', weight: 30, value: access, basis: `${PF ? `What-if route-weighted mean of trunk ${pct0(psh.trunk)} and CGD ${pct0(psh.cgd)} access. ` : ''}Trunk tap-off ${fin(tap) ? tap.toFixed(1) + ' km' : 'not found'}${tapStatusNote} (1 km scores 100, 25 km scores 0); CGD city gate ${fin(cgs) ? cgs.toFixed(1) + ' km' : 'not found'}${cgsStatusNote} (2 km scores 85, 40 km scores 0). Status multipliers: commissioned 1.0, under construction 0.85, planned/unknown 0.7. ${PF ? 'Weighted' : 'Best of the two'}. Straight-line to listed points; operator acceptance not implied.` },
-    { label: 'Cascade market depth', weight: 15, value: depth, basis: plan && fin(plan.weightedKm) ? `${plan.outletsUsed} outlets absorb the output at ${plan.weightedKm.toFixed(1)} km volume-weighted road distance (straight line × ${fin(plan.detour) ? plan.detour.toFixed(2) : '1.35'}, ${plan.detourRouted ? (plan.detourShrink ? 'routed trip shrunk toward 1.35 under 8.1' : 'taken from one routed trip to the nearest station') : 'the default, because no route answered'})${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% has no outlet within ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.` : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.` },
-    { label: 'GAIL offtake quantity', weight: 25, value: quantity, ...(gaUnknown ? { known: false } : {}), basis: quantityKnown ? `${Math.round(share * 100)}% of planned output accepted${terms}${E.offtake ? ' (confirmed)' : ' (entered, unconfirmed)'}.` : `Firm Tripartite Agreement with GAIL as Synchro Operator and payer (GOBARdhan handbook cl. 4.2, 7.1, 8.3.2) — structural handbook credit, not a measured acceptance at this pin. Offtake route: ${ROUTE_NAMES[G.mode] || G.mode}${fin(G.distanceKm) ? ` (${G.distanceKm.toFixed(1)} km)` : ''}${G.ga ? `; CGD-route firm quantity is capped by residual intake in the primary and adjacent GAs (handbook cl. 5.3.1): ${G.ga.gas.length ? G.ga.gas.map(g => `${g.code}${g.own ? ' own' : ''} ${g.tpd} TPD`).join(', ') : 'no GA capacity data'} for a ${G.ga.requestTpd} TPD request` : ''}, ${gaUnknown ? 'credit unresolved (0.5 midpoint)' : `credited ${Math.round(G.credit * 100)}%`}${terms}. Preference ${GAIL_OFFTAKE.routePreference.map(m => ROUTE_NAMES[m] || m).join(' > ')}.` },
-    { label: 'Commissioning timing, GAIL route', weight: 10, value: timing, basis: mode === 'cascade' ? 'Cascade can start with plant commissioning, subject to buyer agreement.' : mode === 'interim' ? `Phased path: cascade from COD, pipeline injection assumed in ${months || 9} months${winningStatus === 'planned' ? ` (includes +${INJECTION_POINT_STATUS.plannedLeadExtraMonths} months for planned status)` : ''}. Lay duration is not scored as a risk; 6 months scores 100, 24 months scores 0.` : `${months}-month ${ROUTE_NAMES[mode]} lead time; 6 months scores 100, 30 months scores 0.` },
-    { label: 'GAIL cluster potential', weight: 10, value: cluster, known: clusterKnown, basis: !clusterKnown ? 'No listed tap-off or plant data.' : tap > 25 ? 'Nearest tap-off beyond 25 km.' : `${TC.plants} other registered plant(s), ${Math.round(TC.tpd)} TPD, within ${TC.radiusKm} km of the nearest tap-off; with this plant ${Math.round(combined)} TPD (cluster model prefers 2+ plants and 20 TPD or more).${nearPlant ? ' A registered plant is within 5 km of this pin and “Your registered project” is not selected — select it so your own plant is not counted as a neighbour.' : ''} Future DU units near the IP/SV are possible upside, not a capacity gate. Proximity is not approved membership.` },
-    { label: 'Pressure and quality requirements', weight: 10, value: pressure, basis: E.offtake ? 'Confirmed with buyer.' : 'Planning prior 80 until buyer confirmation of injection pressure, metering and CBG quality test protocol.' },
+    { label: 'Injection distance', weight: W.injectionDistance, value: injDist, basis: injBasis },
+    { label: 'Route feasible', weight: W.routeFeasible, value: routeFeasible, known: routeKnown, basis: routeBasis },
+    { label: 'Capacity headroom', weight: W.capacityHeadroom, value: headroom, known: headKnown, basis: headBasis },
+    { label: 'Interim cascade depth', weight: W.interimCascade, value: interimVal, basis: interimBasis },
   ];
 }
 
@@ -342,7 +293,7 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const compScale = Sc.competitionShare || { good: 0, bad: 0.4 };
   const napierW = F.napierFraction > 0 ? 1 : 0;
   const coverage = fin(P.coverage) ? lin(P.coverage, covScale.good, covScale.bad) : 0.5;
-  // Irrigation reliability: canal / GW category / rainfall (8.3 water stress as proxy when mapped).
+  // Irrigation reliability: canal / GW category / rainfall stress proxy when mapped.
   const G = X.groundwater || {};
   const canal = I.irrigationSource === 'canal' || (I.canalMonths || []).length >= 4;
   const irr = canal ? 1
@@ -412,31 +363,24 @@ export function siteScore(I) {
   if (X) {
     const R = strategicRoute(I), best = R.best;
     strategy = { bestRoute: best?.mode || null, highestMarginRoute: R.highestMargin?.mode || null, highestMarginKg: R.highestMargin?.marginKg ?? null, basis: R.basis, selectedRoute: I.deliveryMode || null, priceKg: I.priceKg, routes: R.routes, portfolio: R.portfolio ? { members: R.portfolio.members, shares: R.portfolio.shares, feasible: R.portfolio.feasible, basis: R.portfolio.basis, baseMarginKg: best.marginKg, downsideMarginKg: best.downsideMargin, spread: best.spread, route: best } : null };
-    const m81 = activeModelVersion(I.scoringModel) === MODEL_81_VERSION;
     const ef = economicsFactors(I, R), ec = composite(ef, 0.08);
     parts.economics = { v: ec.v, low: ec.low, high: ec.high, ulow: ec.ulow, uhigh: ec.uhigh, unresolvedWeight: ec.unresolvedWeight, status: best ? (I.economics?.complete ? 'confirmed' : 'modelled') : 'unknown', factors: ef,
       fields: ef._fields || null,
       short: best ? `${ROUTE_NAMES[best.mode] || best.mode}: feedstock/delivery/power/site-works/FOM ₹/kg` : 'Route economics unavailable',
-      note: m81
-        ? `Model 8.5 Location cost on the basis route (${R.basis}${best && I.deliveryMode && best.mode !== I.deliveryMode ? `; your plan uses ${ROUTE_NAMES[I.deliveryMode] || I.deliveryMode}` : ''}): feedstock 35%, delivery gross 30%, power 15%, site works 10%, FOM credit 10%. ₹/kg only here — margins are for the verdict, not the score.`
-        : `Full delivered cost on the best route (${R.basis}${best && I.deliveryMode && best.mode !== I.deliveryMode ? `; your plan uses ${ROUTE_NAMES[I.deliveryMode] || I.deliveryMode}` : ''}). Base margin 35%, downside 15%, delivery 20%, feedstock 15%, electricity 7%, plant capital 8%. Each element is scored against a fixed ₹/kg benchmark, so a ₹3/kg route saving moves the score even when gas price is high.` };
+      note: `Model 8.5 Location cost on the basis route (${R.basis}${best && I.deliveryMode && best.mode !== I.deliveryMode ? `; your plan uses ${ROUTE_NAMES[I.deliveryMode] || I.deliveryMode}` : ''}): feedstock 35%, delivery gross 30%, power 15%, site works 10%, FOM credit 10%. ₹/kg only here — margins are for the verdict, not the score.` };
     const factors = offtakeFactors(I, R), c = composite(factors);
     const zero = I.offtakeCoverage === 0 && E.offtake;
     parts.offtake = { gail: gailRoute(I, R), v: zero ? 0 : c.v, low: zero ? 0 : c.low, high: zero ? 0 : c.high, ulow: zero ? 0 : c.ulow, uhigh: zero ? 0 : c.uhigh, unresolvedWeight: zero ? 0 : c.unresolvedWeight, status: E.offtake ? 'confirmed' : 'modelled', factors,
       short: `${fin(I.analysis?.tapoff?.d) ? `Tap-off ${I.analysis.tapoff.d.toFixed(1)} km · ` : ''}${I.offtakeCoverage != null ? `${Math.round(clamp(I.offtakeCoverage) * 100)}% quantity accepted` : `GAIL via ${ROUTE_NAMES[gailRoute(I, R).mode] || gailRoute(I, R).mode}`}`,
-      note: m81
-        ? 'Model 8.5 offtake: injection distance 60%, route feasible 15%, capacity headroom 15%, interim cascade depth 10%. Tap-off status is a check, not a penalty. Delivery ₹/kg is scored only in Location cost.'
-        : 'Pipeline injection access 30%, GAIL offtake quantity 25%, cascade market depth 15%, timing 10%, GAIL cluster potential 10%, pressure/quality 10%. Delivery cost is scored in Cost & margin. Confirmed zero acceptance scores zero. GA residual caps the GAIL credit on CGD and cascade routes only.' };
+      note: 'Model 8.5 offtake: injection distance 60%, route feasible 15%, capacity headroom 15%, interim cascade depth 10%. Tap-off status is a check, not a penalty. Delivery ₹/kg is scored only in Location cost.' };
     const P = X.procurement?.selected, F = X.feedstock;
     if (P && F) {
       const share = F.unresolvedShare || 0;
-      const landUnresolved = m81 && X.coverage && !X.coverage.land, landW = landUnresolved ? F.napierFraction * PROCUREMENT_WEIGHTS.land : 0;
+      const landUnresolved = X.coverage && !X.coverage.land, landW = landUnresolved ? F.napierFraction * PROCUREMENT_WEIGHTS.land : 0;
       const otherFeed = (F.others || []).map(o => ({ label: o.name, weight: Math.round(o.share * 100), value: o.quantified ? clamp(o.coverage) : 0.5, known: o.quantified, basis: o.auto ? `${o.coverage.toFixed(2)}× estimated supply / requirement (mapped goshalas and dairy farms; herd, collectable and supplied shares are planning priors; unmapped sites would add)` : o.quantified ? `${o.coverage.toFixed(2)}× entered supply / requirement` : 'No quantified surplus: unresolved' }));
-      const feedFactors = m81
-        ? feedstockFactors85(I, P, F, X, otherFeed)
-        : [...Object.entries(PROCUREMENT_WEIGHTS).map(([k, w]) => ({ label: `Napier ${k}`, weight: Math.round(w * F.napierFraction), value: P.criteria[k], basis: `Procurement criterion; weight ${w}% of the Napier share` })), ...otherFeed];
-      const feedComp = m81 ? composite(feedFactors) : null;
-      const feedV = m81 ? feedComp.v : F.value, feedLow = m81 ? feedComp.low : F.low, feedHigh = m81 ? feedComp.high : F.high;
+      const feedFactors = feedstockFactors85(I, P, F, X, otherFeed);
+      const feedComp = composite(feedFactors);
+      const feedV = feedComp.v, feedLow = feedComp.low, feedHigh = feedComp.high;
       parts.feedstock = {
         v: feedV, low: feedLow, high: feedHigh,
         ulow: clamp(landUnresolved ? Math.min(feedV - 0.5, F.low, feedLow) : feedV - share * 0.5),
@@ -444,20 +388,14 @@ export function siteScore(I) {
         unresolvedWeight: Math.min(100, Math.round(share * 100 + landW)), status: E.feedstock ? 'confirmed' : share >= 0.5 || !P.observed ? 'unknown' : 'modelled',
         short: `₹${Math.round(P.deliveredPerT)}/t delivered; ${P.coverage.toFixed(1)}× screened Napier supply`,
         factors: feedFactors,
-        note: m81
-          ? 'Model 8.5 feedstock: Napier coverage × 35%, irrigation reliability 25%, yield 15%, average haul road km 15%, competition share 10%. Delivered ₹/t is scored only in Location cost.'
-          : `Napier: land 25%, irrigation 25%, delivered-cost affordability 20%, haul 15%, seasonality 10%, evidence 5%, multiplied by supply and water bottlenecks and capped by evidence (${Math.round(P.landEvidenceCap * 100)}). Other feedstocks are weighted by gas share; unquantified supply is unresolved, not zero. Gross agricultural acreage alone cannot score highly.`,
+        note: 'Model 8.5 feedstock: Napier coverage × 35%, irrigation reliability 25%, yield 15%, average haul road km 15%, competition share 10%. Delivered ₹/t is scored only in Location cost.',
       };
     }
     const W = X.water;
     parts.water = { v: W.value, low: W.low, high: W.high, ulow: W.ulow ?? W.value, uhigh: W.uhigh ?? W.value, unresolvedWeight: W.unresolvedWeight || 0, status: W.status, factors: W.factors, short: W.status === 'confirmed' ? 'Tested supply / demand' : `Regional groundwater; ${X.groundwater.n} wells`, note: `Extraction category 40%, dry-season depth 25%, trend 15%, demand vs assessed unused resource 20%. ${W.quality} Monitoring levels do not establish bore depth, discharge or drilling success.` };
-    if (m81) {
-      const pf = powerFactors85(I, X);
-      const pc = composite(pf);
-      parts.power = { v: pc.v, low: pc.low, high: pc.high, ulow: pc.ulow, uhigh: pc.uhigh, unresolvedWeight: pc.unresolvedWeight, status: X.power.status || 'modelled', factors: pf, short: X.power.lead ? `${X.power.lead.name}, ${X.power.lead.voltageKv} kV, ${X.power.lead.d.toFixed(1)} km` : 'Power access unresolved', note: 'Model 8.5 power: route km to 11/33 kV 60%, voltage suitability 40%. Power ₹/kg is scored only in Location cost.' };
-    } else {
-      parts.power = { v: X.power.value, low: X.power.low, high: X.power.high, ulow: X.power.status === 'unknown' ? X.power.low : X.power.value, uhigh: X.power.status === 'unknown' ? X.power.high : X.power.value, unresolvedWeight: X.power.status === 'unknown' ? 100 : 0, status: X.power.status || 'modelled', factors: X.power.factors, short: X.power.lead ? `${X.power.lead.name}, ${X.power.lead.voltageKv} kV, ${X.power.lead.d.toFixed(1)} km` : 'Power access unresolved', note: X.power.note };
-    }
+    const pf = powerFactors85(I, X);
+    const pc = composite(pf);
+    parts.power = { v: pc.v, low: pc.low, high: pc.high, ulow: pc.ulow, uhigh: pc.uhigh, unresolvedWeight: pc.unresolvedWeight, status: X.power.status || 'modelled', factors: pf, short: X.power.lead ? `${X.power.lead.name}, ${X.power.lead.voltageKv} kV, ${X.power.lead.d.toFixed(1)} km` : 'Power access unresolved', note: 'Model 8.5 power: route km to 11/33 kV 60%, voltage suitability 40%. Power ₹/kg is scored only in Location cost.' };
   } else {
     if (I.analysis?.score != null || I.offtakeCoverage != null) {
       const network = I.analysis?.score == null ? 0.5 : clamp(I.analysis.score / 100), q = I.offtakeCoverage;
@@ -504,7 +442,7 @@ export function siteScore(I) {
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.
 // A field check ('pass' / 'fail') overrides the screen; both are shown.
-// Model 8.4: FAIL only on official observed polygons (precision official + sourceMapId), pin occurrence > fail %,
+// FAIL only on official observed polygons (precision official + sourceMapId), pin occurrence > fail %,
 // or water-based HAND < handFailM within waterHandFailKm. Estimated/placeholder polygons → REVIEW only.
 export function floodGate(F, field, G = FLOOD_GATE, opts = {}) {
   const occ = F?.occurrencePct, max = F?.maxOccurrence500m, hand = F?.hand, drainKm = F?.drainDistanceKm, why = [];
@@ -590,7 +528,7 @@ export function constraints(S, I) {
   for (const g of S.gates.filter(g => g.status === 'review')) out.push({ severity: 'material', kind: g.kind || 'review', text: g.text });
   if (C?.marginKg != null && C.marginKg < 0) out.push({ severity: 'critical', kind: 'economics', text: `Base margin is −₹${Math.abs(C.marginKg).toFixed(2)}/kg after full delivered cost and annualised capital.` });
   else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (${DOWNSIDE_TEXT}).` });
-  // Model 8.4: FOM income is a strength, never a constraint. Disposal shortfall stays material without income wording.
+  // FOM income is a strength, never a constraint. Disposal shortfall stays material without income wording.
   const G = (plan || C)?.digestate;
   if (G?.coverage != null && G.coverage < 1) {
     const pot = Math.round(G.potentialFomT ?? G.digestateT).toLocaleString('en-IN');
@@ -607,18 +545,16 @@ export function infoFlags(I) {
   if (fin(r) && r < out) flags.push({ kind: 'info', text: `Mapped GA residual ${+r.toFixed(2)} TPD is below planned output ${+out.toFixed(2)} TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA.` });
   const conc = I.estimates?.inputs?.cascadePlan?.concentration?.note || I.cascadePlan?.concentration?.note;
   if (conc) flags.push({ kind: 'info', text: conc });
-  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION) {
-    const TF = trunkFeasibility(I, offtakeCfg(I));
-    if (TF.mode === 'needs_cluster_partner') flags.push({ kind: 'info', text: TF.text });
-    else if (TF.capacityFlag === 'IP capacity unconfirmed') flags.push({ kind: 'info', text: 'IP capacity unconfirmed: no published intake limit at this tap-off; not scored as a penalty.' });
-    else if (TF.capacityFlag) flags.push({ kind: 'info', text: TF.capacityFlag });
-    const A = I.analysis || {}, nearPlant = A.plant?.d != null && A.plant.d <= 5 && !I.ownPlantId;
-    if (nearPlant) flags.push({ kind: 'info', text: 'A registered plant is within 5 km of this pin and “Your registered project” is not selected — select it so your own plant is not counted as a neighbour.' });
-  }
+  const TF = trunkFeasibility(I, offtakeCfg(I));
+  if (TF.mode === 'needs_cluster_partner') flags.push({ kind: 'info', text: TF.text });
+  else if (TF.capacityFlag === 'IP capacity unconfirmed') flags.push({ kind: 'info', text: 'IP capacity unconfirmed: no published intake limit at this tap-off; not scored as a penalty.' });
+  else if (TF.capacityFlag) flags.push({ kind: 'info', text: TF.capacityFlag });
+  const A = I.analysis || {}, nearPlant = A.plant?.d != null && A.plant.d <= 5 && !I.ownPlantId;
+  if (nearPlant) flags.push({ kind: 'info', text: 'A registered plant is within 5 km of this pin and “Your registered project” is not selected — select it so your own plant is not counted as a neighbour.' });
   return flags;
 }
 
-/** Plain-language feasibility for first-time investors (Model 8.4.1). Score ranks sites; this verdict decides. */
+/** Plain-language feasibility for first-time investors. Score ranks sites; this verdict decides. */
 export function feasibilityVerdict(S, I, extra = {}) {
   const C = basisEconomicsView(S, I);
   const P = I.estimates?.procurement?.selected;
@@ -725,7 +661,7 @@ export function decide(S, I, extra = {}) {
   const blockers = constraints(S, I), critical = blockers.filter(c => c.severity === 'critical'), material = blockers.filter(c => c.severity === 'material');
   const evidence = I.estimates ? evidenceIndex(S, I) : null;
   const FV = feasibilityVerdict(S, I, extra);
-  // Model 8.4.1: first-screen verdict is FEASIBLE / WITH CONDITIONS / NOT FEASIBLE; score remains for ranking.
+  // First-screen verdict is FEASIBLE / WITH CONDITIONS / NOT FEASIBLE; score remains for ranking.
   const title = FV.headline, tone = FV.tone, summary = FV.summary, investigate = FV.outcome;
   const routeQuote = basisRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[basisRoute] || 'delivery';
   const verify = [

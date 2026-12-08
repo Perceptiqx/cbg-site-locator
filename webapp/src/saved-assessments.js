@@ -2,7 +2,6 @@ import {ESTIMATION_VERSION,activeModelVersion} from './estimation.js';
 import {normaliseInputs,economics,interimFraction} from './engine.js';
 import {processLoad} from './power-load.js';
 import {MARGA_15TPD} from './config/model-config.js';
-import {MODEL_81_VERSION} from './config/scoring-mode.js';
 const finite=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 export function scenarioProfile(raw){
  const I=normaliseInputs(raw);
@@ -61,8 +60,8 @@ export function routeInputs(saved,{priceMmbtu=null,deliveryMode=null}={}){
  // Interim what-if: keep cascade road inputs and ensure pipeline works are present for the blend.
  if(deliveryMode==='interim'&&!manual.interimDays&&!(I.interimDays>0))I.interimDays=Math.round(I.days*9/12);
  if(!manual.kwhPerKg){
-  // Model 8.4: workbook process + compression per route share (interim life-share); not the load-model total.
-  if(activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&MARGA_15TPD?.power){
+  // Workbook process + compression per route share (interim life-share); not the load-model total.
+  if(MARGA_15TPD?.power){
    const P=MARGA_15TPD.power;
    if(deliveryMode==='interim'){
     const f=interimFraction(I);

@@ -1,13 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateSite } from '../src/assessment.js';
-import { GLOBALS, INJECTION_POINT_STATUS, INTERIM_INJECTION_81 } from '../src/config/model-config.js';
-import {
-  injectionAccessMultiplier,
-  injectionLeadExtraMonths,
-  normaliseInjectionStatus,
-  offtakeFactors,
-} from '../src/sitescore.js';
+import { INTERIM_INJECTION_81 } from '../src/config/model-config.js';
+import { featureStatus, normaliseInjectionStatus, offtakeFactors } from '../src/sitescore.js';
 
 const wells = Array.from({ length: 8 }, (_, i) => ({
   name: `W${i}`, d: i + 1, lat: 17, lon: 80,
@@ -27,25 +22,18 @@ const analysis = (status = 'planned') => ({
   cascadeOutlets: [{ d: 9.6, type: 'cng', name: 'A', operator: 'BGL' }],
 });
 
-test('Model 8.4.1: injection status is informational — multipliers 1.0, no lead extra', () => {
-  assert.equal(INJECTION_POINT_STATUS.multipliers.commissioned, 1);
-  assert.equal(INJECTION_POINT_STATUS.multipliers.under_construction, 1);
-  assert.equal(INJECTION_POINT_STATUS.multipliers.planned, 1);
-  assert.equal(INJECTION_POINT_STATUS.multipliers.unknown, 1);
-  assert.equal(INJECTION_POINT_STATUS.plannedLeadExtraMonths, 0);
-  assert.equal(GLOBALS.injection_point_status.status, 'estimated');
+test('Model 8.5 normalises listed injection statuses for informational checks', () => {
   assert.equal(normaliseInjectionStatus('Operational'), 'commissioned');
   assert.equal(normaliseInjectionStatus('under construction'), 'under_construction');
   assert.equal(normaliseInjectionStatus('planned'), 'planned');
   assert.equal(normaliseInjectionStatus(null), 'unknown');
-  assert.equal(injectionAccessMultiplier('planned'), 1);
-  assert.equal(injectionLeadExtraMonths('planned'), 0);
-  assert.equal(injectionLeadExtraMonths('commissioned'), 0);
+  assert.equal(featureStatus({ f: { properties: { status: 'Planned' } } }), 'Planned');
+  assert.equal(featureStatus({ status: 'Operational' }), 'Operational');
 });
 
-test('Model 8.4.1: offtake is distance only — status does not change the score', () => {
+test('Model 8.5 offtake is distance only — status does not change the score', () => {
   const access = status => offtakeFactors({
-    tpd: 15, scoringModel: '8.4',
+    tpd: 15, scoringModel: '8.5',
     analysis: { tapoff: { d: 1, f: { properties: { status } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 6, weightedKm: 20, shortfallPct: 0 } } },
   }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Injection distance').value;
@@ -56,9 +44,9 @@ test('Model 8.4.1: offtake is distance only — status does not change the score
   assert.equal(access(undefined), 1);
 });
 
-test('Model 8.4.1: planned status does not add lead months; offtake is injection distance only', () => {
-  const planned = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, analysis('planned'));
-  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, analysis('commissioned'));
+test('Model 8.5 keeps status informational and uses four-factor offtake', () => {
+  const planned = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis('planned'));
+  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis('commissioned'));
   assert.equal(planned.inputs.injectionPointStatus, 'planned');
   assert.equal(planned.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
   assert.equal(liveIp.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);

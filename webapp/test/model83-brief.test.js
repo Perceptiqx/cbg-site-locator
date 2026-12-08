@@ -34,7 +34,7 @@ test('Phase 10: formatSourceLine is readable without JSON dumps', () => {
 });
 
 test('Phase 10: reference-site brief snapshot — investment, gates, power unresolved, sources', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.4', villageKm: 1.2, setbackBasis: 'place' }, live, analysis, null, { withSensitivity: true });
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5', villageKm: 1.2, setbackBasis: 'place' }, live, analysis, null, { withSensitivity: true });
   // Force power unknown for the unresolved wording check when the fixture has no OSM lead.
   if (A.score.parts.power) {
     A.score.parts.power.status = 'unknown';

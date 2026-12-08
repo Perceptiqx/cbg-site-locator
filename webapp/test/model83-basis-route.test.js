@@ -18,7 +18,7 @@ const near = { pt: [80.25026, 16.883361], score: 70, cng: { d: 4 }, cgs: { d: 30
 test('Phase 2 guard: when planned ≠ basis, card/brief/JSON money and kVA match basis; plan only under Your plan', () => {
   const A = evaluateSite({
     tpd: 15,
-    scoringModel: '7.3l',
+    scoringModel: '8.5',
     deliveryMode: 'cascade',
     deliveryCreditKg: 0,
     manualOverrides: { deliveryMode: true, deliveryCreditKg: true },

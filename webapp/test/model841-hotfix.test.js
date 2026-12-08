@@ -26,7 +26,7 @@ const nearAnalysis = (tap = 0.8) => ({
   cascadeOutlets: Array.from({ length: 6 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, operator: 'Megha', absorptionKgDay: 800 })),
 });
 
-test('8.4.1 interim fraction = interimDays / (days × years); 15 mo / 15 yr ≈ 0.083', () => {
+test('8.5 interim fraction = interimDays / (days × years); 15 mo / 15 yr ≈ 0.083', () => {
   const days = 330, years = 15, mo = 15;
   const interimDays = Math.round(days * (mo / 12));
   const f = interimFraction({ interimDays, days, years });
@@ -35,8 +35,8 @@ test('8.4.1 interim fraction = interimDays / (days × years); 15 mo / 15 yr ≈ 
   assert.ok(f < 0.2, 'must not use min(1, interimDays/days) ≈ 1');
 });
 
-test('8.4.1 interim margin within ₹1/kg of trunk at the MLV-7 pin', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, nearAnalysis(0.8), null, {});
+test('8.5 interim margin within ₹1/kg of trunk at the MLV-7 pin', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
   assert.equal(A.inputs.deliveryMode, 'interim');
   const routes = Object.fromEntries((A.score.strategy?.routes || []).map(r => [r.mode, r]));
   assert.ok(routes.interim && routes.trunk, 'interim and trunk routes present');
@@ -46,7 +46,7 @@ test('8.4.1 interim margin within ₹1/kg of trunk at the MLV-7 pin', () => {
     `interim ${routes.interim.marginKg} vs trunk ${routes.trunk.marginKg}`);
 });
 
-test('8.4.1/8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penalty)', () => {
+test('8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penalty)', () => {
   for (const status of ['planned', 'commissioned', 'under construction', 'unknown']) {
     const factors = offtakeFactors({
       scoringModel: '8.5', tpd: 15,
@@ -65,7 +65,7 @@ test('8.4.1/8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status
   }
 });
 
-test('8.4.1/8.5 offtake: no injection in reach → cascade km on injection-distance factor', () => {
+test('8.5 offtake: no injection in reach → cascade km on injection-distance factor', () => {
   const factors = offtakeFactors({
     scoringModel: '8.5', tpd: 15,
     analysis: { tapoff: { d: 60 }, cgs: { d: 80 }, tapCluster: { plants: 0, tpd: 0 }, ga: { residual_tpd: 5 } },
@@ -78,21 +78,19 @@ test('8.4.1/8.5 offtake: no injection in reach → cascade km on injection-dista
   assert.match(inj.basis, /cascade/i);
 });
 
-test('8.4.1 downside scale [0.15, −0.10] retained for verdict (Location cost no longer scores margins)', () => {
+test('8.5 keeps downside scale for verdict but excludes margins from Location cost', () => {
   assert.deepEqual(ECONOMICS_SCALE.downside, [0.15, -0.10]);
   assert.ok(!GLOBALS.economics_scale.calibration_note, '8.3 sync-cap recalibration note removed');
-  const price = 100;
-  // Legacy 7.3l still exposes Downside margin in economicsFactors for scale checks.
-  const down = share => economicsFactors(
-    { priceKg: price, scoringModel: '7.3l' },
-    { best: { mode: 'trunk', marginKg: 20, downsideMargin: price * share } },
-  ).find(f => f.label === 'Downside margin').value;
-  assert.ok(down(-0.05) * 100 < 30, `−5% → ${Math.round(down(-0.05) * 100)}`);
-  assert.ok(Math.abs(down(0.04) * 100 - 56) < 1.5, `+4% → ${Math.round(down(0.04) * 100)}`);
+  const F = economicsFactors(
+    { scoringModel: '8.5', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15 },
+    { best: { mode: 'trunk', marginKg: 20, downsideMargin: -5, feedKg: 28, deliveryGrossKg: 2, powerKg: 10 } },
+  );
+  assert.equal(F.length, 5);
+  assert.ok(!F.some(f => /margin/i.test(f.label)));
 });
 
-test('8.4.1 card: injection km · status to confirm; water dryDepth; hide Your plan when = basis', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, nearAnalysis(0.8), null, {});
+test('8.5 card: injection km · status to confirm; water dryDepth; hide Your plan when = basis', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
   const metrics = firstScreenMetricsHTML(A);
   assert.match(metrics, /0\.8 km · status to confirm/);
   assert.match(metrics, /Water depth[\s\S]*9\.2 m|9\.0 m|7\.5 m/);
@@ -101,8 +99,8 @@ test('8.4.1 card: injection km · status to confirm; water dryDepth; hide Your p
   assert.doesNotMatch(html, /Your plan:/i);
 });
 
-test('8.4.1 plain-language feasibility verdict with Why / Next checks / key numbers', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, nearAnalysis(0.8), null, {});
+test('8.5 plain-language feasibility verdict with Why / Next checks / key numbers', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
   const FV = A.decision.feasibility;
   assert.ok(FV, 'feasibility block');
   assert.ok(['FEASIBLE', 'FEASIBLE WITH CONDITIONS', 'NOT FEASIBLE'].includes(FV.outcome), FV.outcome);
@@ -118,8 +116,8 @@ test('8.4.1 plain-language feasibility verdict with Why / Next checks / key numb
   assert.doesNotMatch(html, /\bRSS\b/);
 });
 
-test('8.4.1 brief power uses costed workbook kWh/kg; no Napier yield sensitivity', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, nearAnalysis(0.8), null, { withSensitivity: true });
+test('8.5 brief power uses costed workbook kWh/kg; no Napier yield sensitivity', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, { withSensitivity: true });
   assert.ok(!A.sensitivity.rows.some(r => r.path === 'napierYield'));
   const md = briefMarkdown(A, { site: { lat: 16.883371, lon: 80.249547, label: 'test' } });
   assert.match(md, /Costed [\d.]+ kWh\/kg \(workbook basis\)/);

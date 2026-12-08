@@ -7,7 +7,7 @@ import {viewFor,applyAnalysisView} from './analysis-views.js';
 import { app, esc } from './app.js';
 import { normaliseInputs, needs, economics, supplyPlan, waterPlan, suggestMix, delivery } from './engine.js';
 import { siteScenario, setDraft, persistScenario, savedLiveSnapshots } from './site-state.js';
-import { getScoringModel, setScoringModel, getRouteWeights, MODEL_81_VERSION, activeModelVersion, shouldShowLegacyModelBanner, dismissLegacyModelBanner } from './config/scoring-mode.js';
+import { getScoringModel, getRouteWeights, MODEL_85_VERSION } from './config/scoring-mode.js';
 import { extractSiteLiveSnapshots, hydrateLiveFromSnapshots } from './live/site-snapshots.js';
 import { evidenceHTML, supplyHTML, deliveryHTML, deliveryOverviewHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
 import { refreshUserSites } from './tools.js';
@@ -128,12 +128,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
-    const legacyBanner = shouldShowLegacyModelBanner()
-      ? `<aside class="legacy-model-banner" role="status"><p>You are on legacy model 7.3l. Switch to 8.4?</p><div class="legacy-model-banner__actions"><button type="button" class="btn-primary" data-switch-model-83>Switch to 8.4</button><button type="button" class="chip" data-dismiss-legacy-banner>Keep 7.3l</button></div></aside>`
-      : '';
     el.innerHTML = `
       <div data-analysis-progress>${progressHTML(progress.snapshot())}</div>
-      ${legacyBanner}
       <div class="scenario-toolbar"><label>Plant capacity <input type="number" data-k="tpd" value="${I.tpd}" min="1" max="100" step="1"> <span>TPD CBG</span></label><details><summary>Site actions</summary><div class="scenario-actions">${opts.siteId?'<button class="chip" data-save-scenario>Save scenario changes</button>':'<span class="hint">Unsaved pin · saved only when you choose.</span>'}<button class="chip" data-export-brief>Export feasibility brief</button><button class="chip" data-export-report>Export assessment data</button><button class="chip" data-fit-site>Show radius</button><button class="chip" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden></div></details></div>
       <section data-analysis-view="summary" role="tabpanel" aria-label="Site summary">
         ${decisionBriefHTML(A,{pending:!progress.snapshot().complete})}
@@ -155,7 +151,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))}
         ${opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : ''}
         ${sec('feed','Napier procurement and land',partBadge('feedstock'),feedHTML(N))}
-        ${sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I,model81:estimates.version===MODEL_81_VERSION}))}
+        ${sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I}))}
         ${sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
         ${sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())}
         ${sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
@@ -212,8 +208,7 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const m81 = getScoringModel() === '8.4';
-  const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; Marga workbook operating costs; downside without sync-price floor' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.4 (GAIL assumed to buy from any nearby CGD); site-varying lead km, injection status and Napier delivered ₹/t drive discrimination.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
+  const methodText = `Model ${MODEL_85_VERSION}: Location cost 30% (phased interim path, Marga workbook operating costs), gas offtake 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual is context for the 8.5 capacity-headroom check; trunk injection is uncapped. Site-varying route distance, feasibility, capacity, interim cascade depth and Napier supply drive discrimination. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
   function verdictHTML(S, D, A = {}) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
@@ -221,7 +216,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const invLine = V?.ok ? `<p class="investment-case-line"><button type="button" class="text-action" data-goto="investment">Investment case</button>: equity IRR ${V.scenarios.base.equityIrr == null ? '–' : (V.scenarios.base.equityIrr * 100).toFixed(1) + '%'}, project IRR ${V.scenarios.base.projectIrr == null ? '–' : (V.scenarios.base.projectIrr * 100).toFixed(1) + '%'}, stress min post-ramp DSCR ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}, <b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.bankable ? 'bankable' : 'not bankable')}</b>${V.reasons?.length ? ` (${esc(V.reasons[0])})` : ''}.</p>` : '';
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
-      <div class="v-body"><div class="v-k">Site score · Model ${esc(S.modelVersion || activeModelVersion())}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
+      <div class="v-body"><div class="v-k">Site score · Model ${esc(S.modelVersion || MODEL_85_VERSION)}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
         <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div>${invLine}</div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
@@ -570,8 +565,6 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(true); }
     else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
-    else if (b.hasAttribute('data-switch-model-83')) { setScoringModel('8.4'); toast('Scoring model set to 8.4.'); render(); }
-    else if (b.hasAttribute('data-dismiss-legacy-banner')) { dismissLegacyModelBanner(); render(); }
   };
 
   function switchView(next){const root=el.closest?.('#panel-body');if(root)viewScroll[selectedView]=root.scrollTop;const changed=next!==selectedView;selectedView=next;applyAnalysisView(el,selectedView);if(changed&&root&&viewScroll[next]>0){root.scrollTop=viewScroll[next];return true;}return false;}
