@@ -2,6 +2,29 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.4.1 hotfix — 8 December 2026
+
+Branch `cursor/model-8.4-marga-93b5` (PR #7). Suite: **415** tests green. Feasibility study framing: assume injection when in reach; status is a check, not a score penalty; plain-language FEASIBLE / WITH CONDITIONS / NOT FEASIBLE.
+
+| Item | Change |
+| --- | --- |
+| Interim | `interimDays/(days×years)`; share-weighted compression; cashflow cascade then pipeline |
+| Offtake | Distance only when injection in reach (no status ×); else cascade depth only |
+| Downside scale | `[0.15, −0.10]`; sync-cap recalibration note removed |
+| Verdict | FEASIBLE / WITH CONDITIONS / NOT FEASIBLE + Why / Conditions / Next checks / key numbers |
+| Card / brief | Injection `km · status to confirm`; nearest-well dry depth; hide Your plan when = basis; workbook kWh/kg; no Napier-yield sensitivity |
+
+### Validation re-run (synthetic fixture; 15 TPD near MLV-7)
+
+Both pins: **Feasible with conditions** · offtake **100** (injection distance only) · interim f **0.0501** (9 mo lead / 15 yr; planned +6 removed) · interim margin within ₹1/kg of trunk · gates setback pass · flood review · Napier **3.2×** · water **9.2 m** · injection **status to confirm**.
+
+| Pin | Score | Why (top) | Conditions to close | Key numbers |
+| --- | --- | --- | --- | --- |
+| 16.883371, 80.249547 | 69 | GAIL 0.8 km; Napier 3.2×; profit ₹21/kg | Flood HFL + ~₹80 lakh platform if needed; downside −₹0.97/kg | Inv ₹89.7 cr · base/down ₹21.40/−0.97 · yearly ₹9.5 cr · payback 9.4 yr |
+| 16.884223, 80.248457 | 69 | GAIL 0.6 km; Napier 3.2×; profit ₹21/kg | Flood HFL + ~₹80 lakh platform if needed; downside −₹0.94/kg | Inv ₹89.6 cr · base/down ₹21.43/−0.94 · yearly ₹9.5 cr · payback 9.4 yr |
+
+**Routes (₹/kg margin):** cascade 23.92 · trunk ~22.0 · interim ~21.4 · cgd 16.00. **Next checks:** PIL/GAIL tap-off confirmation, EPC quote, Napier farmer agreements, DISCOM letter, land title. Unit check: lead 15 mo / 15 yr → f ≈ 0.083.
+
 ## Model 8.4 Marga workbook — 8 December 2026
 
 Branch `cursor/model-8.4-marga` off `cursor/model-8.3-review-d834` (PR #6 tip). Default scoring model **8.4** (`8.1`/`8.2`/`8.3` alias). Suite: **407** tests green; `npm run build` green. Workbook binary not in-repo (`docs/reference/15_TPD_Napier_CBG___Financial_Model.MISSING.txt`); Phase A goldens use spec numbers (Napier 26.21 kg/kg, ₹1,049/t, cash ≈ ₹61.90/kg).
@@ -13,7 +36,7 @@ Branch `cursor/model-8.4-marga` off `cursor/model-8.3-review-d834` (PR #6 tip). 
 | B | `51cdb0a` | Site-varying score factors; official-only flood FAIL; FOM → strengths; first-screen metrics |
 | C | `ab58e5e` | GW Ready status; APIIC cert pin + snapshot; OCMMS/local-map snapshots; `DATA_GOV_API_KEY` docs |
 
-### Validation (synthetic live fixture; pins near MLV-7)
+### Validation (synthetic live fixture; pins near MLV-7) — pre-8.4.1
 
 Differences vs workbook cash ₹61.90/kg are **site inputs only**: planned injection (×0.7), long cascade weighted km (~90–95 km on the fixture outlet ladder), delivered Napier ~₹1,000/t (corridor land), util 90% / Napier 29.4 kg/kg.
 

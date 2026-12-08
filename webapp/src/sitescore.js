@@ -477,7 +477,8 @@ export function infoFlags(I) {
 export function feasibilityVerdict(S, I, extra = {}) {
   const C = basisEconomicsView(S, I);
   const P = I.estimates?.procurement?.selected;
-  const coverage = P && P.requiredT > 0 ? P.sourcedT / P.requiredT : (fin(I.feedCoverage) ? I.feedCoverage : null);
+  // Screening Napier coverage (available ÷ need). sourcedT is capped at requiredT so it cannot show surplus.
+  const coverage = P && fin(P.coverage) ? P.coverage : (fin(I.feedCoverage) ? I.feedCoverage : null);
   const gates = S.gates || [];
   const gateFail = gates.some(g => g.ok === false || g.status === 'fail');
   const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
