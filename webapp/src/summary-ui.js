@@ -133,7 +133,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
       <ul>${unresolved.map(([k, p]) => `<li><button class="text-action" data-breakdown="${k}">${PART[k][0]}</button>: ${p.unresolvedWeight || 100}% of this part has no observed value; planning band ${Math.round((p.ulow ?? p.low ?? 0) * 100)}–${Math.round((p.uhigh ?? p.high ?? 1) * 100)}.</li>`).join('')}${D.verify.filter(v => v.bad).map(v => `<li>${esc(v.text)}</li>`).join('')}</ul></article>
     ${(D.flags || []).length ? `<article class="ds-info"><h4>Information</h4><ul>${D.flags.map(f => `<li>${esc(f.text)}</li>`).join('')}</ul><p class="hint">Context only: not part of the score, gates or verdict.</p></article>` : ''}
     <article class="ds-actions"><h4>Next actions</h4><ol>${actions.map(a => `<li><button class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('')}</ol></article>
-    <p class="hint">Evidence confidence <b>${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : esc(D.confidence)}</b>, scored separately from site attractiveness. Model ${esc(S.modelVersion || X.version)}.</p>
+    <p class="hint">Evidence confidence <b>${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : esc(D.confidence)}</b>, scored separately from site attractiveness. Model version <b>${esc(S.modelVersion || X.version)}</b>.</p>
   </section>`;
 }
 
@@ -228,7 +228,12 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   const S = A.score, D = A.decision, C = A.economics, I = A.inputs, X = A.estimate, L = X.load, P = X.power;
   const lines = [];
   const row = (...c) => lines.push(`| ${c.join(' | ')} |`);
-  lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, `Generated: ${generatedAt} · Model ${S.modelVersion} · Estimation ${X.version}`, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${I.deliveryMode}`, '');
+  // Single export field modelVersion (same string as the card). Estimation engine version matches under 8.3; keep both lines only when they differ (legacy).
+  const modelVersion = S.modelVersion || X.version;
+  const modelLine = X.version && X.version !== modelVersion
+    ? `Generated: ${generatedAt} · modelVersion ${modelVersion} · estimationVersion ${X.version}`
+    : `Generated: ${generatedAt} · modelVersion ${modelVersion}`;
+  lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, modelLine, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${I.deliveryMode}`, '');
   lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
   lines.push('| Part | Weight | Score | Status | Basis |', '| --- | --- | --- | --- | --- |');
   for (const [k, p] of Object.entries(S.parts)) row(PART[k][0], `${(S.weights || SITE_WEIGHTS)[k]}%`, `${Math.round(p.v * 100)}`, p.status || '', (p.short || '').replace(/\|/g, '/'));

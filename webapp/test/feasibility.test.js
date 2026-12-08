@@ -6,10 +6,10 @@ import {siteScore,decide,SITE_WEIGHTS} from '../src/sitescore.js';
 import {deliveryCredit} from '../src/delivery-model.js';
 import {locatorLayers,validateLocator,meghaLayer} from '../shared/refresh-data.js';
 const raw=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_locator_raw.json',import.meta.url)));
-const base={analysis:{score:80,ga:{residual_tpd:0}},tpd:15,needAcres:1000,napierAble25:5000,waterM3Day:150,waterSupplyM3Day:150,powerOptions:[{d:1,voltageKv:11,suitable:true}],evidence:{}};
+const base={scoringModel:'7.3l',analysis:{score:80,ga:{residual_tpd:0}},tpd:15,needAcres:1000,napierAble25:5000,waterM3Day:150,waterSupplyM3Day:150,powerOptions:[{d:1,voltageKv:11,suitable:true}],evidence:{}};
 test('offtake and feedstock have equal weight; no renormalisation of missing data',()=>{
  assert.equal(SITE_WEIGHTS.offtake,SITE_WEIGHTS.feedstock);
- const s=siteScore({analysis:{score:100},tpd:15});assert.equal(s.score,null);assert.equal(s.provisional,35);assert.equal(decide(s,{}).title,'Assessment incomplete');
+ const s=siteScore({scoringModel:'7.3l',analysis:{score:100},tpd:15});assert.equal(s.score,null);assert.equal(s.provisional,35);assert.equal(decide(s,{}).title,'Assessment incomplete');
 });
 test('GA residual has no effect on score, decision or readiness',()=>{
  const low={...base,analysis:{score:80,ga:{residual_tpd:0}}},high={...base,analysis:{score:80,ga:{residual_tpd:200}}};

@@ -18,7 +18,7 @@ test('weights keep offtake equal to feedstock and add to 100; manual mode keeps 
 });
 
 // Physical route costs only: compression/transport payments (7.3a) are set to zero here and tested in model73a.test.js.
-const noPay = { tpd: 15, deliveryCreditKg: 0, manualOverrides: { deliveryCreditKg: true } };
+const noPay = { tpd: 15, scoringModel: '7.3l', deliveryCreditKg: 0, manualOverrides: { deliveryCreditKg: true } };
 
 test('a site 1.5 km from the tap-off outscores the same site 10 km and 25 km away', () => {
   const near = evaluateSite(noPay, live, site(1.5)), mid = evaluateSite(noPay, live, site(10.3)), far = evaluateSite(noPay, live, site(25, 45));
@@ -63,20 +63,20 @@ test('when planned route differs from best route, chip strip and economics const
 
 test('confirmed offtake fixes the score basis to the contracted route', () => {
   const routes = [{ mode: 'cascade', marginKg: 4 }, { mode: 'trunk', marginKg: 10 }, { mode: 'cgd', marginKg: 6 }], analysis = { tapoff: { d: 2 }, cgs: { d: 20 } };
-  assert.equal(strategicRoute({ routes, analysis, deliveryMode: 'cascade' }).best.mode, 'trunk');
-  assert.equal(strategicRoute({ routes, analysis, deliveryMode: 'cascade', evidence: { offtake: true } }).best.mode, 'cascade');
+  assert.equal(strategicRoute({ routes, analysis, deliveryMode: 'cascade', scoringModel: '7.3l' }).best.mode, 'trunk');
+  assert.equal(strategicRoute({ routes, analysis, deliveryMode: 'cascade', scoringModel: '7.3l', evidence: { offtake: true } }).best.mode, 'cascade');
 });
 
 test('7.3k: the costed route is the GAIL route that earns the offtake credit, not the highest-margin route', () => {
   const routes = [{ mode: 'cascade', marginKg: 38 }, { mode: 'cgd', marginKg: 25 }, { mode: 'trunk', marginKg: 35 }];
-  const near = { routes, analysis: { tapoff: { d: 0.8 }, cgs: { d: 30 } } }, R = strategicRoute(near);
+  const near = { routes, analysis: { tapoff: { d: 0.8 }, cgs: { d: 30 } }, scoringModel: '7.3l' }, R = strategicRoute(near);
   assert.equal(R.best.mode, 'trunk', 'trunk within reach is preferred even though cascade shows a higher margin');
   assert.equal(R.highestMargin.mode, 'cascade');
   assert.equal(gailRoute(near, R).mode, R.best.mode, 'economics and offtake use the same route');
-  const farTap = { routes, analysis: { tapoff: { d: 60 }, cgs: { d: 30 } } };
+  const farTap = { routes, analysis: { tapoff: { d: 60 }, cgs: { d: 30 } }, scoringModel: '7.3l' };
   assert.equal(strategicRoute(farTap).best.mode, 'cgd', 'trunk out of reach: CGD within 40 km comes next');
-  assert.equal(strategicRoute({ routes, analysis: { tapoff: { d: 60 }, cgs: { d: 90 } } }).best.mode, 'cascade');
-  assert.equal(strategicRoute({ routes: [{ mode: 'trunk', marginKg: -3 }, { mode: 'cascade', marginKg: 5 }], analysis: { tapoff: { d: 1 } } }).best.mode, 'cascade', 'a loss-making trunk does not qualify');
+  assert.equal(strategicRoute({ routes, analysis: { tapoff: { d: 60 }, cgs: { d: 90 } }, scoringModel: '7.3l' }).best.mode, 'cascade');
+  assert.equal(strategicRoute({ routes: [{ mode: 'trunk', marginKg: -3 }, { mode: 'cascade', marginKg: 5 }], analysis: { tapoff: { d: 1 } }, scoringModel: '7.3l' }).best.mode, 'cascade', 'a loss-making trunk does not qualify');
 });
 
 test('each cost element is scored against a fixed ₹/kg benchmark', () => {
@@ -93,7 +93,7 @@ test('each cost element is scored against a fixed ₹/kg benchmark', () => {
 });
 
 test('delivery scores gross cost-to-serve; payments stay out of the delivery factor', () => {
-  const A = evaluateSite({ tpd: 15, deliveryMode: 'cascade' }, live, site(1.5));
+  const A = evaluateSite({ tpd: 15, scoringModel: '7.3l', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true } }, live, site(1.5));
   const trunk = A.score.strategy.routes.find(r => r.mode === 'trunk');
   const cascade = A.score.strategy.routes.find(r => r.mode === 'cascade');
   assert.ok(trunk.deliveryGrossKg > 0 && cascade.deliveryGrossKg > 0);

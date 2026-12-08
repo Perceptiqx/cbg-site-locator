@@ -11,12 +11,17 @@ export {
   SCORE_MODEL_73,
   MODEL_81_VERSION,
   MODEL_82_VERSION,
+  MODEL_83_VERSION,
   DEFAULT_SCORING_MODEL,
+  SCORING_MODELS,
   getScoringModel,
   setScoringModel,
   activeModelVersion,
   normaliseScoringModel,
   resetScoringModelOverride,
+  isLegacyScoringModel,
+  shouldShowLegacyModelBanner,
+  dismissLegacyModelBanner,
 } from '../src/config/scoring-mode.js';
 export {
   loadManifest,

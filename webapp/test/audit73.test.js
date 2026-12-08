@@ -11,7 +11,7 @@ const live = { place: { state: 'Andhra Pradesh', district: 'NTR' }, land: { byRa
 const analysis = r => ({ pt: [80.243, 16.887], score: 80, cng: { d: 10 }, mother: { d: 15 }, cgs: { d: 18 }, tapoff: { d: 1.5 }, cng50: 4, ga: { code: '5.06', residual_tpd: r } });
 
 test('7.3 audit: on the trunk route (no GA cap) GA residual 0 vs 100 has zero effect on score, gates, verdict, economics and investment case', () => {
-  const a = evaluateSite({ tpd: 15 }, live, analysis(0), null, { withSensitivity: true }), b = evaluateSite({ tpd: 15 }, live, analysis(100), null, { withSensitivity: true });
+  const a = evaluateSite({ scoringModel: '7.3l', tpd: 15 }, live, analysis(0), null, { withSensitivity: true }), b = evaluateSite({ scoringModel: '7.3l', tpd: 15 }, live, analysis(100), null, { withSensitivity: true });
   for (const k of ['score', 'range', 'unresolvedRange', 'gates', 'parts', 'caps']) assert.deepEqual(a.score[k], b.score[k], k);
   const { flags: fa, ...da } = a.decision, { flags: fb, ...db } = b.decision;
   assert.deepEqual(da, db);
@@ -27,7 +27,7 @@ test('7.3 audit: a saved 7.2 site is flagged for reassessment and reopens cleanl
   const site = { inputs: inputs72, snapshot: { assessedAt: new Date().toISOString(), estimation: { version: 'screening-7.2' }, score: 77, economics: { marginKg: 20 }, gates: [] } };
   const saved = savedAssessment(site);
   assert.equal(saved.status, 'Older model — reassess'); assert.equal(saved.rankable, false); assert.equal(saved.score, 77);
-  const A = evaluateSite(inputs72, live, analysis(13.92), null, { withSensitivity: true });
+  const A = evaluateSite({ ...inputs72, scoringModel: '7.3l' }, live, analysis(13.92), null, { withSensitivity: true });
   assert.equal(A.estimate.version, 'screening-7.3l');
   assert.equal(A.inputs.priceScheme, 'acp_gobardhan'); assert.equal(A.inputs.energyMmbtuKg, PRICE_SCHEMES.acp_gobardhan.mmbtuPerKg);
   assert.equal(A.inputs.priceBasisCorrected, true);

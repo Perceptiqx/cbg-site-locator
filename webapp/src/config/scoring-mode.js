@@ -1,22 +1,31 @@
-// Safe rollout toggle between screening-7.3l (default until calibration in B7) and Model 8.2 (supersedes 8.1 beta).
+// Default Model 8.3 (supersedes 8.2 / 8.1 beta). Legacy screening-7.3l stays selectable and is not auto-migrated.
 import { store } from '../lib/store.js';
 
 export const SCORE_MODEL_73 = 'screening-7.3l';
-/** Model 8.2 supersedes 8.1b; keep MODEL_81_VERSION as an alias so existing === checks still match. */
-export const MODEL_82_VERSION = '8.2';
-export const MODEL_81_VERSION = MODEL_82_VERSION;
-export const DEFAULT_SCORING_MODEL = '7.3k';
+/** Model 8.3 supersedes 8.2/8.1b; keep MODEL_81/82 aliases so existing === checks still match. */
+export const MODEL_83_VERSION = '8.3';
+export const MODEL_82_VERSION = MODEL_83_VERSION;
+export const MODEL_81_VERSION = MODEL_83_VERSION;
+export const DEFAULT_SCORING_MODEL = '8.3';
 export const SCORING_MODELS = {
-  '7.3k': { id: '7.3k', label: '7.3l', version: SCORE_MODEL_73 },
-  '8.2': { id: '8.2', label: '8.2', version: MODEL_82_VERSION },
-  // Legacy store / URL value maps to 8.2
-  '8.1': { id: '8.2', label: '8.2', version: MODEL_82_VERSION },
+  // Canonical legacy id matches the label; '7.3k' remains an input/store alias only.
+  '7.3l': { id: '7.3l', label: '7.3l', version: SCORE_MODEL_73 },
+  '7.3k': { id: '7.3l', label: '7.3l', version: SCORE_MODEL_73 },
+  '8.3': { id: '8.3', label: '8.3', version: MODEL_83_VERSION },
+  // Legacy store / URL values map to 8.3
+  '8.2': { id: '8.3', label: '8.3', version: MODEL_83_VERSION },
+  '8.1': { id: '8.3', label: '8.3', version: MODEL_83_VERSION },
 };
+
+const LEGACY_BANNER_KEY = 'legacyModelBannerDismissed';
 
 let overrideMode = null;
 
+/** Map store/URL/radio values to a canonical model id. Stored 7.3k/7.3l is never migrated to 8.3. */
 export function normaliseScoringModel(mode) {
-  return mode === '8.1' || mode === '8.2' ? '8.2' : DEFAULT_SCORING_MODEL;
+  if (mode === '8.1' || mode === '8.2' || mode === '8.3') return '8.3';
+  if (mode === '7.3k' || mode === '7.3l') return '7.3l';
+  return DEFAULT_SCORING_MODEL;
 }
 
 export function getScoringModel() {
@@ -28,6 +37,7 @@ export function setScoringModel(mode) {
   const next = normaliseScoringModel(mode);
   overrideMode = next;
   store.set('scoringModel', next);
+  if (next === '8.3') store.set(LEGACY_BANNER_KEY, true);
   if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
     document.dispatchEvent(new CustomEvent('scoring-model-changed', { detail: { mode: next, version: activeModelVersion(next) } }));
   }
@@ -35,7 +45,20 @@ export function setScoringModel(mode) {
 }
 
 export function activeModelVersion(mode = getScoringModel()) {
-  return normaliseScoringModel(mode) === '8.2' ? MODEL_82_VERSION : SCORE_MODEL_73;
+  return normaliseScoringModel(mode) === '8.3' ? MODEL_83_VERSION : SCORE_MODEL_73;
+}
+
+export function isLegacyScoringModel(mode = getScoringModel()) {
+  return normaliseScoringModel(mode) === '7.3l';
+}
+
+/** One-time banner when the browser is still on legacy 7.3l. */
+export function shouldShowLegacyModelBanner() {
+  return isLegacyScoringModel() && !store.get(LEGACY_BANNER_KEY, false);
+}
+
+export function dismissLegacyModelBanner() {
+  store.set(LEGACY_BANNER_KEY, true);
 }
 
 export function resetScoringModelOverride() {

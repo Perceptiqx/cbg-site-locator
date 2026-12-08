@@ -32,7 +32,7 @@ test('route weights normalise; all-zero or invalid fall back to equal', () => {
 });
 
 test('7.3k keeps the single GAIL route; 8.1 defaults to the phased interim path', () => {
-  const old = site(0.8, 30, 13.92), A = site(0.8, 30, 13.92, { scoringModel: '8.1' });
+  const old = site(0.8, 30, 13.92, { scoringModel: '7.3k' }), A = site(0.8, 30, 13.92, { scoringModel: '8.1' });
   assert.equal(old.score.strategy.bestRoute, 'trunk');
   assert.equal(old.score.strategy.portfolio, null);
   assert.equal(old.score.score, site(0.8, 30, 13.92, { scoringModel: '7.3k' }).score.score);
@@ -40,7 +40,7 @@ test('7.3k keeps the single GAIL route; 8.1 defaults to the phased interim path'
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.ok(A.inputs.interimDays > 0, 'interim days filled from 6–12 month prior');
   assert.ok(byMode(A).interim, 'interim economics are on the route table');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.2');
+  assert.equal(A.score.version ?? A.score.modelVersion, '8.3');
 });
 
 test('custom routeWeights still open the what-if portfolio under 8.1', () => {
@@ -59,7 +59,7 @@ test('infeasible forever-routes are left out of the what-if portfolio', () => {
 });
 
 test('8.1 offtake credit is uncapped by GA residual; 7.3k still caps CGD/cascade', () => {
-  const small81 = site(0.8, 30, 2, { scoringModel: '8.1' }), oldTrunk = site(0.8, 30, 2), oldCgd = site(40, 3, 2);
+  const small81 = site(0.8, 30, 2, { scoringModel: '8.1' }), oldTrunk = site(0.8, 30, 2, { scoringModel: '7.3k' }), oldCgd = site(40, 3, 2, { scoringModel: '7.3k' });
   assert.equal(gailRoute(oldTrunk.scoreInputs, undefined).credit, 1, '7.3k trunk is uncapped');
   assert.ok(gailRoute(oldCgd.scoreInputs, { routes: oldCgd.scoreInputs.routes }).credit < 1, '7.3k CGD is capped');
   assert.equal(gailRoute(small81.scoreInputs, { routes: small81.scoreInputs.routes }).credit, 1, '8.1 phased path is uncapped');
@@ -68,7 +68,7 @@ test('8.1 offtake credit is uncapped by GA residual; 7.3k still caps CGD/cascade
 
 test('8.1 pipeline access uses the better of trunk and CGD by default', () => {
   const f = A => A.score.parts.offtake.factors.find(x => x.label === 'Pipeline injection access').value;
-  const lone = site(0.8, 30, 13.92), mixed = site(0.8, 30, 13.92, { scoringModel: '8.1' });
+  const lone = site(0.8, 30, 13.92, { scoringModel: '7.3k' }), mixed = site(0.8, 30, 13.92, { scoringModel: '8.1' });
   assert.ok(Math.abs(f(mixed) - f(lone)) < 1e-9, 'closest injection, not an equal-weight mean');
 });
 

@@ -62,7 +62,7 @@ test('8.1: mapped sites quantify cow dung; no sites keeps it unresolved; 7.3k ig
   const mix = { napier: 50, cattle_dung: 50 };
   const withSites = site('8.1', { mix }, { livestock: { sites, parts: {} } });
   const none = site('8.1', { mix }, { livestock: { sites: [], parts: {} } });
-  const old = site('7.3', { mix }, { livestock: { sites, parts: {} } });
+  const old = site('7.3l', { mix }, { livestock: { sites, parts: {} } });
   const dung = r => r.estimate.feedstock.others.find(o => o.id === 'cattle_dung');
   assert.equal(dung(withSites).quantified, true);
   assert.equal(dung(withSites).auto, true);
@@ -89,13 +89,13 @@ test('8.1 stops counting water in seasonality and the supply bottleneck', () => 
     const composite = Object.entries({ land: 25, irrigation: 25, affordability: 20, logistics: 15, seasonality: 10, evidence: 5 }).reduce((s, [k, w]) => s + w * p.criteria[k], 0) / 100;
     assert.ok(Math.abs(p.score - Math.min(p.landEvidenceCap, composite * Math.min(1, p.coverage))) < 1e-9, 'no second water multiplier');
   }
-  const o1 = site('7.3', {}, {}, 5).estimate.procurement.selected, o2 = site('7.3', {}, {}, 30).estimate.procurement.selected;
+  const o1 = site('7.3l', {}, {}, 5).estimate.procurement.selected, o2 = site('7.3l', {}, {}, 30).estimate.procurement.selected;
   assert.notEqual(o1.criteria.seasonality, o2.criteria.seasonality, '7.3k is unchanged');
 });
 
 test('8.1: district bovine density from the census snapshot drives fodder competition; missing data stays off', () => {
   const dense = { state: 'Andhra Pradesh', district: 'NTR', totalBovines: 800000, areaKm2: 3500, dairyDensityPerKm2: 228.57, censusYear: '2019', source: 'https://data.gov.in/' };
-  const on = site('8.1', {}, { livestockCensus: dense }), off = site('8.1', {}, { livestockCensus: { ...dense, areaKm2: null, dairyDensityPerKm2: null } }), legacy = site('7.3', {}, { livestockCensus: dense });
+  const on = site('8.1', {}, { livestockCensus: dense }), off = site('8.1', {}, { livestockCensus: { ...dense, areaKm2: null, dairyDensityPerKm2: null } }), legacy = site('7.3l', {}, { livestockCensus: dense });
   assert.equal(on.estimate.inputs.dairyDensityPerKm2, 228.57);
   assert.ok(on.estimate.procurement.dairyFactor < 1);
   assert.equal(off.estimate.procurement.dairyFactor, 1);

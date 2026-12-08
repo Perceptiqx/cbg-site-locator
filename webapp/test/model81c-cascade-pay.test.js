@@ -33,7 +33,7 @@ test('deliveryCredit accepts the weighted payment and keeps the old slab otherwi
 
 test('8.1 pays stations beyond 50 km; 7.3k keeps the single slab', () => {
   const outlets = stations(25, 45, 15);
-  const old = run(outlets), A = run(outlets, { scoringModel: '8.1' });
+  const old = run(outlets, { scoringModel: '7.3k' }), A = run(outlets, { scoringModel: '8.1' });
   assert.equal(old.inputs.cascadeTransportPayKg, null);
   assert.ok(Number.isFinite(A.inputs.cascadeTransportPayKg) && A.inputs.cascadeTransportPayKg > 0, 'some gas goes beyond 50 km road');
   assert.equal(transportPay(old.inputs.roadKm), 0, 'weighted distance is under 50 km');
@@ -47,7 +47,7 @@ test('8.1 pays stations beyond 50 km; 7.3k keeps the single slab', () => {
 
 test('close stations: both models give the same cascade credit', () => {
   const outlets = stations(3, 15, 15);
-  const old = run(outlets), A = run(outlets, { scoringModel: '8.1' });
+  const old = run(outlets, { scoringModel: '7.3k' }), A = run(outlets, { scoringModel: '8.1' });
   assert.equal(delivery(old.inputs).credit.cascade, 8);
   assert.equal(delivery(A.inputs).credit.cascade, 8);
 });

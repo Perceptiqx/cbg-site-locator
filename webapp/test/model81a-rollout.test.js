@@ -57,39 +57,46 @@ after(async () => {
   await fs.rm(new URL('./.runtime81a', import.meta.url), { recursive: true, force: true });
 });
 
-test('scoring model defaults to 7.3k, toggles safely to 8.2, and flags saved version mismatches', () => {
+test('scoring model defaults to 8.3, toggles safely to 7.3l, and flags saved version mismatches', () => {
   setup();
-  assert.equal(ui.getScoringModel(), '7.3k');
+  assert.equal(ui.getScoringModel(), '8.3');
+  assert.equal(ui.activeModelVersion(), '8.3');
+
+  const r83 = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
+  assert.equal(r83.score.modelVersion, '8.3');
+  assert.equal(r83.estimate.version, '8.3');
+
+  ui.setScoringModel('7.3l');
+  assert.equal(ui.getScoringModel(), '7.3l');
   assert.equal(ui.activeModelVersion(), 'screening-7.3l');
-
-  const r73 = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(r73.score.modelVersion, 'screening-7.3l');
-  assert.equal(r73.estimate.version, 'screening-7.3l');
-
-  ui.setScoringModel('8.2');
-  assert.equal(ui.getScoringModel(), '8.2');
-  assert.equal(ui.activeModelVersion(), '8.2');
   assert.ok(events.includes('scoring-model-changed'));
-  // Legacy '8.1' store / radio value normalises to 8.2
-  assert.equal(ui.normaliseScoringModel('8.1'), '8.2');
+  // Legacy '8.1' / '8.2' store / radio values normalise to 8.3
+  assert.equal(ui.normaliseScoringModel('8.1'), '8.3');
+  assert.equal(ui.normaliseScoringModel('8.2'), '8.3');
+  assert.equal(ui.normaliseScoringModel('7.3k'), '7.3l');
 
+  ui.setScoringModel('8.3');
   const r81 = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(r81.score.modelVersion, '8.2');
-  assert.equal(r81.estimate.version, '8.2');
+  assert.equal(r81.score.modelVersion, '8.3');
+  assert.equal(r81.estimate.version, '8.3');
 
-  // Saved under 7.3k while 8.2 is active -> flagged for reassessment
+  // Saved under 7.3l while 8.3 is active -> flagged for reassessment
+  ui.setScoringModel('7.3l');
+  const r73 = ui.evaluateSite({ lat: 16.912, lon: 80.401, scoringModel: '7.3l' }, {}, { score: 80 });
+  assert.equal(r73.score.modelVersion, 'screening-7.3l');
+  ui.setScoringModel('8.3');
   const nowIso = new Date().toISOString();
   const legacySaved = ui.savedAssessment({
     inputs: { tpd: 15 },
-    snapshot: { assessedAt: nowIso, score: r73.score.score, modelVersion: 'screening-7.3k', inputs: r73.inputs, economics: r73.economics, estimation: r73.estimate },
+    snapshot: { assessedAt: nowIso, score: r73.score.score, modelVersion: 'screening-7.3l', inputs: r73.inputs, economics: r73.economics, estimation: r73.estimate },
   });
   assert.equal(legacySaved.current, false);
   assert.equal(legacySaved.status, 'Older model — reassess');
 
-  // Saved under 8.2 while 8.2 is active -> current
+  // Saved under 8.3 while 8.3 is active -> current
   const fresh81 = ui.savedAssessment({
     inputs: { tpd: 15 },
-    snapshot: { assessedAt: nowIso, score: r81.score.score, modelVersion: '8.2', inputs: r81.inputs, economics: r81.economics, estimation: r81.estimate },
+    snapshot: { assessedAt: nowIso, score: r81.score.score, modelVersion: '8.3', inputs: r81.inputs, economics: r81.economics, estimation: r81.estimate },
   });
   assert.equal(fresh81.current, true);
 });
@@ -124,8 +131,8 @@ test('Settings modal renders Scoring model toggle & Data & sources manifest badg
     '#route-weight-shares': stub(),
     '#toast': stub(),
   };
-  const radio73 = { value: '7.3k', onchange: null };
-  const radio82 = { value: '8.2', onchange: null };
+  const radio73 = { value: '7.3l', onchange: null };
+  const radio82 = { value: '8.3', onchange: null };
   const weightInputs = ['trunk', 'cgd', 'cascade'].map(m => ({ dataset: { routeWeight: m }, value: '1', onchange: null }));
   document.querySelector = sel => els[sel] || null;
   document.querySelectorAll = sel => sel === 'input[name="scoring-model"]' ? [radio73, radio82] : sel === '[data-route-weight]' ? weightInputs : [];
@@ -133,11 +140,11 @@ test('Settings modal renders Scoring model toggle & Data & sources manifest badg
   ui.showSettings();
   const modalBody = els['#modal-body'].innerHTML;
   assert.match(modalBody, /Scoring model/);
-  assert.match(modalBody, /name="scoring-model" value="7\.3k" checked/);
-  assert.match(modalBody, /name="scoring-model" value="8\.2"/);
+  assert.match(modalBody, /name="scoring-model" value="8\.3" checked/);
+  assert.match(modalBody, /name="scoring-model" value="7\.3l"/);
   assert.match(modalBody, /Data &amp; sources/);
   assert.match(modalBody, /Refresh GOBARdhan \/ network data/);
-  assert.match(modalBody, /Route weights \(8\.2\)/);
+  assert.match(modalBody, /Route weights \(8\.3\)/);
   assert.match(modalBody, /data-route-weight="trunk"/);
   assert.match(modalBody, /Trunk injection 33% · CGD DC unit 33% · Cascade to a station 33%/);
   weightInputs[0].value = '2'; weightInputs[0].onchange();
@@ -145,9 +152,9 @@ test('Settings modal renders Scoring model toggle & Data & sources manifest badg
   els['#route-weights-reset'].onclick();
   assert.match(els['#route-weight-shares'].textContent, /Trunk injection 33%/);
 
-  // Simulate user flipping the Scoring model radio to 8.2
-  radio82.onchange({ target: { value: '8.2' } });
-  assert.equal(ui.getScoringModel(), '8.2');
+  // Simulate user flipping the Scoring model radio to 8.3
+  radio82.onchange({ target: { value: '8.3' } });
+  assert.equal(ui.getScoringModel(), '8.3');
 });
 
 test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline without throwing', async () => {

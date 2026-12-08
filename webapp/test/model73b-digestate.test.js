@@ -4,7 +4,7 @@ import { economics, digestateBalance, normaliseInputs, supplyPlan, delivery } fr
 import { constraints } from '../src/sitescore.js';
 import { DOWNSIDE, DISPOSAL_INR_T, FOM_MARKET, DIGESTATE_MASS, DOWNSIDE_TEXT } from '../src/config/model-config.js';
 
-const base = { tpd: 15, planningEstimate: true, plantCapexCr: 97.5, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50 };
+const base = { tpd: 15, scoringModel: '7.3l', planningEstimate: true, plantCapexCr: 97.5, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50 };
 const approx = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
 
 test('digestate mass uses per-feed factors and FOM demand uses the configured market', () => {

@@ -15,7 +15,7 @@ const parts = A => Object.fromEntries(Object.entries(A.score.parts).map(([k, p])
 test('7.3l / 8.2 version bump flags older saved assessments', () => {
   assert.equal(SCORE_MODEL_VERSION, 'screening-7.3l');
   assert.equal(ESTIMATION_VERSION, 'screening-7.3l');
-  assert.equal(MODEL_81_VERSION, '8.2');
+  assert.equal(MODEL_81_VERSION, '8.3');
 });
 
 for (const mode of ['7.3k', '8.1']) {

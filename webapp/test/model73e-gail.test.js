@@ -5,7 +5,7 @@ import { gailRoute, offtakeFactors } from '../src/sitescore.js';
 
 const routes = (m = {}) => ['cascade', 'cgd', 'trunk'].map(mode => ({ mode, marginKg: m[mode] ?? 10, leadMonths: mode === 'cascade' ? 0 : 12 }));
 const R = m => ({ best: routes(m)[0], routes: routes(m) });
-const site = (tap, cgs) => ({ analysis: { tapoff: fin(tap) ? { d: tap } : null, cgs: fin(cgs) ? { d: cgs } : null } });
+const site = (tap, cgs) => ({ scoringModel: '7.3l', analysis: { tapoff: fin(tap) ? { d: tap } : null, cgs: fin(cgs) ? { d: cgs } : null } });
 const fin = Number.isFinite;
 
 test('GAIL offtake constants live in the library with provenance', () => {
