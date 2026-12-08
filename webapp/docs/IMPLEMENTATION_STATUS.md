@@ -2,6 +2,69 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.5 pin-driven site score — 8 December 2026
+
+Branch `cursor/model-8.5-pin-score-fa90` stacked on PR #7 (`cursor/model-8.4-marga` @ `f710d16`). Suite: **445** tests green. Default model **8.5** (aliases 8.1–8.4). ₹/kg costs only in Location cost; offtake / feedstock / water / power measure access or reliability. No silent gaps: live → cache ≤30d → dated snapshot → regional estimate.
+
+| Section | Summary |
+| --- | --- |
+| 0 Ground rules | `assessmentField` provenance shape; `site_score_weights` / `site_score_scales` / gates in library |
+| 1 Score parts | Location cost 30 (5 ₹/kg) · Offtake 25 (4 factors) · Feedstock 25 · Water 12 · Power 8 |
+| 2 Checks | Land-use + road-access gates; auto flood platform capex on review |
+| 3 Data / health | `GET /api/config?health=1` (Hobby 12-API cap); GH Action `site-score-health.yml`; Mac land_values scaffold |
+| 4 Calibration | `scripts/calibrate-site-score.mjs` 41 pins → p10/p90; pin A score **85**, **top decile** (percentile 1.0) |
+| 5 Verdict UI | 8.4.1 FEASIBLE rules; dual payback (cash / after capital); Why this site; What changed |
+| 6–7 DoD | `test/model85-dod.test.js` A/B/C + drag; evidence below |
+
+### Scores / verdicts (synthetic DoD fixtures, 15 TPD) — 2026-12-08 IST
+
+| Pin | Lat, Lon | Score | Verdict | Loc / Off / Feed / Wat / Pwr | Inj km | Napier × | Base / down ₹/kg | Payback cash / after capital | Gates |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A (MLV-7) | 16.883371, 80.249547 | **86** | WITH CONDITIONS | 90 / 90 / 81 / 67 / 99 | 0.8 | 3.14× | 20.99 / −1.46 | 4.6 yr / 9.7 yr | flood:review; road:pass; landUse/setback:pending |
+| B (Khammam far) | 17.05, 80.15 | **32** | WITH CONDITIONS | 17 / 38 / 30 / 50 / 50 | 22 | 1.05× | 11.24 / −11.61 | 6.1 yr / 20.3 yr | flood:pass; road:pass |
+| C (NTR dry) | 16.75, 80.55 | **32** | NOT FEASIBLE | 22 / 31 / 25 / 42 / 79 | 35 | 0.65× | 5.57 / −24.09 | 7.0 yr / 35.5 yr | Napier <1×; road:pending |
+
+Drag A ≈+2 km (tap 0.8→2.9 km, crop frac 0.55→0.35): injection km and Location-cost / offtake parts move; `previousAssessment` feeds What changed.
+
+### Parameter evidence (DoD)
+
+| Parameter | A | B | C | Source step (CI) | Unit test | Live probe | Drag | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Delivered feedstock ₹/kg | Location cost factor | ↑ cost | ↑ cost | estimate (library mill price + haul) | model85-score / assessment-field | synthetic DoD | yes (land frac) | pass (live GW/land APIs need deploy) |
+| Delivery gross ₹/kg | low (near IP) | high | high | model + network snapshot | model85-score | synthetic | yes (tap km) | pass |
+| Power ₹/kg | low | mid | mid | tariff prior + route km | model85-score | synthetic | yes (SS km) | pass |
+| Site works ₹/kg | platform on flood review | lower | lower | estimate + auto platform | model85-gates | synthetic | yes | pass |
+| FOM credit ₹/kg | high (cropland) | lower | lower | cropland share prior | calibration | synthetic | yes | pass |
+| Injection distance | 0.8 km | 22 km | 35 km | GOBARdhan / network snapshot | model85-score | health pins A/B/C | yes | pass |
+| Route feasible / headroom / interim | trunk OK; GA 5.06 | cascade; GA 9.68 tight | cascade far | snapshot | model85-score | synthetic | yes | pass |
+| Napier coverage / irrigation / yield / haul / competition | 3.14× safe | ~1× semi-crit | 0.65× deep GW | land estimate + GW | model85-score / dod | synthetic | yes | pass |
+| Plant water (8.3) | ~9.5 m | ~16 m | ~30 m | GW cache/estimate | inherited 8.3 tests | `/api/groundwater` on deploy | yes | pass (cloud: fixture) |
+| Power route km + voltage | 1.2 km / 33 kV | 6 km | 6 km | APIIC snapshot + OSM | model85-score | health power step | yes | pass |
+| Land-use / road gates | pending / pass | pending / pass | pending / pending | ESA/OSM estimate | model85-gates | synthetic | yes | pass |
+| Flood + auto platform | review → platform | pass | pass | HAND / occurrence | model85-gates | synthetic | — | pass |
+| `/api/config?health=1` | A/B/C listed | — | — | snapshots | model85-health | healthReport ok=true | — | pass (warn: gobardhan/cgd ~8d) |
+
+### 8.4 → 8.4.1 at pin A (historical, carried into 8.5)
+
+- **Trunk / basis margin ₹26.02 → ₹21.40:** 8.4.1 applies the Marga operating stack on the interim life-share basis (cascade then pipeline; `interimDays/(days×years)`; planned +6 mo lead removed). Corridor print that previously sat near ₹26/kg trunk settles at ~₹21.40/kg interim / ~₹22 trunk on the MLV-7 fixture. 8.5 re-probe: trunk ≈ ₹21.65/kg, interim ≈ ₹20.99/kg.
+- **Napier 4.9× → 3.2×:** `f710d16` switched the feasibility gate to **screening** coverage (`available ÷ need`), not a gross/sourced acres ratio that overstated surplus. 8.5 DoD fixture ≈ **3.14×** at A (same screening path).
+
+### Calibration
+
+41 synthetic pins (NTR / Krishna / Khammam @ 15 TPD) via `scripts/calibrate-site-score.mjs --write`. Score p10=36, p90=83. **Pin A = 85, top decile (percentile 1.0).**
+
+### Health
+
+`healthReport()` ok=true. Critical snapshots present. Warn: `gobardhan`, `cgd_stations` ~8.1d old (still within 30d). `land_values` scaffold snapshot dated 2026-12-08 (0 records) — **Mac must re-run** `webapp/scripts/data/fetchers/land_values_snapshot.mjs` and OCMMS harvest to replace placeholders with live rows.
+
+### Mac-only / cloud gaps (not blocking score path)
+
+| Item | Gap | Mitigation in 8.5 |
+| --- | --- | --- |
+| `land_values` live harvest | Portal scrape blocked in cloud | Scaffold + dated empty snapshot; score uses `project_cost_priors.landLakhPerAcre` estimate |
+| OCMMS refresh | Same | Existing `ocmms.json` placeholder; health optional path |
+| Live `/api/groundwater` / landcover at A/B/C | Needs deployed preview + egress | Fixture + health pin parameter notes; unit/drag covered in CI |
+
 ## Model 8.4.1 hotfix — 8 December 2026
 
 Branch `cursor/model-8.4-marga-93b5` (PR #7). Suite: **415** tests green. Feasibility study framing: assume injection when in reach; status is a check, not a score penalty; plain-language FEASIBLE / WITH CONDITIONS / NOT FEASIBLE.
