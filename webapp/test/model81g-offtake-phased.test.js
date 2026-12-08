@@ -36,7 +36,7 @@ test('8.1 detour shrink pulls a short routed trip toward 1.35', () => {
   assert.equal(detourFactor(null, 9.6, { shrink: true }), 1.35);
 });
 
-test('8.1 defaults to interim when a tap-off is nearby; no residual cap; planned status is info only', () => {
+test('8.1 defaults to interim when a tap-off is nearby; no residual cap; planned status multiplies access', () => {
   const A = evaluateSite({ tpd: 15, scoringModel: '8.1' }, live, analysis(), null, {});
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.equal(A.score.strategy.bestRoute, 'interim');
@@ -45,9 +45,11 @@ test('8.1 defaults to interim when a tap-off is nearby; no residual cap; planned
   assert.match(qty.basis, /contextual only/);
   const access = A.score.parts.offtake.factors.find(f => f.label === 'Pipeline injection access');
   assert.match(access.basis, /planned/);
-  assert.ok(access.value > 0.95, '0.82 km trunk still scores near 100');
+  // Model 8.3 Phase 8: planned × 0.7 — 0.82 km trunk distance score ~0.97 → ~0.68 after multiplier.
+  assert.ok(access.value > 0.65 && access.value < 0.75, `planned access ${access.value}`);
+  assert.equal(A.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months + 6);
   const timing = A.score.parts.offtake.factors.find(f => f.label === 'Commissioning timing, GAIL route');
-  assert.ok(timing.value >= 0.8, `timing ${timing.value} stays high for 6–12 month injection`);
+  assert.ok(timing.value < 0.7, `timing ${timing.value} reflects planned +6 months`);
 });
 
 test('8.1 cascade-only when no injection point is within reach', () => {

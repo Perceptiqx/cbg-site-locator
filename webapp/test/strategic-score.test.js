@@ -140,8 +140,8 @@ test('delivery scores gross cost-to-serve; payments stay out of the delivery fac
 test('offtake rewards pipeline access, cascade depth and cluster partners separately', () => {
   const base = { estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } }, tpd: 15 };
   const val = (A, plan) => Object.fromEntries(offtakeFactors({ ...base, ...(plan ? { estimates: { inputs: { cascadePlan: plan } } } : {}), analysis: A }, { best: { mode: 'cascade' } }).map(x => [x.label, x.value]));
-  const near = val({ tapoff: { d: 1 }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } });
-  const far = val({ tapoff: { d: 30 }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } });
+  const near = val({ tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } });
+  const far = val({ tapoff: { d: 30, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } });
   assert.equal(near['Pipeline injection access'], 1);
   assert.equal(far['Pipeline injection access'], 0);
   assert.equal(near['GAIL cluster potential'], 1);

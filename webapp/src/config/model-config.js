@@ -27,6 +27,7 @@ export const COMPETITION = {
 };
 export const CASCADE_COMPETITION = cfg('cascade_competition');
 export const GAIL_SYNCHRO_CGD = cfg('gail_synchro_cgd');
+export const INJECTION_POINT_STATUS = cfg('injection_point_status');
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');

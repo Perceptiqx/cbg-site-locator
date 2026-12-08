@@ -10,8 +10,9 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD,INJECTION_POINT_STATUS} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
+import {featureStatus,injectionLeadExtraMonths,normaliseInjectionStatus} from './injection-status.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
 export const ESTIMATION_VERSION = 'screening-7.3l';
@@ -197,12 +198,17 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   if(is81&&!overrides.deliveryMode&&(raw.deliveryMode==null||raw.deliveryMode==='cascade')){
     I.deliveryMode=(trunkOk||cgdOk)?'interim':'cascade';
   }
-  if(is81&&!overrides.interimDays){
-    const mo=INTERIM_INJECTION_81.months, days=Math.round(I.days*(mo/12));
-    put('interimDays',days,Math.round(I.days*(INTERIM_INJECTION_81.lowMonths/12)),Math.round(I.days*(INTERIM_INJECTION_81.highMonths/12)),'days',`Model 8.1: cascade for about ${mo} months (${INTERIM_INJECTION_81.lowMonths}–${INTERIM_INJECTION_81.highMonths}) after COD, then pipeline injection; Marga workbook / user decision 3 Dec 2026`);
-  }
   const pipelineTarget=I.deliveryMode==='cgd'?'cgd':I.deliveryMode==='trunk'?'trunk':I.pipelineTarget;
   const pipelineLead=pipelineTarget==='cgd'?analysis.cgs:analysis.tapoff;
+  I.injectionPointStatusTrunk=normaliseInjectionStatus(featureStatus(analysis.tapoff));
+  I.injectionPointStatusCgd=normaliseInjectionStatus(featureStatus(analysis.cgs));
+  I.injectionPointStatus=normaliseInjectionStatus(featureStatus(pipelineLead));
+  const leadExtra=injectionLeadExtraMonths(I.injectionPointStatus,INJECTION_POINT_STATUS);
+  if(is81&&!overrides.interimDays){
+    const mo=INTERIM_INJECTION_81.months+leadExtra, days=Math.round(I.days*(mo/12));
+    const lo=INTERIM_INJECTION_81.lowMonths+leadExtra, hi=INTERIM_INJECTION_81.highMonths+leadExtra;
+    put('interimDays',days,Math.round(I.days*(lo/12)),Math.round(I.days*(hi/12)),'days',`Model 8.1: cascade for about ${mo} months (${lo}–${hi}) after COD, then pipeline injection${leadExtra?` (+${leadExtra} months for ${I.injectionPointStatus} injection point)`:''}; Marga workbook / user decision 3 Dec 2026 / Model 8.3 Phase 8`);
+  }
   const gasRoute=live.routes?.routes?.find(r=>r.id==='gas-cng');
   // Many outlets share the output; the nearest station alone cannot absorb a plant's daily production.
   const detour=detourFactor(gasRoute?.roadKm,dist(analysis.cng),{shrink:is81});
@@ -245,7 +251,12 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('injectionSkidLakh',PO.skidLakh,PO.skidLow,PO.skidHigh,'lakh INR',pipelineTarget==='trunk'?`Tap-off / hot-tap and valve works, metering, GC, moisture/H₂S, odorisation: Marga Excel prior ₹${OFFTAKE_COSTING_81.injectionSkidCr} Cr`:`CGD tie-in, metering, gas-quality analysers and odorisation: Marga Excel prior ₹${OFFTAKE_COSTING_81.injectionSkidCr} Cr`);
   const injOm=is81?OFFTAKE_COSTING_81.injectionOmInrPerKg:0;
   put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02+injOm*dayKg*I.days/1e5,3,40,'lakh INR/year',is81?`2% of planning pipeline capital plus ₹${injOm}/kg injection O&M / network fee placeholder (Marga Excel)`:'2% of planning pipeline capital');
-  put('pipelineLeadMonths',is81?INTERIM_INJECTION_81.months:PO.leadMonths,is81?INTERIM_INJECTION_81.lowMonths:PO.leadLow,is81?INTERIM_INJECTION_81.highMonths:PO.leadHigh,'months',is81?`Model 8.1: pipeline injection assumed ${INTERIM_INJECTION_81.lowMonths}–${INTERIM_INJECTION_81.highMonths} months after COD (user decision 3 Dec 2026); cascade covers the interim. Lay duration is not scored as a risk`:(pipelineTarget==='trunk'?'Trunk connectivity approval, tap-off works and commissioning: planning schedule; no operator commitment':'CGD acceptance and tie-in: planning schedule; no operator commitment'));
+  {
+    const baseMo=is81?INTERIM_INJECTION_81.months:PO.leadMonths;
+    const lo=(is81?INTERIM_INJECTION_81.lowMonths:PO.leadLow)+leadExtra;
+    const hi=(is81?INTERIM_INJECTION_81.highMonths:PO.leadHigh)+leadExtra;
+    put('pipelineLeadMonths',baseMo+leadExtra,lo,hi,'months',is81?`Model 8.1: pipeline injection assumed ${lo}–${hi} months after COD${leadExtra?` (includes +${leadExtra} for ${I.injectionPointStatus} status)`:''} (user decision 3 Dec 2026 / Model 8.3 Phase 8); cascade covers the interim. Lay duration is not scored as a risk`:(pipelineTarget==='trunk'?`Trunk connectivity approval, tap-off works and commissioning: planning schedule${leadExtra?` (+${leadExtra} months for ${I.injectionPointStatus})`:''}; no operator commitment`:`CGD acceptance and tie-in: planning schedule${leadExtra?` (+${leadExtra} months for ${I.injectionPointStatus})`:''}; no operator commitment`));
+  }
   const capex=plantCapexPrior(I);
   put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
   {
