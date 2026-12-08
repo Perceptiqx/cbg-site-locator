@@ -1186,6 +1186,17 @@
       "status": "estimated",
       "asOf": "2026-12-08",
       "source": "Model 8.3 Phase 5: platform raise above highest flood level. Capex = raise_m \u00d7 footprint_acres \u00d7 fillLakhPerAcreMetre / 100 Cr. Confirm HFL on site; not a design quote."
+    },
+    "habitation_setback": {
+      "value": {
+        "km": 1.5,
+        "regulatoryKm": null
+      },
+      "unit": "km straight-line to nearest habitation edge; regulatoryKm null until a PCB/consent condition is entered",
+      "confidence": "low",
+      "status": "user-judgement",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 6: client-stated 1.5 km village setback (user judgement). regulatoryKm reserved for AP PCB / consent conditions when documented. Distance prefers building footprint edge, then OSM residential polygon, then place node."
     }
   },
   "feedstocks": [

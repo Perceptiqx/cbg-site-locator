@@ -26,7 +26,7 @@ const LOCATOR_RAW_PATH = new URL('../../data/gobardhan/gobardhan_locator_raw.jso
 const LIVESTOCK_CSV_PATH = new URL('../../data/feasibility/livestock_census_2019_aptg.csv', import.meta.url);
 
 test('feedstock_library.json globals carry value, unit, source, status and asOf metadata', () => {
-  const allowedStatus = new Set(['verified', 'estimated', 'verify']);
+  const allowedStatus = new Set(['verified', 'estimated', 'verify', 'user-judgement']);
   for (const [key, entry] of Object.entries(GLOBALS)) {
     assert.ok(entry && typeof entry === 'object', `${key} must be an object`);
     assert.ok('value' in entry, `${key} missing value`);

@@ -43,6 +43,7 @@ import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
 import { attachObservedFlood } from './observed-flood.js';
 import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
+import { HABITATION_SETBACK } from './config/model-config.js';
 import { showFocus, setFocusView, resetFocus, LAND_STYLE, landAcres, depthColor } from './sitemap.js';
 import { researchHTML, runResearch, isRunning } from './fieldresearch.js';
 const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
@@ -359,10 +360,15 @@ export function mountFeasibility(el, pt, opts = {}) {
   function setbackHTML() {
     const out = [];
     const sb = I.setbackKm;
+    const H = lastA?.scoreInputs?.habitation || lastA?.habitation;
+    if (H?.km != null) {
+      const label = H.basis === 'building' ? 'Building footprint' : H.basis === 'residential' ? 'Residential polygon' : 'Place node';
+      out.push(`<p>${badge(H.km >= sb ? true : null, H.km >= sb ? 'Outside judgement buffer' : 'Review — material')} Nearest habitation (${esc(label)}): <b>${esc(H.name || 'Habitation')}</b> at ${fmtKm(H.km)}; judgement setback ≥ ${sb} km${HABITATION_SETBACK.regulatoryKm != null ? `; regulatory ${HABITATION_SETBACK.regulatoryKm} km` : ' (no regulatory km entered)'}.</p>`);
+    }
     if (live.osm) {
       const v = live.osm.villages[0];
-      out.push(v ? `<p>${badge(null, v.d >= sb ? 'Centre outside buffer; verify edge' : 'Potential conflict')} Nearest settlement on OpenStreetMap: <b>${esc(v.name)}</b> (${esc(v.kind)}) at ${fmtKm(v.d)}; rule ≥ ${sb} km.</p>`
-        : `<p>${badge(null, 'Check')} No mapped village found within ${6} km on OpenStreetMap. Verify on the ground.</p>`);
+      out.push(v ? `<p class="hint">OSM place node: <b>${esc(v.name)}</b> (${esc(v.kind)}) at ${fmtKm(v.d)}.</p>`
+        : `<p class="hint">No mapped village found within ${6} km on OpenStreetMap. Verify on the ground.</p>`);
       const res = live.osm.residential[0];
       if (res) out.push(`<p class="hint">Nearest mapped residential area: ${fmtKm(res.d)}.</p>`);
     } else if (live.err.osm) out.push(`<p class="muted">OpenStreetMap busy (${esc(live.err.osm)}). <button class="link" data-retry-osm>Retry</button></p>`);
@@ -371,7 +377,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const bu = toAcres(live.land.near1500Builtup);
       out.push(`<p>${badge(bu < 10 ? true : bu < 40 ? null : false, bu < 10 ? 'Low' : bu < 40 ? 'Some' : 'High')} Built-up land within 1.5 km (satellite): <b>${n0(bu)} acres</b>.</p>`);
     }
-    out.push(`<p class="hint">Setback rule used: ${sb} km from a village (user setting). OSM village points are village centres; habitations can extend further, so confirm on the ground.</p>`);
+    out.push(`<p class="hint">Setback: judgement ${sb} km from habitation edge (library habitation_setback, user-judgement). Prefer building footprint, then residential polygon, then place node. Below judgement only → review (material); below regulatory km → critical fail.</p>`);
     return out.join('');
   }
 

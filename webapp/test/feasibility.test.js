@@ -26,8 +26,11 @@ test('GA residual 0 vs 100 changes only the information flags',()=>{
  assert.deepEqual(b.d.flags,[]);
 });
 test('a failed setback remains a constraint even when the score is low',()=>{
- const i={...base,analysis:{score:5},napierAble25:50,villageKm:1,setbackKm:1.5};assert.equal(decide(siteScore(i),i).title,'Constraint to resolve');
- assert.equal(siteScore({...i,setbackKm:0.5}).gates[0].ok,true);
+ // Phase 6: judgement-only breach is review; regulatory breach stays critical.
+ const i={...base,analysis:{score:5},napierAble25:50,villageKm:1,setbackKm:1.5,regulatorySetbackKm:1.2,habitation:{km:1,basis:'place'}};
+ assert.equal(decide(siteScore(i),i).title,'Constraint to resolve');
+ const pass=siteScore({...i,setbackKm:0.5,regulatorySetbackKm:null,habitation:{km:1,basis:'place'}});
+ assert.equal(pass.gates.find(g=>g.kind==='setback').ok,true);
 });
 test('nearby groundwater depth is not substituted for pin water supply',()=>{
  const s=siteScore({...base,waterSupplyM3Day:0,gw:{latest:{depth:2},d:0.5}});assert.equal(s.parts.water,undefined);assert.equal(s.score,null);

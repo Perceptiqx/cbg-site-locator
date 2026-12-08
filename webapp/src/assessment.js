@@ -8,6 +8,7 @@ import {investmentCase} from './cashflow.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {attachObservedFlood} from './observed-flood.js';
 import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
+import {habitationDistance} from './habitation.js';
 export const ROUTES=['cascade','cgd','trunk'];
 /** Full economics on each delivery route with that route's own distance, works, lead time and compression load.
  * Model 8.1 also costs the phased interim path (cascade then pipeline) when it is the selected or default mode. */
@@ -48,11 +49,12 @@ export function basisInputsOf(I,score){
 }
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
  const estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs,N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
- const habitat=live.osm?.parts?.places?.ok?Math.min(live.osm.villages?.[0]?.d??Infinity,live.osm.residential?.[0]?.d??Infinity):Infinity;
+ const habitatInfo=habitationDistance(analysis.pt,live);
+ const habitat=habitatInfo.km!=null?habitatInfo.km:Infinity;
  const powerOptions=[...(live.osm?.lines||[]),...(live.osm?.substations||[])].map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:[...(x.voltages_kv||[]),x.voltage_kv].some(v=>v===11||v===33)}));
  const routes=F.valid?routeEconomics(I,C):[];
  const scoreInputs={analysis,estimates:estimate,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
-  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
+  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,floodMitigation:I.floodMitigation===true,
   flood:(()=>{const raw=live.flood||(live.err?.flood?{error:live.err.flood}:null);if(!raw||raw.error)return raw;const pt=analysis.pt;return pt?attachObservedFlood({...raw,floodMitigation:I.floodMitigation===true},pt,OBSERVED_FLOODS):{...raw,floodMitigation:I.floodMitigation===true};})()};
  const score=siteScore(scoreInputs);
