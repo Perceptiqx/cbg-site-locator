@@ -21,9 +21,12 @@ test('construction draws follow the quarterly S-curve and debt carries capitalis
   near(-draws.reduce((a, b) => a + b, 0), capex * (1 - 0.3 / 3), 1);
   near(R.project[0], -capex * 0.2 / 3, 1);
   near(R.project[4], -capex * 0.3 / 3, 1);
-  // Debt at COD exceeds the facility by the capitalised construction interest.
+  // Year 1 is interest-only under a 12-month COD moratorium; principal starts in year 2.
   const debtService1 = R.years[0].service, interestOnly = C.debtCr * 1e7 * normaliseInputs(base).interestPct / 1200;
-  assert.ok(debtService1 > interestOnly * 12, 'principal starts after the moratorium');
+  near(debtService1, interestOnly * 12, interestOnly * 12 * 0.1);
+  assert.ok(R.years[1].service > debtService1, 'principal amortisation begins after moratoriumMonthsFromCod');
+  assert.equal(R.moratoriumMonthsFromCod, CASHFLOW.moratoriumMonthsFromCod);
+  assert.ok(R.dsraCr > 0, 'DSRA funded at COD');
 });
 
 test('ramp-up gives 50/70/85% in the first three quarters, then planned utilisation', () => {
@@ -61,11 +64,13 @@ test('state incentive is paid in years 1–5 only', () => {
   assert.ok(diff.slice(5).every(d => Math.abs(d) < 1));
 });
 
-test('scenarios: downside, ACP off and P90 are worse than base; P90 is the worst', () => {
+test('scenarios: downside, ACP off and stress are worse than base; stress is the worst', () => {
   const V = investmentCase(base), S = V.scenarios;
-  for (const k of ['downside', 'acpOff', 'subsidyDelay', 'fomZero', 'p90']) assert.ok(S[k].equityNpvCr < S.base.equityNpvCr, k);
-  assert.ok(S.p90.equityNpvCr <= S.downside.equityNpvCr);
-  assert.deepEqual(CASHFLOW.p90, ['downside', 'subsidyDelay', 'fomZero']);
+  for (const k of ['downside', 'acpOff', 'subsidyDelay', 'fomZero', 'stress']) assert.ok(S[k].equityNpvCr < S.base.equityNpvCr, k);
+  assert.ok(S.stress.equityNpvCr <= S.downside.equityNpvCr);
+  assert.equal(S.p90, S.stress, 'p90 remains an export alias of stress');
+  assert.deepEqual(CASHFLOW.stress, ['downside', 'subsidyDelay', 'fomZero']);
+  assert.match(SCENARIOS.stress.label, /Combined stress/i);
 });
 
 test('break-evens return equity NPV of zero', () => {
@@ -75,11 +80,20 @@ test('break-evens return equity NPV of zero', () => {
   near(cashflow(base, SCENARIOS.base, { steadyUtil: V.breakEven.utilisationPct / 100 }).equityNpvCr, 0, 0.5);
 });
 
-test('bankability needs P90 minimum DSCR ≥ 1.2 and, when entered, base peak equity within available equity', () => {
+test('bankability uses stress min post-ramp DSCR ≥ 1.2 (year-1 artifact alone does not fail) and entered equity', () => {
   const entered = { ...base, availableEquityCr: 40, manualOverrides: { availableEquityCr: true } };
   const V = investmentCase(entered);
-  const expectOk = V.scenarios.p90.minDscr >= 1.2 && V.scenarios.base.peakEquityCr <= 40;
+  const stress = V.scenarios.stress;
+  assert.ok(stress.minDscrPostRamp != null);
+  assert.ok(stress.minDscr <= stress.minDscrPostRamp + 1e-9 || stress.minDscrYear === 1, 'year-1 can be the overall min');
+  assert.ok(stress.avgDscr >= stress.minDscr - 1e-9);
+  const y1Ok = (stress.year1ShortfallCr || 0) <= (stress.dsraCr || 0) + 1e-9;
+  const expectOk = stress.minDscrPostRamp >= 1.2 && y1Ok && V.scenarios.base.peakEquityCr <= 40;
   assert.equal(V.bankable, expectOk); assert.equal(V.equityEntered, true);
+  // Year-1 min DSCR alone must not fail bankability when post-ramp clears the floor.
+  if (stress.minDscr < 1.2 && stress.minDscrPostRamp >= 1.2 && y1Ok && V.scenarios.base.peakEquityCr <= 40) {
+    assert.equal(V.bankable, true, 'year-1 DSCR artifact alone no longer fails');
+  }
   const poor = investmentCase({ ...base, availableEquityCr: 1, manualOverrides: { availableEquityCr: true } });
   assert.equal(poor.bankable, false); assert.match(poor.reasons.join(), /peak equity/);
   assert.equal(poor.decision, 'Not bankable on screening');
@@ -89,7 +103,9 @@ test('promoter equity is only tested when entered; otherwise the equity needed i
   const auto = investmentCase({ ...base, availableEquityCr: 1 });
   assert.equal(auto.equityEntered, false); assert.ok(auto.equityRequiredCr > 1);
   assert.ok(!auto.reasons.join().includes('peak equity'));
-  assert.equal(auto.bankable, auto.scenarios.p90.minDscr >= 1.2);
+  const stress = auto.scenarios.stress;
+  const y1Ok = (stress.year1ShortfallCr || 0) <= (stress.dsraCr || 0) + 1e-9;
+  assert.equal(auto.bankable, stress.minDscrPostRamp >= 1.2 && y1Ok);
 });
 
 test('saved snapshots carry the investment summary for equity-NPV ranking', () => {
@@ -106,4 +122,15 @@ test('DSCR ignores years after the loan is repaid', () => {
     assert.ok(R.avgDscr < 50 && Number.isFinite(R.minDscr));
     assert.equal(R.years.filter(y => y.service > 1000).length, I.loanYears);
   }
+});
+
+test('Phase 3: post-ramp stress DSCR ~1.5 band and avg ≥ min; DSRA funds year-1', () => {
+  const R = cashflow(base, SCENARIOS.stress);
+  assert.ok(R.minDscrPostRamp != null && R.minDscrPostRamp > R.minDscr - 1e-9 || R.minDscrYear === 1);
+  assert.ok(R.avgDscr >= R.minDscr - 1e-9);
+  assert.ok(R.dsraCr > 0);
+  // Reference-like 15 TPD trunk-adjacent economics: post-ramp stress DSCR around 1.5 after the COD moratorium.
+  assert.ok(R.minDscrPostRamp > 1.2 && R.minDscrPostRamp < 3.5, `post-ramp ${R.minDscrPostRamp}`);
+  const V = investmentCase(base);
+  assert.equal(investmentSummary(V).minDscrP90, V.scenarios.stress.minDscrPostRamp);
 });

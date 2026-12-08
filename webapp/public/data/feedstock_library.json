@@ -428,9 +428,16 @@
         "discountRatePct": 12,
         "bridgeSpreadPct": 1,
         "moratoriumMonths": 6,
+        "moratoriumMonthsFromCod": 12,
+        "dsraMonths": 6,
         "minDscr": 1.2,
         "subsidyDelayScenarioMonths": 12,
         "p90": [
+          "downside",
+          "subsidyDelay",
+          "fomZero"
+        ],
+        "stress": [
           "downside",
           "subsidyDelay",
           "fomZero"
@@ -439,8 +446,8 @@
       "unit": "months / shares / % per year / ratio",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 C (investment case). Construction S-curve, ramp-up and lender covenant are planning conventions, not quotes"
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 3: moratoriumMonthsFromCod 12 (typical term-loan practice; confirm with lender); DSRA 6 months funded at COD; stress scenario = former P90 (downside + subsidy delay + no FOM). Construction S-curve and ramp remain planning conventions."
     },
     "bank_guarantee": {
       "value": {

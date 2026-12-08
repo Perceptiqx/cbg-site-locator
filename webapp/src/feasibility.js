@@ -137,7 +137,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         <details class="full-detail" data-sec="full-detail">
           <summary><span class="sec-t">Full detail</span><span class="sec-s">Verdict, part scores, economics and checks</span></summary>
           <div class="sec-b">
-            ${verdictHTML(S, D)}
+            ${verdictHTML(S, D, A)}
             ${decisionSummaryHTML(A,{pending:!progress.snapshot().complete})}
             <div class="overview-label"><h3>What shapes this site</h3><span>Click a score for its calculation</span></div>
             ${tilesHTML(S)}
@@ -212,12 +212,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   const m81 = getScoringModel() === '8.3';
   const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; ACP base, sync-sensitive downside' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.3 (GAIL assumed to buy from any nearby CGD); spur laying, compression pay and offtake credit drive cost.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
-  function verdictHTML(S, D) {
+  function verdictHTML(S, D, A = {}) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
+    const V = A.investment, stress = V?.scenarios?.stress || V?.scenarios?.p90;
+    const invLine = V?.ok ? `<p class="investment-case-line"><button type="button" class="text-action" data-goto="investment">Investment case</button>: equity IRR ${V.scenarios.base.equityIrr == null ? '–' : (V.scenarios.base.equityIrr * 100).toFixed(1) + '%'}, project IRR ${V.scenarios.base.projectIrr == null ? '–' : (V.scenarios.base.projectIrr * 100).toFixed(1) + '%'}, stress min post-ramp DSCR ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}, <b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.bankable ? 'bankable' : 'not bankable')}</b>${V.reasons?.length ? ` (${esc(V.reasons[0])})` : ''}.</p>` : '';
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
       <div class="v-body"><div class="v-k">Site score · Model ${esc(S.modelVersion || activeModelVersion())}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
-        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div></div>
+        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div>${invLine}</div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
