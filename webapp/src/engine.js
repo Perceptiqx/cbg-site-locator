@@ -84,6 +84,13 @@ export function normaliseInputs(raw = {}) {
 }
 /** Competition allocation for one feed, %: its own automatic value, else the global input. */
 export const competingPct = (I, feedId) => Number.isFinite(I.competingByFeed?.[feedId]) ? I.competingByFeed[feedId] : I.competingSupplyPct;
+/** Share of project life spent on interim cascade before steady pipeline (Model 8.4.1). */
+export function interimFraction(I) {
+  const days = Math.max(1, Number(I?.days) || 330);
+  const years = Math.max(1, Number(I?.years) || 15);
+  const interimDays = Math.max(0, Number(I?.interimDays) || 0);
+  return interimDays / (days * years);
+}
 /** Compression/transport payment per route, ₹/kg. A user-entered credit applies to every route. */
 export function routeCredits(I) {
   const manual = I.manualOverrides?.deliveryCreditKg === true;
@@ -92,7 +99,7 @@ export function routeCredits(I) {
   const perOutlet = !manual && INCLUDE_DELIVERY_PAY && Number.isFinite(I.cascadeTransportPayKg) ? I.cascadeTransportPayKg : null;
   const auto = route => INCLUDE_DELIVERY_PAY ? deliveryCredit(route, I.roadKm, undefined, route === 'cascade' ? perOutlet : null) : 0;
   const cascade = manual ? I.deliveryCreditKg : auto('cascade'), pipeline = manual ? I.deliveryCreditKg : auto(pipeRoute);
-  const fraction = Math.min(1, I.interimDays / I.days);
+  const fraction = interimFraction(I);
   const selected = I.deliveryMode === 'cascade' ? cascade : I.deliveryMode === 'interim' ? fraction * cascade + (1 - fraction) * pipeline : pipeline;
   // Transport payment share of the credit (cascade only): kept in the downside, handbook cl. 3.2.3.
   const tp = route => manual || !INCLUDE_DELIVERY_PAY || !TRANSPORT_PAY_ROUTES.includes(route) ? 0 : route === 'cascade' && perOutlet != null ? perOutlet : transportPay(I.roadKm);
@@ -152,12 +159,15 @@ export function delivery(raw,N=needs(raw)) {
   const pipelineCapitalKg=pipelineKnown?pipelineCapital*capitalFactor/annualKg:null;
   const pipelineGrossKg=pipelineKnown ? pipelineCapitalKg+I.pipelineAnnualLakh*1e5/annualKg+compressionEnergyKg : null;
   const pipeline=pipelineKnown ? pipelineGrossKg-credit.pipeline : null;
-  const fraction=Math.min(1,I.interimDays/I.days);
+  // Model 8.4.1: interim = life-share blend of cascade then steady pipeline (not min(1, interimDays/days)).
+  const fraction=interimFraction(I);
   const selectedGross=I.deliveryMode==='cascade'?cascadeGrossKg:I.deliveryMode==='interim'?(cascadeGrossKg!=null&&pipelineGrossKg!=null?fraction*cascadeGrossKg+(1-fraction)*pipelineGrossKg:null):pipelineGrossKg;
   const selected=I.deliveryMode==='cascade'?cascade:I.deliveryMode==='interim'?(cascade!=null&&pipeline!=null?fraction*cascade+(1-fraction)*pipeline:null):pipeline;
   const pipelineShare=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-fraction:1;
   const selectedCapital=selected==null?null:pipelineShare*(pipelineCapitalKg||0);
-  return {cascade,cascadeHaulKg,cascadeGrossKg,pipelineAidInr,pipeline,pipelineGrossKg,selected,selectedGross,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,pipelineShare,credit,selectedCredit:credit.selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
+  const cascadeCash=cascade;
+  const pipelineCash=pipeline==null?null:pipeline-(pipelineCapitalKg||0);
+  return {cascade,cascadeHaulKg,cascadeGrossKg,pipelineAidInr,pipeline,pipelineGrossKg,pipelineCapitalKg,selected,selectedGross,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,cascadeCash,pipelineCash,interimFraction:fraction,pipelineShare,credit,selectedCredit:credit.selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
     warnings:['Road/pipeline routes and operator acceptance require verification.',!I.roadVerified&&'Road km are unverified.',I.deliveryMode==='trunk'&&'Cluster members, pressure, allocation and commissioning date require agreement.'].filter(Boolean)};
 }
 export function supplyPlan(raw) {
@@ -243,7 +253,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
       labour:I.labourLakhYr*1e5/kg,maintenance:I.maintenanceLakhYr*1e5/kg,other:I.otherOpexLakhYr*1e5/kg,capital:(plantCapital+powerCapital+idcCapital)*factor/kg,
       digestateDisposal:DG.disposalT>0?DG.disposalAnnual/kg:null};
     const known=Object.values(costs).filter(v=>v!=null).reduce((s,v)=>s+v,0);
-    const pipelineFraction=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-Math.min(1,I.interimDays/I.days):1;
+    const pipelineFraction=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-interimFraction(I):1;
     const pipelineRecovery=D.pipelineCapital*factor*pipelineFraction;
     const capitalAnnual=(plantCapital+powerCapital+waterCapital+idcCapital)*factor+pipelineRecovery;
     // Model 8.3/8.4: FOM net income unless the user overrides manureNetLakhYr. 8.4 uses workbook 3.2 kg FOM/kg CBG.

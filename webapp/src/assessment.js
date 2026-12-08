@@ -1,6 +1,6 @@
 // Shared evaluation for the live card, saved-site recalculation and counterfactual scenarios.
 import {estimateSite} from './estimation.js';
-import {needs,supplyPlan,waterPlan,delivery,economics} from './engine.js';
+import {needs,supplyPlan,waterPlan,delivery,economics,interimFraction} from './engine.js';
 import {siteScore,decide,nearestGW} from './sitescore.js';
 import {sensitivity} from './sensitivity.js';
 import {routeInputs} from './saved-assessments.js';
@@ -16,7 +16,7 @@ export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
  const modes=activeModelVersion(I.scoringModel)===MODEL_81_VERSION?['cascade','cgd','trunk','interim']:ROUTES;
  return modes.map(mode=>{
   const R=mode===I.deliveryMode?I:routeInputs(I,{deliveryMode:mode}),E=mode===I.deliveryMode?C:economics(R,{computeBreakEven:false}),D=delivery(R);
-  const fraction=mode==='interim'?Math.min(1,(R.interimDays||0)/Math.max(1,R.days||330)):null;
+  const fraction=mode==='interim'?interimFraction(R):null;
   return {mode,costKg:E.costKg,marginKg:E.marginKg,downsideMargin:E.downsideMargin,deliveryKg:D.selected,deliveryGrossKg:D.selectedGross,creditKg:D.selectedCredit,stateCreditKg:E.stateCreditKg,feedKg:E.costs.feedstock,powerKg:E.costs.power,capitalKg:E.costs.capital,
    leadMonths:mode==='cascade'?0:mode==='interim'?(R.pipelineLeadMonths||0):R.pipelineLeadMonths,distanceKm:mode==='cascade'?R.roadKm:mode==='interim'?R.pipelineKm:R.pipelineKm,worksCr:mode==='cascade'?0:D.pipelineCapital/1e7,
    interimDays:mode==='interim'?R.interimDays:null,interimFraction:fraction};

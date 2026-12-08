@@ -89,8 +89,14 @@ export function tpdScale(tpd, C = M()) {
 }
 
 /** Power energy ₹/kg: (process + final compression) / PF × tariff. PF=1 when workbookOriginal. */
-export function powerEnergyInrPerKg({ deliveryMode = 'cascade', powerFactor = M().power.powerFactor, workbookOriginal = false, P = M().power } = {}) {
-  const comp = deliveryMode === 'cascade' ? P.cascadeCompressionKwhPerKg : P.pipelineCompressionKwhPerKg;
+export function powerEnergyInrPerKg({ deliveryMode = 'cascade', powerFactor = M().power.powerFactor, workbookOriginal = false, P = M().power, interimFraction = 0 } = {}) {
+  let comp;
+  if (deliveryMode === 'interim') {
+    const f = Math.max(0, Math.min(1, interimFraction));
+    comp = f * P.cascadeCompressionKwhPerKg + (1 - f) * P.pipelineCompressionKwhPerKg;
+  } else {
+    comp = deliveryMode === 'cascade' ? P.cascadeCompressionKwhPerKg : P.pipelineCompressionKwhPerKg;
+  }
   const kwh = P.processKwhPerKg + comp;
   const pf = workbookOriginal || !(powerFactor > 0) ? 1 : powerFactor;
   return kwh / pf * P.tariffInrPerKvah;
@@ -134,7 +140,12 @@ export function cashOperatingInrPerKg(opts = {}) {
   const pcCr = projectCostExLandCr != null ? projectCostExLandCr : epcCr * 1.06 + cascadeCapexCr;
 
   const feedstock = feed.blendedInrPerT * ratio / 1000;
-  const powerEnergy = powerEnergyInrPerKg({ deliveryMode: deliveryMode === 'interim' ? 'cascade' : deliveryMode, powerFactor, workbookOriginal });
+  const powerEnergy = powerEnergyInrPerKg({
+    deliveryMode,
+    powerFactor,
+    workbookOriginal,
+    interimFraction: deliveryMode === 'interim' ? (opts.interimFraction ?? 0) : 0,
+  });
   const demand = kva * C.power.demandChargeInrPerKvaMonth * 12 / annualKg;
   const chemicals = C.opex.chemicalsInrPerKg;
   const repairs = C.opex.repairsPctEpc * epcCr * 1e7 / annualKg;

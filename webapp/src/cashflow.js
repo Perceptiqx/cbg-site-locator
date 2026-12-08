@@ -52,7 +52,18 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   // Base runs at the full top-line price; the downside (and P90) alone carry the sales allowance and buyer-credit allowance.
   const priceKg = C.priceKg * (sc.rss ? C.downside.allowPriceKg / C.priceKg : 1) * (1 + (sc.price || 0) * k0);
   const fixedMonth = ((cash.powerDemand || 0) * powerMult + (cash.labour || 0) + (cash.maintenance || 0) + (cash.other || 0)) * C.annualKg / 12;
-  const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.rss ? C.downside.creditKg : 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
+  // Model 8.4.1: first interim months cost cascade delivery, then pipeline (life-share blend stays in per-kg score economics).
+  const interimMonths = I.deliveryMode === 'interim'
+    ? Math.min(ops, Math.max(0, Math.round((I.interimDays || 0) / Math.max(1, I.days) * 12)))
+    : 0;
+  const cascadeDelKg = D.cascadeCash ?? D.cascade;
+  const pipelineDelKg = D.pipelineCash != null ? D.pipelineCash : (D.pipeline != null ? D.pipeline - (D.pipelineCapitalKg || 0) : null);
+  const blendedDelKg = cash.delivery || 0;
+  const deliveryKgFor = k => {
+    if (I.deliveryMode === 'interim' && cascadeDelKg != null && pipelineDelKg != null) return k <= interimMonths ? cascadeDelKg : pipelineDelKg;
+    return blendedDelKg;
+  };
+  const outputKgCostBase = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.rss ? C.downside.creditKg : 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
   const feedFullMonth = (cash.feedstock || 0) * C.annualKg / u / 12;
   const disposalFullMonth = sc.fomZero
     ? (P.potentialFomT || P.digestateT) * DISPOSAL_INR_T / 12
@@ -108,7 +119,7 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
     if (m >= M) {
       const k = m - M + 1, util = ramp(k), kg = fullKg / 12 * util * y;
       const revenue = kg * priceKg + manureFullMonth * util;
-      const opex = fixedMonth + kg * outputKgCost + (feedFullMonth * feedMult + disposalFullMonth) * util + (k <= (sc.pipelineDelayMonths || 0) ? kg * grossGap * D.pipelineShare : 0);
+      const opex = fixedMonth + kg * (outputKgCostBase + deliveryKgFor(k)) + (feedFullMonth * feedMult + disposalFullMonth) * util + (k <= (sc.pipelineDelayMonths || 0) ? kg * grossGap * D.pipelineShare : 0);
       const state = k <= stateMonths ? stateMonth : 0;
       const feedMonth = feedFullMonth * feedMult * util;
       const nRec = revenue * I.buyerPaymentDays / 30, nInv = feedMonth * I.seasonalBufferDays / 30, nPay = feedMonth * I.farmerPaymentDays / 30;

@@ -153,6 +153,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('waterPerTpd',10,6,15,'m3/day/TPD','Project makeup-water benchmark; EPC recycle balance unconfirmed');
   put('loadFactor',.7,.6,.8,'fraction','Planning daily load factor (average ÷ peak); EPC duty cycle unconfirmed');
   put('powerFactor',MARGA_15TPD?.power?.powerFactor ?? .95,.9,.98,'fraction','Model 8.4 Marga workbook power factor 0.95; DISCOM minimum and correction equipment unconfirmed');
+  // Provisional kWh/kg for connection sizing; Model 8.4 overwrites after deliveryMode / interimDays are known.
   {
     const m84=activeModelVersion(raw.scoringModel)===MODEL_81_VERSION;
     if(m84){
@@ -229,6 +230,22 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     const mo=INTERIM_INJECTION_81.months+leadExtra, days=Math.round(I.days*(mo/12));
     const lo=INTERIM_INJECTION_81.lowMonths+leadExtra, hi=INTERIM_INJECTION_81.highMonths+leadExtra;
     put('interimDays',days,Math.round(I.days*(lo/12)),Math.round(I.days*(hi/12)),'days',`Model 8.1: cascade for about ${mo} months (${lo}–${hi}) after COD, then pipeline injection${leadExtra?` (+${leadExtra} months for ${I.injectionPointStatus} injection point)`:''}; Marga workbook / user decision 3 Dec 2026 / Model 8.3 Phase 8`);
+  }
+  // Model 8.4.1: after deliveryMode / interimDays are known, cost compression per life-share (no double count).
+  if(is81&&!overrides.kwhPerKg&&MARGA_15TPD?.power){
+    const P=MARGA_15TPD.power;
+    let kwh, basis;
+    if(I.deliveryMode==='interim'){
+      const days=Math.max(1,I.days||330), years=Math.max(1,I.years||15);
+      const f=Math.max(0,(I.interimDays||0)/(days*years));
+      kwh=P.processKwhPerKg+f*P.cascadeCompressionKwhPerKg+(1-f)*P.pipelineCompressionKwhPerKg;
+      basis=`Model 8.4.1 interim: ${P.processKwhPerKg} process + ${f.toFixed(3)}×${P.cascadeCompressionKwhPerKg} cascade + ${(1-f).toFixed(3)}×${P.pipelineCompressionKwhPerKg} pipeline compression; billed ÷ PF × ₹${P.tariffInrPerKvah}/kVAh`;
+    } else {
+      const mode=I.deliveryMode==='cascade'?'cascade':'pipeline';
+      kwh=P.processKwhPerKg+(mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg);
+      basis=`Model 8.4: ${P.processKwhPerKg} process + ${mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg} final compression kWh/kg (workbook); billed ÷ PF × ₹${P.tariffInrPerKvah}/kVAh`;
+    }
+    put('kwhPerKg',kwh,P.processKwhPerKg+P.pipelineCompressionKwhPerKg,P.processKwhPerKg+P.cascadeCompressionKwhPerKg,'kWh/kg',basis);
   }
   const gasRoute=live.routes?.routes?.find(r=>r.id==='gas-cng');
   // Many outlets share the output; the nearest station alone cannot absorb a plant's daily production.

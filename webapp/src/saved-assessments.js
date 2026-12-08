@@ -1,6 +1,8 @@
 import {ESTIMATION_VERSION,activeModelVersion} from './estimation.js';
-import {normaliseInputs,economics} from './engine.js';
+import {normaliseInputs,economics,interimFraction} from './engine.js';
 import {processLoad} from './power-load.js';
+import {MARGA_15TPD} from './config/model-config.js';
+import {MODEL_81_VERSION} from './config/scoring-mode.js';
 const finite=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
 export function scenarioProfile(raw){
  const I=normaliseInputs(raw);
@@ -58,7 +60,22 @@ export function routeInputs(saved,{priceMmbtu=null,deliveryMode=null}={}){
  }
  // Interim what-if: keep cascade road inputs and ensure pipeline works are present for the blend.
  if(deliveryMode==='interim'&&!manual.interimDays&&!(I.interimDays>0))I.interimDays=Math.round(I.days*9/12);
- if(!manual.kwhPerKg)I.kwhPerKg=processLoad(I).modelledKwhKg;
+ if(!manual.kwhPerKg){
+  // Model 8.4: workbook process + compression per route share (interim life-share); not the load-model total.
+  if(activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&MARGA_15TPD?.power){
+   const P=MARGA_15TPD.power;
+   if(deliveryMode==='interim'){
+    const f=interimFraction(I);
+    I.kwhPerKg=P.processKwhPerKg+f*P.cascadeCompressionKwhPerKg+(1-f)*P.pipelineCompressionKwhPerKg;
+   } else if(deliveryMode==='cascade'){
+    I.kwhPerKg=P.processKwhPerKg+P.cascadeCompressionKwhPerKg;
+   } else {
+    I.kwhPerKg=P.processKwhPerKg+P.pipelineCompressionKwhPerKg;
+   }
+  } else {
+   I.kwhPerKg=processLoad(I).modelledKwhKg;
+  }
+ }
  return I;
 }
 /** Recalculate saved economics on a shared price and delivery route. Capacity and recipe are not changed here because they need fresh land and supply data. */
