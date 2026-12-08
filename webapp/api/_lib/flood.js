@@ -7,6 +7,9 @@ const STAC='https://planetarycomputer.microsoft.com/api/stac/v1/search',SAS='htt
 const GSW_INFO='https://global-surface-water.appspot.com/',DEM_INFO='https://registry.opendata.aws/copernicus-dem/';
 const TTL=30*864e5,PARTIAL_TTL=15*6e4,cache=new Map(),inflight=new Map();let token=null;const tiles=new Map();
 
+/** HAND method version — included in the server cache key so old 30-day results are not reused. */
+export const FLOOD_METHOD='hand-v2';
+
 export const demTileUrl=([lon,lat])=>{const la=Math.floor(lat),lo=Math.floor(lon),id=`Copernicus_DSM_COG_10_${la<0?'S':'N'}${String(Math.abs(la)).padStart(2,'0')}_00_${lo<0?'W':'E'}${String(Math.abs(lo)).padStart(3,'0')}_00_DEM`;return `https://copernicus-dem-30m.s3.amazonaws.com/${id}/${id}.tif`;};
 const boxAround=([lon,lat],rKm)=>{const dy=rKm/111.32,dx=rKm/(111.32*Math.cos(lat*Math.PI/180));return [lon-dx,lat-dy,lon+dx,lat+dy];};
 
@@ -24,17 +27,50 @@ export async function readWindow(url,[w,s,e,n],valid,signal){
 const at=(g,[lon,lat])=>{const x=Math.floor((lon-g.w)/g.res),y=Math.floor((g.n-lat)/g.resY);return x>=0&&y>=0&&x<g.W&&y<g.H?g.data[y*g.W+x]:null;};
 const cells=function*(g){for(let y=0;y<g.H;y++)for(let x=0;x<g.W;x++){const v=g.data[y*g.W+x];if(v!=null)yield [[g.w+(x+.5)*g.res,g.n-(y+.5)*g.resY],v];}};
 
+const median=arr=>{if(!arr.length)return null;const s=[...arr].sort((a,b)=>a-b),m=(s.length-1)/2;return s.length%2?s[m]:(s[Math.floor(m)]+s[Math.ceil(m)])/2;};
+const percentile=(arr,p)=>{if(!arr.length)return null;const s=[...arr].sort((a,b)=>a-b),i=Math.max(0,Math.min(s.length-1,Math.floor((p/100)*(s.length-1))));return s[i];};
+
+/** Median of the 3×3 DEM cells around the pin (metre-level DSM noise smoothing). */
+function pinElevMedian(dem,pt){
+ const cx=Math.floor((pt[0]-dem.w)/dem.res),cy=Math.floor((dem.n-pt[1])/dem.resY),vals=[];
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,y=cy+dy;if(x>=0&&y>=0&&x<dem.W&&y<dem.H){const v=dem.data[y*dem.W+x];if(v!=null)vals.push(v);}}
+ return median(vals);
+}
+
+export function floodCacheKey(pt,method=FLOOD_METHOD){return pt.map(x=>x.toFixed(4)).join(',')+':'+method;}
+
 // Screening metrics from an occurrence grid (0-100 %) and a DEM grid (m). Either grid may be null.
 export function floodMetrics(pt,occ,dem,G=FLOOD_GATE){
- const out={occurrencePct:null,maxOccurrence500m:null,hand:null,pinElevM:null,drainDistanceKm:null,drainBasis:null};
+ const out={occurrencePct:null,maxOccurrence500m:null,hand:null,pinElevM:null,drainDistanceKm:null,drainBasis:null,drainSource:null};
  if(occ){out.occurrencePct=at(occ,pt);let m=null;for(const [c,v] of cells(occ))if(km(pt,c)*1000<=G.bufferM&&(m==null||v>m))m=v;out.maxOccurrence500m=m;}
- const pin=dem?at(dem,pt):null;
- if(pin!=null){
-  out.pinElevM=+pin.toFixed(1);let water=null,low=null;
-  for(const [c,v] of cells(dem)){const d=km(pt,c);if(d>G.drainRadiusKm)continue;if(!low||v<low.v)low={v,d};const o=occ?at(occ,c):null;if(o!=null&&o>=G.drainOccurrencePct&&(!water||v<water.v))water={v,d};}
-  const drain=water||low;
-  if(drain){out.hand=Math.max(0,+(pin-drain.v).toFixed(1));out.drainDistanceKm=+drain.d.toFixed(2);out.drainBasis=water?`lowest mapped-water cell (occurrence ≥ ${G.drainOccurrencePct}%) within ${G.drainRadiusKm} km`:`lowest DEM cell within ${G.drainRadiusKm} km (no mapped water)`;}
+ if(!dem)return out;
+ const pin=pinElevMedian(dem,pt);
+ if(pin==null)return out;
+ out.pinElevM=+pin.toFixed(1);
+ const minDistKm=(G.drainMinDistM??150)/1000;
+ let water=null;const demVals=[];
+ for(const [c,v] of cells(dem)){
+  const d=km(pt,c);if(d>G.drainRadiusKm||d<minDistKm)continue;
+  demVals.push({v,d});
+  const o=occ?at(occ,c):null;
+  if(o!=null&&o>=G.drainOccurrencePct&&(!water||v<water.v))water={v,d};
  }
+ let drain=null,source=null;
+ if(water){drain=water;source='water';}
+ else if(demVals.length){
+  const elev=percentile(demVals.map(x=>x.v),G.drainDemPercentile??5);
+  // Prefer the nearest eligible cell at or below the percentile elevation (stable drain pick).
+  const candidates=demVals.filter(x=>x.v<=elev+1e-9).sort((a,b)=>a.d-b.d||a.v-b.v);
+  drain=candidates[0]||demVals.slice().sort((a,b)=>a.v-b.v||a.d-b.d)[0];
+  if(drain){drain={v:elev,d:drain.d};source='dem';}
+ }
+ if(!drain||!(drain.d>0)){out.hand=null;out.drainSource=source;out.drainBasis=source==='water'?`lowest mapped-water cell (occurrence ≥ ${G.drainOccurrencePct}%) within ${G.drainRadiusKm} km`:`${G.drainDemPercentile??5}th-percentile DEM cell within ${G.drainRadiusKm} km beyond ${G.drainMinDistM??150} m (no mapped water)`;return out;}
+ out.hand=Math.max(0,+(pin-drain.v).toFixed(1));
+ out.drainDistanceKm=+drain.d.toFixed(2);
+ out.drainSource=source;
+ out.drainBasis=source==='water'
+  ?`lowest mapped-water cell (occurrence ≥ ${G.drainOccurrencePct}%) within ${G.drainRadiusKm} km`
+  :`${G.drainDemPercentile??5}th-percentile DEM elevation within ${G.drainRadiusKm} km beyond ${G.drainMinDistM??150} m (no mapped water)`;
  return out;
 }
 
@@ -64,12 +100,12 @@ export async function floodAt(pt,{signal=requestSignal()}={}){
   {id:'copernicus_glo30',label:'Copernicus GLO-30 DEM (30 m DSM), AWS open data',url:DEM_INFO,status:dem?'updated':'unavailable',error:dem?undefined:demR.reason?.message,clipped:dem?.clipped||undefined}
  ];
  const ok=m.occurrencePct!=null&&m.hand!=null;
- return {...m,sources,asOf:new Date().toISOString(),ok,partial:!ok||!!(occ?.clipped||dem?.clipped)};
+ return {...m,method:FLOOD_METHOD,sources,asOf:new Date().toISOString(),ok,partial:!ok||!!(occ?.clipped||dem?.clipped)};
 }
 
 export async function GET(request){
  const pt=pointFrom(request.url);if(!pt)return fail('Valid India coordinates required');
- const key=pt.map(x=>x.toFixed(4)).join(','),old=cache.get(key);
+ const key=floodCacheKey(pt),old=cache.get(key);
  if(old&&Date.now()-old.t<old.ttl)return json(old.value,{cache:old.value.ok?86400:0});
  try{
   if(!inflight.has(key))inflight.set(key,withRequestBudget(async()=>{
@@ -81,4 +117,4 @@ export async function GET(request){
   const value=await inflight.get(key);return json(value,{cache:value.ok&&!value.stale?86400:0});
  }catch(e){if(old)return json({...old.value,stale:true,error:e.message});return fail('Flood screening unavailable: '+e.message,502);}
 }
-export const _test={reset:()=>{cache.clear();tiles.clear();token=null;}};
+export const _test={reset:()=>{cache.clear();tiles.clear();token=null;},cacheKey:floodCacheKey,method:FLOOD_METHOD};

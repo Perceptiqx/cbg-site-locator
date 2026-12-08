@@ -259,12 +259,17 @@ export function siteScore(I) {
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.
 // A field check ('pass' / 'fail') overrides the screen; both are shown.
+// DEM-only HAND (or legacy snapshots with "no mapped water" basis) never fails on HAND alone — review only.
 export function floodGate(F, field, G = FLOOD_GATE) {
   const occ = F?.occurrencePct, max = F?.maxOccurrence500m, hand = F?.hand, why = [];
+  const demOnly = F?.drainSource === 'dem' || (F?.drainSource == null && /no mapped water/i.test(F?.drainBasis || ''));
+  const demNote = demOnly ? ' (DEM-only drainage; confirm on site)' : '';
   if (fin(occ) && occ > G.occurrenceFailPct) why.push(`water seen at the pin in ${occ}% of observations`);
-  if (fin(hand) && hand < G.handFailM) why.push(`below the ${G.handFailM} m fail level`);
+  // HAND below handFailM fails only for mapped-water drainage.
+  if (fin(hand) && hand < G.handFailM && !demOnly) why.push(`below the ${G.handFailM} m fail level`);
   let status = why.length ? 'fail' : null;
-  if (!status && fin(hand) && hand < G.handReviewM) why.push(`below the ${G.handReviewM} m review level`);
+  if (!status && fin(hand) && hand < G.handReviewM) why.push(`below the ${G.handReviewM} m review level${demNote}`);
+  else if (!status && fin(hand) && hand < G.handFailM && demOnly) why.push(`below the ${G.handFailM} m fail level${demNote}`);
   if (!status && fin(max) && max > G.occurrenceFailPct) why.push(`water within ${G.bufferM} m in up to ${max}% of observations`);
   if (!status) status = why.length ? 'review' : fin(occ) && fin(hand) ? 'pass' : 'pending';
   const screen = status === 'pending' ? (F?.error ? `screen unavailable: ${F.error}` : 'flood screen pending') : `screen ${status}: JRC occurrence ${occ ?? '—'}% at pin, max ${max ?? '—'}% within ${G.bufferM} m; height above drainage ${hand ?? '—'} m${why.length ? ` (${why.join('; ')})` : ''}`;
