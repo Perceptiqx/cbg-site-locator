@@ -11,6 +11,7 @@ import {habitationDistance} from './habitation.js';
 import {nearestAllWeatherKm,autoFloodPlatform} from './site-gates.js';
 import {coverAt} from './land-intelligence.js';
 import {FLOOD_GATE} from './config/model-config.js';
+import {normaliseLivePayload} from './missing-data.js';
 export const ROUTES=['cascade','cgd','trunk'];
 /** Full economics on each delivery route with that route's own distance, works, lead time and compression load.
  * The phased interim path (cascade then pipeline) is always included. */
@@ -50,7 +51,10 @@ export function basisInputsOf(I,score){
  return routeInputs(I,{deliveryMode:mode});
 }
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
+ live=normaliseLivePayload(live);
  let estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs;
+ I.landDataStep=live.land?.byRadius?'live':'estimate';
+ estimate.coverage.land=I.landDataStep;
  const habitatMapped=habitationDistance(analysis.pt,live);
  const habitatFallback=Number.isFinite(analysis.habitation?.km)?analysis.habitation
   :Number.isFinite(raw?.villageKm??I.villageKm)?{km:+(raw.villageKm??I.villageKm),basis:raw?.setbackBasis||analysis.habitation?.basis||I.setbackBasis||'place',name:analysis.habitation?.name}
@@ -71,7 +75,7 @@ export function evaluateSite(raw,live={},analysis={},research=null,{withSensitiv
  const N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
  const routes=F.valid?routeEconomics(I,C):[];
  const flood=floodRaw?{...floodRaw,floodMitigation:I.floodMitigation===true}:floodRaw;
- const scoreInputs={analysis,estimates:estimate,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
+ const scoreInputs={analysis,estimates:estimate,landDataStep:I.landDataStep,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
   villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,floodMitigation:I.floodMitigation===true,
   flood,land:live.land||null,osm:live.osm||null,roadAccessKm,pinLandClass,hflSafe:raw?.hflSafe===true,interestPct:I.interestPct,years:I.years};

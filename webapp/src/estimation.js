@@ -16,6 +16,7 @@ import {featureStatus,normaliseInjectionStatus} from './injection-status.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
+import {regionalCascadeKm} from './missing-data.js';
 export const ESTIMATION_VERSION = 'screening-8.5';
 export {MODEL_85_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD with the Marga scale on Napier EPC. */
@@ -240,7 +241,8 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   // Many outlets share the output; the nearest station alone cannot absorb a plant's daily production.
   const detour=detourFactor(gasRoute?.roadKm,dist(analysis.cng),{shrink:true});
   const dayKg=I.tpd*1000*I.utilisationPct/100,outlets=analysis.cascadeOutlets||[];
-  const fallbackKm=gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*detour;
+  const regionalRoad=!outlets.length&&!trunkOk&&!cgdOk?regionalCascadeKm(analysis):null;
+  const fallbackKm=regionalRoad?.value??gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*detour;
   const shortfallMode='limit';
   // Model 8.x: share outlet absorption with nearby registered plants (operational / under construction by default).
   const cascadePlants=(analysis.cascadePlants||analysis.plants75||[]).map(p=>p.f?{id:p.f.properties.id,name:p.f.properties.name,tpd:+p.f.properties.tpd||0,status:p.f.properties.status,lon:p.f.geometry?.coordinates?.[0],lat:p.f.geometry?.coordinates?.[1]}:p).filter(p=>p&&p.id!==I.ownPlantId);
@@ -252,7 +254,15 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const road=alloc?.weightedKm??fallbackKm;
   const detourNote=gasRoute?.roadKm?'(short routed trips shrink toward 1.35 so one near station does not set far outlets)':'detour / default 1.35';
   const compNote=alloc?.competitorsConsidered?`; ${alloc.competitorsConsidered} competing plant(s) share outlet absorption (${CASCADE_COMPETITION.split})`:'';
-  put('roadKm',Math.max(.1,road),Math.max(.1,allocLow?.weightedKm??road/1.35),Math.max(road,allocHigh?.weightedKm??road*1.5),'km',alloc?`Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}; BGL FY25 context ${CASCADE_COMPETITION.absorptionNoteKgDay} kg/day); straight line × ${detour.toFixed(2)} ${detourNote}${compNote}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Excel check ~₹${OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km}/kg haul at 40 km. Buyer acceptance unconfirmed`:'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed',outlets.length?'Network dataset':'assumptions');
+  const roadLow=Math.max(.1,allocLow?.weightedKm??regionalRoad?.low??road/1.35);
+  const roadHigh=Math.max(road,allocHigh?.weightedKm??regionalRoad?.high??road*1.5);
+  const roadBasis=alloc
+    ? `Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}; BGL FY25 context ${CASCADE_COMPETITION.absorptionNoteKgDay} kg/day); straight line × ${detour.toFixed(2)} ${detourNote}${compNote}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Excel check ~₹${OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km}/kg haul at 40 km. Buyer acceptance unconfirmed`
+    : regionalRoad
+      ? `${regionalRoad.source}. No cascade outlet list or injection point is in reach; buyer acceptance unconfirmed.`
+      : 'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed';
+  put('roadKm',Math.max(.1,road),roadLow,roadHigh,'km',roadBasis,regionalRoad?.source||(outlets.length?'Network dataset':'assumptions'));
+  if(regionalRoad&&!overrides.roadKm)Object.assign(records.roadKm,{step:'estimate',estimated:true,fetchedAt:regionalRoad.fetchedAt});
   // Credit transport pay per outlet distance band; mean-distance slab is a labelled comparison only.
   I.cascadeTransportPayKg=alloc&&!overrides.roadKm?round(alloc.transportPayKg):null;
   I.cascadeMeanSlabPayKg=alloc?.meanSlabPayKg!=null?round(alloc.meanSlabPayKg):null;
@@ -395,7 +405,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.energy!=null,tariff:tariff||null,plantState,
     water,
     livestock:lvx?{...lvx,fetched:live.livestock.fetched,truncated:live.livestock.truncated,partial:Object.values(live.livestock.parts||{}).some(p=>!p.ok||p.limited)}:null,
-    coverage:{land:!!area,livestock:!!lvx,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
+    coverage:{land:live.land?.byRadius?'live':'estimate',livestock:!!lvx,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
     warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!option&&'No eligible mapped 11/33 kV candidate: connection budget is a fallback scenario.',unresolvedShare>0&&`${Math.round(unresolvedShare*100)}% of gas output relies on feedstock with no quantified surplus; treated as unresolved.`,!area&&(acct?'Land-cover lookup pending/unavailable: cropland prior with the same sub-pixel and fallow allowances, counted as unresolved.':'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.'),!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
 }
 

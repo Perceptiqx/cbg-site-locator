@@ -11,6 +11,7 @@ import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 import { scaleByPercentiles, assessmentField } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
+import { REGIONAL_NAPIER_COVERAGE, decisiveMissing, cantDecideVerdict } from './missing-data.js';
 export { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 export const SITE_WEIGHTS = {
@@ -47,7 +48,11 @@ export const tierOf = score => Number.isFinite(score) ? TIERS.find(([t]) => scor
 // Composite of factors; unresolved factors use a 0.5 midpoint and a 0–1 band, and are reported as such.
 function composite(factors, spread = 0.1) {
   const v = factors.reduce((s, f) => s + f.weight / 100 * f.value, 0);
-  const side = k => factors.reduce((s, f) => s + f.weight / 100 * (f.known === false ? k : clamp(f.value + (k ? spread : -spread))), 0);
+  const side = k => factors.reduce((s, f) => s + f.weight / 100 * (
+    f.known === false ? k
+      : fin(k ? f.high : f.low) ? clamp(k ? f.high : f.low)
+        : clamp(f.value + (k ? spread : -spread))
+  ), 0);
   const only = k => factors.reduce((s, f) => s + f.weight / 100 * (f.known === false ? k : f.value), 0);
   return { v: clamp(v), low: clamp(side(0)), high: clamp(side(1)), ulow: clamp(only(0)), uhigh: clamp(only(1)), unresolvedWeight: factors.filter(f => f.known === false).reduce((s, f) => s + f.weight, 0) };
 }
@@ -292,7 +297,11 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const haulScale = Sc.haulRoadKm || { good: 8, bad: 30 };
   const compScale = Sc.competitionShare || { good: 0, bad: 0.4 };
   const napierW = F.napierFraction > 0 ? 1 : 0;
-  const coverage = fin(P.coverage) ? lin(P.coverage, covScale.good, covScale.bad) : 0.5;
+  const landRaw = I.landDataStep ?? X.coverage?.land;
+  const landStep = landRaw === true ? 'live' : landRaw === false ? 'estimate' : landRaw;
+  const coverageEstimated = landStep === 'estimate' || landStep === 'unavailable' || !fin(P.coverage);
+  const coverageRatio = coverageEstimated ? REGIONAL_NAPIER_COVERAGE.value : P.coverage;
+  const coverage = lin(coverageRatio, covScale.good, covScale.bad);
   // Irrigation reliability: canal / GW category / rainfall stress proxy when mapped.
   const G = X.groundwater || {};
   const canal = I.irrigationSource === 'canal' || (I.canalMonths || []).length >= 4;
@@ -309,18 +318,26 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const yieldT = fin(P.yieldT) ? P.yieldT : 150 * waterF * soilFromPh * (canal ? 1.05 : 1);
   const yieldScore = lin(yieldT, yieldScale.good, yieldScale.bad);
   const haulKm = fin(P.averageRoadKm) ? P.averageRoadKm : null;
-  const haulScore = fin(haulKm) ? lin(haulKm, haulScale.good, haulScale.bad) : 0.5;
+  const regionalHaul = { value: 18, low: 12, high: 28 };
+  const haulScore = lin(fin(haulKm) ? haulKm : regionalHaul.value, haulScale.good, haulScale.bad);
   const compPct = fin(I.competingByFeed?.napier) ? I.competingByFeed.napier / 100
     : (fin(I.competingSupplyPct) ? I.competingSupplyPct / 100 : (fin(P.competitionShare) ? P.competitionShare : null));
-  const compScore = fin(compPct) ? lin(compPct, compScale.good, compScale.bad) : 0.5;
+  const regionalCompetition = { value: 0.1, low: 0.03, high: 0.25 };
+  const compScore = lin(fin(compPct) ? compPct : regionalCompetition.value, compScale.good, compScale.bad);
   const rows = [];
   if (napierW) {
     rows.push(
-      { label: 'Napier coverage ×', weight: W.coverage, value: fin(P.coverage) ? coverage : 0.5, known: fin(P.coverage), basis: fin(P.coverage) ? `${P.coverage.toFixed(2)}× screened Napier within ${P.radius} km (${covScale.good}× → 100, ${covScale.bad}× → 0).` : 'Coverage unresolved.' },
+      coverageEstimated
+        ? { label: 'Napier coverage ×', weight: W.coverage, value: coverage, low: lin(REGIONAL_NAPIER_COVERAGE.low, covScale.good, covScale.bad), high: lin(REGIONAL_NAPIER_COVERAGE.high, covScale.good, covScale.bad), known: true, step: 'estimate', basis: `${REGIONAL_NAPIER_COVERAGE.value.toFixed(2)}× regional prior (${REGIONAL_NAPIER_COVERAGE.low.toFixed(1)}–${REGIONAL_NAPIER_COVERAGE.high.toFixed(1)}×): ${REGIONAL_NAPIER_COVERAGE.source}.` }
+        : { label: 'Napier coverage ×', weight: W.coverage, value: coverage, known: true, step: landStep || 'live', basis: `${P.coverage.toFixed(2)}× screened Napier within ${P.radius} km (${covScale.good}× → 100, ${covScale.bad}× → 0).` },
       { label: 'Irrigation reliability', weight: W.irrigation, value: irr, known: irrKnown, basis: canal ? 'Canal-backed months ≥ 4 → 100.' : `GW category ${G.category || 'unknown'} / rainfall proxy; safe .8 … saline .15.` },
       { label: 'Napier yield', weight: W.yield, value: yieldScore, basis: `${yieldT.toFixed(0)} t/acre/yr (150 × water × soil${canal ? ' × 1.05 canal' : ''}); ${yieldScale.bad} → 0, ${yieldScale.good} → 100.` },
-      { label: 'Average haul road km', weight: W.haulKm, value: fin(haulKm) ? haulScore : 0.5, known: fin(haulKm), basis: fin(haulKm) ? `${haulKm.toFixed(1)} km cost-weighted farm-to-plant (${haulScale.good} → 100, ${haulScale.bad} → 0).` : 'Haul km unresolved.' },
-      { label: 'Competition share', weight: W.competition, value: fin(compPct) ? compScore : 0.5, known: fin(compPct), basis: fin(compPct) ? `${Math.round(compPct * 100)}% overlapping registered-plant demand (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` : 'Competition unresolved.' },
+      fin(haulKm)
+        ? { label: 'Average haul road km', weight: W.haulKm, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km cost-weighted farm-to-plant (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
+        : { label: 'Average haul road km', weight: W.haulKm, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km); no routed farm haul available.` },
+      fin(compPct)
+        ? { label: 'Competition share', weight: W.competition, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% overlapping registered-plant demand (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
+        : { label: 'Competition share', weight: W.competition, value: compScore, low: lin(regionalCompetition.high, compScale.good, compScale.bad), high: lin(regionalCompetition.low, compScale.good, compScale.bad), known: true, step: 'estimate', basis: `${Math.round(regionalCompetition.value * 100)}% mild regional competition prior (${Math.round(regionalCompetition.low * 100)}–${Math.round(regionalCompetition.high * 100)}%); mapped overlap unavailable.` },
     );
   }
   // Re-weight other feeds into remaining share so Napier factors keep their relative weights.
@@ -376,7 +393,9 @@ export function siteScore(I) {
     const P = X.procurement?.selected, F = X.feedstock;
     if (P && F) {
       const share = F.unresolvedShare || 0;
-      const landUnresolved = X.coverage && !X.coverage.land, landW = landUnresolved ? F.napierFraction * PROCUREMENT_WEIGHTS.land : 0;
+      const landStep = I.landDataStep ?? X.coverage?.land;
+      const landUnresolved = landStep === false || landStep === 'estimate' || landStep === 'unavailable' || landStep == null;
+      const landW = landUnresolved ? F.napierFraction * PROCUREMENT_WEIGHTS.land : 0;
       const otherFeed = (F.others || []).map(o => ({ label: o.name, weight: Math.round(o.share * 100), value: o.quantified ? clamp(o.coverage) : 0.5, known: o.quantified, basis: o.auto ? `${o.coverage.toFixed(2)}× estimated supply / requirement (mapped goshalas and dairy farms; herd, collectable and supplied shares are planning priors; unmapped sites would add)` : o.quantified ? `${o.coverage.toFixed(2)}× entered supply / requirement` : 'No quantified surplus: unresolved' }));
       const feedFactors = feedstockFactors85(I, P, F, X, otherFeed);
       const feedComp = composite(feedFactors);
@@ -560,6 +579,10 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const P = I.estimates?.procurement?.selected;
   // Screening Napier coverage (available ÷ need). sourcedT is capped at requiredT so it cannot show surplus.
   const coverage = P && fin(P.coverage) ? P.coverage : (fin(I.feedCoverage) ? I.feedCoverage : null);
+  const landStep = I.estimates?.coverage?.land ?? I.landDataStep;
+  const coverageKnown = I.feedCoverageSource === 'entered' || I.evidence?.feedstock === true
+    || (landStep != null && landStep !== false && landStep !== 'estimate' && landStep !== 'unavailable');
+  const missing = decisiveMissing(I, S);
   const gates = S.gates || [];
   const gateFail = gates.some(g => g.ok === false || g.status === 'fail');
   const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
@@ -572,8 +595,11 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
 
   let outcome = 'FEASIBLE WITH CONDITIONS', tone = 'amber';
-  if (gateFail || (fin(C?.marginKg) && C.marginKg <= 0) || (coverage != null && coverage < 1)) {
+  if (gateFail || (fin(C?.marginKg) && C.marginKg <= 0) || (coverageKnown && coverage != null && coverage < 1)) {
     outcome = 'NOT FEASIBLE'; tone = 'red';
+  } else if (missing.length) {
+    const undecided = cantDecideVerdict(missing);
+    outcome = undecided.outcome; tone = undecided.tone;
   } else if (!gateReview && baseOk && downOk && (coverage == null || coverage >= 1.5) && !powerFar) {
     outcome = 'FEASIBLE'; tone = 'green';
   }
@@ -635,16 +661,17 @@ export function feasibilityVerdict(S, I, extra = {}) {
     substationKm: fin(powerKm) ? powerKm : null,
   };
 
-  const headline = outcome === 'FEASIBLE' ? 'Feasible'
+  const undecided = outcome === 'CAN\'T DECIDE YET' ? cantDecideVerdict(missing) : null;
+  const headline = undecided?.headline || (outcome === 'FEASIBLE' ? 'Feasible'
     : outcome === 'NOT FEASIBLE' ? 'Not feasible'
-    : 'Feasible with conditions';
-  const summary = outcome === 'FEASIBLE'
+    : 'Feasible with conditions');
+  const summary = undecided?.summary || (outcome === 'FEASIBLE'
     ? 'On the modelled injection case, profit stays positive in the base and downside, feedstock coverage is solid, and no hard site gate fails.'
     : outcome === 'NOT FEASIBLE'
       ? 'A hard gate fails, base profit is not positive, or Napier coverage is below 1× — do not proceed on current evidence.'
-      : 'The site can work if the open conditions below are closed. Score is for ranking sites only.';
+      : 'The site can work if the open conditions below are closed. Score is for ranking sites only.');
 
-  return { outcome, headline, tone, why, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary };
+  return { outcome, headline, tone, why, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary, missing };
 }
 
 export function decide(S, I, extra = {}) {
