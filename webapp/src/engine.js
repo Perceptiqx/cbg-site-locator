@@ -195,13 +195,23 @@ export function waterPlan(raw,rain) {
     storageDays:I.waterStorageM3/N.waterM3Day,farmAcres,irrigationMm,irrigationYr:monthly.length?monthly.reduce((s,m)=>s+m.grossM3,0):irrigationYr,
     farmBores:testedDaily>0&&irrigationYr!=null?Math.ceil(Math.max(...monthly.map(m=>m.grossM3/30.4))/testedDaily):null};
 }
-// Digestate mass against local FOM demand. coverage is null when cropland area is unknown.
+// Digestate → saleable FOM (after solids recovery to FCO moisture), capped by local demand.
 export function digestateBalance(I,F=supplyPlan(I),u=I.utilisationPct/100){
   const digestateT=(F.feeds||[]).reduce((s,f)=>s+f.netT*(DIGESTATE_MASS[f.id]??DIGESTATE_MASS.default),0)*u;
+  const recovery=FOM_MARKET.solidsRecovery??1, moistureMax=FOM_MARKET.fomMoistureMaxPct??70;
+  const potentialFomT=digestateT*recovery;
   const fomDemandT=I.fomAgriAcres*FOM_MARKET.tPerAcreYr*FOM_MARKET.uptakeShare;
-  const coverage=I.fomAgriAcres>0&&digestateT>0?fomDemandT/digestateT:null;
-  const disposalT=coverage!=null&&coverage<1?(1-coverage)*digestateT:0;
-  return {digestateT,digestateTDay:digestateT/Math.max(1,I.days*u),fomDemandT,coverage,disposalT,disposalAnnual:disposalT*DISPOSAL_INR_T,radiusKm:FOM_MARKET.radiusKm,agriAcres:I.fomAgriAcres};
+  const coverage=I.fomAgriAcres>0&&potentialFomT>0?fomDemandT/potentialFomT:null;
+  const soldFomT=coverage==null?0:Math.min(potentialFomT,fomDemandT);
+  const disposalT=coverage!=null&&coverage<1?(1-Math.min(1,coverage))*potentialFomT:0;
+  const price=FOM_MARKET.priceInrPerT??0, mda=FOM_MARKET.mdaSupportInrPerT??0, processing=FOM_MARKET.processingCostInrPerT??0;
+  const netPerT=price+mda-processing;
+  const fomNetAnnual=soldFomT*netPerT;
+  return {
+    digestateT,digestateTDay:digestateT/Math.max(1,I.days*u),fomDemandT,coverage,disposalT,disposalAnnual:disposalT*DISPOSAL_INR_T,
+    radiusKm:FOM_MARKET.radiusKm,agriAcres:I.fomAgriAcres,solidsRecovery:recovery,fomMoistureMaxPct:moistureMax,
+    potentialFomT,soldFomT,priceInrPerT:price,mdaSupportInrPerT:mda,processingCostInrPerT:processing,netPerT,fomNetAnnual,
+  };
 }
 export function economics(raw,{computeBreakEven=true}={}) {
   const I=normaliseInputs(raw),N=needs(I),F=supplyPlan(I),factor=crf(I.interestPct/100,I.years);
@@ -228,15 +238,20 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const pipelineFraction=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-Math.min(1,I.interimDays/I.days):1;
     const pipelineRecovery=D.pipelineCapital*factor*pipelineFraction;
     const capitalAnnual=(plantCapital+powerCapital+waterCapital+idcCapital)*factor+pipelineRecovery;
-    const manureAnnual=I.manureNetLakhYr*1e5*u,netManure=manureAnnual/kg;
+    // Model 8.3: FOM net income from digestateBalance unless the user overrides manureNetLakhYr.
+    const manureAnnual=I.manualOverrides?.manureNetLakhYr?I.manureNetLakhYr*1e5*u:(DG.fomNetAnnual||0);
+    const netManure=manureAnnual/kg;
+    const fomSalesKg=netManure>0?-netManure:null;
     const cashCost=known-capitalAnnual/kg,annualCash=kg*(netPriceKg+netManure-cashCost);
     const waterCapitalKg=waterCapital*factor/kg,powerEnergyKg=I.kwhPerKg*I.tariff,powerDemandKg=N.kva*I.demandChargeKvaMonth*12/kg;
     const breakdown={
-      cash:{feedstock:costs.feedstock,powerEnergy:powerEnergyKg,powerDemand:powerDemandKg,delivery:D.selectedCash,water:costs.water-waterCapitalKg,labour:costs.labour,maintenance:costs.maintenance,other:costs.other,creditAllowance:creditCostKg,digestateDisposal:costs.digestateDisposal},
+      cash:{feedstock:costs.feedstock,powerEnergy:powerEnergyKg,powerDemand:powerDemandKg,delivery:D.selectedCash,water:costs.water-waterCapitalKg,labour:costs.labour,maintenance:costs.maintenance,other:costs.other,creditAllowance:creditCostKg,digestateDisposal:costs.digestateDisposal,fomSales:fomSalesKg},
       financing:{procurementWorkingCapital:costs.procurementFinance},
       capital:{plantAndPower:costs.capital,waterWorks:waterCapitalKg,pipelineAndInjection:D.selectedCapital??0},
     };
     const total=g=>Object.values(g).reduce((s,v)=>s+(v??0),0);
+    // FOM sales is a revenue line shown under cash; exclude it from cash-operating total so costKg stays gas-side.
+    const cashOperatingKg=total(breakdown.cash)-(fomSalesKg??0);
     // Downside: price, feed, power and yield stress; pipeline routes cascade (without payments) for the delay months, spread over the project life.
     const fixedKg=costs.capital+waterCapitalKg+(D.selectedCapital??0)+costs.labour+costs.maintenance+costs.other+powerDemandKg;
     const yieldPenaltyKg=fixedKg*(1/(1+DOWNSIDE.yield)-1);
@@ -251,7 +266,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const sync=PRICE_SCHEMES.sync_gail, syncFloorKg=sync.inrPerMmbtu*sync.mmbtuPerKg*(1-I.salesDeductionPct/100);
     const downsidePriceKg=activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&DOWNSIDE.syncPriceFloor81!==false?Math.min(shockedPriceKg,syncFloorKg):shockedPriceKg;
     const downsideKg=downsidePriceKg+netManure-(known+downCreditKg+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
-    return {D,kg,costs,breakdown,cashOperatingKg:total(breakdown.cash),financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,priceKg:downsidePriceKg,allowPriceKg,creditKg:downCreditKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
+    return {D,kg,costs,breakdown,cashOperatingKg,financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,priceKg:downsidePriceKg,allowPriceKg,creditKg:downCreditKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;
   const gaps=[];

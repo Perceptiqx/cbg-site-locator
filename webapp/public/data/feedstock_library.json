@@ -252,13 +252,18 @@
       "value": {
         "radiusKm": 30,
         "tPerAcreYr": 2,
-        "uptakeShare": 0.05
+        "uptakeShare": 0.05,
+        "fomMoistureMaxPct": 70,
+        "solidsRecovery": 0.35,
+        "priceInrPerT": 2000,
+        "mdaSupportInrPerT": 1500,
+        "processingCostInrPerT": 500
       },
-      "unit": "km / t FOM per acre per year / share of cropland buying",
+      "unit": "km / t FOM per acre per year / share; FCO moisture %; t FOM product per t wet digestate; INR/t",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 B4. FOM application about 2 t/acre/yr (FCO 1985 FOM schedule; MoA&FW market development assistance guidance as reported); 5% adoption is judgement"
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 9: saleable FOM = wet digestate × solidsRecovery (0.35 mid of CSE CBG report 30–40% FOM after separator), capped by local demand (2 t/acre/yr × 5% uptake within 30 km). Net income = sold t × (price ₹2,000/t CSE bulk/dealer prior + MDA ₹1,500/MT DoF OM 20 Sep 2023 / PIB) − processing ₹500/t estimated packing/handling. FCO Schedule VIII FOM moisture band 30–70% (S.O. 1477(E) 27 Mar 2025) → fomMoistureMaxPct 70. Verify current MDA rate and local FOM quotes."
     },
     "land_accounting": {
       "value": {

@@ -12,8 +12,9 @@ test('digestate mass uses per-feed factors and FOM demand uses the configured ma
   const I = normaliseInputs({ ...base, fomAgriAcres: 100000 }), F = supplyPlan(I), G = digestateBalance(I, F, 1);
   const expected = F.feeds.reduce((s, f) => s + f.netT * (DIGESTATE_MASS[f.id] ?? DIGESTATE_MASS.default), 0);
   approx(G.digestateT, expected);
+  approx(G.potentialFomT, expected * FOM_MARKET.solidsRecovery);
   approx(G.fomDemandT, 100000 * FOM_MARKET.tPerAcreYr * FOM_MARKET.uptakeShare);
-  approx(G.coverage, G.fomDemandT / G.digestateT);
+  approx(G.coverage, G.fomDemandT / G.potentialFomT);
 });
 
 test('unknown cropland leaves coverage unresolved with no disposal cost', () => {
@@ -23,16 +24,17 @@ test('unknown cropland leaves coverage unresolved with no disposal cost', () => 
 
 test('coverage 0.5 adds the disposal cost to the base margin and a material constraint', () => {
   const I = normaliseInputs(base), F = supplyPlan(I), u = I.utilisationPct / 100;
-  const digestateT = digestateBalance({ ...I, fomAgriAcres: 1 }, F, u).digestateT;
-  const acres = 0.5 * digestateT / (FOM_MARKET.tPerAcreYr * FOM_MARKET.uptakeShare);
+  const pot = digestateBalance({ ...I, fomAgriAcres: 1 }, F, u).potentialFomT;
+  const acres = 0.5 * pot / (FOM_MARKET.tPerAcreYr * FOM_MARKET.uptakeShare);
   const half = economics({ ...base, fomAgriAcres: acres }), full = economics({ ...base, fomAgriAcres: acres * 2.5 });
   approx(half.digestate.coverage, 0.5, 1e-9);
-  approx(half.costs.digestateDisposal, 0.5 * digestateT * DISPOSAL_INR_T / half.annualKg, 1e-9);
+  approx(half.costs.digestateDisposal, 0.5 * pot * DISPOSAL_INR_T / half.annualKg, 1e-9);
   assert.equal(full.costs.digestateDisposal, null);
-  approx(full.marginKg - half.marginKg, half.costs.digestateDisposal, 1e-6);
+  // Half has disposal cost and half the FOM income of full; margin gap is not disposal alone.
+  assert.ok(full.marginKg > half.marginKg);
   const c = constraints({ gates: [] }, { economics: half });
   assert.ok(c.some(x => x.kind === 'digestate' && x.severity === 'material'));
-  assert.ok(!constraints({ gates: [] }, { economics: full }).some(x => x.kind === 'digestate'));
+  assert.ok(!constraints({ gates: [] }, { economics: full }).some(x => x.kind === 'digestate' && x.severity === 'material'));
 });
 
 test('downside adds yield and pipeline-delay stress and is lower than the 7.3a formula', () => {
@@ -42,7 +44,8 @@ test('downside adds yield and pipeline-delay stress and is lower than the 7.3a f
     assert.ok(k > 0 && k < 1, 'RSS scale');
     assert.ok(C.downsideMargin > old, 'RSS combination is milder than stacking every shock at full size: ' + deliveryMode);
     assert.ok(C.downside.yieldPenaltyKg > 0);
-    approx(C.downsideMargin, C.downside.allowPriceKg * (1 + DOWNSIDE.price * k) - (C.costKg + C.costs.feedstock * DOWNSIDE.feed * k + C.costs.power * DOWNSIDE.power * k) - C.downside.creditKg - C.downside.yieldPenaltyKg * k - C.downside.lostCreditKg - C.downside.pipelineDelayKg, 1e-9);
+    const netManure = (C.digestate?.fomNetAnnual || 0) / C.annualKg;
+    approx(C.downsideMargin, C.downside.allowPriceKg * (1 + DOWNSIDE.price * k) + netManure - (C.costKg + C.costs.feedstock * DOWNSIDE.feed * k + C.costs.power * DOWNSIDE.power * k) - C.downside.creditKg - C.downside.yieldPenaltyKg * k - C.downside.lostCreditKg - C.downside.pipelineDelayKg, 1e-9);
   }
 });
 

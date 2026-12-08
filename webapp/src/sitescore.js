@@ -376,7 +376,14 @@ export function constraints(S, I) {
   if (C?.marginKg != null && C.marginKg < 0) out.push({ severity: 'critical', kind: 'economics', text: `Base margin is −₹${Math.abs(C.marginKg).toFixed(2)}/kg after full delivered cost and annualised capital.` });
   else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (${DOWNSIDE_TEXT}).` });
   const G = (plan || C)?.digestate;
-  if (G?.coverage != null && G.coverage < 1) out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km takes ${Math.round(G.coverage * 100)}% of ${Math.round(G.digestateT).toLocaleString('en-IN')} t/yr digestate; ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr disposal costed at ₹${DISPOSAL_INR_T}/t (₹${((plan || C).costs?.digestateDisposal ?? 0).toFixed(2)}/kg).` });
+  if (G?.coverage != null && G.coverage < 1) {
+    const sold = Math.round(G.soldFomT ?? 0).toLocaleString('en-IN');
+    const pot = Math.round(G.potentialFomT ?? G.digestateT).toLocaleString('en-IN');
+    const net = G.fomNetAnnual != null ? ` Net FOM income ₹${Math.round(G.fomNetAnnual / 1e5).toLocaleString('en-IN')} lakh/yr on ${sold} t sold.` : '';
+    out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km absorbs ${Math.round(G.coverage * 100)}% of ${pot} t/yr saleable FOM (digestate × ${G.solidsRecovery ?? '—'} solids recovery); ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr unsold product disposal at ₹${DISPOSAL_INR_T}/t (₹${((plan || C).costs?.digestateDisposal ?? 0).toFixed(2)}/kg).${net}` });
+  } else if (G?.coverage != null && G.coverage >= 0.9 && G.fomNetAnnual > 0) {
+    out.push({ severity: 'info', kind: 'digestate', text: `Local FOM demand covers ${Math.round(Math.min(1, G.coverage) * 100)}% of saleable FOM; net income ₹${Math.round(G.fomNetAnnual / 1e5).toLocaleString('en-IN')} lakh/yr on ${Math.round(G.soldFomT).toLocaleString('en-IN')} t.` });
+  }
   if (P && P.requiredT > 0 && P.shortfallT / P.requiredT > 0.1) out.push({ severity: 'material', kind: 'supply', text: `Screened Napier supply inside ${P.radius} km covers ${Math.round(100 * P.sourcedT / P.requiredT)}% of demand; the gap is costed as outside supply but not identified.` });
   if (inv?.annualShortfallT > 0 && I.evidence?.feedstock) out.push({ severity: 'critical', kind: 'supply', text: `Confirmed annual feedstock shortfall of ${Math.round(inv.annualShortfallT).toLocaleString('en-IN')} t.` });
   return out;

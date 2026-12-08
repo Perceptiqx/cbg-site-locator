@@ -38,7 +38,8 @@ function prepare(raw, sc) {
   const D = delivery(I), F = supplyPlan(I), u = I.utilisationPct / 100, cash = C.breakdown.cash;
   const fullKg = C.annualKg / u, purchasedT = F.feeds.reduce((s, f) => s + (f.purchaseT || 0), 0);
   const grossGap = D.cascade != null && D.pipeline != null ? Math.max(0, (D.cascade + D.credit.cascade) - (D.pipeline + D.credit.pipeline)) : 0;
-  return { I, C, D, u, fullKg, cash, purchasedT, grossGap, digestateT: digestateBalance(I, F, 1).digestateT };
+  const DG1 = digestateBalance(I, F, 1);
+  return { I, C, D, u, fullKg, cash, purchasedT, grossGap, digestateT: DG1.digestateT, fomNetAnnual: DG1.fomNetAnnual || 0, potentialFomT: DG1.potentialFomT || 0 };
 }
 
 /** Runs one scenario. knobs: feedMult and steadyUtil override for break-even searches. */
@@ -53,8 +54,12 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const fixedMonth = ((cash.powerDemand || 0) * powerMult + (cash.labour || 0) + (cash.maintenance || 0) + (cash.other || 0)) * C.annualKg / 12;
   const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.rss ? C.downside.creditKg : 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
   const feedFullMonth = (cash.feedstock || 0) * C.annualKg / u / 12;
-  const disposalFullMonth = sc.fomZero ? P.digestateT * DISPOSAL_INR_T / 12 : (cash.digestateDisposal || 0) * C.annualKg / u / 12;
-  const manureFullMonth = sc.fomZero ? 0 : I.manureNetLakhYr * 1e5 / 12;
+  const disposalFullMonth = sc.fomZero
+    ? (P.potentialFomT || P.digestateT) * DISPOSAL_INR_T / 12
+    : (cash.digestateDisposal || 0) * C.annualKg / u / 12;
+  // FOM sales: modelled net income (or manual manureNetLakhYr); fomZero zeroes it and disposes all product.
+  const manureFullMonth = sc.fomZero ? 0
+    : (I.manualOverrides?.manureNetLakhYr ? I.manureNetLakhYr * 1e5 : (P.fomNetAnnual || 0)) / 12;
   const stateMonth = sc.noState ? 0 : C.capitalAid.stateAnnual * 1e7 / 12, stateMonths = C.capitalAid.stateYears * 12;
 
   const capex = C.fundedCapitalCr * 1e7, debtFacility = C.debtCr * 1e7, aidPlanned = C.aidCr * 1e7;
