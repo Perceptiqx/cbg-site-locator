@@ -249,13 +249,33 @@ export function sensitivityHTML(sens, S) {
     <p class="hint">One input at a time, others held at the base case. "Sign change" means the margin turns negative or positive within the tested range.</p>`;
 }
 
+/** One readable source line; never dump raw JSON. */
+export function formatSourceLine(key, v) {
+  if (v == null || v === false) return null;
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return `- ${key}: ${v}`;
+  if (Array.isArray(v)) {
+    const lines = v.map((item, i) => formatSourceLine(v.length > 1 ? `${key} ${i + 1}` : key, item)).filter(Boolean);
+    return lines.length ? lines.join('\n') : null;
+  }
+  if (typeof v !== 'object') return `- ${key}: ${String(v)}`;
+  const name = v.title || v.name || v.label || v.provider || key;
+  const status = v.status || v.state || null;
+  const date = v.date || v.asOf || v.fetched || v.fetchedAt || v.year || null;
+  const link = typeof (v.url || v.href || v.link) === 'string' ? (v.url || v.href || v.link) : null;
+  const bits = [name];
+  if (status) bits.push(`status ${status}`);
+  if (date) bits.push(String(date).slice(0, 40));
+  if (link) bits.push(link);
+  return `- ${bits.join(' · ')}`;
+}
+
 /** Readable Markdown brief for export. */
 export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Date().toISOString(), live = {} } = {}) {
-  const S = A.score, D = A.decision, plan = A.economics, C = A.basisEconomics || plan, I = A.inputs, X = A.estimate, L = X.load, P = X.power;
+  const S = A.score, D = A.decision, plan = A.economics, C = A.basisEconomics || plan, I = A.inputs, X = A.estimate, L = X?.load, P = X?.power;
   const lines = [];
   const row = (...c) => lines.push(`| ${c.join(' | ')} |`);
-  const modelVersion = S.modelVersion || X.version;
-  const modelLine = X.version && X.version !== modelVersion
+  const modelVersion = S.modelVersion || X?.version;
+  const modelLine = X?.version && X.version !== modelVersion
     ? `Generated: ${generatedAt} · modelVersion ${modelVersion} · estimationVersion ${X.version}`
     : `Generated: ${generatedAt} · modelVersion ${modelVersion}`;
   const basisMode = A.basisRoute || S.strategy?.bestRoute || I.deliveryMode;
@@ -263,12 +283,53 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, modelLine, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${basisMode}${planDiffers ? ` (your plan: ${I.deliveryMode})` : ''}`, '');
   lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
   lines.push('| Part | Weight | Score | Status | Basis |', '| --- | --- | --- | --- | --- |');
-  for (const [k, p] of Object.entries(S.parts)) row(PART[k][0], `${(S.weights || SITE_WEIGHTS)[k]}%`, `${Math.round(p.v * 100)}`, p.status || '', (p.short || '').replace(/\|/g, '/'));
+  for (const [k, p] of Object.entries(S.parts)) {
+    const scoreTxt = p.status === 'unknown'
+      ? `Unresolved (planning ${Math.round((p.low || 0) * 100)}–${Math.round((p.high || 1) * 100)})`
+      : `${Math.round(p.v * 100)}`;
+    row(PART[k][0], `${(S.weights || SITE_WEIGHTS)[k]}%`, scoreTxt, p.status || '', (p.short || '').replace(/\|/g, '/'));
+  }
   if (S.strategy?.routes?.length) {
     lines.push('', `### Route economics (score basis: ${ROUTE_NAMES[S.strategy.bestRoute] || '–'}, ${S.strategy.basis})`, '', '| Route | Distance km | Delivery ₹/kg | Full cost ₹/kg | Margin ₹/kg | Downside ₹/kg | Lead months |', '| --- | --- | --- | --- | --- | --- | --- |');
     for (const r of S.strategy.routes) row(ROUTE_NAMES[r.mode] || r.mode, n(r.distanceKm, 1), n(r.deliveryKg, 2), n(r.costKg, 2), n(r.marginKg, 2), n(r.downsideMargin, 2), r.leadMonths ? n(r.leadMonths) : 'with plant');
   }
   if (D.constraints?.length) lines.push('', '### Constraints', '', ...D.constraints.map(c => `- **${c.severity}**: ${c.text}`));
+  {
+    const V = A.investment, stress = V?.scenarios?.stress || V?.scenarios?.p90, base = V?.scenarios?.base;
+    lines.push('', '## Investment case', '');
+    if (!V?.ok) lines.push(`Not available: ${V?.reason || 'economics incomplete'}.`);
+    else {
+      const pc = x => x == null ? '–' : `${(x * 100).toFixed(1)}%`;
+      lines.push(`- Equity IRR (base): ${pc(base?.equityIrr)}`);
+      lines.push(`- Project IRR (base): ${pc(base?.projectIrr)}`);
+      lines.push(`- Stress min post-ramp DSCR: ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}`);
+      lines.push(`- Bankable: ${V.bankable ? 'yes' : 'no'}${V.reasons?.length ? ` (${V.reasons.join('; ')})` : ''}`);
+      lines.push(`- Decision: ${V.decision}`);
+    }
+  }
+  {
+    const gates = S.gates || [];
+    lines.push('', '## Evidence that triggered gates', '');
+    if (!gates.length) lines.push('- No gates evaluated.');
+    else for (const g of gates) {
+      const status = g.ok === false ? 'fail' : (g.status || (g.ok ? 'pass' : 'review'));
+      const bits = [`**${status}**: ${g.text || g.kind || 'gate'}`];
+      if (g.basis) bits.push(`basis ${g.basis}`);
+      if (g.kind === 'flood' || /flood/i.test(g.text || '')) {
+        const F = I.flood || A.estimate?.flood || {};
+        if (F.basis || F.handBasis) bits.push(`flood evidence ${F.basis || F.handBasis}`);
+        if (F.observedFlood?.hit) bits.push(`observed flood hit (${(F.observedFlood.events || []).join(', ') || 'extent'})`);
+        if (Number.isFinite(F.handM)) bits.push(`HAND ${F.handM} m`);
+        if (Number.isFinite(F.drainDistanceKm)) bits.push(`drain ${F.drainDistanceKm} km`);
+      }
+      if (g.kind === 'setback' || /habitation|setback|village/i.test(g.text || '')) {
+        const H = I.habitation || {};
+        if (H.basis || I.setbackBasis) bits.push(`setback basis ${H.basis || I.setbackBasis}`);
+        if (Number.isFinite(H.km ?? I.villageKm)) bits.push(`${(H.km ?? I.villageKm).toFixed(2)} km`);
+      }
+      lines.push(`- ${bits.join(' · ')}`);
+    }
+  }
   lines.push('', '## Delivered cost (₹/kg CBG)', '', '| Item | ₹/kg |', '| --- | --- |');
   for (const [g, title] of [['cash', 'Cash operating'], ['financing', 'Financing'], ['capital', 'Annualised capital']]) {
     const items = Object.entries(C.breakdown?.[g] || {}).filter(([, v]) => fin(v) && Math.abs(v) > 0.005);
@@ -286,16 +347,26 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   if (L) {
     const kva = A.basisNeeds?.kva ?? A.needs?.kva ?? L.kva;
     const kwhDay = A.basisNeeds?.kwhDay ?? L.kwhDay;
-    lines.push('', '## Power', '', `Load ${n(kwhDay)} kWh/day (${n(L.kwhKg, 3)} kWh/kg), average ${n(A.basisNeeds?.averageKw ?? L.averageKw)} kW, peak ${n(A.basisNeeds?.peakKw ?? L.peakKw)} kW, ${n(kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
+    const powerPart = S.parts?.power;
+    const powerScore = powerPart?.status === 'unknown'
+      ? `Unresolved (planning ${Math.round((powerPart.low || 0) * 100)}–${Math.round((powerPart.high || 1) * 100)})`
+      : `${Math.round((powerPart?.v ?? 0) * 100)}/100`;
+    lines.push('', '## Power', '', `Power access score: ${powerScore}.`, '', `Load ${n(kwhDay)} kWh/day (${n(L.kwhKg, 3)} kWh/kg), average ${n(A.basisNeeds?.averageKw ?? L.averageKw)} kW, peak ${n(A.basisNeeds?.peakKw ?? L.peakKw)} kW, ${n(kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
     for (const c of L.components) lines.push(`- ${c.label}: ${n(c.kwhDay)} kWh/day (${n(c.kwhKg, 3)} kWh/kg)`);
     const sel = P?.options?.selected;
-    lines.push('', sel ? `Selected planning connection: ${sel.name}, ${sel.kv} kV ${sel.method}, ${n(sel.routeKm, 1)} km route, ₹${n(sel.capitalLakh)} lakh (₹${n(sel.lowLakh)}–${n(sel.highLakh)} lakh), ${sel.leadMonths?.join('–')} months. ${sel.why}.` : 'No eligible connection candidate; a labelled 5 km 11 kV planning scenario is used.', `Tariff basis: ${X.tariffVerified ? 'verified official order' : 'planning rate; official order not verified in this app'}.`);
+    lines.push('', sel ? `Selected planning connection: ${sel.name}, ${sel.kv} kV ${sel.method}, ${n(sel.routeKm, 1)} km route, ₹${n(sel.capitalLakh)} lakh (₹${n(sel.lowLakh)}–${n(sel.highLakh)} lakh), ${sel.leadMonths?.join('–')} months. ${sel.why}.` : 'No eligible connection candidate; a labelled 5 km 11 kV planning scenario is used.', `Tariff basis: ${X?.tariffVerified ? 'verified official order' : 'planning rate; official order not verified in this app'}.`);
   }
   lines.push('', '## Unresolved checks', '', ...D.verify.filter(v => v.bad).map(v => `- ${v.text}`), ...(D.gaps || []).map(g => `- ${g}`));
   lines.push('', '## Next actions', '', ...nextActions(A).map((a, i) => `${i + 1}. ${a.text}`));
   lines.push('', '## Sources and dates', '');
-  for (const [k, v] of Object.entries(sources)) if (v) lines.push(`- ${k}: ${typeof v === 'string' ? v : JSON.stringify(v).slice(0, 300)}`);
-  if (live.gw?.category) lines.push(`- Groundwater category: ${live.gw.category.category} (${live.gw.category.year || 'year unknown'}), ${live.gw.category.source || ''}`);
+  const sourceLines = [];
+  for (const [k, v] of Object.entries(sources || {})) {
+    const line = formatSourceLine(k, v);
+    if (line) sourceLines.push(line);
+  }
+  if (live.gw?.category) sourceLines.push(formatSourceLine('Groundwater category', { name: live.gw.category.category, status: live.gw.category.source || 'category', date: live.gw.category.year || null }));
+  if (sourceLines.length) lines.push(...sourceLines);
+  else lines.push('- No live source snapshot attached; library priors and mapped layers apply as labelled in Evidence.');
   lines.push('', '---', 'Screening assessment. Mapped assets, land cover and monitoring wells are leads, not approvals, entitlements or contracts. GA residual capacity (own and adjacent GAs) caps GAIL offtake only on the CGD and cascade routes, per GOBARdhan handbook cl. 5.3.1.');
   return lines.join('\n');
 }
