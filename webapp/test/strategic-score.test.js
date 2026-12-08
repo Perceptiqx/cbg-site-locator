@@ -90,7 +90,8 @@ test('Model 8.2 interim score basis still shows Trunk pipeline on Delivery path 
   assert.match(html, /Delivery path<\/span><b>Trunk pipeline<\/b>/);
   assert.doesNotMatch(html, /Delivery path<\/span><b>Cascade<\/b>/);
   assert.doesNotMatch(html, /Delivery path<\/span><b>Interim/i);
-  assert.match(html, /Your plan:.*Interim cascade then pipeline/i);
+  // Model 8.4.1: hide Your plan when it equals the score-basis route (both interim).
+  assert.doesNotMatch(html, /Your plan:/i);
 });
 
 test('confirmed offtake fixes the score basis to the contracted route', () => {
@@ -156,13 +157,14 @@ test('offtake rewards pipeline access, cascade depth and cluster partners separa
   assert.ok(thin['Cascade market depth'] < near['Cascade market depth']);
 });
 
-test('Model 8.4 offtake factors are injection km/status and cascade depth only', () => {
+test('Model 8.4.1 offtake is injection distance only when in reach', () => {
   const f = offtakeFactors({
     scoringModel: '8.4', tpd: 15,
-    analysis: { tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 } },
+    analysis: { tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { plants: 1, tpd: 12 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } },
   }, { best: { mode: 'interim' } });
-  assert.deepEqual(f.map(x => x.label), ['Nearest injection point', 'Cascade outlets and weighted km']);
+  assert.deepEqual(f.map(x => x.label), ['Nearest injection point']);
+  assert.equal(f[0].weight, 100);
   assert.equal(f[0].value, 1);
 });
 

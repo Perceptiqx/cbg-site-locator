@@ -227,15 +227,27 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   const winningStatus = trunk >= cgd ? trunkStatus : cgdStatus;
   const tapStatusNote = fin(tap) ? ` (status ${trunkStatus}, ×${trunkMult})` : '';
   const cgsStatusNote = fin(cgs) ? ` (status ${cgdStatus}, ×${cgdMult})` : '';
-  // Model 8.4: only site-varying injection distance/status and cascade weighted km / outlets.
+  // Model 8.4.1: assume injection when in reach — score distance only (no status multiplier, no cascade weight).
+  // Cascade depth is scored only when no injection is feasible; status is a confirmation check, not a penalty.
   if (m81) {
+    const cfg = offtakeCfg(I);
+    const reachTrunk = cfg.reachKm?.trunk ?? 25, reachCgd = cfg.reachKm?.cgd ?? 40;
+    const trunkInReach = fin(tap) && tap <= reachTrunk;
+    const cgdInReach = fin(cgs) && cgs <= reachCgd;
+    const injFeasible = (trunkInReach && trunkFeasibility(I, cfg).ok) || cgdInReach;
     const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
     const injStatus = fin(tap) && (!fin(cgs) || tap <= cgs) ? trunkStatus : cgdStatus;
-    const injMult = injectionAccessMultiplier(injStatus);
-    const inj = fin(injKm) ? lin(injKm, 1, 25) * injMult : 0;
+    const inj = fin(injKm) ? lin(injKm, 1, 25) : 0;
+    const cascadeBasis = plan && fin(plan.weightedKm)
+      ? `${plan.outletsUsed} outlets · ${plan.weightedKm.toFixed(1)} km volume-weighted road distance${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% beyond ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.`
+      : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.`;
+    if (!injFeasible) {
+      return [
+        { label: 'Cascade outlets and weighted km', weight: 100, value: depth, basis: cascadeBasis },
+      ];
+    }
     return [
-      { label: 'Nearest injection point', weight: 55, value: inj, basis: `Nearest listed injection ${fin(injKm) ? injKm.toFixed(1) + ' km' : 'not found'} (status ${injStatus}, ×${injMult}). Commissioned 1.0, under construction 0.85, planned/unknown 0.7. 1 km scores 100, 25 km scores 0.` },
-      { label: 'Cascade outlets and weighted km', weight: 45, value: depth, basis: plan && fin(plan.weightedKm) ? `${plan.outletsUsed} outlets · ${plan.weightedKm.toFixed(1)} km volume-weighted road distance${plan.shortfallPct > 0 ? `; ${Math.round(plan.shortfallPct)}% beyond ${CASCADE_REACH_KM} km` : ''}. 15 km scores 100, 80 km scores 0.` : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.` },
+      { label: 'Nearest injection point', weight: 100, value: inj, basis: `Nearest listed injection ${fin(injKm) ? injKm.toFixed(1) + ' km' : 'not found'} (listed status ${injStatus} — confirm with PIL/GAIL; status does not change the score). 1 km scores 100, 25 km scores 0. Cascade depth is not scored when injection is in reach.` },
     ];
   }
   return [
@@ -267,7 +279,7 @@ export function siteScore(I) {
     parts.offtake = { gail: gailRoute(I, R), v: zero ? 0 : c.v, low: zero ? 0 : c.low, high: zero ? 0 : c.high, ulow: zero ? 0 : c.ulow, uhigh: zero ? 0 : c.uhigh, unresolvedWeight: zero ? 0 : c.unresolvedWeight, status: E.offtake ? 'confirmed' : 'modelled', factors,
       short: `${fin(I.analysis?.tapoff?.d) ? `Tap-off ${I.analysis.tapoff.d.toFixed(1)} km · ` : ''}${I.offtakeCoverage != null ? `${Math.round(clamp(I.offtakeCoverage) * 100)}% quantity accepted` : `GAIL via ${ROUTE_NAMES[gailRoute(I, R).mode] || gailRoute(I, R).mode}`}`,
       note: m81
-        ? 'Model 8.4 offtake: nearest injection km/status 55%, cascade outlets and weighted km 45%. Delivery cost is scored in Cost & margin.'
+        ? 'Model 8.4.1 offtake: when trunk/CGD injection is within reach, score injection distance only (status is a check, not a penalty). Otherwise score cascade depth only. Delivery cost is scored in Cost & margin.'
         : 'Pipeline injection access 30%, GAIL offtake quantity 25%, cascade market depth 15%, timing 10%, GAIL cluster potential 10%, pressure/quality 10%. Delivery cost is scored in Cost & margin. Confirmed zero acceptance scores zero. GA residual caps the GAIL credit on CGD and cascade routes only.' };
     const P = X.procurement?.selected, F = X.feedstock;
     if (P && F) {

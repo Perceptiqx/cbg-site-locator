@@ -493,8 +493,8 @@
           0.05
         ],
         "downside": [
-          -0.14,
-          -0.42
+          0.15,
+          -0.10
         ],
         "delivery": [
           -8,
@@ -521,34 +521,7 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Model 8.3 Phase 4 recalibration at steadyUtilisationPct 88 and Napier 25 t/t: margin 28%→5% of price (100→0), downside −14%→−42%. Before Phase 4 (100%/22 t/t): margin [0.5,0.12], downside [0.2,-0.18]. Target: good synthetic site Cost & margin ≈80. DeliveryGross/feedstock/power/capital unchanged from 7.3l/8.2.",
-      "calibration_note": {
-        "before": {
-          "margin": [
-            0.5,
-            0.12
-          ],
-          "downside": [
-            0.2,
-            -0.18
-          ],
-          "utilPct": 100,
-          "napierRatio": 22
-        },
-        "after": {
-          "margin": [
-            0.28,
-            0.05
-          ],
-          "downside": [
-            -0.14,
-            -0.42
-          ],
-          "utilPct": 88,
-          "napierRatio": 25
-        },
-        "sites": "Record before/after on synthetic good/mid/poor (historical 80/64/30 bands) in IMPLEMENTATION_STATUS and model83-operating-base.test.js"
-      }
+      "source": "Model 8.4.1: downside scale +15%→−10% of price (100→0) without a sync-price cap. Margin [0.28,0.05] retained from 8.3/8.4. DeliveryGross/feedstock/power/capital unchanged from 7.3l/8.2."
     },
     "gail_offtake": {
       "value": {
@@ -1302,17 +1275,17 @@
       "value": {
         "multipliers": {
           "commissioned": 1.0,
-          "under_construction": 0.85,
-          "planned": 0.7,
-          "unknown": 0.7
+          "under_construction": 1.0,
+          "planned": 1.0,
+          "unknown": 1.0
         },
-        "plannedLeadExtraMonths": 6
+        "plannedLeadExtraMonths": 0
       },
-      "unit": "access-score multipliers by listed injection-point status; months added to pipeline lead when status is planned",
+      "unit": "access-score multipliers by listed injection-point status (Model 8.4.1: all 1.0 — status is a check, not a score penalty); months added to pipeline lead when status is planned (0 under 8.4.1)",
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Model 8.3 Phase 8: Pipeline injection access is distance × status multiplier (commissioned 1.0, under construction 0.85, planned/unknown 0.7). Planned points add plannedLeadExtraMonths to pipeline lead and interim cascade window. GOBARdhan IP/SV list status field."
+      "source": "Model 8.4.1: if injection is within reach, assume it happens and score distance only. Tap-off status (planned / under construction / commissioned) is shown as information plus a confirmation check with PIL/GAIL — never a score multiplier. plannedLeadExtraMonths set to 0."
     },
     "marga_15tpd": {
       "value": {

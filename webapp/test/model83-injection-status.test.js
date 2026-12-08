@@ -27,45 +27,45 @@ const analysis = (status = 'planned') => ({
   cascadeOutlets: [{ d: 9.6, type: 'cng', name: 'A', operator: 'BGL' }],
 });
 
-test('Phase 8: injection_point_status library priors', () => {
+test('Model 8.4.1: injection status is informational — multipliers 1.0, no lead extra', () => {
   assert.equal(INJECTION_POINT_STATUS.multipliers.commissioned, 1);
-  assert.equal(INJECTION_POINT_STATUS.multipliers.under_construction, 0.85);
-  assert.equal(INJECTION_POINT_STATUS.multipliers.planned, 0.7);
-  assert.equal(INJECTION_POINT_STATUS.multipliers.unknown, 0.7);
-  assert.equal(INJECTION_POINT_STATUS.plannedLeadExtraMonths, 6);
+  assert.equal(INJECTION_POINT_STATUS.multipliers.under_construction, 1);
+  assert.equal(INJECTION_POINT_STATUS.multipliers.planned, 1);
+  assert.equal(INJECTION_POINT_STATUS.multipliers.unknown, 1);
+  assert.equal(INJECTION_POINT_STATUS.plannedLeadExtraMonths, 0);
   assert.equal(GLOBALS.injection_point_status.status, 'estimated');
   assert.equal(normaliseInjectionStatus('Operational'), 'commissioned');
   assert.equal(normaliseInjectionStatus('under construction'), 'under_construction');
   assert.equal(normaliseInjectionStatus('planned'), 'planned');
   assert.equal(normaliseInjectionStatus(null), 'unknown');
-  assert.equal(injectionAccessMultiplier('planned'), 0.7);
-  assert.equal(injectionLeadExtraMonths('planned'), 6);
+  assert.equal(injectionAccessMultiplier('planned'), 1);
+  assert.equal(injectionLeadExtraMonths('planned'), 0);
   assert.equal(injectionLeadExtraMonths('commissioned'), 0);
 });
 
-test('Phase 8: access multipliers by status', () => {
+test('Model 8.4.1: offtake is distance only — status does not change the score', () => {
   const access = status => offtakeFactors({
-    tpd: 15, scoringModel: '8.3',
+    tpd: 15, scoringModel: '8.4',
     analysis: { tapoff: { d: 1, f: { properties: { status } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 6, weightedKm: 20, shortfallPct: 0 } } },
   }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Nearest injection point').value;
 
   assert.equal(access('commissioned'), 1);
-  assert.ok(Math.abs(access('under construction') - 0.85) < 1e-9);
-  assert.ok(Math.abs(access('planned') - 0.7) < 1e-9);
-  assert.ok(Math.abs(access(undefined) - 0.7) < 1e-9);
+  assert.equal(access('under construction'), 1);
+  assert.equal(access('planned'), 1);
+  assert.equal(access(undefined), 1);
 });
 
-test('Phase 8: planned status adds lead months and interim cascade days', () => {
-  const planned = evaluateSite({ tpd: 15, scoringModel: '8.3' }, live, analysis('planned'));
-  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.3' }, live, analysis('commissioned'));
+test('Model 8.4.1: planned status does not add lead months; offtake is injection distance only', () => {
+  const planned = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, analysis('planned'));
+  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.4' }, live, analysis('commissioned'));
   assert.equal(planned.inputs.injectionPointStatus, 'planned');
-  assert.equal(planned.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months + 6);
+  assert.equal(planned.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
   assert.equal(liveIp.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
-  assert.ok(planned.inputs.interimDays > liveIp.inputs.interimDays);
+  assert.equal(planned.inputs.interimDays, liveIp.inputs.interimDays);
 
   const access = planned.score.parts.offtake.factors.find(f => f.label === 'Nearest injection point');
-  assert.ok(access.value > 0.65 && access.value < 0.75, `planned access ${access.value}`);
-  assert.match(access.basis, /planned/);
-  assert.equal(planned.score.parts.offtake.factors.length, 2);
+  assert.ok(access.value > 0.99, `0.9 km planned access ${access.value}`);
+  assert.match(access.basis, /confirm with PIL\/GAIL/i);
+  assert.equal(planned.score.parts.offtake.factors.length, 1);
 });
