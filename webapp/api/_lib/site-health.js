@@ -26,22 +26,22 @@ const CRITICAL = [
   { id: 'land_values', file: 'land_values.json', maxDays: 90, optional: true },
 ];
 
-function readSnap(file) {
+function readSnap(file, now = Date.now()) {
   const p = path.join(SNAP, file);
   if (!fs.existsSync(p)) return { present: false, ageDays: null, asOf: null, path: file };
   try {
     const j = JSON.parse(fs.readFileSync(p, 'utf8'));
     const asOf = j.asOf || j.fetchedAt || j.checked_at || j.date || null;
     const t = Date.parse(asOf || '');
-    const ageDays = Number.isFinite(t) ? (Date.now() - t) / 864e5 : null;
+    const ageDays = Number.isFinite(t) ? (now - t) / 864e5 : null;
     return { present: true, ageDays, asOf, path: file, records: Array.isArray(j.records) ? j.records.length : (j.features?.length ?? j.count ?? null) };
   } catch (e) {
     return { present: true, ageDays: null, asOf: null, path: file, error: e.message };
   }
 }
 
-function sourceHealth(row) {
-  const snap = readSnap(row.file);
+function sourceHealth(row, now) {
+  const snap = readSnap(row.file, now);
   if (!snap.present) {
     return {
       id: row.id, step: row.optional ? 'estimate' : 'missing',
@@ -65,17 +65,117 @@ function sourceHealth(row) {
   };
 }
 
-/** Pure health report (also used by unit tests and the GH Action). */
-export function healthReport({ now = Date.now(), live = false } = {}) {
-  const sources = CRITICAL.map(sourceHealth);
+const PROBE_TIMEOUT_MS = 4000;
+const probeSpecs = pin => [
+  { id: 'groundwater', method: 'GET', path: `/api/groundwater?lat=${pin.lat}&lon=${pin.lon}&r=20` },
+  { id: 'landcover', method: 'GET', path: `/api/landcover?lat=${pin.lat}&lon=${pin.lon}` },
+  { id: 'roads', method: 'GET', path: `/api/osm?lat=${pin.lat}&lon=${pin.lon}&parts=roads` },
+  {
+    id: 'routes', method: 'POST', path: '/api/routes',
+    body: { origin: [pin.lon, pin.lat], destinations: [{ id: 'health-road', at: [pin.lon + 0.01, pin.lat + 0.01] }] },
+  },
+  { id: 'soil', method: 'GET', path: `/api/soil?lat=${pin.lat}&lon=${pin.lon}` },
+  { id: 'flood', method: 'GET', path: `/api/landcover?kind=flood&lat=${pin.lat}&lon=${pin.lon}` },
+  { id: 'apiic', method: 'GET', path: `/api/industries?kind=utilities&lat=${pin.lat}&lon=${pin.lon}&r=15` },
+];
+
+const count = value => Array.isArray(value) ? value.length : 0;
+function valueSummary(id, body) {
+  if (!body || body.error) return body?.error || null;
+  if (id === 'groundwater') return { stations: body.stationCount ?? count(body.stations), category: body.category?.category ?? null, errors: count(body.errors) };
+  if (id === 'landcover') return { year: body.year ?? null, radii: count(body.radii), providerFailures: count(body.providerFailures), stale: !!body.stale };
+  if (id === 'roads') return { roadClasses: count(body.roads), partOk: body.parts?.roads?.ok ?? null, stale: !!body.parts?.roads?.stale };
+  if (id === 'routes') return { roadKm: body.routes?.[0]?.roadKm ?? null, access: body.routes?.[0]?.access ?? null };
+  if (id === 'soil') return { ph: body.phh2o ?? null, stale: !!body.stale };
+  if (id === 'flood') return { ok: body.ok ?? false, occurrencePct: body.occurrencePct ?? null, hand: body.hand ?? null, partial: !!body.partial, stale: !!body.stale };
+  if (id === 'apiic') return {
+    substations: count(body.substations), lines: count(body.lines),
+    sourceSteps: [...new Set((body.sources || []).map(source => source.status))],
+  };
+  return null;
+}
+
+function probeStep(id, status, body) {
+  if (!(status >= 200 && status < 300) || body?.error) return 'error';
+  if (id === 'groundwater') return (body.stationCount ?? count(body.stations)) > 0 ? 'live' : 'estimate';
+  if (id === 'landcover') return Object.keys(body.byRadius || {}).length ? (body.stale ? 'estimate' : 'live') : 'estimate';
+  if (id === 'roads') return count(body.roads) && body.parts?.roads?.ok !== false ? 'live' : 'estimate';
+  if (id === 'routes') return Number.isFinite(body.routes?.[0]?.roadKm) ? 'live' : 'estimate';
+  if (id === 'soil') return Number.isFinite(body.phh2o) && !body.stale ? 'live' : 'estimate';
+  if (id === 'flood') return body.ok && !body.stale ? 'live' : 'estimate';
+  if (id === 'apiic') return (body.sources || []).some(source => ['updated', 'cached', 'limited'].includes(source.status)) ? 'live' : 'estimate';
+  return 'estimate';
+}
+
+async function localProbe(spec, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
+  const routes = {
+    groundwater: () => import('../groundwater.js').then(module => module.GET),
+    landcover: () => import('../landcover.js').then(module => module.GET),
+    roads: () => import('../osm.js').then(module => module.GET),
+    routes: () => import('../routes.js').then(module => module.POST),
+    soil: () => import('../soil.js').then(module => module.GET),
+    flood: () => import('../landcover.js').then(module => module.GET),
+    apiic: () => import('../industries.js').then(module => module.GET),
+  };
+  const started = Date.now(), ctl = new AbortController();
+  const init = { method: spec.method, signal: ctl.signal, headers: {} };
+  if (spec.body) {
+    init.body = JSON.stringify(spec.body);
+    init.headers['content-type'] = 'application/json';
+  }
+  const request = new Request(`http://localhost${spec.path}`, init);
+  let timer;
+  try {
+    const response = await Promise.race([
+      routes[spec.id]().then(handler => handler(request)),
+      new Promise((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new Error(`probe timed out after ${timeoutMs} ms`)); }, timeoutMs); }),
+    ]);
+    let body = null;
+    try { body = await response.json(); } catch { body = { error: 'Non-JSON response' }; }
+    return {
+      httpStatus: response.status,
+      latencyMs: Date.now() - started,
+      value: valueSummary(spec.id, body),
+      step: probeStep(spec.id, response.status, body),
+      ...(body?.error ? { error: body.error } : {}),
+    };
+  } catch (error) {
+    return { httpStatus: error.name === 'AbortError' || /timed out/i.test(error.message) ? 504 : 0, latencyMs: Date.now() - started, value: null, step: 'error', error: error.message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function liveProbes(pins, probe = localProbe) {
+  const jobs = pins.flatMap(pin => probeSpecs(pin).map(spec => ({ pin, spec })));
+  const results = new Map(), workers = Math.min(2, jobs.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (cursor < jobs.length) {
+      const job = jobs[cursor++];
+      let result;
+      try { result = await probe(job.spec, { pin: job.pin, timeoutMs: PROBE_TIMEOUT_MS }); }
+      catch (error) { result = { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: error.message }; }
+      results.set(`${job.pin.id}:${job.spec.id}`, result);
+    }
+  }));
+  return results;
+}
+
+function baseHealthReport({ now = Date.now() } = {}) {
+  const sources = CRITICAL.map(row => sourceHealth(row, now));
   const pins = Object.values(REF_PINS).map(p => ({
     ...p,
     parameters: {
       injection: { step: 'snapshot', note: 'GOBARdhan / network snapshot' },
-      groundwater: { step: live ? 'live' : 'cache', note: live ? 'live probe requested' : 'use /api/groundwater at pin' },
-      landcover: { step: live ? 'live' : 'cache', note: live ? 'live probe requested' : 'use /api/landcover at pin' },
+      groundwater: { step: 'cache', note: 'use /api/groundwater at pin' },
+      landcover: { step: 'cache', note: 'use /api/landcover at pin' },
       power: { step: 'snapshot', note: 'APIIC snapshot + OSM cross-check' },
-      roads: { step: live ? 'live' : 'estimate', note: 'OSM roads part' },
+      roads: { step: 'estimate', note: 'OSM roads part' },
+      routes: { step: 'estimate', note: 'OSRM road route' },
+      soil: { step: 'cache', note: 'SoilGrids pH' },
+      flood: { step: 'cache', note: 'JRC occurrence + Copernicus DEM' },
+      apiic: { step: 'snapshot', note: 'APIIC utilities' },
     },
   }));
   const failing = sources.filter(s => !s.ok);
@@ -92,9 +192,38 @@ export function healthReport({ now = Date.now(), live = false } = {}) {
   };
 }
 
+/**
+ * Non-live calls remain synchronous. A live call returns a Promise and performs
+ * real bounded handler probes, two at a time, without making upstream failure
+ * fatal to the report shape.
+ */
+export function healthReport({ now = Date.now(), live = false, probe = localProbe } = {}) {
+  const report = baseHealthReport({ now });
+  if (!live) return report;
+  return liveProbes(report.pins, probe).then(results => {
+    for (const pin of report.pins) {
+      for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
+        pin.parameters[id] = results.get(`${pin.id}:${id}`) || { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: 'Probe result missing' };
+      }
+      pin.parameters.power = pin.parameters.apiic;
+    }
+    const rows = report.pins.flatMap(pin => Object.entries(pin.parameters)
+      .filter(([id]) => !['injection', 'power'].includes(id))
+      .map(([source, result]) => ({ pin: pin.id, source, ...result })));
+    report.live = {
+      requested: true,
+      timeoutMs: PROBE_TIMEOUT_MS,
+      concurrency: 2,
+      ok: rows.some(row => row.step === 'live'),
+      counts: Object.fromEntries(['live', 'estimate', 'error'].map(step => [step, rows.filter(row => row.step === step).length])),
+    };
+    return report;
+  });
+}
+
 export default async function handler(req) {
   const url = new URL(req.url, 'http://localhost');
   const live = url.searchParams.get('live') === '1';
-  const report = healthReport({ live });
+  const report = await healthReport({ live });
   return json(report, { status: report.ok ? 200 : 503, cache: 300 });
 }

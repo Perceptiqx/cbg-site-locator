@@ -26,8 +26,8 @@ jobs:
         run: |
           node --input-type=module <<'EOF'
           import { healthReport } from './api/_lib/site-health.js';
-          const r = healthReport();
-          console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));
+          const r = await healthReport({ live: true });
+          console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, live: r.live, pins: r.pins.map(p => ({ id: p.id, probes: p.parameters })), sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));
           // Soft-warn on >7d; hard-fail only when critical snapshot missing or past maxDays.
           if (!r.ok) {
             console.error('Critical source below cache with no usable snapshot:', r.failing);

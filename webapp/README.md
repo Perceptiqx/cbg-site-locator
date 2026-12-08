@@ -172,4 +172,19 @@ npm run build
 npm run refresh-data -- --locator /absolute/path/to/public-locator.json
 ```
 
+Model 8.5.1 maintenance:
+
+```bash
+# Live calibration: start the app first, or point at a deployed API.
+CALIBRATE_BASE_URL=http://localhost:5173 node ../scripts/calibrate-site-score.mjs
+
+# Explicit offline test fixture; never used automatically.
+node ../scripts/calibrate-site-score.mjs --fixture
+
+# Mac: save AP/TG IGRS agricultural result pages as <district>.html.
+node scripts/data/fetchers/land_values_snapshot.mjs --html-dir ~/Downloads/igrs
+```
+
+Live calibration stores a step for every source and rejects the run when more than 20% are estimates/errors. The land fetcher retains labelled mandal priors if a portal is blocked; it does not replace them with a flat ₹30 lakh/acre assumption.
+
 See `server-settings.example` for server-key configuration. Settings reports missing configuration; no secret keys are compiled into the browser.

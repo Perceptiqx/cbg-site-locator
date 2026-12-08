@@ -6,7 +6,7 @@ export async function GET(req) {
   const url = new URL(req?.url || 'http://localhost/api/config', 'http://localhost');
   if (url.searchParams.get('health') === '1' || url.searchParams.get('health') === 'true') {
     const live = url.searchParams.get('live') === '1';
-    const report = healthReport({ live });
+    const report = await healthReport({ live });
     return json(report, { status: report.ok ? 200 : 503, cache: 300 });
   }
   return json({
@@ -22,7 +22,7 @@ export async function GET(req) {
       fssai: !!process.env.FSSAI_INDUSTRY_FEED_URL,
       disclosures: !!process.env.INDUSTRY_DISCLOSURES_FEED_URL,
     },
-    health: { path: '/api/config?health=1', pins: ['A', 'B', 'C'], model: '8.5' },
+    health: { path: '/api/config?health=1', livePath: '/api/config?health=1&live=1', pins: ['A', 'B', 'C'], model: '8.5' },
     keysStored: 'server-environment-only',
   });
 }

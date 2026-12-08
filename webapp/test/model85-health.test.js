@@ -20,6 +20,27 @@ test('/api/health report covers three pins and critical snapshots', () => {
   assert.equal(r.model, '8.5');
 });
 
+test('/api/health live mode records status, latency, value and step for every pin/source', async () => {
+  const r = await healthReport({
+    live: true,
+    probe: async spec => ({
+      httpStatus: 200,
+      latencyMs: 7,
+      value: { source: spec.id },
+      step: spec.id === 'apiic' ? 'estimate' : 'live',
+    }),
+  });
+  assert.deepEqual(r.live.counts, { live: 18, estimate: 3, error: 0 });
+  for (const pin of r.pins) {
+    for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
+      assert.equal(pin.parameters[id].httpStatus, 200);
+      assert.equal(typeof pin.parameters[id].latencyMs, 'number');
+      assert.ok(pin.parameters[id].value);
+      assert.match(pin.parameters[id].step, /live|estimate|error/);
+    }
+  }
+});
+
 test('source panel never says No usable answer when stations exist', () => {
   assert.doesNotMatch(sourcePanelLabel({ status: 'partial', stationCount: 15, stations: 15, message: 'No usable answer' }), /No usable answer/i);
   assert.match(sourcePanelLabel({ status: 'snapshot', snapshotDate: '2026-12-08' }), /snapshot/);
