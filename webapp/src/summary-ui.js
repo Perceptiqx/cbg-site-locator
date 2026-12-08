@@ -31,13 +31,34 @@ export function nextActions(A, limit = 5) {
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit);
 }
 
+/** Same names as Cost & margin / offtake (ROUTE_NAMES); interim keeps a short chip form. */
 const PATH_LABEL = {
-  interim: 'Interim cascade → injection',
+  interim: 'Interim cascade then pipeline',
   cascade: 'Cascade',
-  cgd: 'CGD DC unit',
-  trunk: 'Trunk injection',
+  cgd: 'CGD network (DC unit)',
+  trunk: 'Trunk pipeline',
   portfolio: 'Route portfolio',
 };
+
+const routeLabel = mode => PATH_LABEL[mode] || ROUTE_NAMES[mode] || mode || null;
+
+/**
+ * Delivery path chip mode: score-basis route only (basisRoute / bestRoute).
+ * Never sticky deliveryMode / selectedRoute. Interim resolves to the eventual
+ * injection target (trunk/CGD) so the chip matches GAIL preference, not the
+ * temporary cascade window.
+ */
+export function deliveryPathMode(A) {
+  const S = A?.score, I = A?.inputs || {};
+  const basis = A?.basisRoute || S?.strategy?.bestRoute || null;
+  if (!basis) return null;
+  if (basis === 'interim') return I.pipelineTarget === 'cgd' ? 'cgd' : 'trunk';
+  return basis;
+}
+
+export function deliveryPathLabel(A) {
+  return routeLabel(deliveryPathMode(A)) || 'Delivery path pending';
+}
 
 /**
  * Progressive decision brief: strip → why bars/actions → caller keeps full detail collapsed.
@@ -48,11 +69,12 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
   const C = A.basisEconomics || plan;
   const actions = nextActions(A, 5);
   const nextLine = actions[0]?.text || D.summary || 'Review evidence and confirm offtake.';
-  const basisRoute = A.basisRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
+  const basisRoute = A.basisRoute || S.strategy?.bestRoute || null;
+  const pathMode = deliveryPathMode(A) || basisRoute;
   const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
-  const pathLabel = PATH_LABEL[basisRoute] || ROUTE_NAMES[basisRoute] || basisRoute || 'Delivery path pending';
-  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
-  const planLabel = PATH_LABEL[planRoute] || ROUTE_NAMES[planRoute] || planRoute;
+  const pathLabel = deliveryPathLabel(A);
+  const planDiffers = planRoute && pathMode && planRoute !== pathMode;
+  const planLabel = routeLabel(planRoute) || planRoute;
   const score = S.score;
   const rangeW = Array.isArray(S.range) && S.range.length === 2 ? S.range[1] - S.range[0] : null;
   const crowded = Number.isFinite(score) && score >= 75 && (rangeW == null || rangeW <= 12);
@@ -101,8 +123,9 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
   const S = A.score, D = A.decision, plan = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock, W = S.weights || SITE_WEIGHTS;
   const C = A.basisEconomics || plan;
   const basisRoute = A.basisRoute || S.strategy?.bestRoute;
+  const pathMode = deliveryPathMode(A) || basisRoute;
   const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
-  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
+  const planDiffers = planRoute && pathMode && planRoute !== pathMode;
   const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * W[b[0]] - a[1].v * W[a[0]]);
   const weak = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v < 0.5);
   const unresolved = Object.entries(S.parts).filter(([, p]) => p.status === 'unknown' || (p.unresolvedWeight || 0) >= 30);
@@ -119,9 +142,9 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
         <div><dt>Gas price (base, full)</dt><dd>${rs(C.priceKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Base margin</button></dt><dd class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Downside margin</button></dt><dd class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</dd></div>
-        ${planDiffers ? `<div><dt>Your plan (${esc(PATH_LABEL[planRoute] || ROUTE_NAMES[planRoute] || planRoute)})</dt><dd>base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</dd></div>` : ''}
+        ${planDiffers ? `<div><dt>Your plan (${esc(routeLabel(planRoute) || planRoute)})</dt><dd>base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</dd></div>` : ''}
         ${S.strategy?.portfolio ? `<div><dt>Score basis: route portfolio, base</dt><dd class="${S.strategy.portfolio.baseMarginKg < 0 ? 'neg' : ''}">${rs(S.strategy.portfolio.baseMarginKg)}/kg</dd></div><div><dt>Score basis: route portfolio, downside</dt><dd class="${S.strategy.portfolio.downsideMarginKg < 0 ? 'neg' : ''}">${rs(S.strategy.portfolio.downsideMarginKg)}/kg</dd></div>` : ''}
-      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg ?? plan.cashOperatingKg)} + financing ${rs(C.financingKg ?? plan.financingKg)} + annualised capital ${rs(C.capitalKg ?? plan.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.${S.strategy?.portfolio ? ' The score uses the route portfolio (Model 8.2), which is the weighted mean of the feasible routes.' : planDiffers ? ` Headline margins use the score-basis route (${esc(PATH_LABEL[basisRoute] || ROUTE_NAMES[basisRoute] || basisRoute)}).` : ''}</p></article>
+      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg ?? plan.cashOperatingKg)} + financing ${rs(C.financingKg ?? plan.financingKg)} + annualised capital ${rs(C.capitalKg ?? plan.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.${S.strategy?.portfolio ? ' The score uses the route portfolio (Model 8.2), which is the weighted mean of the feasible routes.' : planDiffers ? ` Headline margins use the score-basis route (${esc(routeLabel(basisRoute) || basisRoute)}). Delivery path shows the preferred injection route when the score basis is the phased interim path.` : ''}</p></article>
       <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
         <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>
@@ -225,15 +248,16 @@ export function sensitivityHTML(sens, S) {
 
 /** Readable Markdown brief for export. */
 export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Date().toISOString(), live = {} } = {}) {
-  const S = A.score, D = A.decision, C = A.economics, I = A.inputs, X = A.estimate, L = X.load, P = X.power;
+  const S = A.score, D = A.decision, plan = A.economics, C = A.basisEconomics || plan, I = A.inputs, X = A.estimate, L = X.load, P = X.power;
   const lines = [];
   const row = (...c) => lines.push(`| ${c.join(' | ')} |`);
-  // Single export field modelVersion (same string as the card). Estimation engine version matches under 8.3; keep both lines only when they differ (legacy).
   const modelVersion = S.modelVersion || X.version;
   const modelLine = X.version && X.version !== modelVersion
     ? `Generated: ${generatedAt} · modelVersion ${modelVersion} · estimationVersion ${X.version}`
     : `Generated: ${generatedAt} · modelVersion ${modelVersion}`;
-  lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, modelLine, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${I.deliveryMode}`, '');
+  const basisMode = A.basisRoute || S.strategy?.bestRoute || I.deliveryMode;
+  const planDiffers = A.basisRoute && I.deliveryMode && A.basisRoute !== I.deliveryMode;
+  lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, modelLine, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${basisMode}${planDiffers ? ` (your plan: ${I.deliveryMode})` : ''}`, '');
   lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
   lines.push('| Part | Weight | Score | Status | Basis |', '| --- | --- | --- | --- | --- |');
   for (const [k, p] of Object.entries(S.parts)) row(PART[k][0], `${(S.weights || SITE_WEIGHTS)[k]}%`, `${Math.round(p.v * 100)}`, p.status || '', (p.short || '').replace(/\|/g, '/'));
@@ -249,12 +273,17 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
     for (const [id, v] of items) row(COST_LABELS[g][id] || id, n(v, 2));
   }
   row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Gas price (base, full)', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row(`Downside margin (${DOWNSIDE_TEXT})`, n(C.downsideMargin, 2)); if (C.stateCreditKg > 0) row(`State capital incentive (${C.capitalAid.state}), annualised`, n(C.stateCreditKg, 2)); if (C.deliveryCreditKg > 0) row('Compression/transport payment in delivery (unverified under ACP)', n(C.deliveryCreditKg, 2)); row('Central assistance received, ₹ crore (financing only)', n(C.aidCr, 2));
+  if (planDiffers && plan) {
+    lines.push('', '### Your plan', '', `| Your plan (${I.deliveryMode}) | Full cost ${n(plan.costKg, 2)} | Base ${n(plan.marginKg, 2)} | Downside ${n(plan.downsideMargin, 2)} |`);
+  }
   if (A.sensitivity?.rows?.length) {
     lines.push('', '## Sensitivity (margin, ₹/kg)', '', '| Input | Low → high | Margin | Swing |', '| --- | --- | --- | --- |');
     for (const r of A.sensitivity.rows.slice(0, 8)) row(r.label, `${bound(r, r.low)} → ${bound(r, r.high)}`, `${n(r.marginLow, 2)} → ${n(r.marginHigh, 2)}`, `${n(r.swing, 1)}${r.changesDecision ? ' (sign change)' : ''}`);
   }
   if (L) {
-    lines.push('', '## Power', '', `Load ${n(L.kwhDay)} kWh/day (${n(L.kwhKg, 3)} kWh/kg), average ${n(L.averageKw)} kW, peak ${n(L.peakKw)} kW, ${n(L.kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
+    const kva = A.basisNeeds?.kva ?? A.needs?.kva ?? L.kva;
+    const kwhDay = A.basisNeeds?.kwhDay ?? L.kwhDay;
+    lines.push('', '## Power', '', `Load ${n(kwhDay)} kWh/day (${n(L.kwhKg, 3)} kWh/kg), average ${n(A.basisNeeds?.averageKw ?? L.averageKw)} kW, peak ${n(A.basisNeeds?.peakKw ?? L.peakKw)} kW, ${n(kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
     for (const c of L.components) lines.push(`- ${c.label}: ${n(c.kwhDay)} kWh/day (${n(c.kwhKg, 3)} kWh/kg)`);
     const sel = P?.options?.selected;
     lines.push('', sel ? `Selected planning connection: ${sel.name}, ${sel.kv} kV ${sel.method}, ${n(sel.routeKm, 1)} km route, ₹${n(sel.capitalLakh)} lakh (₹${n(sel.lowLakh)}–${n(sel.highLakh)} lakh), ${sel.leadMonths?.join('–')} months. ${sel.why}.` : 'No eligible connection candidate; a labelled 5 km 11 kV planning scenario is used.', `Tariff basis: ${X.tariffVerified ? 'verified official order' : 'planning rate; official order not verified in this app'}.`);

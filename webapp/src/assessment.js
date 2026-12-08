@@ -32,6 +32,18 @@ export function basisEconomicsOf(I,C,score){
  }
  return {...C,basisRoute:mode||I.deliveryMode||null};
 }
+/** Inputs for the score-basis route — used for economics, sensitivity, investment case and power kVA. */
+export function basisInputsOf(I,score){
+ const mode=score?.strategy?.bestRoute;
+ if(!mode||mode===I.deliveryMode)return I;
+ if(mode==='portfolio'){
+  const members=score.strategy.portfolio?.members||[];
+  const pick=members.find(m=>m.mode==='trunk')||members.find(m=>m.mode==='cgd')||members[0];
+  const deliveryMode=pick?.mode||I.pipelineTarget||'trunk';
+  return deliveryMode===I.deliveryMode?I:routeInputs(I,{deliveryMode});
+ }
+ return routeInputs(I,{deliveryMode:mode});
+}
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
  const estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs,N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
  const habitat=live.osm?.parts?.places?.ok?Math.min(live.osm.villages?.[0]?.d??Infinity,live.osm.residential?.[0]?.d??Infinity):Infinity;
@@ -41,11 +53,18 @@ export function evaluateSite(raw,live={},analysis={},research=null,{withSensitiv
   villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,flood:live.flood||(live.err?.flood?{error:live.err.flood}:null)};
  const score=siteScore(scoreInputs);
+ const basisRoute=score.strategy?.bestRoute||I.deliveryMode||null;
+ const basisInputs=basisInputsOf(I,score);
  const basisEconomics=basisEconomicsOf(I,C,score);
+ const basisNeeds=needs(basisInputs);
  scoreInputs.basisEconomics=basisEconomics;
- scoreInputs.basisRoute=basisEconomics.basisRoute||score.strategy?.bestRoute||null;
- const decision=decide(score,scoreInputs,{acres:N.acres,kva:N.kva});
- const A={estimate,inputs:I,needs:N,supply:F,water:W,economics:C,basisRoute:scoreInputs.basisRoute,basisEconomics,scoreInputs,score,decision};
- if(withSensitivity){A.sensitivity=sensitivity(A);A.investment=investmentCase(I);}
+ scoreInputs.basisRoute=basisEconomics.basisRoute||basisRoute;
+ scoreInputs.basisInputs=basisInputs;
+ const decision=decide(score,scoreInputs,{acres:N.acres,kva:basisNeeds.kva});
+ const A={estimate,inputs:I,needs:{...N,kva:basisNeeds.kva,kwhDay:basisNeeds.kwhDay,averageKw:basisNeeds.averageKw,peakKw:basisNeeds.peakKw},supply:F,water:W,economics:C,planEconomics:C,basisRoute:scoreInputs.basisRoute,basisInputs,basisEconomics,basisNeeds,scoreInputs,score,decision};
+ if(withSensitivity){
+  A.sensitivity=sensitivity({...A,economics:basisEconomics,inputs:basisInputs,estimate:{...estimate,inputs:basisInputs}});
+  A.investment=investmentCase(basisInputs);
+ }
  return A;
 }

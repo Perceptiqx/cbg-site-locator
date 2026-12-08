@@ -172,8 +172,8 @@ export function gailRoute(I, R = strategicRoute(I), G = offtakeCfg(I)) {
   if (portfolioOn(I) && I.routeWeights) { const P = routePortfolio(I, R, G); if (P) return P.gail; }
   const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, byMode = Object.fromEntries((R.routes || []).map(r => [r.mode, r]));
   const usable = mode => routeUsable(I, R, G, mode);
-  // Phased interim path: credit the eventual injection preference (trunk then CGD) at full firm credit.
-  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION && (I.deliveryMode === 'interim' || byMode.interim)) {
+  // Phased interim path: only when the plan/score basis is interim — not merely because an interim row exists.
+  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION && I.deliveryMode === 'interim') {
     const inj = G.routePreference.find(m => m !== 'cascade' && usable(m)) || (usable('cascade') ? 'cascade' : G.routePreference.at(-1));
     return { mode: 'interim', credit: G.credit[inj] ?? 1, ga: null, distanceKm: dist[inj] ?? dist.trunk ?? dist.cgd ?? null, leadMonths: byMode.interim?.leadMonths ?? I.pipelineLeadMonths ?? null, qualified: true };
   }
