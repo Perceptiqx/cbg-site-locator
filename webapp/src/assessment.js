@@ -52,6 +52,7 @@ export function basisInputsOf(I,score){
 }
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
  live=normaliseLivePayload(live);
+ analysis=analysis&&typeof analysis==='object'?analysis:{};
  let estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs;
  I.landDataStep=live.land?.byRadius?'live':'estimate';
  estimate.coverage.land=I.landDataStep;
