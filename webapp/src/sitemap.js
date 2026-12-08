@@ -54,6 +54,7 @@ export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=
   for (const f of feats('mother')) add(f.geometry.coordinates, 'gas', '#174ea6', `Mother station ${f.properties.name || ''}`, 'Mother station', 2);
   for (const f of feats('cng')) add(f.geometry.coordinates, 'gas', '#1a73e8', f.properties.name || 'CNG station', 'CNG station', 4, { size: 5 });
   for (const f of feats('plants')) add(f.geometry.coordinates, 'plants', '#e8710a', `${f.properties.name || 'CBG plant'} (${f.properties.tpd ?? '?'} TPD)`, 'Registered CBG plant', 3);
+  for (const f of feats('kvks')) add(f.geometry.coordinates, 'plants', '#00695c', f.properties.name || 'KVK', 'Krishi Vigyan Kendra', 4, { size: 7, mapped_plants: f.properties.mapped_plants, host: f.properties.host, district: f.properties.district, state: f.properties.state, primary_plant: f.properties.primary_plant });
   for (const f of feats('sources')) {
     // Industry records are drawn from the selected pin's industry list below; only researched references here.
     const k = f.properties.origin === 'reference' && SRC_KIND[f.properties.kind]; if (!k) continue;

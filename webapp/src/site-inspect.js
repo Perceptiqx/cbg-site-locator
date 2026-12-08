@@ -22,13 +22,19 @@ export function hitFocus(point) {
 
 function rowsFromProps(p) {
   const rows = [
-    ['Type', p.kind || p.group],
+    ['Type', p.kind || p.group || p.category],
     ['Distance from pin', Number.isFinite(+p.d) ? fmtKm(+p.d) : null],
     ['Depth to water', p.depth != null ? `${(+p.depth).toFixed(1)} m` : null],
     ['Reading date', p.date || null],
     ['Operator', p.operator || null],
+    ['Host', p.host || null],
+    ['District', p.district || null],
+    ['State', p.state || null],
     ['Capacity', p.tpd != null ? `${p.tpd} TPD` : null],
+    ['Linked CBG plants', p.mapped_plants != null ? String(p.mapped_plants) : null],
+    ['Primary linked plant', p.primary_plant || null],
     ['Status', p.status || (p.stale ? 'Reading > 2 months old' : null)],
+    ['Location source', p.precision || p.location_precision || null],
   ];
   return rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
 }
@@ -45,33 +51,23 @@ export function inspectNeighbor(props = {}, geometry, { layerLabel } = {}) {
   if (!el) return;
   const pt = geometry?.type === 'Point' ? geometry.coordinates : null;
   const name = props.name || props.label || layerLabel || 'Nearby feature';
-  const summary = [props.kind || props.group || layerLabel, Number.isFinite(+props.d) ? fmtKm(+props.d) : null].filter(Boolean).join(' · ');
+  const summary = [props.kind || props.group || props.category || layerLabel, Number.isFinite(+props.d) ? fmtKm(+props.d) : null].filter(Boolean).join(' · ');
   el.innerHTML = `
     <div class="inspect-head">
       <div><b>${esc(name)}</b><small>${esc(summary)}</small></div>
-      <button type="button" class="icon-btn" data-inspect-close aria-label="Close details">✕</button>
+      <button type="button" class="icon-btn" data-inspect-close aria-label="Close">✕</button>
     </div>
-    <p class="hint">Site analysis stays pinned. This is context inside the catchment, not a new pin.</p>
-    <div class="inspect-body" hidden><table class="fields">${rowsFromProps(props)}</table></div>
+    <p class="hint">Site analysis stays pinned. Close this card anytime — Esc closes it first.</p>
+    <div class="inspect-body"><table class="fields">${rowsFromProps(props)}</table></div>
     <div class="inspect-actions">
-      <button type="button" class="chip" data-inspect-expand>Expand details</button>
       ${pt ? `<button type="button" class="chip" data-inspect-analyse data-pt="${pt}">Analyse here instead</button>` : ''}
-      <button type="button" class="chip" data-inspect-close>Keep current site</button>
+      <button type="button" class="chip" data-inspect-close>Close</button>
     </div>`;
-  el.classList.add('open');
-  el.classList.remove('expanded');
+  el.classList.add('open', 'expanded');
   el.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.hasAttribute('data-inspect-close')) { closeInspect(); return; }
-    if (b.hasAttribute('data-inspect-expand')) {
-      const body = el.querySelector('.inspect-body');
-      const on = body?.hasAttribute('hidden');
-      if (body) body.toggleAttribute('hidden', !on);
-      el.classList.toggle('expanded', !!on);
-      b.textContent = on ? 'Hide details' : 'Expand details';
-      return;
-    }
     if (b.hasAttribute('data-inspect-analyse')) {
       const next = b.dataset.pt.split(',').map(Number);
       closeInspect();
@@ -83,12 +79,9 @@ export function inspectNeighbor(props = {}, geometry, { layerLabel } = {}) {
 export function inspectFromLayerFeature(lid, f) {
   const c = app.cfg[lid];
   const p = { ...f.properties, kind: f.properties.category || c?.kind || c?.label, group: lid };
-  if (app.selected?.point && f.geometry?.type === 'Point') {
-    // distance filled by caller when known; leave blank otherwise
-  }
   inspectNeighbor(p, f.geometry, { layerLabel: c?.label });
 }
 
 export function initInspectCard() {
-  // Placeholder element is created in index.html; nothing else to bind globally.
+  // Placeholder element is created in index.html; Esc handling lives in main.js.
 }

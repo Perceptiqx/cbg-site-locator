@@ -11,12 +11,14 @@ import { clearIndustryCache } from './live/industries.js';
 import { loadManifest, snapshotAgeInfo } from './live/snapshots.js';
 import { getScoringModel, setScoringModel, SCORING_MODELS, getRouteWeights, setRouteWeights, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { ROUTE_PORTFOLIO } from './config/model-config.js';
-import { locatorLayers } from '../shared/refresh-data.js';
+import { locatorLayers, kvkLayers, gobardhanLayerIds } from '../shared/refresh-data.js';
+import { GOBARDHAN_FEATURE_TYPES } from '../shared/gobardhan-features.js';
 
 let refreshing = false;
 
 const CATALOG_DATASETS = [
   { dataset: 'gobardhan', cadence: 'weekly', sourceUrl: 'https://gobardhan.gov.in/api/v1/public/locator', licence: 'Public DDWS / GOBARdhan' },
+  { dataset: 'gobardhan_kvks', cadence: 'weekly', sourceUrl: 'https://gobardhan.gov.in/api/v1/public/kvks', licence: 'Public DDWS / GOBARdhan KVK map' },
   { dataset: 'cgd_stations', cadence: 'weekly', sourceUrl: 'https://mcgdplgis.com/server/rest/services/MeghaGas_Stations_for_Public_View/MapServer', licence: 'CGD operator GIS / directories' },
   { dataset: 'ga_station_absorption', cadence: 'monthly', sourceUrl: 'https://gobardhan.gov.in/api/v1/public/locator', licence: 'Derived H5/5.2.2' },
   { dataset: 'settlements', cadence: 'monthly', sourceUrl: 'https://www.openstreetmap.org/copyright', licence: 'ODbL 1.0 (OSM)' },
@@ -71,8 +73,9 @@ export function applyPublicSnapshot(s, { persist = false } = {}) {
     s = { ...s, operatorUpdates: updates };
     if (previous) s = { ...previous, ...s, layers: { ...(previous.layers || {}), ...(s.layers || {}) }, ga: s.ga || previous.ga, links: s.links || previous.links };
   }
+  const publicPointLayers = new Set(['plants', 'ipsv', ...gobardhanLayerIds()]);
   for (const [id, fc] of Object.entries(s.layers || {})) {
-    if (!['plants', 'ipsv'].includes(id) || !Array.isArray(fc?.features) || !fc.features.length) continue;
+    if (!publicPointLayers.has(id) || !Array.isArray(fc?.features) || !fc.features.length) continue;
     if (!fc.features.every(f => f?.geometry?.type === 'Point' && f.geometry.coordinates.length === 2 && f.geometry.coordinates.every(Number.isFinite) && f.properties?.id)) continue;
     app.raw[id] = structuredClone(fc);
     prepareFeatures(id);
@@ -135,12 +138,13 @@ export function showSettings() {
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>
     <h3>Data &amp; sources</h3><p class="hint">Live site work uses a two-job queue. Precomputed snapshots and 0.25° grid tiles never block pin evaluation; missing snapshots fall back to library defaults (status <b>estimated</b>). <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>
-    <button class="btn-primary" id="refresh-data" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh now'}</button>
+    <button class="btn-primary" id="refresh-data" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh GOBARdhan / network data'}</button>
     <button class="chip" id="refresh-site-data">Clear live caches and refresh selected site</button>
+    <p class="hint">Pulls the public GOBARdhan locator (plants, IP/SV, GA), GOBARdhan feature layers (${esc(Object.values(GOBARDHAN_FEATURE_TYPES).map(t => t.kind).join(', '))}), and Megha CGD GIS. Failed sources keep last-good data. Concurrency stays at two jobs.</p>
     <p class="hint">Last refresh attempt: ${esc(app.manifest?.last_refresh || 'Not run in this browser')}. Bundled build: ${esc(app.manifest?.built || 'unknown')}.</p>
     <div id="data-manifest-table">${renderDataSourcesHTML(app.manifest)}</div>
     <div id="source-status">${statusHTML()}</div>
-    <details><summary>Import an official portal export</summary><p>If the portal blocks server requests, open its <a href="https://gobardhan.gov.in/api/v1/public/locator" target="_blank" rel="noopener">public locator JSON</a> in your browser, save it and import it here. The schema is checked before replacing data.</p><input type="file" id="portal-import" accept=".json,application/json"></details>
+    <details><summary>Import an official portal export</summary><p>If the portal blocks server requests, open the <a href="https://gobardhan.gov.in/api/v1/public/locator" target="_blank" rel="noopener">public locator JSON</a> or <a href="https://gobardhan.gov.in/api/v1/public/kvks" target="_blank" rel="noopener">public KVKs JSON</a> in your browser, save it and import it here. The schema is checked before replacing data.</p><input type="file" id="portal-import" accept=".json,application/json"></details>
     <h3>Industry connectors</h3><p>Selected sites automatically query government industrial plots and utilities, with district consent/Udyam lookups. <a href="docs/INDUSTRY_PIPELINES.md" target="_blank" rel="noopener">Pipeline and export guide</a>. Per-source status appears under Industries, residues and buyers.</p><div id="industry-key-status" class="hint">Checking connector access…</div><details><summary>What data.gov.in integration needs</summary><p>Use your personal account API key as <b>DATA_GOV_API_KEY</b> in this Vercel project’s Preview environment, then redeploy. Never put it in VITE_ variables or browser storage.</p><p>Udyam resource: <a href="https://data.gov.in/resource/list-msme-registered-units-under-udyam" target="_blank" rel="noopener">MSME unit list</a> · ID 8b68ae56-84cf-4728-a0a6-1be11028dea7. The connector supplies State and District filters automatically. Mineral-permit resources are unrelated to power-network or MSME coverage.</p><p>Government account access does not automatically provide every department’s private API. Extra datasets need their resource IDs, field schemas, dates and geographic resolution checked before use.</p></details><details><summary>data.gov.in integration check (passcode required)</summary><p class="hint">Tests the server key, authentication, expected columns, dataset update dates and pagination for every registered dataset. The key and records are never returned. An HTTP 200 alone is not counted as working.</p><button class="chip" id="datagov-check">Run integration check</button><div id="datagov-result"></div></details><h3>Research provider</h3><label class="inp"><span>Provider</span><select id="research-provider"><option value="openai">OpenAI web research</option><option value="anthropic">Anthropic web research</option></select></label>
     <div id="key-status" class="hint">Checking server configuration…</div>
     <label class="inp"><span>Unlock manual AI research for 8 hours</span><input id="research-pass" type="password" autocomplete="off"></label><button class="chip" id="save-research-pass">Use passcode</button>
@@ -199,26 +203,45 @@ export function showSettings() {
       const s = await r.json(); if (!r.ok) throw new Error(s.error || `HTTP ${r.status}`);
       applyPublicSnapshot(s, { persist: true }); clearLiveCache(); clearIndustryCache(); clearOsmCache(); clearLandCache(); clearEnvCache();
       document.dispatchEvent(new CustomEvent('site-data-refresh'));
-      const n = s.sources.filter(x => x.status === 'updated').length;
-      toast(n ? `${n} source groups updated; review source status.` : 'No sources updated; previous data retained.', 5000);
+      const updated = (s.sources || []).filter(x => x.status === 'updated');
+      const failed = (s.sources || []).filter(x => x.status === 'failed');
+      const n = updated.length;
+      const kvk = updated.find(x => x.id === 'gobardhan-kvks' || x.id === 'gobardhan-kvk');
+      const bits = [];
+      if (n) bits.push(`${n} source group${n === 1 ? '' : 's'} updated`);
+      else bits.push('No sources updated; previous data retained');
+      if (kvk?.records != null) bits.push(`${kvk.records} KVKs`);
+      if (failed.length) bits.push(`${failed.length} failed`);
+      toast(bits.join(' · '), 5500);
       const el = $('#source-status'); if (el) el.innerHTML = statusHTML();
       const tbl = $('#data-manifest-table'); if (tbl) tbl.innerHTML = renderDataSourcesHTML(app.manifest);
     } catch (e) {
-      toast(e.message, 6000); const el = $('#source-status'); if (el) el.textContent = e.message;
+      toast(`Refresh failed: ${e.message}. Existing map data retained.`, 7000); const el = $('#source-status'); if (el) el.textContent = e.message;
     } finally {
-      refreshing = false; const el = $('#refresh-data'); if (el) { el.disabled = false; el.textContent = 'Refresh now'; }
+      refreshing = false; const el = $('#refresh-data'); if (el) { el.disabled = false; el.textContent = 'Refresh GOBARdhan / network data'; }
     }
   };
   $('#refresh-site-data').onclick = () => { clearLiveCache(); clearIndustryCache(); clearOsmCache(); clearLandCache(); clearEnvCache(); document.dispatchEvent(new CustomEvent('site-data-refresh')); toast('Live caches cleared; selected site is reloading.'); };
   $('#portal-import').onchange = async e => {
     try {
       const file = e.target.files[0]; if (!file) return; if (file.size > 15e6) throw new Error('Export exceeds 15 MB');
-      const l = locatorLayers(JSON.parse(await file.text()));
-      const s = { ...l, layers: { plants: l.plants, ipsv: l.ipsv }, refreshed_at: new Date().toISOString(), sources: [{ id: 'gobardhan', status: 'imported', source_date: l.generatedAt, url: 'https://gobardhan.gov.in/api/v1/public/locator' }] };
-      applyPublicSnapshot(s, { persist: true }); document.dispatchEvent(new CustomEvent('site-data-refresh'));
+      const text = await file.text();
+      const raw = JSON.parse(text);
+      // Locator export (plants/clusters) or public KVK list — classify by schema.
+      if (Array.isArray(raw) || Array.isArray(raw?.data)) {
+        const k = kvkLayers(raw);
+        const s = { layers: { kvks: k.kvks }, refreshed_at: new Date().toISOString(), sources: [{ id: 'gobardhan-kvks', status: 'imported', source_date: k.generatedAt, url: 'https://gobardhan.gov.in/api/v1/public/kvks', records: k.records }] };
+        applyPublicSnapshot(s, { persist: true });
+        toast(`Imported ${k.records} KVKs from official export.`);
+      } else {
+        const l = locatorLayers(raw);
+        const s = { ...l, layers: { plants: l.plants, ipsv: l.ipsv }, refreshed_at: new Date().toISOString(), sources: [{ id: 'gobardhan', status: 'imported', source_date: l.generatedAt, url: 'https://gobardhan.gov.in/api/v1/public/locator' }] };
+        applyPublicSnapshot(s, { persist: true });
+        toast('Official locator export validated and loaded.');
+      }
+      document.dispatchEvent(new CustomEvent('site-data-refresh'));
       $('#source-status').innerHTML = statusHTML();
       const tbl = $('#data-manifest-table'); if (tbl) tbl.innerHTML = renderDataSourcesHTML(app.manifest);
-      toast('Official export validated and loaded.');
     } catch (err) { toast(err.message, 6000); }
   };
 }

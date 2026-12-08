@@ -38,6 +38,22 @@ test('OSM returns 11 kV geometry; an unknown-voltage line stays unknown',async()
 });
 test('successful public refresh returns validated portal records and operator groups',async()=>{
  const fetch=globalThis.fetch,raw=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_locator_raw.json',import.meta.url)));
- globalThis.fetch=async url=>String(url).includes('/public/locator')?Response.json(raw):Response.json({features:[{attributes:{ro_name:'Station',ga_name:'cgd_krishna',latitude:16.5,longitude:80.5,status:'OPERATIONAL'}}]});
- try{const r=await refreshSources();assert.equal(r.layers.plants.features.length,1196);assert.equal(r.layers.plants.features.filter(f=>/Andhra|Telangana/.test(f.properties.state)).length,119);assert.equal(r.ga['9.68'].residual_tpd,10.75);assert.equal(r.operatorUpdates.length,5);assert.equal(r.sources.filter(s=>s.status==='updated').length,6);}finally{globalThis.fetch=fetch;}
+ const kvks=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_kvks_raw.json',import.meta.url)));
+ globalThis.fetch=async url=>{
+  const u=String(url);
+  if(u.includes('/public/locator'))return Response.json(raw);
+  if(u.includes('/public/kvks'))return Response.json(kvks);
+  return Response.json({features:[{attributes:{ro_name:'Station',ga_name:'cgd_krishna',latitude:16.5,longitude:80.5,status:'OPERATIONAL'}}]});
+ };
+ try{
+  const r=await refreshSources();
+  assert.equal(r.layers.plants.features.length,1196);
+  assert.equal(r.layers.plants.features.filter(f=>/Andhra|Telangana/.test(f.properties.state)).length,119);
+  assert.equal(r.ga['9.68'].residual_tpd,10.75);
+  assert.equal(r.layers.kvks.features.length,524);
+  assert.ok(r.layers.kvks.features.some(f=>/Telangana|Andhra/.test(f.properties.state)));
+  assert.equal(r.operatorUpdates.length,5);
+  assert.equal(r.sources.filter(s=>s.status==='updated').length,7);
+  assert.ok(r.sources.some(s=>s.id==='gobardhan-kvks'&&s.status==='updated'));
+ }finally{globalThis.fetch=fetch;}
 });

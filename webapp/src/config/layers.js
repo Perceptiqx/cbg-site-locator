@@ -20,6 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { industryIcon, industryLegend } from '../industry-layer.js';
+import { gobardhanLayerConfigs } from '../../shared/gobardhan-features.js';
 
 export const OPERATOR_COLORS = {
   'Megha City Gas': '#1a73e8',
@@ -112,6 +113,8 @@ export const LAYERS = [
       ['Nearest tap-off IP/SV', 'nearest_tapoff'], ['Distance to it', 'nearest_tapoff_km', km], ['Cluster status', 'cluster_status']],
     search: ['name', 'code', 'district', 'tehsil', 'village'],
   },
+  // Portal feature types beyond plants/IP-SV (KVK today). Registry lives in shared/gobardhan-features.js.
+  ...gobardhanLayerConfigs(),
   {
     id: 'sources', label: 'Industries, mills and utility references', group: 'Feasibility reference', file: 'local_sources.geojson',
     geom: 'point', render: 'icon', color: '#8d6e63', visible: true, cluster: true,

@@ -1,6 +1,6 @@
 import { json, fail, fetchJSON } from './_lib/util.js';
 import { upstream } from './_lib/upstream.js';
-import { LOCATOR_URL, MEGHA_URL, locatorLayers, meghaLayer } from '../shared/refresh-data.js';
+import { LOCATOR_URL, MEGHA_URL, KVKS_URL, locatorLayers, meghaLayer, kvkLayers } from '../shared/refresh-data.js';
 import {
   CGD_OPERATOR_SOURCES, parseMeghaStations, parseBglHtml, parseTorrentHtml,
   parseMnglHtml, parseAgpData, mergeCgdStations,
@@ -47,6 +47,7 @@ export async function refreshSources({ probeOperators = false } = {}) {
   const started = new Date().toISOString();
   const jobs = [
     ['gobardhan', () => upstream(() => fetchJSON(LOCATOR_URL, {}, 22000)).then(raw => ({ raw, layers: locatorLayers(raw) }))],
+    ['gobardhan-kvks', () => upstream(() => fetchJSON(KVKS_URL, {}, 22000)).then(raw => ({ raw, layers: kvkLayers(raw) }))],
     ...[0, 1, 2, 3, 4].map(n => [`megha-${n}`, () => megha(n)]),
   ];
 
@@ -70,18 +71,24 @@ export async function refreshSources({ probeOperators = false } = {}) {
         rawPortal = r.value.raw;
         portal = r.value.layers;
         Object.assign(layers, { plants: portal.plants, ipsv: portal.ipsv });
+      } else if (id === 'gobardhan-kvks') {
+        Object.assign(layers, { kvks: r.value.layers.kvks });
       } else {
         operatorUpdates.push(r.value.adapted);
         meghaStations.push(...parseMeghaStations(r.value.rawRows, r.value.layer, started));
       }
+      const url = id === 'gobardhan' ? LOCATOR_URL : id === 'gobardhan-kvks' ? KVKS_URL : MEGHA_URL;
+      const records = id === 'gobardhan' ? portal.plants.features.length
+        : id === 'gobardhan-kvks' ? r.value.layers.records
+        : r.value.adapted.features.length;
       sources.push({
         id, status: 'updated', checked_at: started,
-        source_date: id === 'gobardhan' ? portal.generatedAt : started,
-        url: id === 'gobardhan' ? LOCATOR_URL : MEGHA_URL,
-        records: id === 'gobardhan' ? portal.plants.features.length : r.value.adapted.features.length,
+        source_date: id === 'gobardhan' ? portal.generatedAt : id === 'gobardhan-kvks' ? r.value.layers.generatedAt : started,
+        url, records,
       });
     } else {
-      sources.push({ id, status: 'failed', checked_at: started, error: r.reason.message, url: id === 'gobardhan' ? LOCATOR_URL : MEGHA_URL });
+      const url = id === 'gobardhan' ? LOCATOR_URL : id === 'gobardhan-kvks' ? KVKS_URL : MEGHA_URL;
+      sources.push({ id, status: 'failed', checked_at: started, error: r.reason.message, url });
     }
   });
 
@@ -122,7 +129,7 @@ export async function refreshSources({ probeOperators = false } = {}) {
     snapshots.gobardhan = {
       fetchedAt: started,
       generatedAt: portal.generatedAt || rawPortal?.generatedAt || started,
-      counts: { plants: plantList.length, injectionPoints: ipList.length, ga: Object.keys(gaMap).length },
+      counts: { plants: plantList.length, injectionPoints: ipList.length, ga: Object.keys(gaMap).length, kvks: layers.kvks?.features?.length || 0 },
       plants: plantList,
       injectionPoints: ipList,
       ga: gaMap,
@@ -132,6 +139,23 @@ export async function refreshSources({ probeOperators = false } = {}) {
       licence: 'Public Government of India portal (DDWS / GOBARdhan)',
       fetchedAt: started, records: plantList.length + ipList.length + Object.keys(gaMap).length,
       status: 'ok', cadence: 'weekly', storage: 'snapshot', path: 'snapshots/gobardhan.json',
+    });
+  }
+
+  if (layers.kvks?.features?.length) {
+    snapshots.gobardhan_kvks = {
+      fetchedAt: started,
+      counts: { kvks: layers.kvks.features.length },
+      kvks: layers.kvks.features.map(f => ({
+        id: f.properties.id, name: f.properties.name, state: f.properties.state, district: f.properties.district,
+        mappedPlants: f.properties.mapped_plants, coords: f.geometry.coordinates,
+      })),
+    };
+    manifestUpdates.push({
+      dataset: 'gobardhan_kvks', sourceUrl: KVKS_URL,
+      licence: 'Public Government of India portal (DDWS / GOBARdhan KVK map)',
+      fetchedAt: started, records: layers.kvks.features.length,
+      status: 'ok', cadence: 'weekly', storage: 'snapshot', path: 'snapshots/gobardhan_kvks.json',
     });
   }
 
@@ -178,8 +202,8 @@ export async function refreshSources({ probeOperators = false } = {}) {
 
 export async function GET() {
   return json({
-    sources: ['GOBARdhan public locator', 'Megha public GIS (five layers)', 'Derived GA station absorption'],
-    snapshotDatasets: ['gobardhan', 'cgd_stations', 'ga_station_absorption'],
+    sources: ['GOBARdhan public locator', 'GOBARdhan public KVKs', 'Megha public GIS (five layers)', 'Derived GA station absorption'],
+    snapshotDatasets: ['gobardhan', 'gobardhan_kvks', 'cgd_stations', 'ga_station_absorption'],
     fallback: 'Last successful browser snapshot, then bundled data',
     privateEndpoints: false,
   });

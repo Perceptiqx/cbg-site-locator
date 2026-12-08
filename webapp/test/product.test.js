@@ -12,10 +12,12 @@ test('group toggles reflect partial selection and count underlying records hones
  assert.equal(groupCount(g,{cng:{features:[{},{}]},cgs:{features:[{}]}}),3);
 });
 test('thematic masters and presets cover gas, feedstock and clean hunts',()=>{
- assert.deepEqual(MAP_GROUPS.map(g=>g.id),['gasgrid','cgd','plants','industry','sites']);
+ assert.deepEqual(MAP_GROUPS.map(g=>g.id),['gasgrid','cgd','plants','kvk','industry','sites']);
  assert.ok(FOCUS_MASTERS.some(m=>m.id==='land'));
  assert.ok(MAP_PRESETS.find(p=>p.id==='injection')?.layers.gasgrid);
+ assert.equal(MAP_PRESETS.find(p=>p.id==='injection')?.layers.kvk,true);
  assert.equal(MAP_PRESETS.find(p=>p.id==='clean')?.layers.industry,false);
+ assert.equal(MAP_PRESETS.find(p=>p.id==='clean')?.layers.kvk,false);
  assert.equal(MAP_PRESETS.find(p=>p.id==='injection')?.layers.sites,true,'injection keeps saved sites visible');
 });
 test('focus prefs drive analysis overlays without inventing scores',()=>{

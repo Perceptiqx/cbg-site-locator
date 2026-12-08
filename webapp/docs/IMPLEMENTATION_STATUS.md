@@ -2,6 +2,14 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## GOBARdhan KVKs + map analysis UX — 8 December 2026
+
+**KVKs.** Public endpoint `https://gobardhan.gov.in/api/v1/public/kvks` (524 records). New map layer `kvks` (kind “Krishi Vigyan Kendra”), theme master **KVKs**, state/host/link filters. Extensible registry in `shared/gobardhan-features.js` so future portal feature types become layers the same way. Bundled GeoJSON from `data/gobardhan/gobardhan_kvks_*.csv`; extract via `scripts/gobardhan_extract.py` when `gobardhan_kvks_raw.json` is present.
+
+**Refresh.** Settings button labelled **Refresh GOBARdhan / network data** pulls locator + KVKs + Megha GIS under the existing two-job queue. Source status lists `gobardhan-kvks` separately. Import accepts locator JSON or the public KVK list.
+
+**Map UX while analysis is open.** Clicking focus points or data-layer icons opens the inspect card with details and **Close** (Esc closes the card first; site stays pinned). Empty map click opens **Leave this site analysis?** with Save site for comparison / Analyse new location / Cancel — analysis is never dropped silently. Minimize and catchment radius behaviour unchanged.
+
 ## screening-7.3l / 8.1b: score discrimination — 3 December 2026
 
 **Problem.** After full ACP top-line price, ₹5 cr/TPD EPC and ₹1,100/t Napier, ordinary irrigated / trunk-adjacent corridor sites still compressed into the mid–high 70s/80s, so absolute scores stopped ranking shortlisted pins.
@@ -388,11 +396,11 @@ The model assumptions page is also published at `/docs/ESTIMATION_MODEL.md`. Tes
 ## Public refresh workflow
 
 1. Load bundled data and last successful public snapshot immediately.
-2. If the browser snapshot is over six hours old, check public sources in the background. Settings → Refresh public data triggers another check.
-3. `/api/refresh` fetches the public GOBARdhan locator and five Megha GIS layers, validates and converts the public records, and returns source-specific outcomes.
+2. If the browser snapshot is over six hours old, check public sources in the background. Settings → **Refresh GOBARdhan / network data** triggers another check.
+3. `/api/refresh` fetches the public GOBARdhan locator, public KVKs (`/api/v1/public/kvks`), and five Megha GIS layers, validates and converts the public records, and returns source-specific outcomes (two concurrent jobs).
 4. Successful source groups replace their own public map data, indexes and search. Failures retain the previous data. No user sites are sent to this endpoint.
-5. GOBARdhan replaces plants, IP/SVs, radius-derived links and GA context together. Radius proximity does not mean approved cluster membership.
-6. For blocked public portal access, Settings accepts a schema-validated official public locator JSON export. Authentication-only cluster membership is never queried.
+5. GOBARdhan replaces plants, IP/SVs, radius-derived links and GA context together; `gobardhan-kvks` replaces the KVK layer. Radius proximity does not mean approved cluster membership.
+6. For blocked public portal access, Settings accepts a schema-validated official public locator JSON export or public KVK list. Authentication-only cluster membership is never queried.
 7. Settings can invalidate live site caches and reload the currently selected site. Historical satellite/climate data retains its original vintage; a fresh fetch is not described as a new survey.
 8. `npm run refresh-data -- --locator /path/to/locator.json` stages the original Python extraction and web-data build before replacing generated data. Without `--locator` it attempts the official public endpoint. This updates the deployable shared snapshot; the website button updates the visitor's public snapshot, not Git or a server filesystem.
 

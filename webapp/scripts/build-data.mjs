@@ -103,6 +103,22 @@ counts.plants = write('plants.geojson', fc(plants.filter(p => num(p.lat) && num(
   precision: 'GOBARdhan portal',
 })))));
 
+// GOBARdhan public feature types (KVK today). Registry: shared/gobardhan-features.js
+const KVK_CSV = path.join(GB, 'gobardhan_kvks_india.csv');
+if (fs.existsSync(KVK_CSV)) {
+  const kvks = readCSV(KVK_CSV);
+  counts.kvks = write('kvks.geojson', fc(kvks.filter(k => num(k.lat) && num(k.lng)).map(k => pt(k.lng, k.lat, clean({
+    id: k.id, name: k.name, address: k.address, district: k.district, state: k.state, pincode: k.pincode,
+    host: k.host, host_abbr: k.host_abbr, mapped_plants: num(k.mapped_plant_count),
+    linked_label: (num(k.mapped_plant_count) || 0) > 0 ? 'Linked to CBG plant(s)' : 'No CBG plant link yet',
+    primary_plant: k.primary_plant, primary_plant_id: k.primary_plant_id, primary_plant_km: num(k.primary_plant_km),
+    mapped_plant_ids: k.mapped_plant_ids, precision: k.location_precision || 'GOBARdhan public KVK locator',
+    location_precision: k.location_precision || 'GOBARdhan public KVK locator', category: 'Krishi Vigyan Kendra',
+  })))));
+} else {
+  counts.kvks = write('kvks.geojson', fc([]));
+}
+
 const links = readCSV(path.join(GB, 'gobardhan_cluster_plant_links_aptg.csv'));
 counts.links = write('links.geojson', fc(links.filter(l => num(l.cluster_lat) && num(l.plant_lat)).map(l => ({
   type: 'Feature',

@@ -134,7 +134,7 @@ test('Settings modal renders Scoring model toggle & Data & sources manifest badg
   assert.match(modalBody, /name="scoring-model" value="7\.3k" checked/);
   assert.match(modalBody, /name="scoring-model" value="8\.1"/);
   assert.match(modalBody, /Data &amp; sources/);
-  assert.match(modalBody, /Refresh now/);
+  assert.match(modalBody, /Refresh GOBARdhan \/ network data/);
   assert.match(modalBody, /Route weights \(8\.1 beta\)/);
   assert.match(modalBody, /data-route-weight="trunk"/);
   assert.match(modalBody, /Trunk injection 33% · CGD DC unit 33% · Cascade to a station 33%/);

@@ -21,7 +21,8 @@ import { fmtLL, km } from './lib/geo.js';
 import { industrySnapshot } from './live/industries.js';
 import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
-import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect } from './site-inspect.js';
+import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
+import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
@@ -66,7 +67,7 @@ async function boot() {
     prepareFeatures('sources'); applyFilters('sources'); refreshLayersPanel();
   });
   industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
-  initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct();
+  initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct(); initInspectCard();
   $('#btn-menu').onclick = () => toggleLayers();
   $('#btn-search').onclick = () => $('#q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   const ready = () => $('#loading').classList.add('done');
@@ -112,7 +113,8 @@ async function boot() {
       const focus = hitFocus(e.point);
       if (focus) {
         const p = { ...focus.properties };
-        if (app.selected?.point && focus.geometry?.type === 'Point' && !Number.isFinite(+p.d)) p.d = +km(app.selected.point, focus.geometry.coordinates).toFixed(2);
+        const sitePt = selectedAnalysisPoint();
+        if (sitePt && focus.geometry?.type === 'Point' && !Number.isFinite(+p.d)) p.d = +km(sitePt, focus.geometry.coordinates).toFixed(2);
         return inspectNeighbor(p, focus.geometry);
       }
       const f = hit(e.point);
@@ -124,10 +126,12 @@ async function boot() {
         }
         const orig = app.raw[lid]?.features.find(x => x.properties.id === f.properties.id) || f;
         const props = { ...orig.properties };
-        if (app.selected?.point && orig.geometry?.type === 'Point') props.d = +km(app.selected.point, orig.geometry.coordinates).toFixed(2);
+        const sitePt = selectedAnalysisPoint();
+        if (sitePt && orig.geometry?.type === 'Point') props.d = +km(sitePt, orig.geometry.coordinates).toFixed(2);
         return inspectFromLayerFeature(lid, { ...orig, properties: props });
       }
-      toast('Site stays pinned. Minimize the panel for map space, or Close to analyse a new pin.', 4200);
+      // Empty map (including outside the analysis ring): never silently drop the open analysis.
+      confirmLeaveAnalysis({ nextPt: [e.lngLat.lng, e.lngLat.lat] });
       return;
     }
     closeInspect();

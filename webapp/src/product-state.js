@@ -5,6 +5,7 @@ export const MAP_GROUPS = [
   { id: 'gasgrid', label: 'Gas grid', layers: ['pipelines', 'ipsv'], color: '#0b8068', note: 'Trunk pipelines and GAIL IP/SV tap-offs' },
   { id: 'cgd', label: 'CGD', layers: ['cng', 'cgs', 'mother', 'infra'], color: '#4774d4', note: 'City gates, mother stations and CNG outlets' },
   { id: 'plants', label: 'Plants', layers: ['plants'], color: '#2c9272', note: 'GOBARdhan-registered CBG projects' },
+  { id: 'kvk', label: 'KVKs', layers: ['kvks'], color: '#00695c', note: 'Krishi Vigyan Kendras from the GOBARdhan public map' },
   { id: 'industry', label: 'Industry', layers: ['sources'], color: '#8661ad', note: 'Mills, industries and utility references' },
   { id: 'sites', label: 'My sites', layers: ['sites'], color: '#d93025', note: 'Saved candidate pins in this browser' },
 ];
@@ -26,21 +27,21 @@ export const MAP_PRESETS = [
     id: 'injection',
     label: 'Injection hunt',
     note: 'Pipelines, tap-offs, CGD and plants',
-    layers: { gasgrid: true, cgd: true, plants: true, industry: false, sites: true },
+    layers: { gasgrid: true, cgd: true, plants: true, kvk: true, industry: false, sites: true },
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
   },
   {
     id: 'feedstock',
     label: 'Feedstock hunt',
     note: 'Industry, plants, land and livestock',
-    layers: { gasgrid: false, cgd: false, plants: true, industry: true, sites: true },
+    layers: { gasgrid: false, cgd: false, plants: true, kvk: true, industry: true, sites: true },
     focus: { land: true, water: true, power: false, livestock: true, focusIndustry: true },
   },
   {
     id: 'clean',
     label: 'Clean map',
     note: 'Saved sites only',
-    layers: { gasgrid: false, cgd: false, plants: false, industry: false, sites: true },
+    layers: { gasgrid: false, cgd: false, plants: false, kvk: false, industry: false, sites: true },
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
   },
 ];
