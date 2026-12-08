@@ -5,6 +5,7 @@ import {priceStack} from './price-stack.js';
 import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST } from './config/model-config.js';
 // sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside).
 import {deliveryCredit,cgdConnectivityAid} from './delivery-model.js';
+import {GAIL_OFFTAKE} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
@@ -124,8 +125,11 @@ export function delivery(raw,N=needs(raw)) {
   // Gross cost-to-serve before GAIL payments (Model 8.2 scoring basis for the delivery factor).
   const cascadeGrossKg=cascadeKnown ? cascadeHaulKg+compressionEnergyKg : null;
   const cascade=cascadeKnown ? cascadeGrossKg-credit.cascade : null;
-  // Model 8.1/8.2: handbook connectivity aid on the CGD spur pipe (not the skid). The 7.3k figures are unchanged.
-  const pipeInr=I.pipelineKm*I.pipelineRateLakhKm*1e5, aidOn=activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&I.pipelineTarget==='cgd';
+  // Model 8.1/8.2: handbook connectivity aid on the CGD spur pipe (not the skid). Standalone trunk only when trunkStandaloneAid is true.
+  const pipeInr=I.pipelineKm*I.pipelineRateLakhKm*1e5;
+  const m82=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
+  const trunkAidOn=m82&&I.pipelineTarget==='trunk'&&GAIL_OFFTAKE.trunkStandaloneAid&&(I.tpd||0)>(GAIL_OFFTAKE.trunkStandaloneMinTpd??10);
+  const aidOn=m82&&(I.pipelineTarget==='cgd'||trunkAidOn);
   const pipelineAidInr=aidOn?cgdConnectivityAid(I.pipelineKm,pipeInr):0;
   const pipelineCapital=pipeInr+I.injectionSkidLakh*1e5-pipelineAidInr;
   const pipelineKnown=I.pipelineKm>0&&I.pipelineRateLakhKm>0&&I.injectionSkidLakh>0;

@@ -100,10 +100,33 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   ];
 }
 
-/** A route is feasible when its listed point is within reach and its base margin is positive. */
-function routeUsable(I, R, G, mode) {
+/** Trunk feasibility under Model 8.2: TPD > trunkStandaloneMinTpd is standalone; ≤ needs a cluster partner at the same IP. */
+export function trunkFeasibility(I, G = GAIL_OFFTAKE) {
+  const A = I.analysis || {}, min = G.trunkStandaloneMinTpd ?? 10, tpd = I.tpd || 0;
+  const TC = A.tapCluster, partners = TC?.plants || 0, partnerTpd = TC?.tpd || 0;
+  const combined = partnerTpd + tpd;
+  if (tpd > min) {
+    const ipId = A.tapoff?.f?.properties?.id, capMap = G.injectionPointCapacityTpd || {}, cap = ipId != null ? capMap[ipId] : null;
+    const assigned = tpd + partnerTpd;
+    let capacityFlag = null;
+    if (fin(cap) && assigned > cap) capacityFlag = `IP capacity ${cap} TPD is below assigned ${assigned} TPD (material constraint)`;
+    else if (!fin(cap)) capacityFlag = 'IP capacity unconfirmed';
+    return { ok: true, mode: 'standalone', partners, combined, capacityFlag, text: `Standalone trunk (≥ ${min + 0.001} TPD): no cluster partner required.` };
+  }
+  if (partners >= 1) {
+    return { ok: true, mode: 'cluster', partners, combined, capacityFlag: null, text: `Cluster trunk: ${partners + 1} plants, ${Math.round(combined)} TPD at the injection point${combined >= 20 ? '' : ' (preferably ≥ 20 TPD combined)'}.` };
+  }
+  return { ok: false, mode: 'needs_cluster_partner', partners: 0, combined: tpd, capacityFlag: null, text: 'Needs cluster partner: TPD ≤ 10 requires ≥ 2 plants at the same injection point.' };
+}
+
+/** A route is feasible when its listed point is within reach and its base margin is positive. Under 8.2, trunk also needs standalone TPD or a cluster partner. */
+export function routeUsable(I, R, G, mode) {
   const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, r = (R.routes || []).find(x => x.mode === mode), reach = G.reachKm[mode];
-  return (reach == null || (fin(dist[mode]) && dist[mode] <= reach)) && (!R.routes?.length || (r && r.marginKg > 0));
+  const inReach = reach == null || (fin(dist[mode]) && dist[mode] <= reach);
+  const marginOk = !R.routes?.length || (r && r.marginKg > 0);
+  if (!inReach || !marginOk) return false;
+  if (mode === 'trunk' && activeModelVersion(I.scoringModel) === MODEL_81_VERSION) return trunkFeasibility(I, G).ok;
+  return true;
 }
 
 /** Model 8.1 values every feasible delivery route together. A confirmed delivery route still overrides it. */
@@ -324,6 +347,12 @@ export function constraints(S, I) {
 export function infoFlags(I) {
   const flags = [], ga = I.analysis?.ga, r = ga?.residual_tpd ?? ga?.residual, out = (I.tpd || 0) * (I.utilisationPct ?? 100) / 100;
   if (fin(r) && r < out) flags.push({ kind: 'info', text: `Mapped GA residual ${+r.toFixed(2)} TPD is below planned output ${+out.toFixed(2)} TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA.` });
+  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION) {
+    const TF = trunkFeasibility(I, offtakeCfg(I));
+    if (TF.mode === 'needs_cluster_partner') flags.push({ kind: 'info', text: TF.text });
+    else if (TF.capacityFlag === 'IP capacity unconfirmed') flags.push({ kind: 'info', text: 'IP capacity unconfirmed: no published intake limit at this tap-off; not scored as a penalty.' });
+    else if (TF.capacityFlag) flags.push({ kind: 'info', text: TF.capacityFlag });
+  }
   return flags;
 }
 
