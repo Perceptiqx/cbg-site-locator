@@ -3,6 +3,7 @@
  */
 import { FLOOD_MITIGATION, ROAD_ACCESS_GATE, PROJECT_COST } from './config/model-config.js';
 import { assessmentField } from './assessment-field.js';
+import { landValueAssessment } from './land-values.js';
 
 const fin = v => Number.isFinite(v);
 
@@ -29,7 +30,17 @@ export function siteWorksInrPerKg(I, { roadAccessKm = null, floodReview = false 
   const inputs = I?.estimates?.inputs || I || {};
   const kg = Math.max(1, annualKgOf(I));
   const factor = crf((inputs.interestPct ?? I?.interestPct ?? 10) / 100, inputs.years ?? I?.years ?? 15);
-  const landCr = fin(inputs.landCapexCr) ? inputs.landCapexCr : 0;
+  const landValue = inputs.landValueAssessment || landValueAssessment(I?.analysis?.pt, {
+    mandal: inputs.mandal || I?.place?.mandal,
+    district: inputs.district || I?.place?.district,
+    roadKm: fin(roadAccessKm) ? roadAccessKm : I?.roadAccessKm,
+  });
+  const landRate = fin(inputs.landLakhPerAcre) && inputs.landLakhPerAcre > 0 ? inputs.landLakhPerAcre : landValue.value;
+  const landCr = fin(inputs.landCapexCr) && inputs.landCapexCr > 0
+    ? inputs.landCapexCr
+    : fin(inputs.plantLandAcres) && inputs.plantLandAcres > 0
+      ? inputs.plantLandAcres * landRate * (1 + (PROJECT_COST.landDevelopmentPct || 0) / 100) / 100
+      : 0;
   const waterLakh = fin(inputs.waterCapexLakh) ? inputs.waterCapexLakh : 0;
   const floodOn = inputs.floodMitigation === true || I?.floodMitigation === true
     || (floodReview && inputs.hflSafe !== true && I?.hflSafe !== true);
@@ -46,7 +57,7 @@ export function siteWorksInrPerKg(I, { roadAccessKm = null, floodReview = false 
   const annual = (landCr * 1e7 + floodCr * 1e7 + waterLakh * 1e5 + approachLakh * 1e5) * factor;
   return {
     inrPerKg: annual / kg,
-    landCr, floodCr, waterLakh, approachLakh, spurKm, approachKm, floodOn, factor, annualKg: kg,
+    landCr, landRate, landValue, floodCr, waterLakh, approachLakh, spurKm, approachKm, floodOn, factor, annualKg: kg,
   };
 }
 
@@ -93,9 +104,9 @@ export function locationCostFields(I, works, r) {
       step: 'estimate', fetchedAt: now,
     }),
     landPrice: assessmentField({
-      value: I?.estimates?.inputs?.landLakhPerAcre ?? PROJECT_COST.landLakhPerAcre ?? null,
-      unit: 'lakh INR/acre', source: 'Plant land planning price (project_cost_priors)',
-      step: 'estimate', fetchedAt: now,
+      value: works?.landRate ?? I?.estimates?.inputs?.landLakhPerAcre ?? PROJECT_COST.landLakhPerAcre ?? null,
+      unit: 'lakh INR/acre', source: works?.landValue?.source || 'Plant land planning price (project_cost_priors)',
+      step: works?.landValue?.step || 'estimate', fetchedAt: works?.landValue?.asOf || now,
     }),
   };
 }

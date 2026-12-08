@@ -17,6 +17,7 @@ import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
 import {regionalCascadeKm} from './missing-data.js';
+import {landValueAssessment} from './land-values.js';
 export const ESTIMATION_VERSION = 'screening-8.5';
 export {MODEL_85_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD with the Marga scale on Napier EPC. */
@@ -303,7 +304,14 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
   {const PC=PROJECT_COST,R=PROJECT_COST_RANGE;
    put('plantLandAcres',I.tpd*PC.landAcresPerTpd,I.tpd*PC.landAcresPerTpd*R.low,I.tpd*PC.landAcresPerTpd*R.high,'acres',`${PC.landAcresPerTpd} acres per TPD (library project_cost_priors)`);
-   put('landLakhPerAcre',PC.landLakhPerAcre,PC.landLakhPerAcre*R.low,PC.landLakhPerAcre*R.high,'lakh INR/acre','Agricultural land planning price; no valuation');
+   const roadKm=Math.min(...(live.osm?.roads||[]).map(row=>row?.nearest?.d??row?.d).filter(Number.isFinite));
+   const LV=landValueAssessment(analysis.pt,{
+    mandal:live.place?.mandal||live.place?.subdistrict,
+    district:live.place?.district,
+    roadKm:Number.isFinite(roadKm)?roadKm:null,
+   });
+   put('landLakhPerAcre',LV.value,LV.value*R.low,LV.value*R.high,'lakh INR/acre',`${LV.match}: ₹${LV.base} lakh/acre × ${LV.factor.toFixed(2)} road-distance factor${Number.isFinite(roadKm)?` at ${round(roadKm)} km`:''}. ${LV.source}; ${LV.step==='live'?'IGRS registration benchmark, not a sale valuation':'interim planning estimate pending Mac IGRS harvest'}`,LV.source);
+   I.landValueAssessment=LV;
    const land=I.plantLandAcres*I.landLakhPerAcre*(1+PC.landDevelopmentPct/100)/100;
    put('landCapexCr',land,land*R.low,land*R.high,'crore INR',`${round(I.plantLandAcres)} acres x Rs ${I.landLakhPerAcre} lakh/acre plus ${PC.landDevelopmentPct}% registration and development`);
    const base=I.plantCapexCr+I.landCapexCr,misc=I.plantCapexCr*PC.preopMiscPctEpc/100,fee=(base+misc)*I.debtSharePct/100*PC.loanProcessingPctDebt/100,pre=misc+fee;

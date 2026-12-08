@@ -1,28 +1,69 @@
 {
-  "schema": 1,
+  "schema": 2,
   "asOf": "2026-12-08T00:00:00.000Z",
-  "status": "scaffold",
-  "source": "Placeholder until Mac fetcher land_values_snapshot.mjs is run",
-  "note": "Scoring uses project_cost_priors.landLakhPerAcre as regional estimate (step=estimate).",
+  "status": "estimate",
+  "source": "Model 8.5.1 interim mandal-median planning priors; replace with AP/TG IGRS agricultural unit-rate medians from the Mac fetcher",
+  "note": "These are not observed sale prices or harvested IGRS rates. Each mandal prior is deliberately labelled step=estimate and is adjusted by nearest all-weather-road distance; the old flat ₹30 lakh/acre fallback is used only when no mandal or district median matches.",
+  "nearestMandalMaxKm": 60,
+  "roadDistanceFactors": [
+    { "maxKm": 0.5, "factor": 1.18 },
+    { "maxKm": 2, "factor": 1.1 },
+    { "maxKm": 5, "factor": 1 },
+    { "maxKm": 10, "factor": 0.9 },
+    { "maxKm": 999, "factor": 0.82 }
+  ],
   "districts": [
     {
       "district": "NTR",
-      "plantLandLakhPerAcre": null,
+      "plantLandLakhPerAcre": 25,
       "napierLeaseInrPerAcreYr": null,
       "step": "estimate"
     },
     {
       "district": "Krishna",
-      "plantLandLakhPerAcre": null,
+      "plantLandLakhPerAcre": 33,
+      "napierLeaseInrPerAcreYr": null,
+      "step": "estimate"
+    },
+    {
+      "district": "Eluru",
+      "plantLandLakhPerAcre": 22,
+      "napierLeaseInrPerAcreYr": null,
+      "step": "estimate"
+    },
+    {
+      "district": "Guntur",
+      "plantLandLakhPerAcre": 53.5,
       "napierLeaseInrPerAcreYr": null,
       "step": "estimate"
     },
     {
       "district": "Khammam",
-      "plantLandLakhPerAcre": null,
+      "plantLandLakhPerAcre": 24,
+      "napierLeaseInrPerAcreYr": null,
+      "step": "estimate"
+    },
+    {
+      "district": "Suryapet",
+      "plantLandLakhPerAcre": 27,
       "napierLeaseInrPerAcreYr": null,
       "step": "estimate"
     }
   ],
-  "records": []
+  "records": [
+    { "state": "AP", "district": "NTR", "mandal": "Penuganchiprolu", "medianLakhPerAcre": 22, "lat": 16.91, "lon": 80.25, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 corridor-tier prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "NTR", "mandal": "Jaggayyapeta", "medianLakhPerAcre": 28, "lat": 16.89, "lon": 80.1, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 corridor-tier prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "NTR", "mandal": "Nandigama", "medianLakhPerAcre": 25, "lat": 16.77, "lon": 80.29, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 corridor-tier prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "Krishna", "mandal": "Agiripalli", "medianLakhPerAcre": 30, "lat": 16.68, "lon": 80.76, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "Krishna", "mandal": "Gannavaram", "medianLakhPerAcre": 36, "lat": 16.54, "lon": 80.8, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "Eluru", "mandal": "Nuzvid", "medianLakhPerAcre": 25, "lat": 16.79, "lon": 80.85, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "Eluru", "mandal": "Chatrai", "medianLakhPerAcre": 19, "lat": 17.0, "lon": 80.83, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "Guntur", "mandal": "Duggirala", "medianLakhPerAcre": 42, "lat": 16.33, "lon": 80.63, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "AP", "district": "Guntur", "mandal": "Mangalagiri", "medianLakhPerAcre": 65, "lat": 16.43, "lon": 80.57, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending AP IGRS agricultural-rate harvest" },
+    { "state": "TG", "district": "Khammam", "mandal": "Madhira", "medianLakhPerAcre": 24, "lat": 16.92, "lon": 80.36, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 corridor-tier prior pending Telangana IGRS/Bhu Bharati harvest" },
+    { "state": "TG", "district": "Khammam", "mandal": "Mudigonda", "medianLakhPerAcre": 19, "lat": 17.05, "lon": 80.0, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 corridor-tier prior pending Telangana IGRS/Bhu Bharati harvest" },
+    { "state": "TG", "district": "Khammam", "mandal": "Khammam Rural", "medianLakhPerAcre": 30, "lat": 17.25, "lon": 80.15, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending Telangana IGRS/Bhu Bharati harvest" },
+    { "state": "TG", "district": "Suryapet", "mandal": "Kodad", "medianLakhPerAcre": 30, "lat": 16.99, "lon": 79.97, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 corridor-tier prior pending Telangana IGRS/Bhu Bharati harvest" },
+    { "state": "TG", "district": "Suryapet", "mandal": "Huzurnagar", "medianLakhPerAcre": 24, "lat": 16.9, "lon": 79.88, "step": "estimate", "sampleCount": 0, "source": "Model 8.5.1 district/corridor prior pending Telangana IGRS/Bhu Bharati harvest" }
+  ]
 }
