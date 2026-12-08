@@ -2,6 +2,43 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.3 review pack — 8 December 2026
+
+Branch `feature/model-8.3-review` off `dev` tip `89938c6`. Default scoring model is **8.3**; stored `7.3k` stays on legacy **7.3l** (banner to switch); `8.1`/`8.2` alias to 8.3. Offtake weights, Napier procurement criteria, HAND-v2 metric and GAIL price stack values unchanged. Suite: **396** tests green; `npm run build` green.
+
+| Phase | SHA | Summary |
+| --- | --- | --- |
+| 1 Default 8.3 | `455ef05` | `DEFAULT_SCORING_MODEL=8.3`; 7.3l naming; legacy banner; `modelVersion` on card/brief/export |
+| 2 Basis route | `d596351` | Single `basisInputs` / `basisEconomics` for KPI, brief, sensitivity, investment, kVA |
+| 3 Bankability | `724a4de` | COD moratorium 12 mo, DSRA 6 mo, stress alias, card Investment case line |
+| 4 Realistic base | `bbef0b0` | 88% util, Napier 25 t/t, Upside scenario, economics_scale re-peg |
+| 5 Flood evidence | `db7552e` | Observed NRSC/APSAC extents, waterHandFailKm, mitigation capex |
+| 6 Habitation | `07e39bd` | `habitation_setback` library; building→residential→place; review under judgement km |
+| 7 Cascade | `629d3e5` | Per-outlet transport pay always; synchro eligibility; concentration; UC plants |
+| 8 Injection status | `7f856b5` | Access × 1.0/0.85/0.7/0.7; planned +6 lead months |
+| 9 FOM revenue | `04bdaab` | Solids recovery + MDA net income; FOM sales line; fomZero clears it |
+| 10 Brief polish | `e16e3ad` | Readable sources; unresolved power band; Investment + gate evidence sections |
+| Fallbacks | `caa9ac0` | Offline habitation/flood fallbacks for evaluateSite |
+
+### Validation (synthetic + unit; reference 16.883361, 80.250260, 15 TPD)
+
+1. **Reference on default 8.3** (fixture with planned MLV-7, habitation 1.2 km place, water-HAND 0.1 m / drain 1.78 km, cascade plants with coords):  
+   - Money on card/brief/JSON uses **interim/trunk basis** (plan secondary when it differs).  
+   - Setback → **review** (1.2 km < 1.5 judgement; regulatory null).  
+   - Flood → **fail** when pin sits in observed extent (Munneru/NRSC layer via `attachObservedFlood`); else review for water-HAND at 1–2 km; with **mitigation** → review (mitigated).  
+   - Util 88%, Napier 25 t/t; equity IRR **~71%** (materially below the old 77% at 100%/22).  
+   - Stress post-ramp DSCR on this fixture **~0.9–1.1** (fomZero now removes modelled FOM income; bankable false until lender terms / FOM verified). Phase 3’s ~1.5 figure was pre–FOM revenue.  
+   - Ladder shows competitors (3 on fixture); transport pay > 0 when volume is beyond 50 km road (fixture ~₹1.9/kg; live outlet mix may sit nearer ₹1.0/kg).  
+   - Injection status **planned** → access ×0.7, lead **15** months (9+6).
+2. **PIL-7 pin 16.880874, 80.254175**: Napier coverage and ₹/t match the reference within ~0.01% at the same radius (~500 m apart) — no bug.
+3. **Flood controls**: occurrence 15% / water-HAND near drain → **fail**; dry HAND 9 m → **pass**.
+4. **Cascade-only**: eligibility flags on rows; buyer concentration note when one operator >80%.
+5. **Brief**: Investment case + Evidence that triggered gates; Sources and dates as readable lines (no raw JSON); Power **Unresolved (planning 5–95)** when status unknown.
+
+**Library constants added/extended:** `operating_base`, `upside_scenario`, cashflow `moratoriumMonthsFromCod`/`dsraMonths`/`stress`, `flood_gate.waterHandFailKm`, `flood_mitigation`, `habitation_setback`, `gail_synchro_cgd`, `injection_point_status`, `fom_market` (moisture/solids/price/MDA/processing).
+
+**Coordination:** Phase 2 supersedes Delivery path PR #5 basis-route UI; open that PR only if still needed for non-overlapping map/path chrome.
+
 ## GOBARdhan KVKs + map analysis UX — 8 December 2026
 
 **KVKs.** Public endpoint `https://gobardhan.gov.in/api/v1/public/kvks` (524 records). New map layer `kvks` (kind “Krishi Vigyan Kendra”), theme master **KVKs**, state/host/link filters. Extensible registry in `shared/gobardhan-features.js` so future portal feature types become layers the same way. Bundled GeoJSON from `data/gobardhan/gobardhan_kvks_*.csv`; extract via `scripts/gobardhan_extract.py` when `gobardhan_kvks_raw.json` is present.
