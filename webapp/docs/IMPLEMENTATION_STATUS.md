@@ -2,9 +2,44 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.5.1 hardening — 9 December 2026
+
+Branch `cursor/model-8.5-pin-score-fa90` (PR #10). Suite: **460** tests green. Hardening before merge to `dev`.
+
+| § | Change |
+| --- | --- |
+| 1 | Single model 8.5; force-migrate 7.3k/7.3l/8.1–8.4; remove injection_point_status / leadExtra; dead MODEL_81–84 gone |
+| 2 | Missing → regional estimate; `CAN'T DECIDE YET` when decisive coverage/offtake/margin lack live/snapshot; API error ≡ empty |
+| 3 | Location-cost scales by TPD band ≤8 / 8–20 / >20 with minSpan floors |
+| 4 | `/api/config?health=1&live=1` probes GW/landcover/OSM/routes/soil/flood/APIIC; calibrate live-first, `--fixture` only for synthetic |
+| 5 | Land values: 14 mandal-median **estimate** records × road factor (never flat ₹30 lakh); Mac IGRS harvest still required for `step: live` |
+| 6 | `test/model85-edge.test.js` — API fail, TPD boundary, TG, gates, legacy migrate |
+| 7 | Evidence table below |
+
+### Live / probe evidence (15 TPD) — 9 Dec 2026 IST
+
+Cloud DoD fixtures + `land_values` estimate medians. Deployed preview live pins still recommended after Vercel preview is warm. Health `?live=1` structured (timeouts → `step: error/estimate` without crash).
+
+| Pin | Lat, Lon | Score | Verdict | Inj km | Napier × | Water m | Land ₹ lakh/acre | Land step | Road km | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A MLV-7 | 16.883371, 80.249547 | 89 | WITH CONDITIONS | 0.8 | 3.14 | 9.5 | ~26 (NTR median × road factor) | **estimate** | 0.5 | Flood review → auto platform |
+| B Khammam far | 17.05, 80.15 | 42 | WITH CONDITIONS | 22 | 1.05 | 16 | ~Khammam median × factor | **estimate** | 0.5 | GA 9.68 tight |
+| C NTR dry | 16.75, 80.55 | 33 | NOT FEASIBLE | 35 | 0.65 | 30 | NTR median × factor | **estimate** | 0.5 | Coverage &lt;1×; deep GW |
+| TG Khammam | 17.12, 80.05 | 37 | NOT FEASIBLE | 22 | 0.94 | 16 | Khammam median × factor | **estimate** | 0.5 | TG plantState; Napier &lt;1× |
+| ROAD far | 16.90, 80.30 | 83 | WITH CONDITIONS | 5 | 2.29 | 9.5 | NTR × 0.9–1.0 factor | **estimate** | 3.8 | roadAccess:review |
+
+Estimate rows marked because `land_values.json` is still mandal **priors** (sampleCount 0) pending Mac AP/TG IGRS harvest. Napier/GW landcover steps on fixtures are synthetic `live` in CI; production preview should re-fill `fetchedAt` from `/api/groundwater` and `/api/landcover`.
+
+### Mac blockers
+1. Run `node webapp/scripts/data/fetchers/land_values_snapshot.mjs` on Mac against AP IGRS (NTR, Krishna, Eluru, Guntur) and TG IGRS (Khammam, Suryapet); commit dated snapshot with `step: live` and `sampleCount > 0`.
+2. Refresh OCMMS if portal HTML export available.
+3. Warm PR preview and paste real `fetchedAt`/HTTP rows into this table.
+
+`land_values` **records = 14** (estimate). PR ready for review on scoring/hardening; **not** merge-ready for land-price live accuracy until Mac harvest.
+
 ## Model 8.5 pin-driven site score — 8 December 2026
 
-Branch `cursor/model-8.5-pin-score-fa90` stacked on PR #7 (`cursor/model-8.4-marga` @ `f710d16`). Suite: **445** tests green. Default model **8.5** (aliases 8.1–8.4). ₹/kg costs only in Location cost; offtake / feedstock / water / power measure access or reliability. No silent gaps: live → cache ≤30d → dated snapshot → regional estimate.
+Branch `cursor/model-8.5-pin-score-fa90` stacked on PR #7 (`cursor/model-8.4-marga` @ `f710d16`). Suite: **445** tests green (later 8.5.1 raises count). Default model **8.5**. ₹/kg costs only in Location cost; offtake / feedstock / water / power measure access or reliability. No silent gaps: live → cache ≤30d → dated snapshot → regional estimate.
 
 | Section | Summary |
 | --- | --- |
