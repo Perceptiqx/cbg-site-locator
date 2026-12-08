@@ -40,7 +40,7 @@ test('7.3k keeps the single GAIL route; 8.1 defaults to the phased interim path'
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.ok(A.inputs.interimDays > 0, 'interim days filled from 6–12 month prior');
   assert.ok(byMode(A).interim, 'interim economics are on the route table');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.1a');
+  assert.equal(A.score.version ?? A.score.modelVersion, '8.2');
 });
 
 test('custom routeWeights still open the what-if portfolio under 8.1', () => {

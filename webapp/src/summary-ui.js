@@ -44,11 +44,15 @@ const PATH_LABEL = {
  * Uses only evaluateSite() numbers; no new scores.
  */
 export function decisionBriefHTML(A, { pending = false } = {}) {
-  const S = A.score, D = A.decision, C = A.economics, W = S.weights || SITE_WEIGHTS;
+  const S = A.score, D = A.decision, plan = A.economics, W = S.weights || SITE_WEIGHTS;
+  const C = A.basisEconomics || plan;
   const actions = nextActions(A, 5);
   const nextLine = actions[0]?.text || D.summary || 'Review evidence and confirm offtake.';
-  const route = S.strategy?.selectedRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
-  const pathLabel = PATH_LABEL[route] || ROUTE_NAMES[route] || route || 'Delivery path pending';
+  const basisRoute = A.basisRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
+  const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
+  const pathLabel = PATH_LABEL[basisRoute] || ROUTE_NAMES[basisRoute] || basisRoute || 'Delivery path pending';
+  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
+  const planLabel = PATH_LABEL[planRoute] || ROUTE_NAMES[planRoute] || planRoute;
   const parts = Object.keys(W).map(k => {
     const p = S.parts[k];
     const v = p ? Math.round(p.v * 100) : null;
@@ -80,6 +84,7 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
         <button type="button" class="margin-chip" data-goto="economics"><span>Downside</span><b class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</b></button>
         <button type="button" class="margin-chip" data-goto="delivery"><span>Delivery path</span><b>${esc(pathLabel)}</b></button>
       </div>
+      ${planDiffers ? `<p class="hint plan-route-secondary">Your plan: ${esc(planLabel)} · base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</p>` : ''}
       <article class="next-actions" aria-label="Next actions">
         <h4>Next actions</h4>
         <ol>${actions.length ? actions.map(a => `<li><button type="button" class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('') : '<li class="hint">No urgent blockers in the modelled inputs.</li>'}</ol>
@@ -89,7 +94,11 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
 }
 
 export function decisionSummaryHTML(A, { pending = false } = {}) {
-  const S = A.score, D = A.decision, C = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock, W = S.weights || SITE_WEIGHTS;
+  const S = A.score, D = A.decision, plan = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock, W = S.weights || SITE_WEIGHTS;
+  const C = A.basisEconomics || plan;
+  const basisRoute = A.basisRoute || S.strategy?.bestRoute;
+  const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
+  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
   const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * W[b[0]] - a[1].v * W[a[0]]);
   const weak = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v < 0.5);
   const unresolved = Object.entries(S.parts).filter(([, p]) => p.status === 'unknown' || (p.unresolvedWeight || 0) >= 30);
@@ -106,8 +115,9 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
         <div><dt>Gas price (base, full)</dt><dd>${rs(C.priceKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Base margin</button></dt><dd class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Downside margin</button></dt><dd class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</dd></div>
+        ${planDiffers ? `<div><dt>Your plan (${esc(PATH_LABEL[planRoute] || ROUTE_NAMES[planRoute] || planRoute)})</dt><dd>base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</dd></div>` : ''}
         ${S.strategy?.portfolio ? `<div><dt>Score basis: route portfolio, base</dt><dd class="${S.strategy.portfolio.baseMarginKg < 0 ? 'neg' : ''}">${rs(S.strategy.portfolio.baseMarginKg)}/kg</dd></div><div><dt>Score basis: route portfolio, downside</dt><dd class="${S.strategy.portfolio.downsideMarginKg < 0 ? 'neg' : ''}">${rs(S.strategy.portfolio.downsideMarginKg)}/kg</dd></div>` : ''}
-      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.${S.strategy?.portfolio ? ' The rows above the score basis are the plan route. The score uses the route portfolio (Model 8.1), which is the weighted mean of the feasible routes.' : ''}</p></article>
+      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg ?? plan.cashOperatingKg)} + financing ${rs(C.financingKg ?? plan.financingKg)} + annualised capital ${rs(C.capitalKg ?? plan.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.${S.strategy?.portfolio ? ' The score uses the route portfolio (Model 8.2), which is the weighted mean of the feasible routes.' : planDiffers ? ` Headline margins use the score-basis route (${esc(PATH_LABEL[basisRoute] || ROUTE_NAMES[basisRoute] || basisRoute)}).` : ''}</p></article>
       <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
         <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>

@@ -10,10 +10,12 @@ export {evaluateSite} from '../src/assessment.js';
 export {
   SCORE_MODEL_73,
   MODEL_81_VERSION,
+  MODEL_82_VERSION,
   DEFAULT_SCORING_MODEL,
   getScoringModel,
   setScoringModel,
   activeModelVersion,
+  normaliseScoringModel,
   resetScoringModelOverride,
 } from '../src/config/scoring-mode.js';
 export {

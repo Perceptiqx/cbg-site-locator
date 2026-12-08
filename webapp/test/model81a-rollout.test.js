@@ -57,7 +57,7 @@ after(async () => {
   await fs.rm(new URL('./.runtime81a', import.meta.url), { recursive: true, force: true });
 });
 
-test('scoring model defaults to 7.3k, toggles safely to 8.1a, and flags saved version mismatches', () => {
+test('scoring model defaults to 7.3k, toggles safely to 8.2, and flags saved version mismatches', () => {
   setup();
   assert.equal(ui.getScoringModel(), '7.3k');
   assert.equal(ui.activeModelVersion(), 'screening-7.3k');
@@ -66,16 +66,18 @@ test('scoring model defaults to 7.3k, toggles safely to 8.1a, and flags saved ve
   assert.equal(r73.score.modelVersion, 'screening-7.3k');
   assert.equal(r73.estimate.version, 'screening-7.3k');
 
-  ui.setScoringModel('8.1');
-  assert.equal(ui.getScoringModel(), '8.1');
-  assert.equal(ui.activeModelVersion(), '8.1a');
+  ui.setScoringModel('8.2');
+  assert.equal(ui.getScoringModel(), '8.2');
+  assert.equal(ui.activeModelVersion(), '8.2');
   assert.ok(events.includes('scoring-model-changed'));
+  // Legacy '8.1' store / radio value normalises to 8.2
+  assert.equal(ui.normaliseScoringModel('8.1'), '8.2');
 
   const r81 = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(r81.score.modelVersion, '8.1a');
-  assert.equal(r81.estimate.version, '8.1a');
+  assert.equal(r81.score.modelVersion, '8.2');
+  assert.equal(r81.estimate.version, '8.2');
 
-  // Saved under 7.3k while 8.1 is active -> flagged for reassessment
+  // Saved under 7.3k while 8.2 is active -> flagged for reassessment
   const nowIso = new Date().toISOString();
   const legacySaved = ui.savedAssessment({
     inputs: { tpd: 15 },
@@ -84,10 +86,10 @@ test('scoring model defaults to 7.3k, toggles safely to 8.1a, and flags saved ve
   assert.equal(legacySaved.current, false);
   assert.equal(legacySaved.status, 'Older model — reassess');
 
-  // Saved under 8.1a while 8.1 is active -> current
+  // Saved under 8.2 while 8.2 is active -> current
   const fresh81 = ui.savedAssessment({
     inputs: { tpd: 15 },
-    snapshot: { assessedAt: nowIso, score: r81.score.score, modelVersion: '8.1a', inputs: r81.inputs, economics: r81.economics, estimation: r81.estimate },
+    snapshot: { assessedAt: nowIso, score: r81.score.score, modelVersion: '8.2', inputs: r81.inputs, economics: r81.economics, estimation: r81.estimate },
   });
   assert.equal(fresh81.current, true);
 });
@@ -123,19 +125,19 @@ test('Settings modal renders Scoring model toggle & Data & sources manifest badg
     '#toast': stub(),
   };
   const radio73 = { value: '7.3k', onchange: null };
-  const radio81 = { value: '8.1', onchange: null };
+  const radio82 = { value: '8.2', onchange: null };
   const weightInputs = ['trunk', 'cgd', 'cascade'].map(m => ({ dataset: { routeWeight: m }, value: '1', onchange: null }));
   document.querySelector = sel => els[sel] || null;
-  document.querySelectorAll = sel => sel === 'input[name="scoring-model"]' ? [radio73, radio81] : sel === '[data-route-weight]' ? weightInputs : [];
+  document.querySelectorAll = sel => sel === 'input[name="scoring-model"]' ? [radio73, radio82] : sel === '[data-route-weight]' ? weightInputs : [];
 
   ui.showSettings();
   const modalBody = els['#modal-body'].innerHTML;
   assert.match(modalBody, /Scoring model/);
   assert.match(modalBody, /name="scoring-model" value="7\.3k" checked/);
-  assert.match(modalBody, /name="scoring-model" value="8\.1"/);
+  assert.match(modalBody, /name="scoring-model" value="8\.2"/);
   assert.match(modalBody, /Data &amp; sources/);
   assert.match(modalBody, /Refresh now/);
-  assert.match(modalBody, /Route weights \(8\.1 beta\)/);
+  assert.match(modalBody, /Route weights \(8\.2\)/);
   assert.match(modalBody, /data-route-weight="trunk"/);
   assert.match(modalBody, /Trunk injection 33% · CGD DC unit 33% · Cascade to a station 33%/);
   weightInputs[0].value = '2'; weightInputs[0].onchange();
@@ -143,9 +145,9 @@ test('Settings modal renders Scoring model toggle & Data & sources manifest badg
   els['#route-weights-reset'].onclick();
   assert.match(els['#route-weight-shares'].textContent, /Trunk injection 33%/);
 
-  // Simulate user flipping the Scoring model radio to 8.1
-  radio81.onchange({ target: { value: '8.1' } });
-  assert.equal(ui.getScoringModel(), '8.1');
+  // Simulate user flipping the Scoring model radio to 8.2
+  radio82.onchange({ target: { value: '8.2' } });
+  assert.equal(ui.getScoringModel(), '8.2');
 });
 
 test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline without throwing', async () => {

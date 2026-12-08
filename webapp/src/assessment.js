@@ -19,15 +19,33 @@ export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
    interimDays:mode==='interim'?R.interimDays:null,interimFraction:fraction};
  });
 }
+/** Economics of the score-basis route (bestRoute / portfolio), not necessarily the user's planned deliveryMode. */
+export function basisEconomicsOf(I,C,score){
+ const mode=score?.strategy?.bestRoute;
+ if(mode==='portfolio'&&score.strategy?.portfolio){
+  const P=score.strategy.portfolio,R=P.route||{};
+  return {...C,marginKg:P.baseMarginKg??R.marginKg,downsideMargin:P.downsideMarginKg??R.downsideMargin,costKg:R.costKg??C.costKg,costs:{...C.costs,delivery:R.deliveryKg??C.costs?.delivery,feedstock:R.feedKg??C.costs?.feedstock,power:R.powerKg??C.costs?.power,capital:R.capitalKg??C.costs?.capital},basisRoute:mode};
+ }
+ if(mode&&mode!==I.deliveryMode){
+  const R=routeInputs(I,{deliveryMode:mode});
+  return {...economics(R,{computeBreakEven:false}),basisRoute:mode};
+ }
+ return {...C,basisRoute:mode||I.deliveryMode||null};
+}
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
  const estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs,N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
  const habitat=live.osm?.parts?.places?.ok?Math.min(live.osm.villages?.[0]?.d??Infinity,live.osm.residential?.[0]?.d??Infinity):Infinity;
  const powerOptions=[...(live.osm?.lines||[]),...(live.osm?.substations||[])].map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:[...(x.voltages_kv||[]),x.voltage_kv].some(v=>v===11||v===33)}));
+ const routes=F.valid?routeEconomics(I,C):[];
  const scoreInputs={analysis,estimates:estimate,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
-  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,mixValid:F.valid,economics:C,routes:F.valid?routeEconomics(I,C):[],deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
+  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,flood:live.flood||(live.err?.flood?{error:live.err.flood}:null)};
- const score=siteScore(scoreInputs),decision=decide(score,scoreInputs,{acres:N.acres,kva:N.kva});
- const A={estimate,inputs:I,needs:N,supply:F,water:W,economics:C,scoreInputs,score,decision};
+ const score=siteScore(scoreInputs);
+ const basisEconomics=basisEconomicsOf(I,C,score);
+ scoreInputs.basisEconomics=basisEconomics;
+ scoreInputs.basisRoute=basisEconomics.basisRoute||score.strategy?.bestRoute||null;
+ const decision=decide(score,scoreInputs,{acres:N.acres,kva:N.kva});
+ const A={estimate,inputs:I,needs:N,supply:F,water:W,economics:C,basisRoute:scoreInputs.basisRoute,basisEconomics,scoreInputs,score,decision};
  if(withSensitivity){A.sensitivity=sensitivity(A);A.investment=investmentCase(I);}
  return A;
 }

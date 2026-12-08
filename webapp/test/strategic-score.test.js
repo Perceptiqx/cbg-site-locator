@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateSite, routeEconomics } from '../src/assessment.js';
-import { siteScore, economicsFactors, offtakeFactors, strategicRoute, gailRoute, SITE_WEIGHTS, LEGACY_WEIGHTS } from '../src/sitescore.js';
+import { siteScore, economicsFactors, offtakeFactors, strategicRoute, gailRoute, constraints, SITE_WEIGHTS, LEGACY_WEIGHTS } from '../src/sitescore.js';
+import { decisionBriefHTML } from '../src/summary-ui.js';
 
 const wells = Array.from({ length: 8 }, (_, i) => ({ name: `W${i}`, d: i + 1, lat: 17 + i * .01, lon: 80 + i * .01, latest: { depth: 6 + i * .2, t: '2026-11-25' }, last_year: { depth: 5.5 + i * .2 }, age_days: 4 }));
 const live = { place: { state: 'Andhra Pradesh', district: 'NTR' }, land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * .6 }])) }, gw: { stations: wells, category: { category: 'safe', available_ham: 5000, draft_ham: 2500 } } };
@@ -37,6 +38,27 @@ test('cost & margin uses the best of the three routes even when the plan is casc
   assert.equal(T.selectedRoute, 'cascade');
   const trunk = routes.find(r => r.mode === 'trunk'), cascade = routes.find(r => r.mode === 'cascade');
   assert.ok(trunk.deliveryKg < cascade.deliveryKg, 'a 1.5 km spur is cheaper than trucking 15 TPD');
+});
+
+test('when planned route differs from best route, chip strip and economics constraints match basisRoute', () => {
+  const A = evaluateSite({ ...noPay, deliveryMode: 'cascade' }, live, site(1.5));
+  assert.notEqual(A.score.strategy.bestRoute, 'cascade');
+  assert.equal(A.basisRoute, A.score.strategy.bestRoute);
+  assert.ok(Math.abs(A.basisEconomics.marginKg - A.score.strategy.routes.find(r => r.mode === A.basisRoute).marginKg) < 0.05);
+  assert.notEqual(A.basisEconomics.marginKg, A.economics.marginKg);
+  const html = decisionBriefHTML(A);
+  assert.match(html, /Trunk injection|Delivery path/i);
+  assert.match(html, new RegExp(A.basisEconomics.marginKg.toFixed(2).replace('.', '\\.')));
+  assert.match(html, /Your plan:.*Cascade/i);
+  assert.match(html, new RegExp(A.economics.marginKg.toFixed(2).replace('.', '\\.')));
+  // Economics constraints use basis margins, not the plan-route cascade figure
+  const blockers = constraints(A.score, A.scoreInputs);
+  const econ = blockers.filter(c => c.kind === 'economics');
+  for (const c of econ) {
+    if (/Base margin/.test(c.text)) assert.match(c.text, new RegExp(Math.abs(A.basisEconomics.marginKg).toFixed(2)));
+    if (/Downside margin/.test(c.text)) assert.match(c.text, new RegExp(Math.abs(A.basisEconomics.downsideMargin).toFixed(2)));
+  }
+  assert.match(A.decision.verify.find(v => v.k === 'economics').text, /Trunk pipeline/);
 });
 
 test('confirmed offtake fixes the score basis to the contracted route', () => {

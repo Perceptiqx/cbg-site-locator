@@ -291,15 +291,27 @@ export function evidenceIndex(S, I) {
   return { value: Math.round(value), level, label: value >= 70 ? 'High' : value >= 40 ? 'Medium' : 'Low', basis: 'Confirmed evidence 100%; entered/observed data 25–60%; planning priors 5–25%. Weighted with the score weights.' };
 }
 
+/** Economics used for verdict constraints and displayed margins: score-basis route, not the user's plan alone. */
+export function basisEconomicsView(S, I) {
+  if (I.basisEconomics && fin(I.basisEconomics.marginKg)) return I.basisEconomics;
+  if (S?.strategy?.bestRoute === 'portfolio' && S.strategy.portfolio) {
+    const P = S.strategy.portfolio, R = P.route || {};
+    return { ...I.economics, marginKg: P.baseMarginKg ?? R.marginKg, downsideMargin: P.downsideMarginKg ?? R.downsideMargin, costKg: R.costKg ?? I.economics?.costKg };
+  }
+  const row = S?.strategy?.routes?.find(r => r.mode === S?.strategy?.bestRoute);
+  if (row && fin(row.marginKg)) return { ...I.economics, marginKg: row.marginKg, downsideMargin: row.downsideMargin, costKg: row.costKg, costs: { ...I.economics?.costs, delivery: row.deliveryKg, feedstock: row.feedKg, power: row.powerKg, capital: row.capitalKg } };
+  return I.economics;
+}
+
 // C. Constraints that a high proximity score cannot override.
 export function constraints(S, I) {
-  const out = [], C = I.economics, P = I.estimates?.procurement?.selected, inv = I.estimates?.inputs?.inventorySummary;
+  const out = [], C = basisEconomicsView(S, I), plan = I.economics, P = I.estimates?.procurement?.selected, inv = I.estimates?.inputs?.inventorySummary;
   for (const g of S.gates.filter(g => g.ok === false)) out.push({ severity: 'critical', kind: 'gate', text: g.text });
   for (const g of S.gates.filter(g => g.status === 'review')) out.push({ severity: 'material', kind: 'flood', text: g.text });
   if (C?.marginKg != null && C.marginKg < 0) out.push({ severity: 'critical', kind: 'economics', text: `Base margin is −₹${Math.abs(C.marginKg).toFixed(2)}/kg after full delivered cost and annualised capital.` });
   else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (${DOWNSIDE_TEXT}).` });
-  const G = C?.digestate;
-  if (G?.coverage != null && G.coverage < 1) out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km takes ${Math.round(G.coverage * 100)}% of ${Math.round(G.digestateT).toLocaleString('en-IN')} t/yr digestate; ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr disposal costed at ₹${DISPOSAL_INR_T}/t (₹${(C.costs?.digestateDisposal ?? 0).toFixed(2)}/kg).` });
+  const G = (plan || C)?.digestate;
+  if (G?.coverage != null && G.coverage < 1) out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km takes ${Math.round(G.coverage * 100)}% of ${Math.round(G.digestateT).toLocaleString('en-IN')} t/yr digestate; ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr disposal costed at ₹${DISPOSAL_INR_T}/t (₹${((plan || C).costs?.digestateDisposal ?? 0).toFixed(2)}/kg).` });
   if (P && P.requiredT > 0 && P.shortfallT / P.requiredT > 0.1) out.push({ severity: 'material', kind: 'supply', text: `Screened Napier supply inside ${P.radius} km covers ${Math.round(100 * P.sourcedT / P.requiredT)}% of demand; the gap is costed as outside supply but not identified.` });
   if (inv?.annualShortfallT > 0 && I.evidence?.feedstock) out.push({ severity: 'critical', kind: 'supply', text: `Confirmed annual feedstock shortfall of ${Math.round(inv.annualShortfallT).toLocaleString('en-IN')} t.` });
   return out;
@@ -313,7 +325,8 @@ export function infoFlags(I) {
 }
 
 export function decide(S, I, extra = {}) {
-  const E = I.evidence || {}, gaps = [], market = I.economics;
+  const E = I.evidence || {}, gaps = [], market = basisEconomicsView(S, I);
+  const basisRoute = I.basisRoute || S.strategy?.bestRoute;
   if (S.have < S.of) gaps.push(`${S.of - S.have} parts unavailable`);
   if (!E.offtake) gaps.push('GAIL offtake assumed; injection / cascade acceptance not yet applied for');
   if (!E.feedstock) gaps.push('monthly feedstock and farm irrigation unconfirmed');
@@ -330,8 +343,9 @@ export function decide(S, I, extra = {}) {
   else if (material.length) { title = material.some(c => c.kind === 'supply') ? 'Feedstock gap to resolve' : 'Margin sensitive to downside'; tone = 'amber'; summary = material.map(c => c.text).join(' '); investigate = 'Investigate only if the gap can be closed'; }
   else if (!gaps.length) { title = S.score >= 70 ? 'Candidate for detailed DPR' : 'Compare alternatives'; tone = S.score >= 70 ? 'green' : 'amber'; summary = 'Entered checks confirmed; economics and engineering still need review.'; investigate = S.score >= 70 ? 'Yes: proceed to DPR' : 'Compare alternatives first'; }
   else if (I.estimates) { title = tierOf(S.score); tone = S.score >= 70 ? 'lime' : 'amber'; summary = 'Automatic planning estimate. Commercial and field verification remain separate.' + (S.tierChangePossible ? ` Unresolved inputs could move the score between ${S.unresolvedRange.join(' and ')}.` : ''); investigate = S.score >= 70 ? 'Yes: worth field investigation' : S.score >= 45 ? 'Possibly: investigate after cheaper alternatives' : 'Unlikely on current evidence'; }
+  const routeQuote = basisRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[basisRoute] || 'delivery';
   const verify = [
-    ...(I.estimates ? [{ k: 'economics', bad: !market?.complete, text: `Get EPC, feedstock and ${S.strategy?.bestRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[S.strategy?.bestRoute] || 'delivery'} quotations; Cost & margin uses planning values until quotes are entered.` }] : []),
+    ...(I.estimates ? [{ k: 'economics', bad: !(I.economics?.complete), text: `Get EPC, feedstock and ${routeQuote} quotations; Cost & margin uses planning values until quotes are entered.` }] : []),
     { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },
     { k: 'feedstock', bad: !E.feedstock, text: `Confirm monthly supply, irrigation and contracts; Napier needs about ${Math.round(extra.acres || 0).toLocaleString('en-IN')} acres before supply reserve.` },
     { k: 'water', bad: !E.water, text: `Test seasonal yield, quality and recovery at this pin against ${Math.round(I.waterM3Day || 0)} m³/day. Monitoring levels are not bore depth.` },
@@ -339,6 +353,6 @@ export function decide(S, I, extra = {}) {
     { k: 'site', bad: !E.setback, text: 'Verify plot boundaries, habitation setback, access, flood/drainage, title and protected land.' },
   ];
   const confidence = evidence ? (critical.length ? 'Low' : evidence.label) : (!gaps.length ? 'High' : gaps.length <= 3 && S.have === 4 ? 'Medium' : 'Low');
-  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I),
+  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I), basisRoute,
     strengths: Object.keys(S.parts).filter(k => S.parts[k].v >= 0.7 && S.parts[k].status !== 'unknown'), weak: Object.keys(S.parts).filter(k => S.parts[k].v < 0.5 && S.parts[k].status !== 'unknown'), verify };
 }
