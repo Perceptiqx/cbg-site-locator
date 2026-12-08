@@ -117,11 +117,13 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
     cng25: within(IDX.cngOp, pt, 25),
     cng50: within(IDX.cngOp, pt, 50).length,
     cascadeOutlets: [...IDX.cngOp.map(f => ({ f, type: 'cng' })), ...IDX.mother.map(f => ({ f, type: 'mother' }))]
-      .map(({ f, type }) => ({ d: +km(pt, coords(f)).toFixed(2), type, name: f.properties.name, operator: f.properties.operator }))
+      .map(({ f, type }) => { const c = coords(f); return { d: +km(pt, c).toFixed(2), type, name: f.properties.name, operator: f.properties.operator, lon: c[0], lat: c[1] }; })
       .filter(o => o.d <= 120).sort((a, b) => a.d - b.d).slice(0, 80),
     plant: nearest(candidates, pt),
     plants75,
     plants75Tpd: plants75.reduce((a, x) => a + (x.f.properties.tpd || 0), 0),
+    // All registered plants (for cascade outlet competition within 75 km of each station).
+    cascadePlants: IDX.plants.map(f => { const c = coords(f); return { id: f.properties.id, name: f.properties.name, tpd: +f.properties.tpd || 0, status: f.properties.status, lon: c[0], lat: c[1], d: +km(pt, c).toFixed(2) }; }),
     tapCluster: { radiusKm: TAP_CLUSTER_KM, plants: tapPlants.length, tpd: tapPlants.reduce((a, x) => a + (x.f.properties.tpd || 0), 0) },
   };
 }

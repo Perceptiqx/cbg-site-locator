@@ -25,6 +25,7 @@ export const COMPETITION = {
   competitorRadiusKm: cfg('competitor_radius_km'), maxCompetitionPct: cfg('max_competition_pct'), statusWeights: cfg('competitor_status_weights'),
   feedKeywords: cfg('competitor_feed_keywords'), genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
 };
+export const CASCADE_COMPETITION = cfg('cascade_competition');
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
