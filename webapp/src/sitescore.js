@@ -673,8 +673,14 @@ export function feasibilityVerdict(S, I, extra = {}) {
     'Verify land title and boundaries',
   ];
 
-  const annualKg = C?.annualKg, yearlyProfitCr = fin(C?.marginKg) && fin(annualKg) ? C.marginKg * annualKg / 1e7 : null;
-  const payback = fin(C?.upfrontCr) && yearlyProfitCr > 0 ? C.upfrontCr / yearlyProfitCr : null;
+  const annualKg = C?.annualKg;
+  // Payback = investment ÷ yearly cash BEFORE capital recovery; also show after capital recovery.
+  const yearlyCashCr = fin(C?.annualCash) ? C.annualCash / 1e7
+    : (fin(C?.cashOperatingKg) && fin(C?.priceKg) && fin(annualKg)
+      ? (C.priceKg - C.cashOperatingKg - (C.financingKg || 0)) * annualKg / 1e7 : null);
+  const yearlyProfitCr = fin(C?.marginKg) && fin(annualKg) ? C.marginKg * annualKg / 1e7 : null;
+  const paybackCash = fin(C?.upfrontCr) && yearlyCashCr > 0 ? C.upfrontCr / yearlyCashCr : null;
+  const paybackAfterCapital = fin(C?.upfrontCr) && yearlyProfitCr > 0 ? C.upfrontCr / yearlyProfitCr : null;
   const waterM = (() => {
     const gw = I.gw; if (!gw) return I.estimates?.groundwater?.summer ?? I.estimates?.groundwater?.depth;
     return dryDepth(gw);
@@ -683,8 +689,10 @@ export function feasibilityVerdict(S, I, extra = {}) {
     investmentCr: C?.upfrontCr ?? null,
     profitBase: C?.marginKg ?? null,
     profitDown: C?.downsideMargin ?? null,
+    yearlyCashCr,
     yearlyProfitCr,
-    paybackYears: payback,
+    paybackYears: paybackCash,
+    paybackAfterCapitalYears: paybackAfterCapital,
     injectionKm: injKm ?? null,
     napierCoverage: coverage,
     waterDepthM: fin(waterM) ? waterM : null,

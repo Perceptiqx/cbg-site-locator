@@ -68,16 +68,51 @@ function keyNumbersHTML(K) {
   if (!K) return '';
   const cell = (label, value) => `<div class="key-num"><span>${esc(label)}</span><b>${value}</b></div>`;
   const money = (v, d = 0) => fin(v) ? `₹${n(Math.abs(v), d)}${v < 0 ? ' loss' : ''}` : '–';
+  const payCash = fin(K.paybackYears) ? `${n(K.paybackYears, 1)} yr` : '–';
+  const payCap = fin(K.paybackAfterCapitalYears) ? `${n(K.paybackAfterCapitalYears, 1)} yr` : '–';
   return `<div class="key-numbers" aria-label="Key numbers">
     ${cell('Investment', fin(K.investmentCr) ? `₹${n(K.investmentCr, 1)} cr` : '–')}
     ${cell('Profit / kg', `${money(K.profitBase, 0)} / ${money(K.profitDown, 0)}`)}
-    ${cell('Yearly profit', fin(K.yearlyProfitCr) ? `₹${n(K.yearlyProfitCr, 1)} cr` : '–')}
-    ${cell('Payback', fin(K.paybackYears) ? `${n(K.paybackYears, 1)} yr` : '–')}
+    ${cell('Yearly cash', fin(K.yearlyCashCr) ? `₹${n(K.yearlyCashCr, 1)} cr` : (fin(K.yearlyProfitCr) ? `₹${n(K.yearlyProfitCr, 1)} cr` : '–'))}
+    ${cell('Payback (cash)', payCash)}
+    ${cell('Payback (after capital)', payCap)}
     ${cell('Injection', fin(K.injectionKm) ? `${n(K.injectionKm, 1)} km` : '–')}
     ${cell('Napier', fin(K.napierCoverage) ? `${n(K.napierCoverage, 1)}×` : '–')}
     ${cell('Water depth', fin(K.waterDepthM) ? `${n(K.waterDepthM, 1)} m` : '–')}
     ${cell('Substation', fin(K.substationKm) ? `${n(K.substationKm, 1)} km` : '–')}
   </div>`;
+}
+
+/** Why this site — every part/factor with value + source step. */
+export function whyThisSiteHTML(A) {
+  const S = A?.score; if (!S?.parts) return '';
+  const blocks = Object.entries(S.parts).map(([k, p]) => {
+    const factors = (p.factors || []).map(f => {
+      const step = f.step || (f.known === false ? 'estimate' : 'modelled');
+      return `<li><b>${esc(f.label)}</b> ${Math.round((f.value ?? 0) * 100)}/100 · <span class="src-step">${esc(step)}</span><small>${esc(f.basis || '')}</small></li>`;
+    }).join('');
+    return `<article class="why-part"><h5>${esc(PART[k]?.[0] || k)} · ${Math.round((p.v || 0) * 100)}/100</h5><ul>${factors || `<li>${esc(p.short || p.note || '')}</li>`}</ul></article>`;
+  }).join('');
+  return `<div class="why-this-site" aria-label="Why this site"><h4>Why this site</h4>${blocks}</div>`;
+}
+
+/** What changed vs a previous evaluateSite result (pin drag / TPD change). */
+export function whatChangedHTML(A, prev = null) {
+  if (!prev?.score || !A?.score) return '';
+  const lines = [];
+  if (fin(prev.score.score) && fin(A.score.score) && prev.score.score !== A.score.score) {
+    lines.push(`Score ${prev.score.score} → ${A.score.score}`);
+  }
+  for (const k of Object.keys(A.score.parts || {})) {
+    const a = A.score.parts[k], b = prev.score.parts?.[k];
+    if (!a || !b || !fin(a.v) || !fin(b.v)) continue;
+    const d = Math.round((a.v - b.v) * 100);
+    if (Math.abs(d) >= 2) lines.push(`${PART[k]?.[0] || k} ${d > 0 ? '+' : ''}${d}`);
+  }
+  const injA = A.decision?.feasibility?.keyNumbers?.injectionKm, injB = prev.decision?.feasibility?.keyNumbers?.injectionKm;
+  if (fin(injA) && fin(injB) && Math.abs(injA - injB) >= 0.05) lines.push(`Injection ${injB.toFixed(1)} → ${injA.toFixed(1)} km`);
+  if (!lines.length) return '';
+  return `<div class="what-changed" aria-label="What changed"><h4>What changed</h4><ul>${lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
 
 export function decisionBriefHTML(A, { pending = false } = {}) {
@@ -124,7 +159,9 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
       ${condList ? `<article><h4>Conditions to close</h4><ul>${condList}</ul></article>` : ''}
       ${checkList ? `<article><h4>Next checks</h4><ul>${checkList}</ul></article>` : ''}
       ${keyNumbersHTML(FV?.keyNumbers)}
-    </div>`}
+    </div>
+    ${whyThisSiteHTML(A)}
+    ${whatChangedHTML(A, A.previousAssessment || null)}`}
     <div class="why-site">
       <div class="why-site__head"><h3>Full detail</h3><span>Score parts · click a bar for the calculation</span></div>
       <div class="why-bars">${parts}</div>
