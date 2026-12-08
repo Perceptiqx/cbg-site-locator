@@ -128,13 +128,13 @@ export function showSettings() {
   const mode = getScoringModel();
   modal(`<h2>Settings and data</h2><p>Saved sites and their scenarios stay in this browser. Nothing is pre-saved or uploaded as a site record.</p>
     <h3>Scoring model</h3>
-    <p class="hint">Default is Model 8.3. Legacy 7.3l stays selectable and is not auto-migrated from a stored preference. Saved snapshots from a different model version show "Older model — reassess". Export field <code>modelVersion</code> is the version string on the card and brief (<code>8.3</code> or <code>screening-7.3l</code>); Settings store key <code>scoringModel</code> is the radio id.</p>
+    <p class="hint">Default is Model 8.4 (Marga workbook). Legacy 7.3l stays selectable and is not auto-migrated from a stored preference. Saved snapshots from a different model version show "Older model — reassess". Export field <code>modelVersion</code> is the version string on the card and brief (<code>8.4</code> or <code>screening-7.3l</code>); Settings store key <code>scoringModel</code> is the radio id.</p>
     <div class="seg" role="radiogroup" aria-label="Scoring model">
       <label><input type="radio" name="scoring-model" value="7.3l" ${mode === '7.3l' ? 'checked' : ''}> ${esc(SCORING_MODELS['7.3l'].label)} (${esc(SCORING_MODELS['7.3l'].version)})</label>
-      <label><input type="radio" name="scoring-model" value="8.3" ${mode === '8.3' ? 'checked' : ''}> ${esc(SCORING_MODELS['8.3'].label)} (${esc(SCORING_MODELS['8.3'].version)})</label>
+      <label><input type="radio" name="scoring-model" value="8.4" ${mode === '8.4' ? 'checked' : ''}> ${esc(SCORING_MODELS['8.4'].label)} (${esc(SCORING_MODELS['8.4'].version)})</label>
     </div>
-    <h4>Route weights (8.3)</h4>
-    <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. Model 8.3 values every feasible route together: base margin and offtake credit use these relative weights (equal by default), and the downside uses the worst feasible route. Legacy 7.3l is unaffected.</p>
+    <h4>Route weights (8.4)</h4>
+    <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. Model 8.4 values every feasible route together: base margin and offtake credit use these relative weights (equal by default), and the downside uses the worst feasible route. Legacy 7.3l is unaffected.</p>
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>
     <h3>Data &amp; sources</h3><p class="hint">Live site work uses a two-job queue. Precomputed snapshots and 0.25° grid tiles never block pin evaluation; missing snapshots fall back to library defaults (status <b>estimated</b>). <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>

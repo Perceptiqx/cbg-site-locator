@@ -56,6 +56,7 @@ export const DOWNSIDE = cfg('downside');
 export const CASHFLOW = cfg('cashflow');
 export const OPERATING_BASE = cfg('operating_base');
 export const UPSIDE_SCENARIO = cfg('upside_scenario');
+export const MARGA_15TPD = cfg('marga_15tpd');
 export const BANK_GUARANTEE = cfg('bank_guarantee');
 export const AVAILABLE_EQUITY = { ...GLOBALS.available_equity_share };
 export const APTG_GRID_BBOX = cfg('aptg_grid_bbox');
@@ -67,7 +68,8 @@ export const GRID_CELL_M = cfg('grid_cell_m');
 export const SNAPSHOT_STALE_DAYS = cfg('snapshot_stale_days');
 export const HANDBOOK_POLICY_2026 = cfg('handbook_policy_2026');
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
-export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
+const loadPts = DOWNSIDE.loadFactorPts != null ? `, load factor ${signed(DOWNSIDE.loadFactorPts).replace('%',' pts')}` : (DOWNSIDE.yield != null ? `, yield ${signed(DOWNSIDE.yield)}` : '');
+export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}${loadPts}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}${DOWNSIDE.syncPriceFloor81 === false ? '; no sync-price downside floor' : ''}`;
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

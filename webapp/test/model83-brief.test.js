@@ -34,7 +34,7 @@ test('Phase 10: formatSourceLine is readable without JSON dumps', () => {
 });
 
 test('Phase 10: reference-site brief snapshot — investment, gates, power unresolved, sources', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.3', villageKm: 1.2, setbackBasis: 'place' }, live, analysis, null, { withSensitivity: true });
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.4', villageKm: 1.2, setbackBasis: 'place' }, live, analysis, null, { withSensitivity: true });
   // Force power unknown for the unresolved wording check when the fixture has no OSM lead.
   if (A.score.parts.power) {
     A.score.parts.power.status = 'unknown';
@@ -52,7 +52,7 @@ test('Phase 10: reference-site brief snapshot — investment, gates, power unres
     live,
   });
 
-  assert.match(md, /modelVersion 8\.3/);
+  assert.match(md, /modelVersion 8\.4/);
   assert.match(md, /## Investment case/);
   assert.match(md, /Equity IRR \(base\)/);
   assert.match(md, /## Evidence that triggered gates/);
@@ -64,5 +64,5 @@ test('Phase 10: reference-site brief snapshot — investment, gates, power unres
   assert.match(md, /Power access score: Unresolved \(planning 5–95\)/);
   // Stable header for snapshot-ish regression
   assert.match(md, /Location: Subbayagudem \(16\.88336, 80\.25026\)/);
-  assert.match(md, /Generated: 2026-12-08T12:00:00\+05:30 · modelVersion 8\.3/);
+  assert.match(md, /Generated: 2026-12-08T12:00:00\+05:30 · modelVersion 8\.4/);
 });

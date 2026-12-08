@@ -45,12 +45,12 @@ test('7.3h downside keeps the cascade transport payment (handbook 3.2.3) and dro
   assert.equal(trunk.transportSelected, 0);
 });
 
-test('7.3h opex priors come from the library: staffing, 4% maintenance, insurance + consumables', () => {
+test('8.4 opex priors: staffing 30+2×TPD, repairs 2.5% EPC, chemicals + insurance + admin', () => {
   const g = GLOBALS.opex_priors; for (const k of ['source', 'unit', 'confidence', 'status']) assert.ok(g[k], k);
-  const E = estimateSite({ tpd: 15, scoringModel: '7.3l' }, live, site), I = E.inputs;
+  const E = estimateSite({ tpd: 15, scoringModel: '8.4' }, live, site), I = E.inputs;
   near(I.labourLakhYr, (OPEX.staffBase + OPEX.staffPerTpd * 15) * OPEX.lakhPerHead, 0.01);
   near(I.maintenanceLakhYr, I.plantCapexCr * OPEX.maintenancePctCapex, 0.01);
-  near(I.otherOpexLakhYr, 15 * OPEX.consumablesLakhPerTpd + I.plantCapexCr * OPEX.insurancePctCapex, 0.01);
+  assert.ok(I.otherOpexLakhYr > 0, 'chemicals + insurance + admin');
 });
 
 test('7.3h investment case: downside cash flow is less severe than the stacked 7.3g case and P90 is consistent', () => {

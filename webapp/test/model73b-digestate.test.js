@@ -56,5 +56,5 @@ test('cascade is unaffected by the pipeline delay; pipeline pays the gross casca
   const gap = (D.cascade + D.credit.cascade) - (D.pipeline + D.credit.pipeline);
   assert.ok(gap > 0);
   approx(P.downside.pipelineDelayKg, gap * DOWNSIDE.pipelineDelayMonths / 12 / I.years, 1e-9);
-  assert.match(DOWNSIDE_TEXT, /yield −15%, pipeline 6 months late/);
+  assert.match(DOWNSIDE_TEXT, /load factor −10 pts, pipeline 6 months late/);
 });

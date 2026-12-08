@@ -6,8 +6,8 @@ const CF = CASHFLOW;
 const UPSIDE = UPSIDE_SCENARIO || { utilisationPct: 100, napierRatio: 22 };
 export const SCENARIOS = {
   base: { label: 'Base' },
-  upside: { label: 'Upside (100% utilisation, Napier 22 t/t)', utilisationPct: UPSIDE.utilisationPct, napierRatio: UPSIDE.napierRatio },
-  downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true, rss: true },
+  upside: { label: `Upside (100% utilisation, Napier ${UPSIDE.napierRatio ?? 24.5} t/t)`, utilisationPct: UPSIDE.utilisationPct, napierRatio: UPSIDE.napierRatio },
+  downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, loadFactorPts: DOWNSIDE.loadFactorPts, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true, rss: true },
   acpOff: { label: 'ACP not active (sync price)', priceScheme: 'sync_gail' },
   subsidyDelay: { label: `Subsidy delayed ${CF.subsidyDelayScenarioMonths} months`, aidDelayMonths: CF.subsidyDelayScenarioMonths },
   fomZero: { label: 'No FOM sales, all digestate disposed', fomZero: true },

@@ -14,28 +14,28 @@ const analysis = (cng, tap, ga) => ({ pt: [80.2369, 16.8874], score: 80, cng: { 
 const parts = A => Object.fromEntries(Object.entries(A.score.parts).map(([k, p]) => [k, Math.round((p.v ?? p.value) * 100)]));
 
 test('Phase 4 library: operating_base, napier ratio band, upside and recalibrated scales', () => {
-  assert.equal(OPERATING_BASE.steadyUtilisationPct, 88);
-  assert.deepEqual(OPERATING_BASE.rangePct, [80, 92]);
-  assert.equal(NAPIER_BOOK.ratioTPerTCbg, 25);
-  assert.equal(NAPIER_BOOK.ratioLow, 22);
-  assert.equal(NAPIER_BOOK.ratioHigh, 28);
-  assert.deepEqual(UPSIDE_SCENARIO, { utilisationPct: 100, napierRatio: 22 });
+  assert.equal(OPERATING_BASE.steadyUtilisationPct, 90);
+  assert.deepEqual(OPERATING_BASE.rangePct, [70, 90]);
+  assert.equal(NAPIER_BOOK.ratioTPerTCbg, 29.4);
+  assert.equal(NAPIER_BOOK.ratioLow, 24.5);
+  assert.equal(NAPIER_BOOK.ratioHigh, 35);
+  assert.deepEqual(UPSIDE_SCENARIO, { utilisationPct: 100, napierRatio: 24.5, methaneYieldM3PerKgVs: 0.30 });
   assert.deepEqual(ECONOMICS_SCALE.margin, [0.28, 0.05]);
   assert.deepEqual(ECONOMICS_SCALE.downside, [-0.14, -0.42]);
   for (const k of ['operating_base', 'upside_scenario', 'economics_scale', 'napier_book']) {
     const m = GLOBALS[k];
     for (const f of ['status', 'source', 'asOf', 'unit']) assert.ok(m[f], `${k}.${f}`);
   }
-  assert.equal(DEFAULTS.utilisationPct, 88);
-  assert.equal(DEFAULTS.napierRatio, 25);
-  assert.equal(normaliseInputs({}).utilisationPct, 88);
-  assert.equal(normaliseInputs({}).napierRatio, 25);
+  assert.equal(DEFAULTS.utilisationPct, 90);
+  assert.equal(DEFAULTS.napierRatio, 29.4);
+  assert.equal(normaliseInputs({}).utilisationPct, 90);
+  assert.equal(normaliseInputs({}).napierRatio, 29.4);
 });
 
 test('Phase 4: per-kg economics use steady utilisation, not 100%', () => {
   const base = economics({ tpd: 15, planningEstimate: true, plantCapexCr: 97.5, landCapexCr: 2, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50, roadKm: 50, cascadePayloadKg: 4000, cascadeCycleHours: 8, truckKmRate: 40, plantState: 'AP' }, { computeBreakEven: false });
   const full = economics({ tpd: 15, utilisationPct: 100, napierRatio: 22, planningEstimate: true, plantCapexCr: 97.5, landCapexCr: 2, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50, roadKm: 50, cascadePayloadKg: 4000, cascadeCycleHours: 8, truckKmRate: 40, plantState: 'AP' }, { computeBreakEven: false });
-  assert.equal(base.annualKg, 15 * 1000 * 0.88 * 330);
+  assert.equal(base.annualKg, 15 * 1000 * 0.90 * 330);
   assert.ok(base.marginKg < full.marginKg, 'realistic base margin below upside figures');
 });
 
@@ -68,6 +68,6 @@ test('Phase 4 calibration: good site Cost & margin ≈80 after re-peg (before/af
   const g = parts(good).economics, m = parts(mid).economics, p = parts(poor).economics;
   assert.ok(g >= 72 && g <= 88, `good Cost & margin ≈80, got ${g}`);
   assert.ok(g > m && m > p, `spread good ${g} > mid ${m} > poor ${p}`);
-  assert.equal(good.inputs.utilisationPct, 88);
-  assert.equal(good.inputs.napierRatio, 25);
+  assert.equal(good.inputs.utilisationPct, 90);
+  assert.equal(good.inputs.napierRatio, 29.4);
 });

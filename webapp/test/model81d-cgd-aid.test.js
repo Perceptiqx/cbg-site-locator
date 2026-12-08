@@ -22,6 +22,9 @@ test('delivery(): aid lowers CGD spur capital only under 8.1; 7.3k unchanged', (
   assert.equal(A.pipelineAidInr, 0.5 * 12 * 100 * 1e5);
   assert.equal(A.pipelineCapital, old.pipelineCapital - A.pipelineAidInr);
   assert.ok(A.pipeline < old.pipeline, 'lower annualised capital lowers the spur cost');
-  const trunk = delivery({ ...base, pipelineTarget: 'trunk', scoringModel: '8.1' });
-  assert.equal(trunk.pipelineAidInr, 0, 'trunk clause not applied to the plant spur');
+  const trunk = delivery({ ...base, pipelineTarget: 'trunk', scoringModel: '8.4' });
+  // Model 8.4: trunkStandaloneAid true for TPD > 10
+  assert.ok(trunk.pipelineAidInr > 0, '8.4 applies spur support on standalone trunk');
+  const trunkOff = delivery({ ...base, pipelineTarget: 'trunk', scoringModel: '7.3k' });
+  assert.equal(trunkOff.pipelineAidInr, 0, '7.3k does not apply CGD/trunk spur aid');
 });

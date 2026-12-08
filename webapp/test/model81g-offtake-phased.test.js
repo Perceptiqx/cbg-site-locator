@@ -25,7 +25,7 @@ test('library carries interim and Excel offtake costing priors', () => {
   assert.equal(OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km, 4.7);
   assert.equal(OFFTAKE_COSTING_81.injectionSkidCr, 2.5);
   assert.equal(OFFTAKE_COSTING_81.steelSpurCrPerKm, 1);
-  assert.equal(GLOBALS.downside.value.syncPriceFloor81, true);
+  assert.equal(GLOBALS.downside.value.syncPriceFloor81, false);
 });
 
 test('8.1 detour shrink pulls a short routed trip toward 1.35', () => {
@@ -58,14 +58,13 @@ test('8.1 cascade-only when no injection point is within reach', () => {
   assert.equal(A.score.strategy.bestRoute, 'cascade');
 });
 
-test('8.1 downside uses the sync price floor so both workbook prices enter the score', () => {
+test('8.4 downside has no sync-price floor (workbook downside uses ACP −10%)', () => {
   const raw = { tpd: 15, deliveryMode: 'cascade', roadKm: 40, truckKmRate: 15, tripFixedCost: 300, cascadePayloadKg: 480, cascadeCycleHours: 5, cascadeAnnualCost: 14e5, plantCapexCr: 75, landCapexCr: 4, preopCr: 3, labourLakhYr: 60, maintenanceLakhYr: 3, otherOpexLakhYr: 2, kwhPerKg: 1.8, tariff: 7.15, planningEstimate: true, mix: { napier: 100 }, supply: { napier: { annualT: 200000 } }, salesDeductionPct: 0 };
-  const base = economics({ ...raw, scoringModel: '7.3k' }, { computeBreakEven: false });
-  const m81 = economics({ ...raw, scoringModel: '8.1' }, { computeBreakEven: false });
+  const m84 = economics({ ...raw, scoringModel: '8.4' }, { computeBreakEven: false });
   const syncKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;
-  assert.ok(m81.downside.priceKg <= syncKg + 1e-6, `8.1 downside price ${m81.downside.priceKg} ≤ sync ${syncKg}`);
-  assert.ok(m81.priceKg > syncKg, 'base case stays on ACP');
-  assert.ok(m81.downside.priceKg < base.downside.priceKg - 1, 'sync floor is tighter than the 10% ACP shock alone');
+  assert.ok(m84.priceKg > syncKg, 'base case stays on ACP');
+  // With syncPriceFloor81 false, a −10% ACP shock stays above the sync table price.
+  assert.ok(m84.downside.priceKg > syncKg, `8.4 downside ${m84.downside.priceKg} is not capped at sync ${syncKg}`);
 });
 
 test('cluster warns when a nearby registered plant is not selected as own', () => {

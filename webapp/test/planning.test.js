@@ -48,7 +48,8 @@ test('lower output scales variable water and procurement financing without shrin
  assert.ok(b.costs.labour>a.costs.labour);
 });
 test('pipeline cash flow removes capital recovery before servicing debt on all owned assets',()=>{
- const I=base({deliveryMode:'trunk'}),C=economics(I);
+ // Use 7.3l so trunk spur aid (8.4 trunkStandaloneAid) does not change funded capital in this check.
+ const I=base({deliveryMode:'trunk',scoringModel:'7.3l'}),C=economics({...I,scoringModel:'7.3l'});
  const project=(I.plantCapexCr+I.landCapexCr+I.preopCr)+(I.connectionKm*I.lineLakhKm+I.powerFixedLakh+I.waterCapexLakh+I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)/100;
  assert.ok(Math.abs(C.fundedCapitalCr-project)<1e-8);assert.ok(Math.abs(C.cashOpexAnnual+C.capitalRecoveryAnnual-C.costKg*C.annualKg)<.001);
  assert.ok(C.debtService>0);assert.ok(Math.abs(C.dscr-C.annualCash/C.debtService)<1e-9);

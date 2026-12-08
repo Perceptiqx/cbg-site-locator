@@ -2,12 +2,13 @@ import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
 import {transportPay} from './delivery-model.js';
 import {priceStack} from './price-stack.js';
-import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST, OPERATING_BASE, NAPIER_BOOK, FLOOD_MITIGATION, HABITATION_SETBACK } from './config/model-config.js';
+import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST, OPERATING_BASE, NAPIER_BOOK, MARGA_15TPD, FLOOD_MITIGATION, HABITATION_SETBACK } from './config/model-config.js';
 export { FLOOD_MITIGATION, HABITATION_SETBACK };
-// sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside).
+// sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside). Model 8.4 turns the floor off.
 import {deliveryCredit,cgdConnectivityAid} from './delivery-model.js';
 import {GAIL_OFFTAKE} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
+import { cascadeLogisticsInrPerKg, fomNetInrPerKg } from './marga-finmodel.js';
 export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
 export const OFFTAKE_ARRANGEMENTS = ['none', 'reasonable_endeavours', 'firm'];
@@ -16,7 +17,8 @@ const SCHEME_FIELDS = {priceMmbtu: 'inrPerMmbtu', energyMmbtuKg: 'mmbtuPerKg'};
 const LEGACY_PRICE = {priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES.sync_gail.mmbtuPerKg};
 export const DEFAULTS = {
   ...FARM_DEFAULTS,
-  tpd: 15, napierShare: 100, napierRatio: NAPIER_BOOK.ratioTPerTCbg ?? 25, napierYield: 100, days: 330, loss: 12, radius: 25,
+  // Model 8.4: Napier ratio includes 5% silage (marga_15tpd); separate 12% storage loss removed (double-count).
+  tpd: 15, napierShare: 100, napierRatio: NAPIER_BOOK.ratioTPerTCbg ?? 29.4, napierYield: MARGA_15TPD?.napier?.yieldTPerAcreYr ?? 150, days: 330, loss: 0, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: HABITATION_SETBACK.km ?? 1.5, priceScheme: DEFAULT_PRICE_SCHEME,
   priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', fomAgriAcres: 0, availableEquityCr: 0, machineryCapexCr: 0,
   ownPlantId:'', plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
@@ -25,7 +27,7 @@ export const DEFAULTS = {
   truckKmRate: 0, tripFixedCost: 0, cascadeAnnualCost: 0, compressionKwhKg: 0, deliveryCreditKg: 0,
   pipelineKm: 0, pipelineRateLakhKm: 0, injectionSkidLakh: 0, pipelineAnnualLakh: 0,
   interimDays: 0, pipelineLeadMonths: 0, connectionKm: 0, lineLakhKm: 0, powerFixedLakh: 0,
-  demandChargeKvaMonth: 0, powerConfirmed: false, acceptedTpd: 0,
+  demandChargeKvaMonth: MARGA_15TPD?.power?.demandChargeInrPerKvaMonth ?? 500, powerConfirmed: false, acceptedTpd: 0,
   waterSupplyM3Day: 0, boreDepthM: 0, pinWaterLevelM: 0, waterLevelKnown: false,
   boreYieldLpm: 0, pumpHours: 12, seasonalFactor: 0.7, waterStorageM3: 0, waterPriceM3: 0,
   waterCapexLakh: 0, irrigationEfficiency: 0.8, irrigationSource: 'unknown', canalMonths: [],
@@ -33,7 +35,7 @@ export const DEFAULTS = {
   labourLakhYr: 0, maintenanceLakhYr: 0, otherOpexLakhYr: 0, manureNetLakhYr: 0,
   interestPct: 10, years: 15, debtSharePct: 70, loanYears: 10, utilisationPct: OPERATING_BASE.steadyUtilisationPct ?? 88,
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
-  competingSupplyPct: 0, dairyDensityPerKm2: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
+  competingSupplyPct: 0, dairyDensityPerKm2: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: MARGA_15TPD?.power?.powerFactor ?? 0.95, biogasCh4Pct: 55,
   floodMitigation: false, floodMitigationCapexCr: 0,
 };
 const BOUNDS = {fomAgriAcres:[0,3000000],availableEquityCr:[0,1000],farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],dairyDensityPerKm2:[0,5000],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
@@ -117,7 +119,10 @@ export function capitalAid(raw, plantCapexCr = null, plf = null) {
 export function needs(raw) {
   const I=normaliseInputs(raw), napierTpd=I.tpd*I.napierShare/100, tDay=napierTpd*I.napierRatio, tYr=tDay*I.days;
   const acres=tYr/I.napierYield/(1-I.loss/100), priceKg=I.priceMmbtu*I.energyMmbtuKg;
-  const kwhDay=I.tpd*1000*I.kwhPerKg, averageKw=kwhDay/24, loadFactor=I.loadFactor, powerFactor=I.powerFactor, peakKw=averageKw/loadFactor, kva=peakKw/powerFactor;
+  const kwhDay=I.tpd*1000*I.kwhPerKg, averageKw=kwhDay/24, loadFactor=I.loadFactor, powerFactor=I.powerFactor, peakKw=averageKw/loadFactor;
+  // Model 8.4 Phase A2: contracted demand = 130 kVA × TPD (workbook); else peak/PF.
+  const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
+  const kva=m84&&MARGA_15TPD?.power?.contractedKvaPerTpd ? MARGA_15TPD.power.contractedKvaPerTpd*I.tpd : (I.contractedKva>0?I.contractedKva:peakKw/powerFactor);
   return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*priceKg/1e7,kwhDay,kva,averageKw,peakKw,loadFactor,powerFactor,
     powerCostCr:kwhDay*I.days*I.tariff/1e7,powerDemandCostCr:kva*I.demandChargeKvaMonth*12/1e7,waterM3Day:I.tpd*I.waterPerTpd,trucks:Math.ceil(tDay/10)};
 }
@@ -127,12 +132,15 @@ export function delivery(raw,N=needs(raw)) {
   const trips=I.cascadePayloadKg>0 ? Math.ceil(dayKg/I.cascadePayloadKg) : null;
   const cascadeKnown=trips!=null && I.roadKm>0 && (I.truckKmRate>0||I.tripFixedCost>0);
   const credit=routeCredits(I);
+  const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
   // Haul and fleet cost before compression energy and payments; per one-way km it is the average cost of distance.
-  const cascadeHaulKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
+  // Model 8.4 score path: workbook logistics hire (1.5 + 0.08×km); truck-by-truck build-up stays in the detail view only.
+  const cascadeHaulTruckKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
+  const cascadeHaulKg=m84&&I.roadKm>0 ? cascadeLogisticsInrPerKg(I.roadKm) : cascadeHaulTruckKg;
   const compressionEnergyKg=I.compressionKwhKg*I.tariff;
   // Gross cost-to-serve before GAIL payments (Model 8.2 scoring basis for the delivery factor).
-  const cascadeGrossKg=cascadeKnown ? cascadeHaulKg+compressionEnergyKg : null;
-  const cascade=cascadeKnown ? cascadeGrossKg-credit.cascade : null;
+  const cascadeGrossKg=cascadeHaulKg!=null ? cascadeHaulKg+compressionEnergyKg : null;
+  const cascade=cascadeGrossKg!=null ? cascadeGrossKg-credit.cascade : null;
   // Model 8.1/8.2: handbook connectivity aid on the CGD spur pipe (not the skid). Standalone trunk only when trunkStandaloneAid is true.
   const pipeInr=I.pipelineKm*I.pipelineRateLakhKm*1e5;
   const m82=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
@@ -238,8 +246,10 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const pipelineFraction=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-Math.min(1,I.interimDays/I.days):1;
     const pipelineRecovery=D.pipelineCapital*factor*pipelineFraction;
     const capitalAnnual=(plantCapital+powerCapital+waterCapital+idcCapital)*factor+pipelineRecovery;
-    // Model 8.3: FOM net income from digestateBalance unless the user overrides manureNetLakhYr.
-    const manureAnnual=I.manualOverrides?.manureNetLakhYr?I.manureNetLakhYr*1e5*u:(DG.fomNetAnnual||0);
+    // Model 8.3/8.4: FOM net income unless the user overrides manureNetLakhYr. 8.4 uses workbook 3.2 kg FOM/kg CBG.
+    const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
+    const margaFomKg=m84?fomNetInrPerKg():null;
+    const manureAnnual=I.manualOverrides?.manureNetLakhYr?I.manureNetLakhYr*1e5*u:(margaFomKg!=null?margaFomKg*kg:(DG.fomNetAnnual||0));
     const netManure=manureAnnual/kg;
     const fomSalesKg=netManure>0?-netManure:null;
     const cashCost=known-capitalAnnual/kg,annualCash=kg*(netPriceKg+netManure-cashCost);
@@ -252,9 +262,12 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const total=g=>Object.values(g).reduce((s,v)=>s+(v??0),0);
     // FOM sales is a revenue line shown under cash; exclude it from cash-operating total so costKg stays gas-side.
     const cashOperatingKg=total(breakdown.cash)-(fomSalesKg??0);
-    // Downside: price, feed, power and yield stress; pipeline routes cascade (without payments) for the delay months, spread over the project life.
+    // Downside: price, feed, power and (8.4) load-factor −10 pts or (legacy) yield stress; pipeline delay spread over project life.
     const fixedKg=costs.capital+waterCapitalKg+(D.selectedCapital??0)+costs.labour+costs.maintenance+costs.other+powerDemandKg;
-    const yieldPenaltyKg=fixedKg*(1/(1+DOWNSIDE.yield)-1);
+    const lfPts=DOWNSIDE.loadFactorPts, lfShock=m84&&Number.isFinite(lfPts);
+    // Load-factor −10 pts at steady 90% → util 80%: fixed cost per kg rises by 90/80 − 1.
+    const utilFrac=Math.max(0.01,u), utilStressed=lfShock?Math.max(0.01,utilFrac+lfPts):utilFrac;
+    const yieldPenaltyKg=lfShock?fixedKg*(utilFrac/utilStressed-1):fixedKg*(1/(1+(DOWNSIDE.yield||0))-1);
     const grossGap=D.cascade!=null&&D.pipeline!=null?Math.max(0,(D.cascade+(D.credit?.cascade??0))-(D.pipeline+(D.credit?.pipeline??0))):0;
     const pipelineDelayKg=grossGap*DOWNSIDE.pipelineDelayMonths/12/I.years*pipelineFraction;
     // Shocks are combined as the root of the sum of squares of their rupee impacts, each scaled by that ratio (independent P90-size deviations).
@@ -262,9 +275,9 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const shockScale=DOWNSIDE.combine==='root_sum_square'&&impactSum>0?Math.sqrt(impacts.reduce((a,b)=>a+b*b,0))/impactSum:1;
     const lostCreditKg=D.selectedCredit-(DOWNSIDE.keepTransportPay?D.credit.transportSelected||0:0);
     const shockedPriceKg=allowPriceKg*(1+DOWNSIDE.price*shockScale);
-    // Model 8.1: downside realisation also cannot sit above the GAIL sync price (both workbook prices enter the score).
+    // Model 8.1–8.3: downside realisation also cannot sit above the GAIL sync price. Model 8.4: syncPriceFloor81 false.
     const sync=PRICE_SCHEMES.sync_gail, syncFloorKg=sync.inrPerMmbtu*sync.mmbtuPerKg*(1-I.salesDeductionPct/100);
-    const downsidePriceKg=activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&DOWNSIDE.syncPriceFloor81!==false?Math.min(shockedPriceKg,syncFloorKg):shockedPriceKg;
+    const downsidePriceKg=m84&&DOWNSIDE.syncPriceFloor81!==false?Math.min(shockedPriceKg,syncFloorKg):shockedPriceKg;
     const downsideKg=downsidePriceKg+netManure-(known+downCreditKg+costs.feedstock*DOWNSIDE.feed*shockScale+costs.power*DOWNSIDE.power*shockScale)-yieldPenaltyKg*shockScale-lostCreditKg-pipelineDelayKg;
     return {D,kg,costs,breakdown,cashOperatingKg,financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,downside:{marginKg:downsideKg,priceKg:downsidePriceKg,allowPriceKg,creditKg:downCreditKg,shockScale,lostCreditKg,yieldPenaltyKg,pipelineDelayKg},annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };

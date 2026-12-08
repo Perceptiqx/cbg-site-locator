@@ -129,7 +129,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     const legacyBanner = shouldShowLegacyModelBanner()
-      ? `<aside class="legacy-model-banner" role="status"><p>You are on legacy model 7.3l. Switch to 8.3?</p><div class="legacy-model-banner__actions"><button type="button" class="btn-primary" data-switch-model-83>Switch to 8.3</button><button type="button" class="chip" data-dismiss-legacy-banner>Keep 7.3l</button></div></aside>`
+      ? `<aside class="legacy-model-banner" role="status"><p>You are on legacy model 7.3l. Switch to 8.4?</p><div class="legacy-model-banner__actions"><button type="button" class="btn-primary" data-switch-model-83>Switch to 8.4</button><button type="button" class="chip" data-dismiss-legacy-banner>Keep 7.3l</button></div></aside>`
       : '';
     el.innerHTML = `
       <div data-analysis-progress>${progressHTML(progress.snapshot())}</div>
@@ -212,8 +212,8 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const m81 = getScoringModel() === '8.3';
-  const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; ACP base, sync-sensitive downside' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.3 (GAIL assumed to buy from any nearby CGD); spur laying, compression pay and offtake credit drive cost.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
+  const m81 = getScoringModel() === '8.4';
+  const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; Marga workbook operating costs; downside without sync-price floor' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.4 (GAIL assumed to buy from any nearby CGD); site-varying lead km, injection status and Napier delivered ₹/t drive discrimination.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
   function verdictHTML(S, D, A = {}) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
@@ -570,7 +570,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(true); }
     else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
-    else if (b.hasAttribute('data-switch-model-83')) { setScoringModel('8.3'); toast('Scoring model set to 8.3.'); render(); }
+    else if (b.hasAttribute('data-switch-model-83')) { setScoringModel('8.4'); toast('Scoring model set to 8.4.'); render(); }
     else if (b.hasAttribute('data-dismiss-legacy-banner')) { dismissLegacyModelBanner(); render(); }
   };
 

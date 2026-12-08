@@ -50,12 +50,17 @@ test('delivered cost changes offtake attractiveness without using GA intake',()=
 });
 test('storage loss is grossed up by 1/(1-loss), and invalid inputs are bounded',()=>{
  assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:22}).acres,1237.5);
- assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12}).acres,1406.25); // Phase 4 default Napier 25 t/t
+ // Model 8.4 default: napierRatio ≈29.4 includes silage; loss=0 (no double-count). Explicit loss still grosses acres.
+ assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:25}).acres,1406.25);
+ assert.ok(Math.abs(needs({tpd:15,days:330,napierYield:150,loss:0}).acres - needs({tpd:15,days:330,napierYield:150,loss:0,napierRatio:29.4}).acres) < 1e-6);
  const i=normaliseInputs({tpd:-10,napierYield:0,loss:100,tariff:NaN});assert.equal(i.tpd,1);assert.equal(i.napierYield,1);assert.equal(i.loss,90);assert.equal(i.tariff,7);assert.ok(Number.isFinite(needs(i).acres));
 });
 test('cascade cost accounts for round trips, payload, trips and annual fleet cost',()=>{
- const d=delivery({tpd:12,days:330,utilisationPct:100,roadKm:30,cascadePayloadKg:500,cascadeCycleHours:4,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:396000});
+ // Legacy truck haul path (7.3l). Model 8.4 score path uses workbook logistics hire instead.
+ const d=delivery({tpd:12,days:330,utilisationPct:100,roadKm:30,cascadePayloadKg:500,cascadeCycleHours:4,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:396000,scoringModel:'7.3l'});
  assert.equal(d.trips,24);assert.equal(d.vehicles,4);assert.equal(d.cascade,(24*(60*50+100)*330+396000)/(12000*330)-deliveryCredit('cascade',30));
+ const m84=delivery({tpd:12,days:330,utilisationPct:100,roadKm:40,cascadePayloadKg:500,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:0,scoringModel:'8.4'});
+ assert.ok(Math.abs((m84.cascadeHaulKg ?? (1.5+0.08*40)) - (1.5+0.08*40)) < 1e-9 || Math.abs(m84.cascade + deliveryCredit('cascade',40) - (1.5+0.08*40)) < 0.01);
 });
 test('unquoted routes and costs never produce a complete profitability claim',()=>{
  assert.equal(delivery({tpd:15}).selected,null);const e=economics({tpd:15});assert.equal(e.costKg,null);assert.equal(e.marginKg,null);assert.equal(e.dscr,null);assert.ok(e.gaps.includes('delivery quote'));

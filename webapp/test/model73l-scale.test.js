@@ -13,9 +13,9 @@ const mk = (landFrac, depth, cng, tap, ga, scoringModel = '7.3k') => {
 const parts = A => Object.fromEntries(Object.entries(A.score.parts).map(([k, p]) => [k, Math.round((p.v ?? p.value) * 100)]));
 
 test('7.3l / 8.2 version bump flags older saved assessments', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-7.3l');
-  assert.equal(ESTIMATION_VERSION, 'screening-7.3l');
-  assert.equal(MODEL_81_VERSION, '8.3');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.4');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.4');
+  assert.equal(MODEL_81_VERSION, '8.4');
 });
 
 for (const mode of ['7.3k', '8.1']) {
@@ -39,7 +39,7 @@ for (const mode of ['7.3k', '8.1']) {
     const c = good.estimate.procurement.selected.criteria;
     assert.ok(c.affordability < 0.75 && c.logistics < 0.75 && c.land < 0.9, 'no Napier factor sits near 1 on a good site');
     // Model 8.3 Phase 4: Cost & margin re-pegged so a good site lands ≈80 (was capped below 80 in 7.3l).
-    if (mode === '8.1' || mode === '8.3') assert.ok(parts(good).economics >= 70 && parts(good).economics <= 90, `good economics ≈80: ${parts(good).economics}`);
+    if (mode === '8.1' || mode === '8.3' || mode === '8.4') assert.ok(parts(good).economics >= 70 && parts(good).economics <= 90, `good economics ≈80: ${parts(good).economics}`);
     else assert.ok(parts(good).economics < 90, `good economics not saturated: ${parts(good).economics}`);
   });
 }

@@ -10,19 +10,27 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD,INJECTION_POINT_STATUS} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,MARGA_15TPD,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD,INJECTION_POINT_STATUS} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {featureStatus,injectionLeadExtraMonths,normaliseInjectionStatus} from './injection-status.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
-export const ESTIMATION_VERSION = 'screening-7.3l';
+import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
+export const ESTIMATION_VERSION = 'screening-8.4';
 export {MODEL_81_VERSION,activeModelVersion};
-/** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
+/** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD; Model 8.4 applies (15/TPD)^0.3 scale on Napier EPC. */
 export function plantCapexPrior(I) {
   const rates=CAPEX_CR_PER_TPD.value,rows=Object.entries(I.mix||{}).filter(([,v])=>v>0),total=rows.reduce((s,[,v])=>s+v,0);
-  const crPerTpd=total>0?rows.reduce((s,[id,v])=>s+v/total*(rates[id]??rates.default),0):rates.default;
+  let crPerTpd=total>0?rows.reduce((s,[id,v])=>s+v/total*(rates[id]??rates.default),0):rates.default;
+  const m84=activeModelVersion(I.scoringModel)===MODEL_81_VERSION;
+  if(m84){
+    const S=tpdScale(I.tpd);
+    // Scale the Napier/default rate; preserve mix weighting relative to the 15 TPD Rs 5 cr/TPD anchor.
+    const anchor=rates.napier??rates.default??5;
+    crPerTpd=total>0?rows.reduce((s,[id,v])=>s+v/total*((rates[id]??rates.default)/anchor)*S.epcCrPerTpd,0):S.epcCrPerTpd;
+  }
   const value=I.tpd*crPerTpd;
-  return {crPerTpd,value,low:value*CAPEX_CR_PER_TPD.low,high:value*CAPEX_CR_PER_TPD.high,basis:rows.map(([id,v])=>`${id} ${round(v/total*100)}% at ₹${rates[id]??rates.default}`).join(', ')||`default ₹${rates.default}`};
+  return {crPerTpd,value,low:value*CAPEX_CR_PER_TPD.low,high:value*CAPEX_CR_PER_TPD.high,basis:rows.map(([id,v])=>`${id} ${round(v/total*100)}% at ₹${round(crPerTpd)}`).join(', ')||`default ₹${round(crPerTpd)}`};
 }
 export const SOURCES = {
   assumptions: {title:'Versioned project planning assumptions (not surveyed rates)',url:'docs/ESTIMATION_MODEL.md',date:'2026-11-29'},
@@ -131,18 +139,31 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const weather=validRain?live.rain:{mean:900,et0:1600,monthly:[5,10,15,20,50,130,190,180,160,100,30,10],monthlyEt0:[105,110,150,175,190,150,135,130,130,120,105,100]};
   const irrMm=weather.monthly.reduce((s,r,m)=>s+Math.max(0,(weather.monthlyEt0?.[m]??weather.et0/12)-.7*r),0)/I.irrigationEfficiency;
   // Yield responds conservatively to observed regional stress; no automatic claim of irrigation entitlement.
-  put('napierYield',100*(.7+.3*G.score),45,125,'t/acre/year','100 t/acre/yr irrigated planning baseline × (0.7 + 0.3 × water suitability)');
   {
-    const util=OPERATING_BASE.steadyUtilisationPct, [ulo,uhi]=OPERATING_BASE.rangePct||[80,92];
-    put('utilisationPct',util,ulo,uhi,'percent','Model 8.3 operating_base steady utilisation after cashflow ramp; per-kg economics use this, not 100%');
-    const ratio=NAPIER_BOOK.ratioTPerTCbg ?? 25, rLo=NAPIER_BOOK.ratioLow ?? 22, rHi=NAPIER_BOOK.ratioHigh ?? 28;
-    put('napierRatio',ratio,rLo,rHi,'t/t CBG','Model 8.3 napier_book base ratio; Upside scenario keeps 22 t/t at 100% utilisation');
+    const y0=MARGA_15TPD?.napier?.yieldTPerAcreYr ?? 150;
+    put('napierYield',y0*(.85+.15*G.score),Math.round(y0*0.7),Math.round(y0*1.1),'t/acre/year',`Model 8.4 Marga workbook ${y0} t/acre/yr × (0.85 + 0.15 × water suitability)`);
+  }
+  {
+    const util=OPERATING_BASE.steadyUtilisationPct, [ulo,uhi]=OPERATING_BASE.rangePct||[70,90];
+    put('utilisationPct',util,ulo,uhi,'percent','Model 8.4 operating_base: plant load 0.70/0.85/0.90; per-kg economics use 0.90');
+    const ratio=NAPIER_BOOK.ratioTPerTCbg ?? napierKgPerKgCbg(), rLo=NAPIER_BOOK.ratioLow ?? 24.5, rHi=NAPIER_BOOK.ratioHigh ?? 35;
+    put('napierRatio',ratio,rLo,rHi,'t/t CBG','Model 8.4 Napier kg/kg from Workings (TS/VS/methane yield/recovery/CH₄/density + 5% silage); separate 12% loss removed');
+    put('loss',0,0,5,'percent','Model 8.4: silage loss is inside napierRatio; no extra storage loss (avoids double-count)');
   }
   put('waterPerTpd',10,6,15,'m3/day/TPD','Project makeup-water benchmark; EPC recycle balance unconfirmed');
   put('loadFactor',.7,.6,.8,'fraction','Planning daily load factor (average ÷ peak); EPC duty cycle unconfirmed');
-  put('powerFactor',.9,.85,.95,'fraction','Planning power factor; DISCOM minimum and correction equipment unconfirmed');
-  const L0=processLoad({...I,manualOverrides:{...I.manualOverrides,kwhPerKg:false}});
-  put('kwhPerKg',L0.modelledKwhKg,L0.lowKwhKg,L0.highKwhKg,'kWh/kg','Component load model: feed preparation, digestion, upgrading, compression to the selected delivery pressure, water pumping and auxiliaries');
+  put('powerFactor',MARGA_15TPD?.power?.powerFactor ?? .95,.9,.98,'fraction','Model 8.4 Marga workbook power factor 0.95; DISCOM minimum and correction equipment unconfirmed');
+  {
+    const m84=activeModelVersion(raw.scoringModel)===MODEL_81_VERSION;
+    if(m84){
+      const P=MARGA_15TPD.power, mode=I.deliveryMode==='cascade'?'cascade':'pipeline';
+      const kwh=P.processKwhPerKg+(mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg);
+      put('kwhPerKg',kwh,P.processKwhPerKg+P.pipelineCompressionKwhPerKg,P.processKwhPerKg+P.cascadeCompressionKwhPerKg,'kWh/kg',`Model 8.4: ${P.processKwhPerKg} process + ${mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg} final compression kWh/kg (workbook); billed ÷ PF × ₹${P.tariffInrPerKvah}/kVAh`);
+    } else {
+      const L0=processLoad({...I,manualOverrides:{...I.manualOverrides,kwhPerKg:false}});
+      put('kwhPerKg',L0.modelledKwhKg,L0.lowKwhKg,L0.highKwhKg,'kWh/kg','Component load model: feed preparation, digestion, upgrading, compression to the selected delivery pressure, water pumping and auxiliaries');
+    }
+  }
   put('compressionKwhKg',0,0,.05,'kWh/kg','Off-site booster beyond the plant boundary only; plant compression is already in the load model');
   const load=processLoad(I);
   put('waterPriceM3',8,3,25,'INR/m3','Water treatment, handling and maintenance planning cost; pumping electricity is in the power load; not a supplier quote');
@@ -273,9 +294,21 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
    put('preopCr',pre,pre*R.low,pre*R.high,'crore INR',`Pre-operative, engineering, commissioning and contingency ${PC.preopMiscPctEpc}% of EPC plus loan processing ${PC.loanProcessingPctDebt}% of debt; interest during construction is added to capital recovery`);}
   {const base=I.plantCapexCr+I.landCapexCr;put('availableEquityCr',base*AVAILABLE_EQUITY.value,base*AVAILABLE_EQUITY.low,base*AVAILABLE_EQUITY.high,'crore INR',`Planning prior: ${Math.round(AVAILABLE_EQUITY.value*100)}% of plant capital plus land. Replace with actual promoter equity`);}
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');
-  {const L=(OPEX.staffBase+OPEX.staffPerTpd*I.tpd)*OPEX.lakhPerHead;put('labourLakhYr',L,L*OPEX_RANGE.low,L*OPEX_RANGE.high,'lakh INR/year',`Staffing: ${Math.round(OPEX.staffBase+OPEX.staffPerTpd*I.tpd)} on-roll staff at Rs ${OPEX.lakhPerHead} lakh each (library opex_priors); feedstock collection is in the feedstock cost`);}
-  {const M=I.plantCapexCr*OPEX.maintenancePctCapex;put('maintenanceLakhYr',M,M*OPEX_RANGE.low,M*OPEX_RANGE.high,'lakh INR/year',`${OPEX.maintenancePctCapex}% of EPC/civil capital per year (library opex_priors)`);}
-  {const O=I.tpd*OPEX.consumablesLakhPerTpd+I.plantCapexCr*OPEX.insurancePctCapex;put('otherOpexLakhYr',O,O*OPEX_RANGE.low,O*OPEX_RANGE.high,'lakh INR/year',`Consumables Rs ${OPEX.consumablesLakhPerTpd} lakh/TPD plus insurance ${OPEX.insurancePctCapex}% of EPC capital (library opex_priors)`);}
+  {
+    const S=tpdScale(I.tpd), L=S.labourLakhYr;
+    put('labourLakhYr',L,L*OPEX_RANGE.low,L*OPEX_RANGE.high,'lakh INR/year',`Model 8.4 Phase A2: staff = ${S.staff} (30 + 2×TPD) at Rs ${OPEX.lakhPerHead} lakh each; feedstock collection is in the feedstock cost`);
+    const M=I.plantCapexCr*OPEX.maintenancePctCapex;
+    put('maintenanceLakhYr',M,M*OPEX_RANGE.low,M*OPEX_RANGE.high,'lakh INR/year',`Model 8.4: repairs ${OPEX.maintenancePctCapex}% of EPC/civil capital per year`);
+    const chemKg=OPEX.chemicalsInrPerKg ?? MARGA_15TPD.opex.chemicalsInrPerKg;
+    const chemLakh=I.tpd*1000*I.utilisationPct/100*I.days*chemKg/1e5;
+    const projectExLand=I.plantCapexCr+(I.preopCr||0)+(I.deliveryMode==='cascade'||I.deliveryMode==='interim'?S.cascadeCapexCr:0);
+    const ins=projectExLand*0.0035*100; // 0.35% of ₹ Cr → lakh
+    const adminLakh=S.adminCrYr*100;
+    const O=chemLakh+ins+adminLakh;
+    put('otherOpexLakhYr',O,O*OPEX_RANGE.low,O*OPEX_RANGE.high,'lakh INR/year',`Model 8.4: chemicals Rs ${chemKg}/kg (₹${round(chemLakh)} lakh) + insurance 0.35% of project cost ex-land (₹${round(ins)} lakh) + admin ₹${S.adminCrYr} cr/yr (0.5 + 0.03×TPD)`);
+    I.cascadeFillCapexCr=S.cascadeCapexCr;
+    I.contractedKva=S.contractedKva;
+  }
   {
     const R=FOM_MARKET.radiusKm,c25=live.land?.byRadius?.[25]?.[40],c50=live.land?.byRadius?.[50]?.[40],circle=Math.PI*R*R*247.10538;
     const km2=Number.isFinite(c25)&&Number.isFinite(c50)?c25+(c50-c25)*(R*R-625)/(2500-625):Number.isFinite(c25)?c25*R*R/625:null;
