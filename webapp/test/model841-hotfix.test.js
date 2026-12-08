@@ -46,40 +46,45 @@ test('8.4.1 interim margin within ₹1/kg of trunk at the MLV-7 pin', () => {
     `interim ${routes.interim.marginKg} vs trunk ${routes.trunk.marginKg}`);
 });
 
-test('8.4.1 offtake: 0.8 km tap-off any status → ≈99 (distance only, no status penalty)', () => {
+test('8.4.1/8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penalty)', () => {
   for (const status of ['planned', 'commissioned', 'under construction', 'unknown']) {
     const factors = offtakeFactors({
-      scoringModel: '8.4', tpd: 15,
+      scoringModel: '8.5', tpd: 15,
       analysis: {
         tapoff: { d: 0.8, f: { properties: { status } } },
         cgs: { d: 50 },
         tapCluster: { plants: 1, tpd: 12 },
+        ga: { residual_tpd: 27 },
       },
       estimates: { inputs: { cascadePlan: { outletsUsed: 4, weightedKm: 82, shortfallPct: 0 } } },
     }, { best: { mode: 'interim' } });
-    assert.equal(factors.length, 1, status);
-    assert.equal(factors[0].weight, 100, status);
-    assert.ok(factors[0].value >= 0.99, `${status} offtake ${factors[0].value}`);
+    assert.equal(factors.length, 4, status);
+    const inj = factors.find(f => f.label === 'Injection distance');
+    assert.equal(inj.weight, 60, status);
+    assert.ok(inj.value >= 0.99, `${status} offtake ${inj.value}`);
   }
 });
 
-test('8.4.1 offtake: no injection in reach → cascade depth 100%', () => {
+test('8.4.1/8.5 offtake: no injection in reach → cascade km on injection-distance factor', () => {
   const factors = offtakeFactors({
-    scoringModel: '8.4', tpd: 15,
-    analysis: { tapoff: { d: 60 }, cgs: { d: 80 }, tapCluster: { plants: 0, tpd: 0 } },
-    estimates: { inputs: { cascadePlan: { outletsUsed: 8, weightedKm: 25, shortfallPct: 0 } } },
+    scoringModel: '8.5', tpd: 15,
+    analysis: { tapoff: { d: 60 }, cgs: { d: 80 }, tapCluster: { plants: 0, tpd: 0 }, ga: { residual_tpd: 5 } },
+    estimates: { inputs: { cascadePlan: { outletsUsed: 8, weightedKm: 15, shortfallPct: 0 } } },
   }, { best: { mode: 'cascade' } });
-  assert.equal(factors.length, 1);
-  assert.equal(factors[0].weight, 100);
-  assert.equal(factors[0].label, 'Cascade outlets and weighted km');
+  assert.equal(factors.length, 4);
+  const inj = factors.find(f => f.label === 'Injection distance');
+  assert.equal(inj.weight, 60);
+  assert.ok(inj.value >= 0.99, `15 km cascade → ${inj.value}`);
+  assert.match(inj.basis, /cascade/i);
 });
 
-test('8.4.1 downside scale [0.15, −0.10]: −5% < 30; +4% ≈ 56', () => {
+test('8.4.1 downside scale [0.15, −0.10] retained for verdict (Location cost no longer scores margins)', () => {
   assert.deepEqual(ECONOMICS_SCALE.downside, [0.15, -0.10]);
   assert.ok(!GLOBALS.economics_scale.calibration_note, '8.3 sync-cap recalibration note removed');
   const price = 100;
+  // Legacy 7.3l still exposes Downside margin in economicsFactors for scale checks.
   const down = share => economicsFactors(
-    { priceKg: price, scoringModel: '8.4' },
+    { priceKg: price, scoringModel: '7.3l' },
     { best: { mode: 'trunk', marginKg: 20, downsideMargin: price * share } },
   ).find(f => f.label === 'Downside margin').value;
   assert.ok(down(-0.05) * 100 < 30, `−5% → ${Math.round(down(-0.05) * 100)}`);

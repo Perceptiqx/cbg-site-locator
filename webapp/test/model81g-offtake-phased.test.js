@@ -41,12 +41,12 @@ test('8.1 defaults to interim when a tap-off is nearby; no residual cap; planned
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.equal(A.score.strategy.bestRoute, 'interim');
   assert.equal(A.score.parts.offtake.gail.credit, 1);
-  const access = A.score.parts.offtake.factors.find(f => f.label === 'Nearest injection point');
+  const access = A.score.parts.offtake.factors.find(f => f.label === 'Injection distance');
   assert.match(access.basis, /confirm with PIL\/GAIL/i);
   // Model 8.4.1: status is not a score penalty — 0.8 km scores ~100.
   assert.ok(access.value > 0.99, `planned access ${access.value}`);
   assert.equal(A.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
-  assert.equal(A.score.parts.offtake.factors.length, 1);
+  assert.equal(A.score.parts.offtake.factors.length, 4);
 });
 
 test('8.1 cascade-only when no injection point is within reach', () => {

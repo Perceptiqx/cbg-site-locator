@@ -16,7 +16,7 @@ import {featureStatus,injectionLeadExtraMonths,normaliseInjectionStatus} from '.
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
-export const ESTIMATION_VERSION = 'screening-8.4';
+export const ESTIMATION_VERSION = 'screening-8.5';
 export {MODEL_81_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD; Model 8.4 applies (15/TPD)^0.3 scale on Napier EPC. */
 export function plantCapexPrior(I) {

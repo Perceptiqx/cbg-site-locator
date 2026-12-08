@@ -13,9 +13,9 @@ const mk = (landFrac, depth, cng, tap, ga, scoringModel = '7.3k') => {
 const parts = A => Object.fromEntries(Object.entries(A.score.parts).map(([k, p]) => [k, Math.round((p.v ?? p.value) * 100)]));
 
 test('7.3l / 8.2 version bump flags older saved assessments', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.4');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.4');
-  assert.equal(MODEL_81_VERSION, '8.4');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.5');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.5');
+  assert.equal(MODEL_81_VERSION, '8.5');
 });
 
 for (const mode of ['7.3k', '8.1']) {
@@ -25,7 +25,8 @@ for (const mode of ['7.3k', '8.1']) {
     const weak = mk(0.08, 18, 60, 30, 3, mode).score.score;
     const poor = mk(0.03, 30, 120, 60, 1, mode).score.score;
     // Model 8.4.1 downside [0.15, −0.10] pulls corridor scores into the low–mid 60s; 7.3k stays mid/high 60s–70s.
-    if (mode === '8.1') assert.ok(good >= 55 && good < 78, `good site mid 50s–70s under 8.4.1: ${good}`);
+    // Model 8.5 Location-cost ₹/kg scoring lifts a strong corridor pin into the high 70s without saturating ≥90.
+    if (mode === '8.1') assert.ok(good >= 55 && good < 90, `good site mid 50s–80s under 8.5: ${good}`);
     else assert.ok(good >= 65 && good < 78, `good site in mid/high 60s–70s, not saturated: ${good}`);
     assert.ok(good - mid >= 8, `good and mid separated: ${good} vs ${mid}`);
     assert.ok(mid >= 40 && mid < 65, `mid in mid band: ${mid}`);
@@ -42,7 +43,7 @@ for (const mode of ['7.3k', '8.1']) {
     const c = good.estimate.procurement.selected.criteria;
     assert.ok(c.affordability < 0.75 && c.logistics < 0.75 && c.land < 0.9, 'no Napier factor sits near 1 on a good site');
     // Model 8.4.1: downside re-peg lands good Cost & margin mid-60s (not Phase 4 ≈80).
-    if (mode === '8.1' || mode === '8.3' || mode === '8.4') assert.ok(parts(good).economics >= 55 && parts(good).economics <= 98, `good economics after 8.4.1 downside: ${parts(good).economics}`);
+    if (mode === '8.1' || mode === '8.3' || mode === '8.5') assert.ok(parts(good).economics >= 55 && parts(good).economics <= 98, `good economics after 8.4.1 downside: ${parts(good).economics}`);
     else assert.ok(parts(good).economics < 90, `good economics not saturated: ${parts(good).economics}`);
   });
 }

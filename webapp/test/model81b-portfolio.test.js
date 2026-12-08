@@ -40,7 +40,7 @@ test('7.3k keeps the single GAIL route; 8.1 defaults to the phased interim path'
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.ok(A.inputs.interimDays > 0, 'interim days filled from 6–12 month prior');
   assert.ok(byMode(A).interim, 'interim economics are on the route table');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.4');
+  assert.equal(A.score.version ?? A.score.modelVersion, '8.5');
 });
 
 test('custom routeWeights still open the what-if portfolio under 8.1', () => {
@@ -67,7 +67,7 @@ test('8.1 offtake credit is uncapped by GA residual; 7.3k still caps CGD/cascade
 });
 
 test('8.1 pipeline access uses the better of trunk and CGD by default', () => {
-  const f81 = A => A.score.parts.offtake.factors.find(x => x.label === 'Nearest injection point').value;
+  const f81 = A => A.score.parts.offtake.factors.find(x => x.label === 'Injection distance').value;
   const f73 = A => A.score.parts.offtake.factors.find(x => x.label === 'Pipeline injection access').value;
   const lone = site(0.8, 30, 13.92, { scoringModel: '7.3k' }), mixed = site(0.8, 30, 13.92, { scoringModel: '8.1' });
   assert.ok(Math.abs(f81(mixed) - f73(lone)) < 1e-9, 'closest injection, not an equal-weight mean');

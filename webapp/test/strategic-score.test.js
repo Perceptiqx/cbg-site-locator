@@ -125,10 +125,15 @@ test('each cost element is scored against a fixed ₹/kg benchmark', () => {
   assert.ok(missing.every(x => x.known === false && x.value === 0.5));
 });
 
-test('Model 8.4 Cost & margin scores only base and downside margins', () => {
-  const f = economicsFactors({ priceKg: 100, scoringModel: '8.4' }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5 } });
-  assert.deepEqual(f.map(x => x.label), ['Base margin, basis route', 'Downside margin']);
-  assert.equal(f[0].weight + f[1].weight, 100);
+test('Model 8.5 Location cost scores five ₹/kg factors (no margins)', () => {
+  const f = economicsFactors({
+    priceKg: 100, scoringModel: '8.5', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15,
+    economics: { costs: { feedstock: 28, power: 12 }, annualKg: 15*1000*330*0.9, digestate: { fomNetAnnual: 4e7 } },
+    estimates: { inputs: { landCapexCr: 2, waterCapexLakh: 20, floodMitigation: false } },
+  }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, feedKg: 28, powerKg: 12, deliveryGrossKg: 1.5, deliveryKg: -0.5, creditKg: 2 } });
+  assert.equal(f.length, 5);
+  assert.ok(f.every(x => !/margin/i.test(x.label)));
+  assert.equal(f.reduce((s, x) => s + x.weight, 0), 100);
 });
 
 test('delivery scores gross cost-to-serve; payments stay out of the delivery factor', () => {
@@ -157,14 +162,14 @@ test('offtake rewards pipeline access, cascade depth and cluster partners separa
   assert.ok(thin['Cascade market depth'] < near['Cascade market depth']);
 });
 
-test('Model 8.4.1 offtake is injection distance only when in reach', () => {
+test('Model 8.5 offtake has four factors; injection at 1 km scores 100 on distance', () => {
   const f = offtakeFactors({
-    scoringModel: '8.4', tpd: 15,
-    analysis: { tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { plants: 1, tpd: 12 } },
+    scoringModel: '8.5', tpd: 15,
+    analysis: { tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { plants: 1, tpd: 12 }, ga: { residual_tpd: 27 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } },
   }, { best: { mode: 'interim' } });
-  assert.deepEqual(f.map(x => x.label), ['Nearest injection point']);
-  assert.equal(f[0].weight, 100);
+  assert.deepEqual(f.map(x => x.label), ['Injection distance', 'Route feasible', 'Capacity headroom', 'Interim cascade depth']);
+  assert.equal(f[0].weight, 60);
   assert.equal(f[0].value, 1);
 });
 

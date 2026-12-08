@@ -56,22 +56,22 @@ function freshStore() {
 
 test('Phase 1: fresh store defaults to Model 8.3 with 8.2 features active', () => {
   freshStore();
-  assert.equal(DEFAULT_SCORING_MODEL, '8.4');
-  assert.equal(MODEL_83_VERSION, '8.4');
-  assert.equal(MODEL_82_VERSION, '8.4');
-  assert.equal(MODEL_81_VERSION, '8.4');
-  assert.equal(getScoringModel(), '8.4');
-  assert.equal(activeModelVersion(), '8.4');
+  assert.equal(DEFAULT_SCORING_MODEL, '8.5');
+  assert.equal(MODEL_83_VERSION, '8.5');
+  assert.equal(MODEL_82_VERSION, '8.5');
+  assert.equal(MODEL_81_VERSION, '8.5');
+  assert.equal(getScoringModel(), '8.5');
+  assert.equal(activeModelVersion(), '8.5');
   assert.equal(SCORING_MODELS['7.3l'].id, '7.3l');
   assert.equal(SCORING_MODELS['7.3l'].label, '7.3l');
   assert.equal(normaliseScoringModel('7.3k'), '7.3l');
-  assert.equal(normaliseScoringModel('8.1'), '8.4');
-  assert.equal(normaliseScoringModel('8.2'), '8.4');
+  assert.equal(normaliseScoringModel('8.1'), '8.5');
+  assert.equal(normaliseScoringModel('8.2'), '8.5');
   assert.equal(shouldShowLegacyModelBanner(), false);
 
   const A = evaluateSite({ tpd: 15 }, live, analysis);
-  assert.equal(A.score.modelVersion, '8.4');
-  assert.equal(A.estimate.version, '8.4');
+  assert.equal(A.score.modelVersion, '8.5');
+  assert.equal(A.estimate.version, '8.5');
   // 8.2 features: competition, radius ladder and interim/trunk path are live on default.
   assert.ok((A.inputs.cascadePlan?.competitorsConsidered ?? 0) >= 1, 'competition active on default 8.3');
   assert.ok(Array.isArray(A.inputs.cascadePlan?.ladder) && A.inputs.cascadePlan.ladder.length > 0, 'radius ladder active');
@@ -96,6 +96,6 @@ test('Phase 1: stored 7.3k keeps legacy 7.3l and shows the switch banner once', 
   assert.equal(getScoringModel(), '7.3l', 'dismiss does not migrate the model');
 
   setScoringModel('8.3');
-  assert.equal(getScoringModel(), '8.4');
+  assert.equal(getScoringModel(), '8.5');
   assert.equal(shouldShowLegacyModelBanner(), false);
 });

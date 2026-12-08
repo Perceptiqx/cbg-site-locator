@@ -9,7 +9,7 @@ const fin = v => Number.isFinite(v);
 const n = (v, d = 0) => fin(v) ? v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
 const rs = (v, d = 2) => fin(v) ? `${v < 0 ? '−' : ''}₹${n(Math.abs(v), d)}` : '–';
 const bound = (r, v) => r.path === 'napierDelivered' ? `×${n(v, 2)}` : r.path === 'priceScheme' ? `₹${n(v, 1)}/kg` : n(v, Math.abs(v) < 10 ? 2 : 0);
-const PART = { economics: ['Cost & margin', 'economics'], offtake: ['Gas offtake & route access', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
+const PART = { economics: ['Location cost', 'economics'], offtake: ['Gas offtake', 'offtake'], feedstock: ['Feedstock & land', 'feed'], water: ['Plant water', 'water'], power: ['Power access', 'power'] };
 
 export const COST_LABELS = {
   cash: { feedstock: 'Feedstock (purchase, haul, own farming)', powerEnergy: 'Electricity energy', powerDemand: 'Electricity demand charges', delivery: 'Delivery operating cost', water: 'Water operating cost', labour: 'Labour', maintenance: 'Maintenance', other: 'Other operating cost', creditAllowance: 'Buyer credit-loss allowance', digestateDisposal: 'Digestate disposal (beyond local FOM demand)', fomSales: 'FOM sales (net of MDA and processing)' },

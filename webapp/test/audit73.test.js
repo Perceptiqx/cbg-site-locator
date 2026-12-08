@@ -22,7 +22,7 @@ test('7.3 audit: on the trunk route (no GA cap) GA residual 0 vs 100 has zero ef
 });
 
 test('7.3 audit: a saved 7.2 site is flagged for reassessment and reopens cleanly on the 7.3 model', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.4'); assert.equal(ESTIMATION_VERSION, 'screening-8.4');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.5'); assert.equal(ESTIMATION_VERSION, 'screening-8.5');
   const inputs72 = { tpd: 15, estimationVersion: 'screening-7.2', priceMmbtu: 2110, energyMmbtuKg: 0.05237, deliveryMode: 'cascade', mix: { napier: 100 } };
   const site = { inputs: inputs72, snapshot: { assessedAt: new Date().toISOString(), estimation: { version: 'screening-7.2' }, score: 77, economics: { marginKg: 20 }, gates: [] } };
   const saved = savedAssessment(site);

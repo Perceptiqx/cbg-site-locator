@@ -48,7 +48,7 @@ test('Model 8.4.1: offtake is distance only — status does not change the score
     tpd: 15, scoringModel: '8.4',
     analysis: { tapoff: { d: 1, f: { properties: { status } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 6, weightedKm: 20, shortfallPct: 0 } } },
-  }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Nearest injection point').value;
+  }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Injection distance').value;
 
   assert.equal(access('commissioned'), 1);
   assert.equal(access('under construction'), 1);
@@ -64,8 +64,8 @@ test('Model 8.4.1: planned status does not add lead months; offtake is injection
   assert.equal(liveIp.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
   assert.equal(planned.inputs.interimDays, liveIp.inputs.interimDays);
 
-  const access = planned.score.parts.offtake.factors.find(f => f.label === 'Nearest injection point');
+  const access = planned.score.parts.offtake.factors.find(f => f.label === 'Injection distance');
   assert.ok(access.value > 0.99, `0.9 km planned access ${access.value}`);
   assert.match(access.basis, /confirm with PIL\/GAIL/i);
-  assert.equal(planned.score.parts.offtake.factors.length, 1);
+  assert.equal(planned.score.parts.offtake.factors.length, 4);
 });
