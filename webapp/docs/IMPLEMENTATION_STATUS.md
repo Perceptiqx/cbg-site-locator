@@ -2,6 +2,30 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.4 Marga workbook — 8 December 2026
+
+Branch `cursor/model-8.4-marga` off `cursor/model-8.3-review-d834` (PR #6 tip). Default scoring model **8.4** (`8.1`/`8.2`/`8.3` alias). Suite: **407** tests green; `npm run build` green. Workbook binary not in-repo (`docs/reference/15_TPD_Napier_CBG___Financial_Model.MISSING.txt`); Phase A goldens use spec numbers (Napier 26.21 kg/kg, ₹1,049/t, cash ≈ ₹61.90/kg).
+
+| Phase | SHA | Summary |
+| --- | --- | --- |
+| A / A2 | `1f194ec` | `marga_15tpd` priors; operating costs; TPD scale (kVA, staff, admin, cascade capex, EPC) |
+| Goldens | `9abce57` | `test/finmodel-marga.test.js` workbook targets |
+| B | `51cdb0a` | Site-varying score factors; official-only flood FAIL; FOM → strengths; first-screen metrics |
+| C | `ab58e5e` | GW Ready status; APIIC cert pin + snapshot; OCMMS/local-map snapshots; `DATA_GOV_API_KEY` docs |
+
+### Validation (synthetic live fixture; pins near MLV-7)
+
+Differences vs workbook cash ₹61.90/kg are **site inputs only**: planned injection (×0.7), long cascade weighted km (~90–95 km on the fixture outlet ladder), delivered Napier ~₹1,000/t (corridor land), util 90% / Napier 29.4 kg/kg.
+
+| Pin · TPD | Score | Verdict | Gates | Base / down ₹/kg | Cash ₹/kg | Inj km · status | Cascade km | Napier × | ₹/t | Water m | Substation km |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16.884223, 80.248457 · 15 | 61 | Margin sensitive to downside | setback:pass; flood:review | 21.62 / −6.32 | 56.82 | 0.64 · planned | 93.6 | 2.63× | 1002 | 7.5 | 1.1 |
+| same · 10 | 59 | Margin sensitive to downside | setback:pass; flood:review | 16.76 / −11.44 | 58.49 | 0.64 · planned | 90.3 | 3.95× | 984 | 7.5 | 1.1 |
+| same · 20 | 61 | Margin sensitive to downside | setback:pass; flood:review | 23.91 / −3.80 | 56.42 | 0.64 · planned | 95.2 | 1.98× | 1027 | 7.5 | 1.1 |
+| 16.883361, 80.250260 · 15 | 61 | Margin sensitive to downside | setback:pass; flood:review | 21.62 / −6.32 | 56.82 | 0.85 · planned | 93.6 | 2.63× | 1002 | 7.5 | 1.1 |
+
+Flood **review** = estimated/observed polygon nearby (“Reported flooding nearby (unverified)”); not an official FAIL. FOM net income listed under strengths. Groundwater fixture with stations + no errors → **Ready**. APIIC / OCMMS / local map → **snapshot (2026-12-08)**.
+
 ## Model 8.3 review pack — 8 December 2026
 
 Branch `feature/model-8.3-review` off `dev` tip `89938c6`. Default scoring model is **8.3**; stored `7.3k` stays on legacy **7.3l** (banner to switch); `8.1`/`8.2` alias to 8.3. Offtake weights, Napier procurement criteria, HAND-v2 metric and GAIL price stack values unchanged. Suite: **396** tests green; `npm run build` green.
