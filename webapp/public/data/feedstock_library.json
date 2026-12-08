@@ -523,6 +523,165 @@
       "asOf": "2026-12-08",
       "source": "Model 8.4.1: downside scale +15%→−10% of price (100→0) without a sync-price cap. Margin [0.28,0.05] retained from 8.3/8.4. DeliveryGross/feedstock/power/capital unchanged from 7.3l/8.2."
     },
+    "site_score_weights": {
+      "value": {
+        "economics": 30,
+        "offtake": 25,
+        "feedstock": 25,
+        "water": 12,
+        "power": 8,
+        "location_cost": {
+          "feedstock": 35,
+          "delivery": 30,
+          "power": 15,
+          "siteWorks": 10,
+          "fomCredit": 10
+        },
+        "offtake_factors": {
+          "injectionDistance": 60,
+          "routeFeasible": 15,
+          "capacityHeadroom": 15,
+          "interimCascade": 10
+        },
+        "feedstock_factors": {
+          "coverage": 35,
+          "irrigation": 25,
+          "yield": 15,
+          "haulKm": 15,
+          "competition": 10
+        },
+        "power_factors": {
+          "routeKm": 60,
+          "voltage": 40
+        },
+        "water_factors": {
+          "extraction": 40,
+          "depth": 25,
+          "trend": 15,
+          "demand": 20
+        }
+      },
+      "unit": "percent of parent part (parts sum 100; factor weights sum 100 within each part)",
+      "confidence": "medium",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5 pin-driven site score: Location cost 30 / Gas offtake 25 / Feedstock & land 25 / Plant water 12 / Power 8. ₹/kg costs only in Location cost."
+    },
+    "site_score_scales": {
+      "value": {
+        "feedstockInrPerKg": {
+          "p10": 24,
+          "p90": 36
+        },
+        "deliveryGrossInrPerKg": {
+          "p10": 0.5,
+          "p90": 8
+        },
+        "powerInrPerKg": {
+          "p10": 10,
+          "p90": 18
+        },
+        "siteWorksInrPerKg": {
+          "p10": 1.5,
+          "p90": 8
+        },
+        "fomCreditInrPerKg": {
+          "p10": 8,
+          "p90": 1
+        },
+        "injectionKm": {
+          "good": 1,
+          "bad": 25
+        },
+        "cascadeWeightedKm": {
+          "good": 15,
+          "bad": 80
+        },
+        "capacityHeadroom": {
+          "good": 1.5,
+          "bad": 1.0
+        },
+        "napierCoverage": {
+          "good": 2,
+          "bad": 1
+        },
+        "napierYieldTAcre": {
+          "good": 160,
+          "bad": 90
+        },
+        "haulRoadKm": {
+          "good": 8,
+          "bad": 30
+        },
+        "competitionShare": {
+          "good": 0,
+          "bad": 0.4
+        },
+        "powerRouteKm": {
+          "good": 1,
+          "bad": 15
+        },
+        "calibration": {
+          "pins": 0,
+          "districts": [
+            "NTR",
+            "Krishna",
+            "Khammam"
+          ],
+          "tpd": 15,
+          "asOf": null,
+          "note": "Provisional corridor priors; replaced by scripts/calibrate-site-score.mjs p10/p90"
+        }
+      },
+      "unit": "p10 scores 100 and p90 scores 0 for Location cost ₹/kg (lower better except fomCredit invert); other keys are lin(good,bad) anchors",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5: provisional NTR/Krishna/Khammam corridor priors pending calibrate-site-score.mjs (~40 pins @ 15 TPD)."
+    },
+    "land_use_gate": {
+      "value": {
+        "failClasses": [
+          10,
+          80,
+          90,
+          95
+        ],
+        "reviewClasses": [
+          50
+        ],
+        "labels": {
+          "10": "tree cover / forest",
+          "50": "built-up",
+          "80": "water",
+          "90": "herbaceous wetland",
+          "95": "mangroves"
+        }
+      },
+      "unit": "ESA WorldCover / Esri IO class codes at the plant pin",
+      "confidence": "medium",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5: water/forest/wetland at pin = fail; built-up = review. Cropland/grass/bare pass the land-use gate (title/habitation stay separate)."
+    },
+    "road_access_gate": {
+      "value": {
+        "allWeatherMaxKm": 2,
+        "classes": [
+          "motorway",
+          "trunk",
+          "primary",
+          "secondary",
+          "tertiary"
+        ],
+        "approachLakhPerKm": 25
+      },
+      "unit": "km to nearest OSM all-weather highway class; approach road planning ₹ lakh/km when beyond max",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5: no all-weather road within 2 km → review; approach cost enters Site works ₹/kg. OSM highway motorway–tertiary."
+    },
     "gail_offtake": {
       "value": {
         "routePreference": [
