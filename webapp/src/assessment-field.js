@@ -39,7 +39,8 @@ export function assessmentField({
     high: fin(hi) ? hi : null,
     source: source || (s === 'estimate' ? 'Regional planning estimate' : ''),
     step: s,
-    fetchedAt: fetchedAt ? iso(fetchedAt) : iso(new Date()),
+    // Stable stamp when caller omits fetchedAt — avoids flaky deep-equal on pending gates.
+    fetchedAt: fetchedAt != null ? iso(fetchedAt) : null,
     url: url || '',
     ...(estimated || s === 'estimate' ? { estimated: true } : {}),
   };

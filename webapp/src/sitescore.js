@@ -11,8 +11,9 @@ import { setbackGate } from './habitation.js';
 import { featureStatus, injectionAccessMultiplier, normaliseInjectionStatus } from './injection-status.js';
 import { scaleByPercentiles, assessmentField } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
-import { coverAt } from './land-intelligence.js';
+import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 export { featureStatus, injectionAccessMultiplier, injectionLeadExtraMonths, normaliseInjectionStatus } from './injection-status.js';
+export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 const CASCADE_REACH_KM = CASCADE_LIMITS.maxOneWayKm;
 export const SITE_WEIGHTS = {
   economics: SITE_SCORE_WEIGHTS.economics ?? 30,
@@ -479,8 +480,16 @@ export function siteScore(I) {
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });
   if (E.offtake && !(I.offtakeCoverage >= 1)) gates.push({ ok: false, text: I.offtakeCoverage === 0 ? 'Confirmed buyer acceptance is zero.' : 'Entered buyer acceptance does not cover full planned output.' });
   if ((!X || E.water) && I.waterSupplyM3Day >= 0 && I.waterSupplyM3Day < I.waterM3Day && (I.waterSupplyM3Day > 0 || E.water)) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
-  gates.push(floodGate(I.flood, E.flood, FLOOD_GATE, { mitigation: I.floodMitigation === true, inputs: I }));
-  if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land-title or protected-area check fails.' });
+  const floodG = floodGate(I.flood, E.flood, FLOOD_GATE, { mitigation: I.floodMitigation === true, inputs: I });
+  gates.push(floodG);
+  // Model 8.5: auto platform when flood is review/fail unless HFL marked safe (capex flows through Site works).
+  const platform = autoFloodPlatform(I, floodG);
+  if (platform.auto || (platform.floodMitigation && floodG.status !== 'pass')) {
+    I._autoFloodPlatform = platform;
+  }
+  gates.push(landUseGate(I, I.land || I.estimates?.land || null));
+  gates.push(roadAccessGate(I, I.osm || null));
+  if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
   const weighted = side => Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (side ? (p[side] ?? clamp(p.v + (side === 'low' ? -0.12 : 0.12))) : p.v), 0);
   const raw = have ? Math.round(weighted()) : null;
