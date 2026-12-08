@@ -31,18 +31,16 @@ test('deliveryCredit accepts the weighted payment and keeps the old slab otherwi
   assert.equal(deliveryCredit('cgd', 60, undefined, 0.5), 2, 'pipeline routes ignore the transport override');
 });
 
-test('8.1 pays stations beyond 50 km; 7.3k keeps the single slab', () => {
+test('Phase 7: per-outlet transport pay on every model; mean slab kept as comparison', () => {
   const outlets = stations(25, 45, 15);
-  const old = run(outlets, { scoringModel: '7.3k' }), A = run(outlets, { scoringModel: '8.1' });
-  assert.equal(old.inputs.cascadeTransportPayKg, null);
+  const old = run(outlets, { scoringModel: '7.3l' }), A = run(outlets, { scoringModel: '8.3' });
   assert.ok(Number.isFinite(A.inputs.cascadeTransportPayKg) && A.inputs.cascadeTransportPayKg > 0, 'some gas goes beyond 50 km road');
-  assert.equal(transportPay(old.inputs.roadKm), 0, 'weighted distance is under 50 km');
-  assert.equal(delivery(old.inputs).credit.cascade, 8, '7.3k credit is the compression payment only');
+  assert.ok(Number.isFinite(old.inputs.cascadeTransportPayKg), '7.3l also uses per-outlet pay under Model 8.3 Phase 7');
+  assert.equal(A.inputs.cascadePlan.perOutletPay, true);
+  assert.equal(old.inputs.cascadePlan.perOutletPay, true);
+  assert.ok(A.inputs.cascadePlan.meanSlabPayKg != null);
   const credit = delivery(A.inputs).credit;
   assert.ok(Math.abs(credit.cascade - (8 + A.inputs.cascadeTransportPayKg)) < 1e-9);
-  assert.equal(A.inputs.cascadePlan.perOutletPay, true);
-  assert.equal(old.inputs.cascadePlan.perOutletPay, false);
-  if (A.inputs.deliveryMode === 'cascade') assert.ok(A.economics.marginKg > old.economics.marginKg, 'the extra payment lifts the cascade margin');
 });
 
 test('close stations: both models give the same cascade credit', () => {

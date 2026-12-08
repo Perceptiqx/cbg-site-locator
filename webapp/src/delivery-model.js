@@ -3,8 +3,38 @@
 // truck hours are linear in distance, so the quantity-weighted mean one-way road distance reproduces the
 // per-outlet total exactly in the existing delivery formula.
 
-import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES, HANDBOOK_POLICY_2026, OFFTAKE_COSTING_81, CASCADE_COMPETITION } from './config/model-config.js';
+import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES, HANDBOOK_POLICY_2026, OFFTAKE_COSTING_81, CASCADE_COMPETITION, GAIL_SYNCHRO_CGD } from './config/model-config.js';
 import { km } from './lib/geo.js';
+
+/** Match a CGD operator name to the GAIL synchro list. Unknown → unverified. */
+export function synchroEligibility(outlet, plantGa = null, plantState = null, list = GAIL_SYNCHRO_CGD) {
+  const op = String(outlet?.operator || '').trim();
+  if (!op) return { eligibility: 'unverified', entity: null, crossState: false };
+  const entities = list?.entities || [];
+  const hit = entities.find(e => (e.names || []).some(n => op.toLowerCase().includes(String(n).toLowerCase())));
+  if (!hit) return { eligibility: 'unverified', entity: null, crossState: false };
+  const outState = outlet.state || outlet.ga_state || null;
+  const crossState = !!(plantState && outState && String(plantState).slice(0, 2).toLowerCase() !== String(outState).slice(0, 2).toLowerCase()
+    && !hit.states?.some(s => String(s).toLowerCase() === String(plantState).toLowerCase() || String(s).toLowerCase() === String(outState).toLowerCase()));
+  // Synchro entity known for supply from this plant's GA when gaCodes empty or includes plantGa.
+  const gaOk = !plantGa || !(hit.gaCodes || []).length || hit.gaCodes.includes(String(plantGa));
+  return { eligibility: gaOk ? 'synchro' : 'ineligible', entity: hit.id, crossState };
+}
+
+/** Share of cascade volume by operator; flags concentration above the library threshold. */
+export function buyerConcentration(rows, thresholdPct = GAIL_SYNCHRO_CGD?.buyerConcentrationPct ?? 80) {
+  const by = new Map(), total = (rows || []).reduce((s, r) => s + (r.kgDay || 0), 0);
+  for (const r of rows || []) {
+    const k = r.operator || r.entity || 'unknown';
+    by.set(k, (by.get(k) || 0) + (r.kgDay || 0));
+  }
+  const ranked = [...by.entries()].map(([operator, kgDay]) => ({ operator, kgDay, share: total > 0 ? kgDay / total : 0 })).sort((a, b) => b.share - a.share);
+  const top = ranked[0];
+  const note = top && top.share * 100 > thresholdPct
+    ? `Buyer concentration: ${top.operator} takes ${Math.round(top.share * 100)}% of cascade volume (threshold ${thresholdPct}%).`
+    : null;
+  return { ranked, top, note, thresholdPct };
+}
 
 // Usable gas per water-litre: methane 183 kg/m³ at 250 bar / 30 °C minus 13 kg/m³ left at ~20 bar
 // residual (CoolProp, pure methane) ≈ 0.17; 0.16 allows for warm fills settling below 250 bar.
@@ -31,8 +61,9 @@ export function outletFreeCapacity(outlet, cap, { plants = [], pin = null, detou
   const ourPt = pin || outletCoords(outlet);
   const outPt = outletCoords(outlet);
   const ourRoad = Number.isFinite(outlet.roadKm) ? outlet.roadKm : Number.isFinite(outlet.d) ? outlet.d * detour : null;
-  if (!(ourRoad > 0) || ourRoad > maxKm) return { freeKgDay: 0, competitors: [], eligibility: outlet.operator ? 'synchro' : 'unverified' };
-  if (!plants.length || !outPt || !ourPt) return { freeKgDay: cap, competitors: [], eligibility: outlet.operator ? 'synchro' : 'unverified' };
+  const elig = synchroEligibility(outlet, cfg.plantGa, cfg.plantState);
+  if (!(ourRoad > 0) || ourRoad > maxKm) return { freeKgDay: 0, competitors: [], eligibility: elig.eligibility, entity: elig.entity, crossState: elig.crossState };
+  if (!plants.length || !outPt || !ourPt) return { freeKgDay: cap, competitors: [], eligibility: elig.eligibility, entity: elig.entity, crossState: elig.crossState };
   const includeUC = cfg.includeUnderConstruction !== false;
   const reach = cfg.competitorRadiusKm ?? 75;
   const rivals = [];
@@ -65,7 +96,7 @@ export function outletFreeCapacity(outlet, cap, { plants = [], pin = null, detou
     const sum = weights.reduce((s, x) => s + x.w, 0);
     free = sum > 0 ? cap * (1 / ourRoad) / sum : cap;
   }
-  return { freeKgDay: Math.max(0, free), competitors: rivals, eligibility: outlet.operator ? 'synchro' : 'unverified', split };
+  return { freeKgDay: Math.max(0, free), competitors: rivals, eligibility: elig.eligibility, entity: elig.entity, crossState: elig.crossState, split };
 }
 
 /** Road/straight-line ratio, calibrated from a routed distance to the nearest outlet when available.
@@ -85,18 +116,18 @@ export function detourFactor(routedKm, straightKm, { shrink = false } = {}) {
  * Returns the allocation, weighted distance and shortfall. Unabsorbed volume is costed at the farthest
  * considered distance (or the limit) and flagged; it is never treated as sold nearby.
  */
-export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorption = 'base', maxKm = CASCADE_LIMITS.maxOneWayKm, shortfallMode = 'farthest', competition = null, ownPlantId = '' } = {}) {
+export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorption = 'base', maxKm = CASCADE_LIMITS.maxOneWayKm, shortfallMode = 'farthest', competition = null, ownPlantId = '', plantGa = null, plantState = null, excludeIneligible = GAIL_SYNCHRO_CGD?.excludeIneligible === true } = {}) {
   const ranked = (outlets || []).filter(o => Number.isFinite(o?.d)).map(o => ({ ...o, roadKm: o.d * detour })).sort((a, b) => a.roadKm - b.roadKm).slice(0, CASCADE_LIMITS.outletsConsidered);
   const plants = competition?.plants || [];
   const pin = competition?.pin || null;
   const util = Number.isFinite(competition?.utilisation) ? competition.utilisation : 1;
-  const cfg = competition?.cfg || CASCADE_COMPETITION;
+  const cfg = { ...(competition?.cfg || CASCADE_COMPETITION), plantGa: plantGa ?? competition?.plantGa, plantState: plantState ?? competition?.plantState };
   const rows = []; let left = Math.max(0, dayKg || 0);
-  let freeCapacityKgDay = 0, competitorsConsidered = 0, weightedKmNoCompetition = null;
+  let freeCapacityKgDay = 0, competitorsConsidered = 0, weightedKmNoCompetition = null, crossStateOutlets = 0, ineligibleSkipped = 0;
   const seen = new Set();
   // Baseline without competition (same absorption rules) for the with/without comparison.
   if (plants.length) {
-    const base = cascadeAllocation(outlets, dayKg, { detour, absorption, maxKm, shortfallMode, competition: null });
+    const base = cascadeAllocation(outlets, dayKg, { detour, absorption, maxKm, shortfallMode, competition: null, plantGa, plantState, excludeIneligible });
     weightedKmNoCompetition = base.weightedKm;
   }
   for (const o of ranked) {
@@ -104,15 +135,17 @@ export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorp
     const fullCap = Number.isFinite(o.absorptionKgDay) ? o.absorptionKgDay : (OUTLET_ABSORPTION_KG_DAY[o.type] || OUTLET_ABSORPTION_KG_DAY.cng)[absorption];
     const shared = plants.length
       ? outletFreeCapacity(o, fullCap, { plants, pin, detour, maxKm, utilisation: util, cfg, ourId: ownPlantId || 'ours' })
-      : { freeKgDay: fullCap, competitors: [], eligibility: o.operator ? 'synchro' : 'unverified' };
+      : { ...synchroEligibility(o, cfg.plantGa, cfg.plantState), freeKgDay: fullCap, competitors: [] };
+    if (excludeIneligible && shared.eligibility === 'ineligible') { ineligibleSkipped += 1; continue; }
     freeCapacityKgDay += shared.freeKgDay;
     for (const c of shared.competitors || []) { if (!seen.has(c.id)) { seen.add(c.id); competitorsConsidered += 1; } }
     if (left <= 0) continue;
     const kg = Math.min(shared.freeKgDay, left); if (kg <= 0) continue; left -= kg;
+    if (shared.crossState) crossStateOutlets += 1;
     rows.push({
       name: o.name, operator: o.operator, type: o.type, straightKm: o.d, roadKm: o.roadKm, kgDay: kg,
-      capacityKgDay: fullCap, freeKgDay: shared.freeKgDay, eligibility: shared.eligibility,
-      competitors: shared.competitors?.length || 0,
+      capacityKgDay: fullCap, freeKgDay: shared.freeKgDay, eligibility: shared.eligibility, entity: shared.entity, crossState: !!shared.crossState,
+      competitors: shared.competitors?.length || 0, ga: o.ga || o.ga_code || null, state: o.state || null,
     });
   }
   const allocated = rows.reduce((s, r) => s + r.kgDay, 0);
@@ -128,13 +161,16 @@ export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorp
   if (left > 0) bands[bandIndex(shortfallKm)].kgDay += left;
   for (const b of bands) b.share = dayKg > 0 ? b.kgDay / dayKg : 0;
   const transportPayKg = dayKg > 0 ? bands.reduce((s, b) => s + b.share * b.inrPerKg, 0) : null;
+  const meanSlabPayKg = Number.isFinite(weightedKm) ? transportPay(weightedKm) : null; // labelled comparison only
+  const concentration = buyerConcentration(rows);
   const baseAbs = OUTLET_ABSORPTION_KG_DAY.cng[absorption];
   return {
     rows, outletsUsed: rows.length, outletsNeeded: dayKg > 0 ? Math.ceil(dayKg / baseAbs) : 0,
     allocatedKgDay: allocated, shortfallKgDay: left, shortfallPct: dayKg > 0 ? left / dayKg * 100 : 0,
     freeCapacityKgDay,
     weightedKm, weightedKmNoCompetition, nearestKm: rows[0]?.roadKm ?? null, farthestKm: rows.at(-1)?.roadKm ?? null,
-    detour, maxKm, bands, transportPayKg, competitorsConsidered,
+    detour, maxKm, bands, transportPayKg, meanSlabPayKg, competitorsConsidered,
+    crossStateOutlets, ineligibleSkipped, concentration, perOutletPay: true,
   };
 }
 

@@ -378,6 +378,8 @@ export function constraints(S, I) {
 export function infoFlags(I) {
   const flags = [], ga = I.analysis?.ga, r = ga?.residual_tpd ?? ga?.residual, out = (I.tpd || 0) * (I.utilisationPct ?? 100) / 100;
   if (fin(r) && r < out) flags.push({ kind: 'info', text: `Mapped GA residual ${+r.toFixed(2)} TPD is below planned output ${+out.toFixed(2)} TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA.` });
+  const conc = I.estimates?.inputs?.cascadePlan?.concentration?.note || I.cascadePlan?.concentration?.note;
+  if (conc) flags.push({ kind: 'info', text: conc });
   if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION) {
     const TF = trunkFeasibility(I, offtakeCfg(I));
     if (TF.mode === 'needs_cluster_partner') flags.push({ kind: 'info', text: TF.text });

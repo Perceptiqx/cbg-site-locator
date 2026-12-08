@@ -10,7 +10,7 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,FLOOD_MITIGATION} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
@@ -209,17 +209,20 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const dayKg=I.tpd*1000*I.utilisationPct/100,outlets=analysis.cascadeOutlets||[];
   const fallbackKm=gasRoute?.roadKm??(dist(analysis.cng)??dist(analysis.mother)??25)*detour;
   const shortfallMode=is81?'limit':'farthest';
-  // Model 8.2: share outlet absorption with nearby registered plants (operational / under construction).
+  // Model 8.x: share outlet absorption with nearby registered plants (operational / under construction by default).
   const cascadePlants=(analysis.cascadePlants||analysis.plants75||[]).map(p=>p.f?{id:p.f.properties.id,name:p.f.properties.name,tpd:+p.f.properties.tpd||0,status:p.f.properties.status,lon:p.f.geometry?.coordinates?.[0],lat:p.f.geometry?.coordinates?.[1]}:p).filter(p=>p&&p.id!==I.ownPlantId);
-  const cascadeComp=is81&&cascadePlants.length?{plants:cascadePlants,pin:analysis.pt||null,utilisation:I.utilisationPct/100,cfg:CASCADE_COMPETITION}:null;
-  const allocOpts={detour,shortfallMode,competition:cascadeComp,ownPlantId:I.ownPlantId||''};
+  const plantGa=analysis.ga?.code||analysis.ga?.ga_code||null;
+  const cascadePlantState=live.place?.state||I.plantState||null;
+  const cascadeComp=is81&&cascadePlants.length?{plants:cascadePlants,pin:analysis.pt||null,utilisation:I.utilisationPct/100,cfg:CASCADE_COMPETITION,plantGa,plantState:cascadePlantState}:null;
+  const allocOpts={detour,shortfallMode,competition:cascadeComp,ownPlantId:I.ownPlantId||'',plantGa,plantState:cascadePlantState,excludeIneligible:GAIL_SYNCHRO_CGD.excludeIneligible===true};
   const alloc=outlets.length?cascadeAllocation(outlets,dayKg,allocOpts):null,allocLow=outlets.length?cascadeAllocation(outlets,dayKg,{...allocOpts,absorption:'high'}):null,allocHigh=outlets.length?cascadeAllocation(outlets,dayKg,{...allocOpts,absorption:'low'}):null;
   const road=alloc?.weightedKm??fallbackKm;
   const detourNote=is81&&gasRoute?.roadKm?'(8.1: short routed trips shrink toward 1.35 so one near station does not set far outlets)':gasRoute?.roadKm?'(calibrated from the routed distance to the nearest outlet)':'detour / default 1.35';
   const compNote=alloc?.competitorsConsidered?`; ${alloc.competitorsConsidered} competing plant(s) share outlet absorption (${CASCADE_COMPETITION.split})`:'';
   put('roadKm',Math.max(.1,road),Math.max(.1,allocLow?.weightedKm??road/1.35),Math.max(road,allocHigh?.weightedKm??road*1.5),'km',alloc?`Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}; BGL FY25 context ${CASCADE_COMPETITION.absorptionNoteKgDay} kg/day); straight line × ${detour.toFixed(2)} ${detourNote}${compNote}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Excel check ~₹${OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km}/kg haul at 40 km. Buyer acceptance unconfirmed`:'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed',outlets.length?'Network dataset':'assumptions');
-  // Model 8.1: pay the transport slab per outlet distance band (stations beyond 50 km earn 1.50, beyond 75 km 2.50). 7.3k keeps one slab at the weighted km.
-  I.cascadeTransportPayKg=is81&&alloc&&!overrides.roadKm?round(alloc.transportPayKg):null;
+  // Model 8.3: always credit transport pay per outlet distance band; mean-distance slab kept as labelled comparison only.
+  I.cascadeTransportPayKg=alloc&&!overrides.roadKm?round(alloc.transportPayKg):null;
+  I.cascadeMeanSlabPayKg=alloc?.meanSlabPayKg!=null?round(alloc.meanSlabPayKg):null;
   const payload=CASCADE_WATER_LITRES.base*USABLE_KG_PER_WATER_LITRE.base;
   put('cascadePayloadKg',payload,400,CASCADE_WATER_LITRES.high*USABLE_KG_PER_WATER_LITRE.high,'kg/trip',`${CASCADE_WATER_LITRES.base.toLocaleString('en-IN')} water-litre Type-I cascade × ${USABLE_KG_PER_WATER_LITRE.base} kg/L usable (methane 250 bar fill to ~20 bar booster residual); MGL reports ~400 kg actual, vendors 510 kg; 4,500 L ≈ 720 kg, Type-IV 9,360 L ≈ 1,450 kg`);
   put('cascadeCycleHours',2*I.roadKm/30+2,2*I.roadKm/36+1.5,2*I.roadKm/25+5,'hours','Round trip at 30 km/h rural average (25–36) + 2 h connect/fill/swap with a drop-and-swap cascade; waiting for a 3.5–4 h decant is the high case');
@@ -234,7 +237,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     const haul=row.weightedKm!=null&&trips? (trips*(2*row.weightedKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/(dayKg*I.days) : null;
     return {...row,grossHaulKg:haul==null?null:round(haul)};
   })||null;
-  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,outletsNeeded:alloc.outletsNeeded,weightedKm:alloc.weightedKm,weightedKmNoCompetition:alloc.weightedKmNoCompetition,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,freeCapacityKgDay:alloc.freeCapacityKgDay,competitorsConsidered:alloc.competitorsConsidered,detour,detourRouted:Number.isFinite(gasRoute?.roadKm)&&dist(analysis.cng)>0.5,detourShrink:is81,transportPayKg:alloc.transportPayKg,bands:alloc.bands,perOutletPay:I.cascadeTransportPayKg!=null,vehicles,trips:fleet?.trips??null,rows:alloc.rows.slice(0,25),ladder}:null;
+  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,outletsNeeded:alloc.outletsNeeded,weightedKm:alloc.weightedKm,weightedKmNoCompetition:alloc.weightedKmNoCompetition,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,freeCapacityKgDay:alloc.freeCapacityKgDay,competitorsConsidered:alloc.competitorsConsidered,detour,detourRouted:Number.isFinite(gasRoute?.roadKm)&&dist(analysis.cng)>0.5,detourShrink:is81,transportPayKg:alloc.transportPayKg,meanSlabPayKg:alloc.meanSlabPayKg,bands:alloc.bands,perOutletPay:true,crossStateOutlets:alloc.crossStateOutlets||0,ineligibleSkipped:alloc.ineligibleSkipped||0,concentration:alloc.concentration||null,vehicles,trips:fleet?.trips??null,rows:alloc.rows.slice(0,25),ladder}:null;
   const pipeOpts={trunk:pipelineOption('trunk',dist(analysis.tapoff)),cgd:pipelineOption('cgd',dist(analysis.cgs))},PO=pipeOpts[pipelineTarget];
   I.pipelineOptions=pipeOpts;
   put('pipelineKm',PO.km,PO.kmLow,PO.kmHigh,'km',`${PO.label[0].toUpperCase()+PO.label.slice(1)}${PO.straightKm==null?' unavailable; 25 km fallback':` ${PO.straightKm.toFixed(1)} km straight`} × ${PIPELINE.routeFactor.base} route factor (${PIPELINE.routeFactor.low}–${PIPELINE.routeFactor.high}); operator route, pressure and eligibility unconfirmed`,PO.straightKm==null?'assumptions':'Network dataset');

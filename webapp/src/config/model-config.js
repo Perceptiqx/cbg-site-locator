@@ -26,6 +26,7 @@ export const COMPETITION = {
   feedKeywords: cfg('competitor_feed_keywords'), genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
 };
 export const CASCADE_COMPETITION = cfg('cascade_competition');
+export const GAIL_SYNCHRO_CGD = cfg('gail_synchro_cgd');
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');

@@ -1148,7 +1148,7 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Model 8.2: cascade outlet absorption shared with registered GOBARdhan plants (operational and under construction) within competitorRadiusKm of each outlet. split=inverseDistance shares free capacity by 1/roadKm; nearest gives the closest plant first. Station absorption stays 1,000 kg/day CNG (500-1,500) and 2,000 mother; BGL FY25 averaged 1,430 kg/day CNG per station (context only). Radius ladder 15/25/50/75 km; 0-50 km earns Rs 0 transport pay so haul there is borne by the producer. Synchro-scheme CGD outlets with an operator are counted; outlets without an operator are included and labelled eligibility unverified"
+      "source": "Model 8.2: cascade outlet absorption shared with registered GOBARdhan plants (operational and under construction) within competitorRadiusKm of each outlet. split=inverseDistance shares free capacity by 1/roadKm; nearest gives the closest plant first. Station absorption stays 1,000 kg/day CNG (500-1,500) and 2,000 mother; BGL FY25 averaged 1,430 kg/day CNG per station (context only). Radius ladder 15/25/50/75 km; 0-50 km earns Rs 0 transport pay so haul there is borne by the producer. Synchro-scheme CGD outlets with an operator are counted; outlets without an operator are included and labelled eligibility unverified; Model 8.3 Phase 7: per-outlet transport pay always; under-construction plants included by default; competition active whenever plant list is present."
     },
     "operating_base": {
       "value": {
@@ -1197,6 +1197,87 @@
       "status": "user-judgement",
       "asOf": "2026-12-08",
       "source": "Model 8.3 Phase 6: client-stated 1.5 km village setback (user judgement). regulatoryKm reserved for AP PCB / consent conditions when documented. Distance prefers building footprint edge, then OSM residential polygon, then place node."
+    },
+    "gail_synchro_cgd": {
+      "value": {
+        "entities": [
+          {
+            "id": "megha",
+            "names": [
+              "Megha City Gas",
+              "Megha",
+              "MCGDPL"
+            ],
+            "states": [
+              "TG",
+              "Telangana"
+            ],
+            "gaCodes": [
+              "9.68"
+            ]
+          },
+          {
+            "id": "bgl",
+            "names": [
+              "Bhagyanagar Gas",
+              "BGL"
+            ],
+            "states": [
+              "TG",
+              "AP",
+              "Telangana",
+              "Andhra Pradesh"
+            ],
+            "gaCodes": [
+              "5.06",
+              "9.68"
+            ]
+          },
+          {
+            "id": "torrent",
+            "names": [
+              "Torrent Gas",
+              "Torrent"
+            ],
+            "states": [
+              "AP",
+              "Andhra Pradesh"
+            ],
+            "gaCodes": []
+          },
+          {
+            "id": "mngl",
+            "names": [
+              "MNGL",
+              "Maharashtra Natural Gas"
+            ],
+            "states": [
+              "MH",
+              "Maharashtra"
+            ],
+            "gaCodes": []
+          },
+          {
+            "id": "agp",
+            "names": [
+              "AGP City Gas",
+              "AGP"
+            ],
+            "states": [
+              "AP",
+              "Andhra Pradesh"
+            ],
+            "gaCodes": []
+          }
+        ],
+        "excludeIneligible": false,
+        "buyerConcentrationPct": 80
+      },
+      "unit": "CGD entity matchers; boolean exclude; concentration % of cascade volume",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 7: GAIL synchro CGD list for cascade outlet eligibility (planning). Unknown operators = eligibility unverified and included unless excludeIneligible. Buyer concentration note when one entity > buyerConcentrationPct of cascade volume. Confirm against current GAIL synchro roster."
     }
   },
   "feedstocks": [
