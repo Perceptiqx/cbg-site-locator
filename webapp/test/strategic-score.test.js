@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateSite, routeEconomics } from '../src/assessment.js';
 import { siteScore, economicsFactors, offtakeFactors, strategicRoute, gailRoute, constraints, SITE_WEIGHTS, LEGACY_WEIGHTS } from '../src/sitescore.js';
-import { decisionBriefHTML } from '../src/summary-ui.js';
+import { decisionBriefHTML, deliveryPathMode, deliveryPathLabel } from '../src/summary-ui.js';
 
 const wells = Array.from({ length: 8 }, (_, i) => ({ name: `W${i}`, d: i + 1, lat: 17 + i * .01, lon: 80 + i * .01, latest: { depth: 6 + i * .2, t: '2026-11-25' }, last_year: { depth: 5.5 + i * .2 }, age_days: 4 }));
 const live = { place: { state: 'Andhra Pradesh', district: 'NTR' }, land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * .6 }])) }, gw: { stations: wells, category: { category: 'safe', available_ham: 5000, draft_ham: 2500 } } };
@@ -44,10 +44,15 @@ test('when planned route differs from best route, chip strip and economics const
   const A = evaluateSite({ ...noPay, deliveryMode: 'cascade' }, live, site(1.5));
   assert.notEqual(A.score.strategy.bestRoute, 'cascade');
   assert.equal(A.basisRoute, A.score.strategy.bestRoute);
+  assert.equal(A.basisRoute, 'trunk');
   assert.ok(Math.abs(A.basisEconomics.marginKg - A.score.strategy.routes.find(r => r.mode === A.basisRoute).marginKg) < 0.05);
   assert.notEqual(A.basisEconomics.marginKg, A.economics.marginKg);
+  assert.equal(deliveryPathMode(A), 'trunk');
+  assert.equal(deliveryPathLabel(A), 'Trunk pipeline');
   const html = decisionBriefHTML(A);
-  assert.match(html, /Trunk injection|Delivery path/i);
+  assert.match(html, /Delivery path<\/span><b>Trunk pipeline<\/b>/);
+  assert.doesNotMatch(html, /Delivery path<\/span><b>Cascade<\/b>/);
+  assert.doesNotMatch(html, /Delivery path<\/span><b>Interim/i);
   assert.match(html, new RegExp(A.basisEconomics.marginKg.toFixed(2).replace('.', '\\.')));
   assert.match(html, /Your plan:.*Cascade/i);
   assert.match(html, new RegExp(A.economics.marginKg.toFixed(2).replace('.', '\\.')));
@@ -59,6 +64,33 @@ test('when planned route differs from best route, chip strip and economics const
     if (/Downside margin/.test(c.text)) assert.match(c.text, new RegExp(Math.abs(A.basisEconomics.downsideMargin).toFixed(2)));
   }
   assert.match(A.decision.verify.find(v => v.k === 'economics').text, /Trunk pipeline/);
+});
+
+test('Delivery path shows Trunk pipeline when bestRoute is trunk (0.8 km tap-off), not Cascade', () => {
+  const near = { pt: [80.249986, 16.883174], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: 0.8 }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } };
+  const A = evaluateSite({ tpd: 15, deliveryMode: 'cascade' }, live, near);
+  assert.equal(A.score.strategy.bestRoute, 'trunk');
+  assert.equal(A.basisRoute, 'trunk');
+  assert.match(A.score.parts.economics.short, /Trunk pipeline/);
+  assert.equal(deliveryPathLabel(A), 'Trunk pipeline');
+  const html = decisionBriefHTML(A);
+  assert.match(html, /Delivery path<\/span><b>Trunk pipeline<\/b>/);
+  assert.doesNotMatch(html, /Delivery path<\/span><b>Cascade<\/b>/);
+});
+
+test('Model 8.2 interim score basis still shows Trunk pipeline on Delivery path when injection target is trunk', () => {
+  const near = { pt: [80.249986, 16.883174], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: 0.8 }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } };
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.2' }, live, near);
+  assert.equal(A.inputs.deliveryMode, 'interim');
+  assert.equal(A.score.strategy.bestRoute, 'interim');
+  assert.equal(A.inputs.pipelineTarget, 'trunk');
+  assert.equal(deliveryPathMode(A), 'trunk');
+  assert.equal(deliveryPathLabel(A), 'Trunk pipeline');
+  const html = decisionBriefHTML(A);
+  assert.match(html, /Delivery path<\/span><b>Trunk pipeline<\/b>/);
+  assert.doesNotMatch(html, /Delivery path<\/span><b>Cascade<\/b>/);
+  assert.doesNotMatch(html, /Delivery path<\/span><b>Interim/i);
+  assert.match(html, /Your plan:.*Interim cascade then pipeline/i);
 });
 
 test('confirmed offtake fixes the score basis to the contracted route', () => {
