@@ -109,6 +109,7 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
         <button type="button" class="margin-chip" data-goto="economics"><span>Downside</span><b class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</b></button>
         <button type="button" class="margin-chip" data-goto="delivery"><span>Delivery path</span><b>${esc(pathLabel)}</b></button>
       </div>
+      ${firstScreenMetricsHTML(A)}
       ${planDiffers ? `<p class="hint plan-route-secondary">Your plan: ${esc(planLabel)} · base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</p>` : ''}
       ${crowded ? `<p class="score-crowd-note">Score is high and the planning band is narrow. Rank this pin by <b>base margin</b>, offtake path and the next actions below — not by a 2–3 point score gap versus other corridor sites.</p>` : ''}
       <article class="next-actions" aria-label="Next actions">
@@ -117,6 +118,31 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
       </article>
     </div>
   </section>`;
+}
+
+/** Model 8.4 first-screen site-varying metrics (gates already on the strip). */
+export function firstScreenMetricsHTML(A) {
+  const S = A.score, C = A.basisEconomics || A.economics, P = A.estimate?.procurement?.selected, An = A.analysis || {};
+  const tap = An.tapoff?.d, cgs = An.cgs?.d;
+  const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
+  const injStatus = fin(tap) && (!fin(cgs) || tap <= cgs)
+    ? (An.tapoff?.f?.properties?.status || A.inputs?.injectionPointStatusTrunk || A.inputs?.injectionPointStatus || 'unknown')
+    : (An.cgs?.f?.properties?.status || A.inputs?.injectionPointStatusCgd || 'unknown');
+  const plan = A.inputs?.cascadePlan || A.estimate?.inputs?.cascadePlan;
+  const cascadeKm = plan?.weightedKm;
+  const gw = A.estimate?.groundwater, depth = gw?.dryDepthM ?? gw?.drySeasonDepthM ?? gw?.depthM ?? gw?.stations?.[0]?.latest?.depth;
+  const subKm = A.estimate?.power?.lead?.d;
+  const gates = (S.gates || []).map(g => `${g.kind || 'gate'}:${g.status || (g.ok === false ? 'fail' : g.ok ? 'pass' : 'review')}`).join(' · ') || '—';
+  const cells = [
+    ['Gates', gates, 'checks'],
+    ['Injection', fin(injKm) ? `${injKm.toFixed(1)} km · ${injStatus}` : '—', 'offtake'],
+    ['Cascade km', fin(cascadeKm) ? `${cascadeKm.toFixed(1)} km` : '—', 'delivery'],
+    ['Napier ×', P ? `${P.coverage.toFixed(1)}×` : '—', 'feed'],
+    ['Delivered ₹/t', P ? `₹${Math.round(P.deliveredPerT).toLocaleString('en-IN')}` : '—', 'feed'],
+    ['Water depth', fin(depth) ? `${Number(depth).toFixed(1)} m` : '—', 'water'],
+    ['Substation', fin(subKm) ? `${subKm.toFixed(1)} km` : '—', 'power'],
+  ];
+  return `<div class="first-screen-metrics" aria-label="Site-varying metrics">${cells.map(([k, v, go]) => `<button type="button" class="first-metric" data-goto="${go}"><span>${esc(k)}</span><b>${esc(v)}</b></button>`).join('')}</div>`;
 }
 
 export function decisionSummaryHTML(A, { pending = false } = {}) {
@@ -135,7 +161,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
   return `<section class="decision-summary" aria-label="Decision summary">
     <div class="ds-answer ${D.tone}"><span>Worth investigating?</span><b>${pending ? 'Provisional: source checks running' : esc(D.investigate)}</b></div>
     <div class="ds-grid">
-      <article><h4>Main advantages</h4>${strengths.length ? `<ul>${strengths.map(part).join('')}</ul>` : '<p class="hint">No part scores 65 or more on current evidence.</p>'}</article>
+      <article><h4>Main advantages</h4>${strengths.length || (D.strengthNotes || []).length ? `<ul>${strengths.map(part).join('')}${(D.strengthNotes || []).map(n => `<li class="strength-note">${esc(n.text)}</li>`).join('')}</ul>` : '<p class="hint">No part scores 65 or more on current evidence.</p>'}</article>
       <article><h4>Main constraints</h4><ul>${(D.constraints || []).map(c => `<li class="${c.severity}"><b>${c.severity === 'critical' ? 'Critical' : 'Material'}:</b> ${esc(c.text)}</li>`).join('')}${weak.map(part).join('')}</ul>${!(D.constraints || []).length && !weak.length ? '<p class="hint">No critical or material constraint found in the modelled inputs.</p>' : ''}</article>
       <article><h4>Delivered cost and margin</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="economics">Full cost</button></dt><dd>${rs(C.costKg)}/kg</dd></div>
@@ -164,7 +190,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
 export function strategyHTML(S) {
   const T = S.strategy, part = S.parts.economics;
   if (!T?.routes?.length || !part) return '<p class="hint">Route economics are calculated once the feedstock recipe is valid.</p>';
-  const value = r => economicsFactors({ priceKg: T.priceKg }, { best: r }).reduce((s, f) => s + f.weight * f.value, 0);
+  const value = r => economicsFactors({ priceKg: T.priceKg, scoringModel: S.modelVersion }, { best: r }).reduce((s, f) => s + f.weight * f.value, 0);
   const forever = T.routes.filter(r => r.mode !== 'interim' && fin(r.deliveryGrossKg));
   const bestGross = forever.reduce((b, r) => !b || r.deliveryGrossKg < b.deliveryGrossKg ? r : b, null);
   const bestMargin = forever.reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);

@@ -48,13 +48,17 @@ export function observedFloodAt(pt, fc, G = FLOOD_GATE) {
     const dM = dKm * 1000;
     if (inside || dM <= bufferM) {
       const id = f.properties?.id || f.properties?.event || 'event';
+      const precision = f.properties?.precision || null;
+      const sourceMapId = f.properties?.sourceMapId || f.properties?.mapId || null;
+      const official = precision === 'official' && !!sourceMapId;
       events.push(id);
-      features.push({ id, event: f.properties?.event, date: f.properties?.date, sourceUrl: f.properties?.sourceUrl, inside, nearestM: +dM.toFixed(0) });
+      features.push({ id, event: f.properties?.event, date: f.properties?.date, sourceUrl: f.properties?.sourceUrl, precision, sourceMapId, official, status: f.properties?.status || null, inside, nearestM: +dM.toFixed(0) });
       if (inside) hit = true;
       if (nearestM == null || dM < nearestM) nearestM = +dM.toFixed(0);
     }
   }
-  return { hit, events, nearestM, features };
+  const officialHit = features.some(f => f.inside && f.official);
+  return { hit, officialHit, events, nearestM, features };
 }
 
 /** Merge observedFlood onto a live flood metrics object. */

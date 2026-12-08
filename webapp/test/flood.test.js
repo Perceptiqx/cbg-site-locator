@@ -149,13 +149,16 @@ test('DEM tile naming follows Copernicus GLO-30', () => {
   assert.match(demTileUrl([80.243, 16.887]), /Copernicus_DSM_COG_10_N16_00_E080_00_DEM\.tif$/);
 });
 
-test('Phase 5: observed-hit fails; nearby within 500 m is review', () => {
-  const hit = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: true, events: ['munneru-2023'], nearestM: 0 } });
-  assert.equal(hit.status, 'fail');
-  assert.match(hit.text, /observed flood|munneru/i);
-  const near = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: false, events: ['nrsc-ap-2024-09'], nearestM: 200 } });
+test('Phase 5 / 8.4: estimated observed-hit is review; official hit fails; nearby unverified is review', () => {
+  const estimated = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: true, officialHit: false, events: ['munneru-2023'], nearestM: 0, features: [{ id: 'munneru-2023', inside: true, official: false }] } });
+  assert.equal(estimated.status, 'review');
+  assert.match(estimated.text, /Reported flooding nearby \(unverified\)/i);
+  const official = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: true, officialHit: true, events: ['official-2024'], nearestM: 0, features: [{ id: 'official-2024', inside: true, official: true, precision: 'official', sourceMapId: 'map-1' }] } });
+  assert.equal(official.status, 'fail');
+  assert.match(official.text, /official observed flood/i);
+  const near = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: false, events: ['nrsc-ap-2024-09'], nearestM: 200, features: [{ id: 'nrsc-ap-2024-09', official: false, nearestM: 200 }] } });
   assert.equal(near.status, 'review');
-  assert.match(near.text, /within 200 m/);
+  assert.match(near.text, /Reported flooding nearby \(unverified\)/i);
 });
 
 test('Phase 5: mitigation adds capex and changes fail to review (mitigated)', () => {

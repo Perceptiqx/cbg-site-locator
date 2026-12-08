@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GLOBALS } from '../src/config/model-config.js';
 import { ECONOMICS_SCALE, economicsFactors } from '../src/sitescore.js';
 
-const route = (r, priceKg = 95) => economicsFactors({ priceKg }, { best: { mode: 'cascade', ...r }, routes: [], basis: 'test' });
+const route = (r, priceKg = 95) => economicsFactors({ priceKg, scoringModel: '7.3l' }, { best: { mode: 'cascade', ...r }, routes: [], basis: 'test' });
 const val = (F, label) => F.find(f => f.label.startsWith(label)).value;
 
 test('7.3d economics benchmarks come from the library with provenance', () => {

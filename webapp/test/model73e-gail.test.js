@@ -29,7 +29,7 @@ test('a loss-making preferred route falls through to the next one', () => {
   assert.equal(none.mode, 'cascade'); assert.equal(none.qualified, false);
 });
 
-const q = (I, r) => offtakeFactors(I, r).find(f => f.label === 'GAIL offtake quantity');
+const q = (I, r) => offtakeFactors({ scoringModel: '7.3l', ...I }, r).find(f => f.label === 'GAIL offtake quantity');
 const withGa = (I, gaOptions) => ({ ...I, tpd: 15, analysis: { ...I.analysis, gaOptions } });
 
 test('trunk credits 100% whatever the GA residual', () => {
@@ -56,7 +56,7 @@ test('an entered quantity overrides the GAIL default', () => {
 });
 
 test('timing follows the GAIL route lead time', () => {
-  const t = (I, r) => offtakeFactors(I, r).find(f => f.label.startsWith('Commissioning timing'));
+  const t = (I, r) => offtakeFactors({ scoringModel: '7.3l', ...I }, r).find(f => f.label.startsWith('Commissioning timing'));
   assert.equal(t(site(3, 5), R()).value, 0.75);
   assert.equal(t(site(30, 50), R()).value, 0.9);
 });

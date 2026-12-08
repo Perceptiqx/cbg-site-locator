@@ -48,7 +48,7 @@ test('Phase 8: access multipliers by status', () => {
     tpd: 15, scoringModel: '8.3',
     analysis: { tapoff: { d: 1, f: { properties: { status } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 6, weightedKm: 20, shortfallPct: 0 } } },
-  }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Pipeline injection access').value;
+  }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Nearest injection point').value;
 
   assert.equal(access('commissioned'), 1);
   assert.ok(Math.abs(access('under construction') - 0.85) < 1e-9);
@@ -64,10 +64,8 @@ test('Phase 8: planned status adds lead months and interim cascade days', () => 
   assert.equal(liveIp.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
   assert.ok(planned.inputs.interimDays > liveIp.inputs.interimDays);
 
-  const access = planned.score.parts.offtake.factors.find(f => f.label === 'Pipeline injection access');
+  const access = planned.score.parts.offtake.factors.find(f => f.label === 'Nearest injection point');
   assert.ok(access.value > 0.65 && access.value < 0.75, `planned access ${access.value}`);
   assert.match(access.basis, /planned/);
-
-  const timing = planned.score.parts.offtake.factors.find(f => f.label === 'Commissioning timing, GAIL route');
-  assert.ok(timing.value < 0.7, `planned timing ${timing.value} reflects +6 months`);
+  assert.equal(planned.score.parts.offtake.factors.length, 2);
 });

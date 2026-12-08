@@ -5,7 +5,7 @@ import {evaluateSite} from '../src/assessment.js';
 const mk=(landFrac,depth,cng,tap,ga)=>{
  const wells=Array.from({length:8},(_,i)=>({name:`W${i}`,d:i+1,lat:17,lon:80,latest:{depth,t:'2026-11-25'},last_year:{depth:depth-.5},age_days:4}));
  const live={place:{state:'Andhra Pradesh',district:'NTR'},land:{byRadius:Object.fromEntries([10,15,20,25,50].map(r=>[r,{40:Math.PI*r*r*landFrac}]))},gw:{stations:wells,category:{category:depth>15?'semi_critical':'safe'}}};
- return evaluateSite({tpd:15},live,{pt:[80.2369,16.8874],score:80,cng:{d:cng},mother:{d:15},cgs:{d:cng},tapoff:{d:tap},cng50:4,ga:{code:'5.06',residual_tpd:ga}},null,{withSensitivity:false});
+ return evaluateSite({tpd:15,scoringModel:'7.3l'},live,{pt:[80.2369,16.8874],score:80,cng:{d:cng},mother:{d:15},cgs:{d:cng},tapoff:{d:tap},cng50:4,ga:{code:'5.06',residual_tpd:ga}},null,{withSensitivity:false});
 };
 const parts=A=>Object.fromEntries(Object.entries(A.score.parts).map(([k,p])=>[k,Math.round((p.v??p.value)*100)]));
 

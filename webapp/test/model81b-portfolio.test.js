@@ -63,13 +63,14 @@ test('8.1 offtake credit is uncapped by GA residual; 7.3k still caps CGD/cascade
   assert.equal(gailRoute(oldTrunk.scoreInputs, undefined).credit, 1, '7.3k trunk is uncapped');
   assert.ok(gailRoute(oldCgd.scoreInputs, { routes: oldCgd.scoreInputs.routes }).credit < 1, '7.3k CGD is capped');
   assert.equal(gailRoute(small81.scoreInputs, { routes: small81.scoreInputs.routes }).credit, 1, '8.1 phased path is uncapped');
-  assert.equal(small81.score.parts.offtake.factors.find(f => f.label === 'GAIL offtake quantity').value, 1);
+  assert.equal(small81.score.parts.offtake.gail.credit, 1);
 });
 
 test('8.1 pipeline access uses the better of trunk and CGD by default', () => {
-  const f = A => A.score.parts.offtake.factors.find(x => x.label === 'Pipeline injection access').value;
+  const f81 = A => A.score.parts.offtake.factors.find(x => x.label === 'Nearest injection point').value;
+  const f73 = A => A.score.parts.offtake.factors.find(x => x.label === 'Pipeline injection access').value;
   const lone = site(0.8, 30, 13.92, { scoringModel: '7.3k' }), mixed = site(0.8, 30, 13.92, { scoringModel: '8.1' });
-  assert.ok(Math.abs(f(mixed) - f(lone)) < 1e-9, 'closest injection, not an equal-weight mean');
+  assert.ok(Math.abs(f81(mixed) - f73(lone)) < 1e-9, 'closest injection, not an equal-weight mean');
 });
 
 test('a confirmed delivery route still overrides the phased path', () => {

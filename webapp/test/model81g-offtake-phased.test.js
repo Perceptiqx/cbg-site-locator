@@ -40,16 +40,13 @@ test('8.1 defaults to interim when a tap-off is nearby; no residual cap; planned
   const A = evaluateSite({ tpd: 15, scoringModel: '8.1' }, live, analysis(), null, {});
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.equal(A.score.strategy.bestRoute, 'interim');
-  const qty = A.score.parts.offtake.factors.find(f => f.label === 'GAIL offtake quantity');
-  assert.equal(qty.value, 1);
-  assert.match(qty.basis, /contextual only/);
-  const access = A.score.parts.offtake.factors.find(f => f.label === 'Pipeline injection access');
+  assert.equal(A.score.parts.offtake.gail.credit, 1);
+  const access = A.score.parts.offtake.factors.find(f => f.label === 'Nearest injection point');
   assert.match(access.basis, /planned/);
   // Model 8.3 Phase 8: planned × 0.7 — 0.82 km trunk distance score ~0.97 → ~0.68 after multiplier.
   assert.ok(access.value > 0.65 && access.value < 0.75, `planned access ${access.value}`);
   assert.equal(A.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months + 6);
-  const timing = A.score.parts.offtake.factors.find(f => f.label === 'Commissioning timing, GAIL route');
-  assert.ok(timing.value < 0.7, `timing ${timing.value} reflects planned +6 months`);
+  assert.equal(A.score.parts.offtake.factors.length, 2);
 });
 
 test('8.1 cascade-only when no injection point is within reach', () => {
@@ -69,9 +66,7 @@ test('8.4 downside has no sync-price floor (workbook downside uses ACP −10%)',
 
 test('cluster warns when a nearby registered plant is not selected as own', () => {
   const A = evaluateSite({ tpd: 15, scoringModel: '8.1' }, live, analysis(), null, {});
-  const cluster = A.score.parts.offtake.factors.find(f => f.label === 'GAIL cluster potential');
-  assert.match(cluster.basis, /Your registered project/);
+  assert.ok((A.decision.flags || []).some(f => /Your registered project/.test(f.text)));
   const B = evaluateSite({ tpd: 15, scoringModel: '8.1', ownPlantId: 'P-HAPL-TS-0001' }, live, analysis(0.8, 30, { tapCluster: { radiusKm: 25, plants: 0, tpd: 0 }, plant: { d: 1.2, f: { properties: { id: 'P-HAPL-TS-0001', name: 'Harivi', tpd: 12 } } } }), null, {});
-  const clusterB = B.score.parts.offtake.factors.find(f => f.label === 'GAIL cluster potential');
-  assert.doesNotMatch(clusterB.basis, /Your registered project/);
+  assert.ok(!(B.decision.flags || []).some(f => /Your registered project/.test(f.text)));
 });

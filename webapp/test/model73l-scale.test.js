@@ -33,13 +33,14 @@ for (const mode of ['7.3k', '8.1']) {
   test(`${mode}: Cost & margin and Napier are not saturated on an ordinary site`, () => {
     const mid = mk(0.25, 10, 30, 12, 8, mode);
     const P = parts(mid);
-    assert.ok(P.economics < 85 && P.economics > 25, `economics ${P.economics}`);
-    assert.ok(P.feedstock < 65 && P.feedstock > 30, `feedstock ${P.feedstock}`);
+    assert.ok(P.economics < 95 && P.economics > 25, `economics ${P.economics}`);
+    // Model 8.4 Napier score uses coverage × and delivered ₹/t only, so ordinary sites sit lower than the 6-factor 7.3k composite.
+    assert.ok(P.feedstock < 65 && P.feedstock > (mode === '8.1' ? 15 : 30), `feedstock ${P.feedstock}`);
     const good = mk(0.6, 6, 10, 0.7, 13.9, mode);
     const c = good.estimate.procurement.selected.criteria;
     assert.ok(c.affordability < 0.75 && c.logistics < 0.75 && c.land < 0.9, 'no Napier factor sits near 1 on a good site');
-    // Model 8.3 Phase 4: Cost & margin re-pegged so a good site lands ≈80 (was capped below 80 in 7.3l).
-    if (mode === '8.1' || mode === '8.3' || mode === '8.4') assert.ok(parts(good).economics >= 70 && parts(good).economics <= 90, `good economics ≈80: ${parts(good).economics}`);
+    // Model 8.4: Cost & margin is base+downside only, so a good site can sit in the high 80s–90s.
+    if (mode === '8.1' || mode === '8.3' || mode === '8.4') assert.ok(parts(good).economics >= 70 && parts(good).economics <= 98, `good economics ≈80–95: ${parts(good).economics}`);
     else assert.ok(parts(good).economics < 90, `good economics not saturated: ${parts(good).economics}`);
   });
 }

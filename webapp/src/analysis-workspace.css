@@ -95,6 +95,10 @@
 .margin-chip span { font-size: 11px; color: var(--ink2); }
 .margin-chip b { font-size: 13px; font-variant-numeric: tabular-nums; }
 .margin-chip b.neg { color: #b3261e; }
+.first-screen-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 6px; margin-top: 8px; }
+.first-metric { display: grid; gap: 2px; text-align: left; border: 0; border-bottom: 1px solid var(--line); padding: 6px 2px; background: transparent; cursor: pointer; color: inherit; font: inherit; }
+.first-metric span { font-size: 10px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.02em; }
+.first-metric b { font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .next-actions { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .next-actions h4 { margin: 0 0 6px; font-size: 13px; }
 .next-actions ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }

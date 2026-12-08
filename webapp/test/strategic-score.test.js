@@ -112,7 +112,7 @@ test('7.3k: the costed route is the GAIL route that earns the offtake credit, no
 });
 
 test('each cost element is scored against a fixed ₹/kg benchmark', () => {
-  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryGrossKg: 1.3, deliveryKg: -0.7, creditKg: 2, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
+  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100, scoringModel: '7.3l' }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryGrossKg: 1.3, deliveryKg: -0.7, creditKg: 2, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
   const a = f({}), b = f({ deliveryGrossKg: 4.3, deliveryKg: -3.7, creditKg: 8, marginKg: 20 });
   assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.25, 'gross delivery difference is visible on one scale');
   assert.ok(a['Delivery cost-to-serve'] >= 0.85 && a['Delivery cost-to-serve'] <= 0.92, `1.3 ₹/kg trunk gross ≈ 85–90, got ${a['Delivery cost-to-serve']}`);
@@ -120,8 +120,14 @@ test('each cost element is scored against a fixed ₹/kg benchmark', () => {
   assert.ok(a['Base margin, best route'] > b['Base margin, best route']);
   // Feedstock ₹35/kg on the 7.3l scale [18, 38] → 0.15.
   assert.ok(Math.abs(a['Feedstock cost'] - 0.15) < 1e-9);
-  const missing = economicsFactors({ priceKg: 100 }, { best: null });
+  const missing = economicsFactors({ priceKg: 100, scoringModel: '7.3l' }, { best: null });
   assert.ok(missing.every(x => x.known === false && x.value === 0.5));
+});
+
+test('Model 8.4 Cost & margin scores only base and downside margins', () => {
+  const f = economicsFactors({ priceKg: 100, scoringModel: '8.4' }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5 } });
+  assert.deepEqual(f.map(x => x.label), ['Base margin, basis route', 'Downside margin']);
+  assert.equal(f[0].weight + f[1].weight, 100);
 });
 
 test('delivery scores gross cost-to-serve; payments stay out of the delivery factor', () => {
@@ -131,14 +137,14 @@ test('delivery scores gross cost-to-serve; payments stay out of the delivery fac
   assert.ok(trunk.deliveryGrossKg > 0 && cascade.deliveryGrossKg > 0);
   assert.ok(trunk.deliveryGrossKg < cascade.deliveryGrossKg, 'short trunk spur is cheaper gross than cascade haul');
   assert.ok(cascade.creditKg > trunk.creditKg, 'cascade still earns larger payments');
-  const tf = economicsFactors({ priceKg: A.score.strategy.priceKg }, { best: trunk }).find(f => f.label === 'Delivery cost-to-serve');
-  const cf = economicsFactors({ priceKg: A.score.strategy.priceKg }, { best: cascade }).find(f => f.label === 'Delivery cost-to-serve');
+  const tf = economicsFactors({ priceKg: A.score.strategy.priceKg, scoringModel: '7.3l' }, { best: trunk }).find(f => f.label === 'Delivery cost-to-serve');
+  const cf = economicsFactors({ priceKg: A.score.strategy.priceKg, scoringModel: '7.3l' }, { best: cascade }).find(f => f.label === 'Delivery cost-to-serve');
   assert.ok(tf.value > cf.value, 'gross scale ranks trunk above cascade on delivery');
   assert.match(tf.basis, /gross/i);
 });
 
 test('offtake rewards pipeline access, cascade depth and cluster partners separately', () => {
-  const base = { estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } }, tpd: 15 };
+  const base = { scoringModel: '7.3l', estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } }, tpd: 15 };
   const val = (A, plan) => Object.fromEntries(offtakeFactors({ ...base, ...(plan ? { estimates: { inputs: { cascadePlan: plan } } } : {}), analysis: A }, { best: { mode: 'cascade' } }).map(x => [x.label, x.value]));
   const near = val({ tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } });
   const far = val({ tapoff: { d: 30, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } });
@@ -148,6 +154,16 @@ test('offtake rewards pipeline access, cascade depth and cluster partners separa
   assert.equal(far['GAIL cluster potential'], 0);
   const thin = val({ tapoff: { d: 1 } }, { outletsUsed: 3, weightedKm: 60, shortfallPct: 70 });
   assert.ok(thin['Cascade market depth'] < near['Cascade market depth']);
+});
+
+test('Model 8.4 offtake factors are injection km/status and cascade depth only', () => {
+  const f = offtakeFactors({
+    scoringModel: '8.4', tpd: 15,
+    analysis: { tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 } },
+    estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } },
+  }, { best: { mode: 'interim' } });
+  assert.deepEqual(f.map(x => x.label), ['Nearest injection point', 'Cascade outlets and weighted km']);
+  assert.equal(f[0].value, 1);
 });
 
 test('GA residual still contributes nothing to the strategic score', () => {

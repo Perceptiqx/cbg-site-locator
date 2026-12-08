@@ -4,7 +4,7 @@ import { offtakeFactors } from '../src/sitescore.js';
 import { normaliseInputs } from '../src/engine.js';
 import { REASONABLE_ENDEAVOURS_FACTOR, GAIL_OFFTAKE } from '../src/config/model-config.js';
 
-const qty = (I) => offtakeFactors({ analysis: { score: 80 }, ...I }, { best: { mode: 'cascade' } }).find(f => f.label === 'GAIL offtake quantity');
+const qty = (I) => offtakeFactors({ scoringModel: '7.3l', analysis: { score: 80 }, ...I }, { best: { mode: 'cascade' } }).find(f => f.label === 'GAIL offtake quantity');
 
 test('offtake arrangement defaults to none and rejects unknown values', () => {
   assert.equal(normaliseInputs({}).offtakeArrangement, 'none');
