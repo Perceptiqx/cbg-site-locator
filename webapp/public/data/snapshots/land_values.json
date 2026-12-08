@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "asOf": "2026-12-08T00:00:00.000Z",
+  "status": "scaffold",
+  "source": "Placeholder until Mac fetcher land_values_snapshot.mjs is run",
+  "note": "Scoring uses project_cost_priors.landLakhPerAcre as regional estimate (step=estimate).",
+  "districts": [
+    {
+      "district": "NTR",
+      "plantLandLakhPerAcre": null,
+      "napierLeaseInrPerAcreYr": null,
+      "step": "estimate"
+    },
+    {
+      "district": "Krishna",
+      "plantLandLakhPerAcre": null,
+      "napierLeaseInrPerAcreYr": null,
+      "step": "estimate"
+    },
+    {
+      "district": "Khammam",
+      "plantLandLakhPerAcre": null,
+      "napierLeaseInrPerAcreYr": null,
+      "step": "estimate"
+    }
+  ],
+  "records": []
+}

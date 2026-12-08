@@ -1,0 +1,37 @@
+name: Site-score source health
+
+on:
+  schedule:
+    - cron: '30 2 * * *' # 08:00 IST
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Unit tests (health + score)
+        run: npm test -- --test-name-pattern='health|8\\.5|assessmentField'
+      - name: Snapshot age gate
+        run: |
+          node --input-type=module <<'EOF'
+          import { healthReport } from './api/_lib/site-health.js';
+          const r = healthReport();
+          console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));
+          // Soft-warn on >7d; hard-fail only when critical snapshot missing or past maxDays.
+          if (!r.ok) {
+            console.error('Critical source below cache with no usable snapshot:', r.failing);
+            process.exit(1);
+          }
+          if (r.warn.length) console.warn('Sources older than 7 days (still within maxDays):', r.warn);
+          EOF

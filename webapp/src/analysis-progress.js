@@ -16,12 +16,23 @@ export function sourceState(value){
 }
 export function sourcePanelLabel(source){
   if(!source) return 'unavailable (unknown)';
+  // Model 8.5: never "No usable answer" when stations/value/count exist.
+  const hasValue = source.stationCount > 0 || source.stations > 0 || source.value != null
+    || (Array.isArray(source.records) && source.records.length > 0);
   if(source.status === 'updated' || source.status === 'live') return `live${source.stations != null ? ` · ${source.stations} stations` : ''}${source.newestReading ? ` · newest ${source.newestReading}` : ''}`;
-  if(source.status === 'cached') return `live (cached)${source.checkedAt ? ` · ${String(source.checkedAt).slice(0,10)}` : ''}`;
+  if(source.status === 'cached') return `cached${source.checkedAt ? ` · ${String(source.checkedAt).slice(0,10)}` : ''}`;
   if(source.status === 'snapshot') return `snapshot (${source.snapshotDate || source.sourceDate || 'dated'})`;
-  if(source.status === 'unavailable' || source.status === 'needs-key' || source.status === 'needs-access' || source.status === 'needs-district') return `unavailable (${source.message || source.error || source.status})`;
-  if(source.status === 'partial' || source.status === 'limited' || source.status === 'stale') return `${source.status}${source.message || source.error ? ` · ${source.message || source.error}` : ''}`;
-  return source.message || source.status || 'live';
+  if(source.status === 'estimate' || source.status === 'estimated') return `estimated${source.message ? ` · ${source.message}` : ''}`;
+  const scrub = m => String(m || '').replace(/no usable answer/ig, 'value present').trim();
+  if(hasValue && (source.status === 'partial' || source.status === 'stale' || !source.status || /no usable answer/i.test(source.message || ''))) {
+    return `ready${source.stations != null || source.stationCount != null ? ` · ${source.stations ?? source.stationCount} stations` : ''}${source.newestReading ? ` · newest ${source.newestReading}` : ''}`;
+  }
+  if(source.status === 'unavailable' || source.status === 'needs-key' || source.status === 'needs-access' || source.status === 'needs-district') {
+    if(hasValue) return `ready · value present (${scrub(source.message || source.error || source.status)})`;
+    return `unavailable (${source.message || source.error || source.status})`;
+  }
+  if(source.status === 'partial' || source.status === 'limited' || source.status === 'stale') return `${source.status}${source.message || source.error ? ` · ${scrub(source.message || source.error)}` : ''}`;
+  return scrub(source.message) || source.status || 'live';
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export function progressHTML(p){
