@@ -129,8 +129,38 @@ export function fieldPanelLabel(field) {
   return `unavailable (${field.source || 'no value'})`;
 }
 
+/** Enforce min p10↔p90 span (₹/kg). Widens the worse end. */
+export function enforceMinSpan(p10, p90, minSpan = 0) {
+  if (!fin(p10) || !fin(p90) || !(minSpan > 0)) return { p10, p90 };
+  const invert = p10 > p90;
+  const span = Math.abs(p90 - p10);
+  if (span >= minSpan) return { p10, p90 };
+  if (invert) return { p10, p90: p10 - minSpan };
+  return { p10, p90: p10 + minSpan };
+}
+
+/** TPD band key for Location-cost scales: ≤8 / 8–20 / >20. */
+export function tpdScaleBand(tpd) {
+  const t = +tpd || 15;
+  if (t <= 8) return 'lte8';
+  if (t <= 20) return 'mid8to20';
+  return 'gt20';
+}
+
+/** Resolve Location-cost ₹/kg band for this TPD, applying minSpan. */
+export function locationCostScale(scales, key, tpd) {
+  const bandKey = tpdScaleBand(tpd);
+  const fromBand = scales?.byTpd?.[bandKey]?.[key];
+  const base = fromBand || scales?.[key];
+  if (!base) return null;
+  const minSpan = scales?.minSpan?.[key] ?? 0;
+  return { ...enforceMinSpan(base.p10, base.p90, minSpan), band: bandKey, key };
+}
+
 /** Map a linear value onto [0,1] using calibrated p10 (→1) and p90 (→0). Higher-is-better when invert. */
-export function scaleByPercentiles(x, p10, p90, { invert = false } = {}) {
+export function scaleByPercentiles(x, p10, p90, { invert = false, minSpan = 0 } = {}) {
+  const band = enforceMinSpan(p10, p90, minSpan);
+  p10 = band.p10; p90 = band.p90;
   if (!fin(x) || !fin(p10) || !fin(p90) || p10 === p90) return { value: 0.5, known: false };
   const lo = Math.min(p10, p90), hi = Math.max(p10, p90);
   let t = (x - lo) / (hi - lo);

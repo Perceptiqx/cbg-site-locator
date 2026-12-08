@@ -8,7 +8,7 @@ import { FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAK
 import { MODEL_85_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { setbackGate } from './habitation.js';
 import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
-import { scaleByPercentiles, assessmentField } from './assessment-field.js';
+import { scaleByPercentiles, assessmentField, locationCostScale, tpdScaleBand } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 import { REGIONAL_NAPIER_COVERAGE, decisiveMissing, cantDecideVerdict } from './missing-data.js';
@@ -102,6 +102,8 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   const dist = r?.mode === 'cascade' ? (fin(r.distanceKm) ? ` over ${r.distanceKm.toFixed(1)} km weighted road distance` : '') : fin(r?.distanceKm) ? ` with a ${r.distanceKm.toFixed(1)} km spur (₹${(r.worksCr || 0).toFixed(2)} cr works)` : '';
   const W = SITE_SCORE_WEIGHTS.location_cost || { feedstock: 35, delivery: 30, power: 15, siteWorks: 10, fomCredit: 10 };
   const Sc = SITE_SCORE_SCALES;
+  const tpd = I.tpd || 15;
+  const bandName = tpdScaleBand(tpd);
   const floodReview = (I.flood && floodGate(I.flood, I.evidence?.flood, FLOOD_GATE, { mitigation: I.floodMitigation === true, inputs: I }).status === 'review');
   const works = siteWorksInrPerKg(I, { roadAccessKm: I.roadAccessKm, floodReview });
   const feed = r?.feedKg ?? I.economics?.costs?.feedstock;
@@ -110,24 +112,26 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   const fom = fomCreditInrPerKg(I);
   const pctScale = (x, band, invert = false) => {
     if (!fin(x) || !band) return { value: 0.5, known: false };
-    return scaleByPercentiles(x, band.p10, band.p90, { invert });
+    return scaleByPercentiles(x, band.p10, band.p90, { invert, minSpan: 0 });
   };
-  const row = (label, weight, x, band, basis, invert = false) => {
+  const row = (label, weight, x, key, basis, invert = false) => {
+    const band = locationCostScale(Sc, key, tpd);
     const s = pctScale(x, band, invert);
-    return fin(x) && s.known !== false
-      ? { label, weight, value: s.value, basis: `${basis(x)} p10 ₹${band.p10}/kg → 100, p90 ₹${band.p90}/kg → 0.` }
+    return fin(x) && band && s.known !== false
+      ? { label, weight, value: s.value, basis: `${basis(x)} TPD band ${bandName}: p10 ₹${band.p10}/kg → 100, p90 ₹${band.p90}/kg → 0.` }
       : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint (never scored as 0).' };
   };
   const fields = locationCostFields(I, works, r);
   const factors = [
-    row('Delivered feedstock ₹/kg', W.feedstock, feed, Sc.feedstockInrPerKg, x => `${route}: delivered feedstock ${rs(x)}/kg CBG.`),
-    row('Delivery ₹/kg (gross)', W.delivery, gross, Sc.deliveryGrossInrPerKg, x => `${route} gross delivery ${rs(x)}/kg${dist} before GAIL payments.`),
-    row('Power ₹/kg', W.power, power, Sc.powerInrPerKg, x => `Energy and demand ${rs(x)}/kg at this route's compression.`),
-    row('Site works ₹/kg', W.siteWorks, works.inrPerKg, Sc.siteWorksInrPerKg, x => `Land, approach, water works and flood platform annualised ${rs(x)}/kg.`),
-    row('FOM credit ₹/kg', W.fomCredit, fom, Sc.fomCreditInrPerKg, x => `Net FOM income ${rs(x)}/kg (higher is better).`),
+    row('Delivered feedstock ₹/kg', W.feedstock, feed, 'feedstockInrPerKg', x => `${route}: delivered feedstock ${rs(x)}/kg CBG.`),
+    row('Delivery ₹/kg (gross)', W.delivery, gross, 'deliveryGrossInrPerKg', x => `${route} gross delivery ${rs(x)}/kg${dist} before GAIL payments.`),
+    row('Power ₹/kg', W.power, power, 'powerInrPerKg', x => `Energy and demand ${rs(x)}/kg at this route's compression.`),
+    row('Site works ₹/kg', W.siteWorks, works.inrPerKg, 'siteWorksInrPerKg', x => `Land, approach, water works and flood platform annualised ${rs(x)}/kg.`),
+    row('FOM credit ₹/kg', W.fomCredit, fom, 'fomCreditInrPerKg', x => `Net FOM income ${rs(x)}/kg (higher is better).`),
   ];
   factors._fields = fields;
   factors._works = works;
+  factors._tpdBand = bandName;
   return factors;
 }
 
