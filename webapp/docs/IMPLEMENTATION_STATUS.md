@@ -2,6 +2,38 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.2 fix pack — 8 December 2026
+
+Branch `feature/model-8.2-fixes` from `dev` @ `8050383`. Active scoring model bumped to **8.2** (7.3k unchanged except Phases 1, 2, 6 bug fixes). Offtake part scoring, Napier maths and procurement rules untouched.
+
+| Phase | Commit | Summary |
+| --- | --- | --- |
+| 1 Flood HAND v2 | `69f9c0f` | 3×3 pin elev, DEM 5th-pct beyond 150 m, DEM-only HAND → review not fail, cache `hand-v2` |
+| 2 basisRoute | `8a45c6a` | Chip/strip/constraints/decide use score-basis economics; Your plan secondary; model **8.2** |
+| 3 Delivery gross | `dfa1f08` | Score gross cost-to-serve on `deliveryGross` [0,10]; route table gross/pay/net/margins |
+| 4 Cascade competition | `9c86d3e` | Share outlet absorption with GOBARdhan plants; 15/25/50/75 km ladder |
+| 5 Trunk rules | `7a67541` | TPD>10 standalone; ≤10 needs cluster; optional `trunkStandaloneAid` |
+| 6 Overpass JSON | `60fa9a9` | Non-JSON → `provider_busy` + next mirror; livestock/industry timeout 25 s |
+
+### Validation (synthetic + unit; pin 16.880874, 80.254175)
+
+1. **PIL-7 / 15 TPD (7.3k, plan=cascade, DEM-only flood HAND 0)**  
+   - After Phase 1: `drainSource=dem`, `drainDistanceKm≈0.15–0.45` (no longer self-pixel 0); gate **review**, not fail.  
+   - Verdict **amber** (was red Constraint to resolve from flood fail). Title on this fixture: *Margin sensitive to downside* (flood+digestate material); feedstock shortfall wording appears when supply constraint binds.  
+   - Chip/strip: **Trunk injection**; secondary *Your plan: Cascade*; Cost & margin **72**/100 (was ~32 when delivery scored net-of-pay).  
+   - Under 8.2: `trunkFeasibility` → **standalone**.
+2. **True-flood control** (pin occurrence 15% or water-HAND 1.5 m): gate **fail** — unchanged.
+3. **Clear dry upland** (HAND 9 m, occurrence 0): gate **pass** — unchanged.
+4. **Cascade-only** (no tap-off in reach, 8.2): `cascadePlan.ladder` present with competition — e.g. 15/25/50/75 km rows with stations, free capacity, share covered (fixture sample 8%/10%/24%/38%).
+5. **Tests:** `npm test` → **344 pass / 0 fail**. `npm run build` green.
+
+**Calibration (Phase 3 Cost & margin part):** good trunk≈**78** (target ~80); mid cascade≈**71** (target ~64 — margin still lifted by cascade payments); weak≈**59** (target ~30 — feedstock/power still mid-band on fixture). Delivery factor alone: ~1.3 ₹/kg trunk ≈ **87**, ~3.6 ₹/kg 15 km cascade ≈ **64** on `deliveryGross` [0,10].
+
+**Changed snapshot / expectation notes**
+- Flood fallback test (70+x grid): no longer asserts HAND===10 (percentile drain, not min).
+- Model rollout: version string **8.2**; Settings radio `8.2`; legacy `8.1` normalises to 8.2.
+- Livestock Overpass query expects `[timeout:25]` (was 5).
+
 ## Model 8.1: phased offtake (cascade → injection) and Excel costing — 3 December 2026
 
 Under `8.1 (beta)` only; `7.3k` is unchanged.
