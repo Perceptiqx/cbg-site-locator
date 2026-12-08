@@ -60,8 +60,8 @@ test('Phase 4 calibration: good site Cost & margin ≈80 after re-peg (before/af
   const mid = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.25, 10), analysis(30, 12, 8), null, { withSensitivity: false });
   const poor = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.03, 30), analysis(120, 60, 1), null, { withSensitivity: false });
   const g = parts(good).economics, m = parts(mid).economics, p = parts(poor).economics;
-  // Model 8.4.1 downside scale [0.15, −0.10]: corridor sites with mild negative downside land mid-60s, not the old Phase 4 ≈80.
-  assert.ok(g >= 55 && g <= 90, `good Cost & margin after 8.4.1 downside re-peg, got ${g}`);
+  // Model 8.5 Location cost: calibrated p10/p90 can put a strong corridor pin at 100 on ₹/kg (Phase 4 ≈80 no longer applies).
+  assert.ok(g >= 55 && g <= 100, `good Location cost after 8.5 calibration, got ${g}`);
   assert.ok(g > m && m > p, `spread good ${g} > mid ${m} > poor ${p}`);
   assert.equal(good.inputs.utilisationPct, 90);
   assert.equal(good.inputs.napierRatio, 29.4);

@@ -79,10 +79,11 @@ test('scaleByPercentiles: p10→100, p90→0; invert for FOM credit', () => {
   assert.ok(Math.abs(scaleByPercentiles(s.feedstockInrPerKg.p90, s.feedstockInrPerKg.p10, s.feedstockInrPerKg.p90).value - 0) < 1e-9);
   const mid = scaleByPercentiles(30, 24, 36).value;
   assert.ok(mid > 0.4 && mid < 0.6, `mid ${mid}`);
-  // FOM: higher credit is better — library sets p10=8 > p90=1 so 8→100, 1→0.
+  // FOM: higher credit is better — library keeps p10 > p90 so p10→100, p90→0.
   const fom = s.fomCreditInrPerKg;
-  const hi = scaleByPercentiles(8, fom.p10, fom.p90);
-  const lo = scaleByPercentiles(1, fom.p10, fom.p90);
+  assert.ok(fom.p10 > fom.p90, `FOM invert band p10 ${fom.p10} > p90 ${fom.p90}`);
+  const hi = scaleByPercentiles(fom.p10, fom.p10, fom.p90);
+  const lo = scaleByPercentiles(fom.p90, fom.p10, fom.p90);
   assert.ok(Math.abs(hi.value - 1) < 1e-9);
   assert.ok(Math.abs(lo.value - 0) < 1e-9);
   assert.ok(hi.value > lo.value);
