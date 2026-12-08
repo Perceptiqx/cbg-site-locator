@@ -44,11 +44,15 @@ const PATH_LABEL = {
  * Uses only evaluateSite() numbers; no new scores.
  */
 export function decisionBriefHTML(A, { pending = false } = {}) {
-  const S = A.score, D = A.decision, C = A.economics, W = S.weights || SITE_WEIGHTS;
+  const S = A.score, D = A.decision, plan = A.economics, W = S.weights || SITE_WEIGHTS;
+  const C = A.basisEconomics || plan;
   const actions = nextActions(A, 5);
   const nextLine = actions[0]?.text || D.summary || 'Review evidence and confirm offtake.';
-  const route = S.strategy?.selectedRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
-  const pathLabel = PATH_LABEL[route] || ROUTE_NAMES[route] || route || 'Delivery path pending';
+  const basisRoute = A.basisRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
+  const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
+  const pathLabel = PATH_LABEL[basisRoute] || ROUTE_NAMES[basisRoute] || basisRoute || 'Delivery path pending';
+  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
+  const planLabel = PATH_LABEL[planRoute] || ROUTE_NAMES[planRoute] || planRoute;
   const score = S.score;
   const rangeW = Array.isArray(S.range) && S.range.length === 2 ? S.range[1] - S.range[0] : null;
   const crowded = Number.isFinite(score) && score >= 75 && (rangeW == null || rangeW <= 12);
@@ -83,6 +87,7 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
         <button type="button" class="margin-chip" data-goto="economics"><span>Downside</span><b class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</b></button>
         <button type="button" class="margin-chip" data-goto="delivery"><span>Delivery path</span><b>${esc(pathLabel)}</b></button>
       </div>
+      ${planDiffers ? `<p class="hint plan-route-secondary">Your plan: ${esc(planLabel)} · base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</p>` : ''}
       ${crowded ? `<p class="score-crowd-note">Score is high and the planning band is narrow. Rank this pin by <b>base margin</b>, offtake path and the next actions below — not by a 2–3 point score gap versus other corridor sites.</p>` : ''}
       <article class="next-actions" aria-label="Next actions">
         <h4>Next actions</h4>
@@ -93,7 +98,11 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
 }
 
 export function decisionSummaryHTML(A, { pending = false } = {}) {
-  const S = A.score, D = A.decision, C = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock, W = S.weights || SITE_WEIGHTS;
+  const S = A.score, D = A.decision, plan = A.economics, X = A.estimate, P = X.procurement?.selected, F = X.feedstock, W = S.weights || SITE_WEIGHTS;
+  const C = A.basisEconomics || plan;
+  const basisRoute = A.basisRoute || S.strategy?.bestRoute;
+  const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
+  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
   const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * W[b[0]] - a[1].v * W[a[0]]);
   const weak = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v < 0.5);
   const unresolved = Object.entries(S.parts).filter(([, p]) => p.status === 'unknown' || (p.unresolvedWeight || 0) >= 30);
@@ -110,8 +119,9 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
         <div><dt>Gas price (base, full)</dt><dd>${rs(C.priceKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Base margin</button></dt><dd class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</dd></div>
         <div><dt><button class="text-action" data-goto="economics">Downside margin</button></dt><dd class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</dd></div>
+        ${planDiffers ? `<div><dt>Your plan (${esc(PATH_LABEL[planRoute] || ROUTE_NAMES[planRoute] || planRoute)})</dt><dd>base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</dd></div>` : ''}
         ${S.strategy?.portfolio ? `<div><dt>Score basis: route portfolio, base</dt><dd class="${S.strategy.portfolio.baseMarginKg < 0 ? 'neg' : ''}">${rs(S.strategy.portfolio.baseMarginKg)}/kg</dd></div><div><dt>Score basis: route portfolio, downside</dt><dd class="${S.strategy.portfolio.downsideMarginKg < 0 ? 'neg' : ''}">${rs(S.strategy.portfolio.downsideMarginKg)}/kg</dd></div>` : ''}
-      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg)} + financing ${rs(C.financingKg)} + annualised capital ${rs(C.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.${S.strategy?.portfolio ? ' The rows above the score basis are the plan route. The score uses the route portfolio (Model 8.1), which is the weighted mean of the feasible routes.' : ''}</p></article>
+      </dl><p class="hint">Cash operating ${rs(C.cashOperatingKg ?? plan.cashOperatingKg)} + financing ${rs(C.financingKg ?? plan.financingKg)} + annualised capital ${rs(C.capitalKg ?? plan.capitalKg)} per kg. Downside: ${DOWNSIDE_TEXT}.${S.strategy?.portfolio ? ' The score uses the route portfolio (Model 8.2), which is the weighted mean of the feasible routes.' : planDiffers ? ` Headline margins use the score-basis route (${esc(PATH_LABEL[basisRoute] || ROUTE_NAMES[basisRoute] || basisRoute)}).` : ''}</p></article>
       <article><h4>Dependable supply and buyers</h4><dl class="ds-dl">
         <div><dt><button class="text-action" data-goto="feed">Napier inside ${P?.radius ?? '–'} km</button></dt><dd>${P && P.requiredT > 0 ? n(100 * Math.min(1, P.sourcedT / P.requiredT)) + '% of need' : '–'}</dd></div>
         <div><dt>Unquantified recipe share</dt><dd>${F ? n((F.unresolvedShare || 0) * 100) + '%' : '–'}</dd></div>
@@ -132,11 +142,17 @@ export function strategyHTML(S) {
   const T = S.strategy, part = S.parts.economics;
   if (!T?.routes?.length || !part) return '<p class="hint">Route economics are calculated once the feedstock recipe is valid.</p>';
   const value = r => economicsFactors({ priceKg: T.priceKg }, { best: r }).reduce((s, f) => s + f.weight * f.value, 0);
-  return `<div class="tbl-wrap"><table class="cmp mini strategy-table"><thead><tr><th>Route</th><th>Distance</th><th>Delivery</th><th>Feedstock</th><th>Electricity</th><th>Plant capital</th><th>Full cost</th><th>Base / downside margin</th><th>Lead</th><th>Cost & margin score</th></tr></thead><tbody>${[...T.routes, ...(T.portfolio ? [T.portfolio.route] : [])].map(r => `<tr class="${r.mode === T.bestRoute ? 'selected-row' : ''}"><th>${ROUTE_NAMES[r.mode] || r.mode}${r.mode === T.bestRoute ? ' <small>score basis</small>' : ''}${r.mode === T.selectedRoute ? ' <small>your plan</small>' : ''}</th><td>${r.mode === 'portfolio' ? esc(r.members.map(m => `${(ROUTE_NAMES[m.mode] || m.mode).split(' ')[0]} ${Math.round(m.weight * 100)}%`).join(' · ')) : `${n(r.distanceKm, 1)} km`}${r.worksCr ? `<small>₹${n(r.worksCr, 2)} cr works${r.mode === 'portfolio' ? ' (weighted)' : ''}</small>` : ''}</td><td>${rs(r.deliveryKg)}${r.creditKg > 0 ? `<small>+₹${n(r.creditKg, 2)}/kg compression/transport payment (unverified under ACP)</small>` : ''}</td><td>${rs(r.feedKg)}</td><td>${rs(r.powerKg)}</td><td>${rs(r.capitalKg)}</td><td>${rs(r.costKg)}</td><td>${rs(r.marginKg)} / ${rs(r.downsideMargin)}</td><td>${r.leadMonths ? `${n(r.leadMonths)} months` : 'with plant'}</td><td><b>${n(value(r))}</b>/100</td></tr>`).join('')}</tbody></table></div>
+  const forever = T.routes.filter(r => r.mode !== 'interim' && fin(r.deliveryGrossKg));
+  const bestGross = forever.reduce((b, r) => !b || r.deliveryGrossKg < b.deliveryGrossKg ? r : b, null);
+  const bestMargin = forever.reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);
+  const rankingFlag = bestGross && bestMargin && bestGross.mode !== bestMargin.mode;
+  const grossScale = ECONOMICS_SCALE.deliveryGross || ECONOMICS_SCALE.delivery;
+  return `<div class="tbl-wrap"><table class="cmp mini strategy-table"><thead><tr><th>Route</th><th>Distance</th><th>Gross cost</th><th>GAIL payments</th><th>Net delivery</th><th>Feedstock</th><th>Electricity</th><th>Plant capital</th><th>Full cost</th><th>Base / downside margin</th><th>Lead</th><th>Cost & margin score</th></tr></thead><tbody>${[...T.routes, ...(T.portfolio ? [T.portfolio.route] : [])].map(r => `<tr class="${r.mode === T.bestRoute ? 'selected-row' : ''}"><th>${ROUTE_NAMES[r.mode] || r.mode}${r.mode === T.bestRoute ? ' <small>score basis</small>' : ''}${r.mode === T.selectedRoute ? ' <small>your plan</small>' : ''}</th><td>${r.mode === 'portfolio' ? esc(r.members.map(m => `${(ROUTE_NAMES[m.mode] || m.mode).split(' ')[0]} ${Math.round(m.weight * 100)}%`).join(' · ')) : `${n(r.distanceKm, 1)} km`}${r.worksCr ? `<small>₹${n(r.worksCr, 2)} cr works${r.mode === 'portfolio' ? ' (weighted)' : ''}</small>` : ''}</td><td>${rs(r.deliveryGrossKg)}</td><td>${r.creditKg > 0 ? `+${rs(r.creditKg)}` : '–'}${r.mode === 'trunk' && r.creditKg > 0 ? '<small>trunk ₹2 inferred — verify</small>' : r.creditKg > 0 ? '<small>unverified under ACP</small>' : ''}</td><td>${rs(r.deliveryKg)}</td><td>${rs(r.feedKg)}</td><td>${rs(r.powerKg)}</td><td>${rs(r.capitalKg)}</td><td>${rs(r.costKg)}</td><td>${rs(r.marginKg)} / ${rs(r.downsideMargin)}</td><td>${r.leadMonths ? `${n(r.leadMonths)} months` : 'with plant'}</td><td><b>${n(value(r))}</b>/100</td></tr>`).join('')}</tbody></table></div>
     <div class="factor-subrows">${part.factors.map(f => `<p><span>${esc(f.label)}</span>: ${f.known === false ? '<b>unresolved</b>' : `<b>${Math.round(f.value * 100)}/100</b>`} × ${f.weight}% · ${esc(f.basis)}</p>`).join('')}</div>
-    ${T.portfolio ? `<p class="hint">Model 8.1 route portfolio: the score uses the weighted mean of the feasible routes (${rs(T.portfolio.spread[0])} to ${rs(T.portfolio.spread[1])}/kg base margin across them) with the downside margin of the worst one (${rs(T.portfolio.downsideMarginKg)}/kg). Route weights are editable in Settings; no assignment probability is published. Cascade keeps its ₹8/kg compression payment, which is unverified under ACP.</p>` : ''}
+    ${rankingFlag ? `<p class="hint warn">Route ranking depends on unverified payment: lowest gross cost is ${esc(ROUTE_NAMES[bestGross.mode] || bestGross.mode)} (${rs(bestGross.deliveryGrossKg)}/kg) but highest margin is ${esc(ROUTE_NAMES[bestMargin.mode] || bestMargin.mode)} (${rs(bestMargin.marginKg)}/kg). Trunk compression pay (₹2/kg) is inferred from the CGD tie-in row and stays status verify.</p>` : ''}
+    ${T.portfolio ? `<p class="hint">Model 8.2 route portfolio: the score uses the weighted mean of the feasible routes (${rs(T.portfolio.spread[0])} to ${rs(T.portfolio.spread[1])}/kg base margin across them) with the downside margin of the worst one (${rs(T.portfolio.downsideMarginKg)}/kg). Route weights are editable in Settings; no assignment probability is published. Cascade keeps its ₹8/kg compression payment, which is unverified under ACP.</p>` : ''}
     ${!T.portfolio && T.highestMarginRoute && T.highestMarginRoute !== T.bestRoute ? `<p class="hint">${esc(ROUTE_NAMES[T.highestMarginRoute] || T.highestMarginRoute)} shows the highest base margin (${rs(T.highestMarginKg)}/kg) but is not the scored route: GAIL takes the gas by trunk, then CGD, then cascade. Cascade also earns the largest compression and transport payments, which are unverified under ACP.</p>` : ''}
-    <p class="hint">Basis: ${esc(T.basis)}. ₹/kg CBG at the same capacity, price and recipe. Benchmarks: margin ${ECONOMICS_SCALE.margin.map(x => Math.round(x * 100) + '%').join(' → ')} of net price, delivery ₹${ECONOMICS_SCALE.delivery.join(' → ₹')}, feedstock ₹${ECONOMICS_SCALE.feedstock.join(' → ₹')}, electricity ₹${ECONOMICS_SCALE.power.join(' → ₹')}, plant capital ₹${ECONOMICS_SCALE.capital.join(' → ₹')} per kg (100 → 0). Pipeline routes still need operator acceptance; the score rewards the cost advantage, while timing and acceptance stay in Gas offtake.</p>`;
+    <p class="hint">Basis: ${esc(T.basis)}. ₹/kg CBG at the same capacity, price and recipe. Benchmarks: margin ${ECONOMICS_SCALE.margin.map(x => Math.round(x * 100) + '%').join(' → ')} of net price, delivery gross ₹${grossScale.join(' → ₹')}, feedstock ₹${ECONOMICS_SCALE.feedstock.join(' → ₹')}, electricity ₹${ECONOMICS_SCALE.power.join(' → ₹')}, plant capital ₹${ECONOMICS_SCALE.capital.join(' → ₹')} per kg (100 → 0). Pipeline routes still need operator acceptance; the score rewards the cost advantage, while timing and acceptance stay in Gas offtake.</p>`;
 }
 
 export function investmentHTML(V) {

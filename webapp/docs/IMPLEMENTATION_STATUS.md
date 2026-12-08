@@ -10,17 +10,48 @@ Implemented in the existing Vite / MapLibre / Vercel application. No accounts or
 
 **Map UX while analysis is open.** Clicking focus points or data-layer icons opens the inspect card with details and **Close** (Esc closes the card first; site stays pinned). Empty map click opens **Leave this site analysis?** with Save site for comparison / Analyse new location / Cancel — analysis is never dropped silently. Minimize and catchment radius behaviour unchanged.
 
-## screening-7.3l / 8.1b: score discrimination — 3 December 2026
+## Model 8.2 fix pack — 8 December 2026
+
+Integrated onto `dev` with KVK/map UX. Active scoring model bumped to **8.2** (screening stays `screening-7.3l` / Settings id `7.3k`). Legacy Settings/`store` value `8.1` normalises to 8.2. Offtake part scoring, Napier maths and 7.3l procurement re-peg retained; 8.2 adds gross delivery scoring and offtake feasibility rules.
+
+| Phase | Commit | Summary |
+| --- | --- | --- |
+| 1 Flood HAND v2 | `69f9c0f` | 3×3 pin elev, DEM 5th-pct beyond 150 m, DEM-only HAND → review not fail, cache `hand-v2` |
+| 2 basisRoute | `8a45c6a` | Chip/strip/constraints/decide use score-basis economics; Your plan secondary; model **8.2** |
+| 3 Delivery gross | `dfa1f08` | Score gross cost-to-serve on `deliveryGross` [0,10]; route table gross/pay/net/margins |
+| 4 Cascade competition | `9c86d3e` | Share outlet absorption with GOBARdhan plants; 15/25/50/75 km ladder |
+| 5 Trunk rules | `7a67541` | TPD>10 standalone; ≤10 needs cluster; optional `trunkStandaloneAid` |
+| 6 Overpass JSON | `60fa9a9` | Non-JSON → `provider_busy` + next mirror; livestock/industry timeout 25 s |
+
+### Validation (synthetic + unit; pin 16.880874, 80.254175)
+
+1. **PIL-7 / 15 TPD (7.3k, plan=cascade, DEM-only flood HAND 0)**  
+   - After Phase 1: `drainSource=dem`, `drainDistanceKm≈0.15–0.45` (no longer self-pixel 0); gate **review**, not fail.  
+   - Verdict **amber** (was red Constraint to resolve from flood fail). Title on this fixture: *Margin sensitive to downside* (flood+digestate material); feedstock shortfall wording appears when supply constraint binds.  
+   - Chip/strip: **Trunk injection**; secondary *Your plan: Cascade*; Cost & margin lifted vs net-of-pay scoring.  
+   - Under 8.2: `trunkFeasibility` → **standalone**.
+2. **True-flood control** (pin occurrence 15% or water-HAND 1.5 m): gate **fail** — unchanged.
+3. **Clear dry upland** (HAND 9 m, occurrence 0): gate **pass** — unchanged.
+4. **Cascade-only** (no tap-off in reach, 8.2): `cascadePlan.ladder` present with competition — e.g. 15/25/50/75 km rows with stations, free capacity, share covered.
+5. **Tests:** `npm test` and `npm run build` on the integration branch.
+
+**Changed snapshot / expectation notes**
+- Flood fallback test (70+x grid): no longer asserts HAND===10 (percentile drain, not min).
+- Model rollout: version string **8.2**; Settings radio `8.2`; legacy `8.1` normalises to 8.2; `MODEL_81_VERSION` aliases to `8.2`.
+- Livestock Overpass query expects `[timeout:25]` (was 5).
+- Library keeps 7.3l Cost & margin / Napier scales and adds `deliveryGross`, `cascade_competition`, HAND v2 drain fields, and trunk standalone priors.
+
+## screening-7.3l / 8.1b → 8.2: score discrimination — 3 December 2026
 
 **Problem.** After full ACP top-line price, ₹5 cr/TPD EPC and ₹1,100/t Napier, ordinary irrigated / trunk-adjacent corridor sites still compressed into the mid–high 70s/80s, so absolute scores stopped ranking shortlisted pins.
 
-**Re-peg (library).** `economics_scale`: margin 50%→12% of price, downside 20%→−18%, delivery −₹8→+₹2/kg, feedstock ₹18→38/kg, power ₹5→14, capital ₹16→38. `procurement_score_scale`: coverageScale 2.0, affordability 18%→32% of gas price, logistics zero at 32 road km. Napier book walk-away share tracks 32%.
+**Re-peg (library).** `economics_scale`: margin 50%→12% of price, downside 20%→−18%, delivery −₹8→+₹2/kg (legacy net), feedstock ₹18→38/kg, power ₹5→14, capital ₹16→38; Model 8.2 adds `deliveryGross` [0,10]. `procurement_score_scale`: coverageScale 2.0, affordability 18%→32% of gas price, logistics zero at 32 road km. Napier book walk-away share tracks 32%.
 
-**Versions.** `SCORE_MODEL_VERSION` / `ESTIMATION_VERSION` = `screening-7.3l`; `MODEL_81_VERSION` = `8.1b`. Saved older snapshots show “Older model — reassess”. Settings toggle ids stay `7.3k` | `8.1` (label shows 7.3l).
+**Versions.** `SCORE_MODEL_VERSION` / `ESTIMATION_VERSION` = `screening-7.3l`; active 8.x version = `8.2` (`MODEL_81_VERSION` alias). Saved older snapshots show “Older model — reassess”. Settings toggle ids stay `7.3k` | `8.2` (7.3k label shows 7.3l).
 
 **Shortlist.** Compare opens with a decision table ranked by base margin then score: rank, score, delta vs lead, offtake path, base/downside margin, top blocker. Full metric table stays under a details fold.
 
-**Summary.** When score ≥75 and the planning band is narrow, the decision brief tells the user to rank by margin, path and next actions — not a 2–3 point score gap.
+**Summary.** When score ≥75 and the planning band is narrow, the decision brief tells the user to rank by margin, path and next actions — not a 2–3 point score gap. When the user’s plan route differs from the score-basis route, a secondary “Your plan” line appears.
 
 **Spread check (synthetic).** Good ~67–70, mid ~54–55, weak <40, poor lower; Cost & margin on a good site sits high-50s rather than ~90. Tests: `test/model73l-scale.test.js`.
 

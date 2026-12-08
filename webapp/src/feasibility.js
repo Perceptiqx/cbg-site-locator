@@ -203,7 +203,7 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const m81 = getScoringModel() === '8.1';
+  const m81 = getScoringModel() === '8.2';
   const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; ACP base, sync-sensitive downside' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.1 (GAIL assumed to buy from any nearby CGD); spur laying, compression pay and offtake credit drive cost.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
   function verdictHTML(S, D) {

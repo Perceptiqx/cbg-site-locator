@@ -12,10 +12,10 @@ const mk = (landFrac, depth, cng, tap, ga, scoringModel = '7.3k') => {
 };
 const parts = A => Object.fromEntries(Object.entries(A.score.parts).map(([k, p]) => [k, Math.round((p.v ?? p.value) * 100)]));
 
-test('7.3l / 8.1b version bump flags older saved assessments', () => {
+test('7.3l / 8.2 version bump flags older saved assessments', () => {
   assert.equal(SCORE_MODEL_VERSION, 'screening-7.3l');
   assert.equal(ESTIMATION_VERSION, 'screening-7.3l');
-  assert.equal(MODEL_81_VERSION, '8.1b');
+  assert.equal(MODEL_81_VERSION, '8.2');
 });
 
 for (const mode of ['7.3k', '8.1']) {

@@ -3,7 +3,8 @@
 // truck hours are linear in distance, so the quantity-weighted mean one-way road distance reproduces the
 // per-outlet total exactly in the existing delivery formula.
 
-import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES, HANDBOOK_POLICY_2026, OFFTAKE_COSTING_81 } from './config/model-config.js';
+import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES, HANDBOOK_POLICY_2026, OFFTAKE_COSTING_81, CASCADE_COMPETITION } from './config/model-config.js';
+import { km } from './lib/geo.js';
 
 // Usable gas per water-litre: methane 183 kg/m³ at 250 bar / 30 °C minus 13 kg/m³ left at ~20 bar
 // residual (CoolProp, pure methane) ≈ 0.17; 0.16 allows for warm fills settling below 250 bar.
@@ -14,6 +15,58 @@ export const CASCADE_WATER_LITRES = { base: 3000, low: 3000, high: 4500 };
 export const OUTLET_ABSORPTION_KG_DAY = { cng: { base: 1000, low: 500, high: 1500 }, mother: { base: 2000, low: 1000, high: 2700 } };
 export const CASCADE_LIMITS = { maxOneWayKm: 100, outletsConsidered: 80 };
 export const DETOUR = { base: OFFTAKE_COSTING_81?.detourBase ?? 1.35, min: 1.1, max: 2, shrinkKm: OFFTAKE_COSTING_81?.detourShrinkKm ?? 25 };
+export { CASCADE_COMPETITION };
+
+const plantCoords = p => (Array.isArray(p?.coords) ? p.coords : Number.isFinite(p?.lon) && Number.isFinite(p?.lat) ? [p.lon, p.lat] : null);
+const outletCoords = o => (Number.isFinite(o?.lon) && Number.isFinite(o?.lat) ? [o.lon, o.lat] : Array.isArray(o?.coords) ? o.coords : null);
+const statusOk = (status, includeUC) => {
+  const s = String(status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  if (/operat|commission/.test(s)) return true;
+  if (includeUC && /under_construction|construction|wip/.test(s)) return true;
+  return false;
+};
+
+/** Free absorption at one outlet after sharing with competing plants that also reach it. */
+export function outletFreeCapacity(outlet, cap, { plants = [], pin = null, detour = DETOUR.base, maxKm = CASCADE_LIMITS.maxOneWayKm, utilisation = 1, cfg = CASCADE_COMPETITION, ourId = 'ours' } = {}) {
+  const ourPt = pin || outletCoords(outlet);
+  const outPt = outletCoords(outlet);
+  const ourRoad = Number.isFinite(outlet.roadKm) ? outlet.roadKm : Number.isFinite(outlet.d) ? outlet.d * detour : null;
+  if (!(ourRoad > 0) || ourRoad > maxKm) return { freeKgDay: 0, competitors: [], eligibility: outlet.operator ? 'synchro' : 'unverified' };
+  if (!plants.length || !outPt || !ourPt) return { freeKgDay: cap, competitors: [], eligibility: outlet.operator ? 'synchro' : 'unverified' };
+  const includeUC = cfg.includeUnderConstruction !== false;
+  const reach = cfg.competitorRadiusKm ?? 75;
+  const rivals = [];
+  for (const p of plants) {
+    if (!statusOk(p.status, includeUC)) continue;
+    if (p.id && p.id === ourId) continue;
+    const pc = plantCoords(p);
+    if (!pc) continue;
+    const straight = km(pc, outPt);
+    if (straight > reach) continue;
+    const roadKm = straight * detour;
+    if (roadKm > maxKm) continue;
+    const demand = Math.max(0, (+p.tpd || 0) * 1000 * utilisation);
+    rivals.push({ id: p.id, name: p.name, tpd: +p.tpd || 0, status: p.status, roadKm, demand });
+  }
+  let free = cap;
+  const split = cfg.split === 'nearest' ? 'nearest' : 'inverseDistance';
+  if (rivals.length && split === 'nearest') {
+    const claimants = [{ id: ourId, roadKm: ourRoad, demand: Infinity }, ...rivals].sort((a, b) => a.roadKm - b.roadKm || (a.id === ourId ? -1 : 1));
+    let left = cap;
+    free = 0;
+    for (const c of claimants) {
+      if (left <= 0) break;
+      const take = Math.min(left, c.demand);
+      if (c.id === ourId) free = take;
+      left -= take;
+    }
+  } else if (rivals.length) {
+    const weights = [{ id: ourId, w: 1 / ourRoad }, ...rivals.map(r => ({ id: r.id, w: 1 / r.roadKm }))];
+    const sum = weights.reduce((s, x) => s + x.w, 0);
+    free = sum > 0 ? cap * (1 / ourRoad) / sum : cap;
+  }
+  return { freeKgDay: Math.max(0, free), competitors: rivals, eligibility: outlet.operator ? 'synchro' : 'unverified', split };
+}
 
 /** Road/straight-line ratio, calibrated from a routed distance to the nearest outlet when available.
  * Model 8.1 (`shrink: true`): a short routed trip only partly moves the 1.35 prior, so a 10 km calibration
@@ -27,18 +80,40 @@ export function detourFactor(routedKm, straightKm, { shrink = false } = {}) {
 }
 
 /**
- * outlets: [{ d: straight km, type: 'cng' | 'mother', name, operator }]
+ * outlets: [{ d: straight km, type: 'cng' | 'mother', name, operator, lon?, lat?, absorptionKgDay? }]
+ * Optional competition: { plants, pin, utilisation, cfg } shares each outlet's absorption with nearby GOBARdhan plants.
  * Returns the allocation, weighted distance and shortfall. Unabsorbed volume is costed at the farthest
  * considered distance (or the limit) and flagged; it is never treated as sold nearby.
  */
-export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorption = 'base', maxKm = CASCADE_LIMITS.maxOneWayKm, shortfallMode = 'farthest' } = {}) {
+export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorption = 'base', maxKm = CASCADE_LIMITS.maxOneWayKm, shortfallMode = 'farthest', competition = null, ownPlantId = '' } = {}) {
   const ranked = (outlets || []).filter(o => Number.isFinite(o?.d)).map(o => ({ ...o, roadKm: o.d * detour })).sort((a, b) => a.roadKm - b.roadKm).slice(0, CASCADE_LIMITS.outletsConsidered);
+  const plants = competition?.plants || [];
+  const pin = competition?.pin || null;
+  const util = Number.isFinite(competition?.utilisation) ? competition.utilisation : 1;
+  const cfg = competition?.cfg || CASCADE_COMPETITION;
   const rows = []; let left = Math.max(0, dayKg || 0);
+  let freeCapacityKgDay = 0, competitorsConsidered = 0, weightedKmNoCompetition = null;
+  const seen = new Set();
+  // Baseline without competition (same absorption rules) for the with/without comparison.
+  if (plants.length) {
+    const base = cascadeAllocation(outlets, dayKg, { detour, absorption, maxKm, shortfallMode, competition: null });
+    weightedKmNoCompetition = base.weightedKm;
+  }
   for (const o of ranked) {
-    if (left <= 0 || o.roadKm > maxKm) break;
-    const cap = (OUTLET_ABSORPTION_KG_DAY[o.type] || OUTLET_ABSORPTION_KG_DAY.cng)[absorption];
-    const kg = Math.min(cap, left); left -= kg;
-    rows.push({ name: o.name, operator: o.operator, type: o.type, straightKm: o.d, roadKm: o.roadKm, kgDay: kg, capacityKgDay: cap });
+    if (o.roadKm > maxKm) continue;
+    const fullCap = Number.isFinite(o.absorptionKgDay) ? o.absorptionKgDay : (OUTLET_ABSORPTION_KG_DAY[o.type] || OUTLET_ABSORPTION_KG_DAY.cng)[absorption];
+    const shared = plants.length
+      ? outletFreeCapacity(o, fullCap, { plants, pin, detour, maxKm, utilisation: util, cfg, ourId: ownPlantId || 'ours' })
+      : { freeKgDay: fullCap, competitors: [], eligibility: o.operator ? 'synchro' : 'unverified' };
+    freeCapacityKgDay += shared.freeKgDay;
+    for (const c of shared.competitors || []) { if (!seen.has(c.id)) { seen.add(c.id); competitorsConsidered += 1; } }
+    if (left <= 0) continue;
+    const kg = Math.min(shared.freeKgDay, left); if (kg <= 0) continue; left -= kg;
+    rows.push({
+      name: o.name, operator: o.operator, type: o.type, straightKm: o.d, roadKm: o.roadKm, kgDay: kg,
+      capacityKgDay: fullCap, freeKgDay: shared.freeKgDay, eligibility: shared.eligibility,
+      competitors: shared.competitors?.length || 0,
+    });
   }
   const allocated = rows.reduce((s, r) => s + r.kgDay, 0);
   // 'farthest' (7.3k, unchanged): unabsorbed gas costed at ~1.5x the farthest outlet used. 'limit' (8.1): costed at the search limit,
@@ -47,16 +122,39 @@ export function cascadeAllocation(outlets, dayKg, { detour = DETOUR.base, absorp
   const weightedKm = dayKg > 0 ? (rows.reduce((s, r) => s + r.kgDay * r.roadKm, 0) + left * shortfallKm) / dayKg : null;
   // Transport payment per delivery point: each outlet's volume earns the slab for its own one-way road distance
   // (0 to 50 km, 1.50 above 50 up to 75, 2.50 above), so stations beyond 50 km are paid even when the weighted mean is under 50 km.
-  const bandIndex = km => { const i = TRANSPORT_PAY_BANDS.findIndex(b => b.maxKm == null || km <= b.maxKm); return i < 0 ? TRANSPORT_PAY_BANDS.length - 1 : i; };
+  const bandIndex = road => { const i = TRANSPORT_PAY_BANDS.findIndex(b => b.maxKm == null || road <= b.maxKm); return i < 0 ? TRANSPORT_PAY_BANDS.length - 1 : i; };
   const bands = TRANSPORT_PAY_BANDS.map((b, i) => ({ fromKm: i ? TRANSPORT_PAY_BANDS[i - 1].maxKm : 0, toKm: b.maxKm, inrPerKg: b.inrPerKg, kgDay: 0, outlets: 0 }));
   for (const r of rows) { const b = bands[bandIndex(r.roadKm)]; b.kgDay += r.kgDay; b.outlets += 1; r.payKg = b.inrPerKg; }
   if (left > 0) bands[bandIndex(shortfallKm)].kgDay += left;
   for (const b of bands) b.share = dayKg > 0 ? b.kgDay / dayKg : 0;
   const transportPayKg = dayKg > 0 ? bands.reduce((s, b) => s + b.share * b.inrPerKg, 0) : null;
+  const baseAbs = OUTLET_ABSORPTION_KG_DAY.cng[absorption];
   return {
-    rows, outletsUsed: rows.length, allocatedKgDay: allocated, shortfallKgDay: left, shortfallPct: dayKg > 0 ? left / dayKg * 100 : 0,
-    weightedKm, nearestKm: rows[0]?.roadKm ?? null, farthestKm: rows.at(-1)?.roadKm ?? null, detour, maxKm, bands, transportPayKg,
+    rows, outletsUsed: rows.length, outletsNeeded: dayKg > 0 ? Math.ceil(dayKg / baseAbs) : 0,
+    allocatedKgDay: allocated, shortfallKgDay: left, shortfallPct: dayKg > 0 ? left / dayKg * 100 : 0,
+    freeCapacityKgDay,
+    weightedKm, weightedKmNoCompetition, nearestKm: rows[0]?.roadKm ?? null, farthestKm: rows.at(-1)?.roadKm ?? null,
+    detour, maxKm, bands, transportPayKg, competitorsConsidered,
   };
+}
+
+/** Radius ladder for cascade screening: stations, free capacity after competition, coverage, weighted km, transport slab. */
+export function cascadeRadiusLadder(outlets, dayKg, opts = {}) {
+  const radii = opts.ladderKm || CASCADE_COMPETITION.ladderKm || [15, 25, 50, 75];
+  const detour = opts.detour ?? DETOUR.base;
+  return radii.map(radiusKm => {
+    const a = cascadeAllocation(outlets, dayKg, { ...opts, maxKm: radiusKm });
+    const reached = (outlets || []).filter(o => Number.isFinite(o?.d) && o.d * detour <= radiusKm);
+    return {
+      radiusKm,
+      stationsReached: reached.length,
+      freeCapacityKgDay: Math.round(a.freeCapacityKgDay * 10) / 10,
+      shareCovered: dayKg > 0 ? Math.min(1, a.allocatedKgDay / dayKg) : 0,
+      weightedKm: a.weightedKm,
+      transportPayKg: a.transportPayKg,
+      note: radiusKm <= 50 ? '0–50 km earns ₹0 transport pay; haul cost is borne by the producer' : null,
+    };
+  });
 }
 
 /** Fleet sizing for one average trip profile. Hours are working hours per vehicle-day (two-shift drivers). */

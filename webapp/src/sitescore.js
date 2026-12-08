@@ -87,20 +87,46 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   const f = (label, weight, x, [good, bad], basis, fmt) => fin(x) ? { label, weight, value: lin(x, good, bad), basis: `${basis(x)} ${fmt(good)} scores 100, ${fmt(bad)} scores 0.` } : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint.' };
   const p = v => `${Math.round(v * 100)}%`, kg = v => `₹${v}/kg`;
   const dist = r?.mode === 'cascade' ? (fin(r.distanceKm) ? ` over ${r.distanceKm.toFixed(1)} km weighted road distance` : '') : fin(r?.distanceKm) ? ` with a ${r.distanceKm.toFixed(1)} km spur (₹${(r.worksCr || 0).toFixed(2)} cr works)` : '';
+  // Model 8.2: score gross cost-to-serve (before GAIL payments). Payments stay in margin/downside only.
+  const gross = fin(r?.deliveryGrossKg) ? r.deliveryGrossKg : fin(r?.deliveryKg) && fin(r?.creditKg) ? r.deliveryKg + r.creditKg : r?.deliveryKg;
+  const grossScale = S.deliveryGross || S.delivery;
   return [
     f('Base margin, best route', 35, pct(r?.marginKg), S.margin, x => `${route}: ${rs(r.marginKg)}/kg = ${p(x)} of net price after full cost and annualised capital.`, p),
     f('Downside margin', 15, pct(r?.downsideMargin), S.downside, x => `${rs(r.downsideMargin)}/kg (${p(x)}) at ${DOWNSIDE_TEXT}.`, p),
-    f('Delivery cost-to-serve', 20, r?.deliveryKg, S.delivery, x => `${route} delivery ${rs(x)}/kg${dist}.`, kg),
+    f('Delivery cost-to-serve', 20, gross, grossScale, x => `${route} gross delivery ${rs(x)}/kg${dist}${fin(r?.creditKg) && r.creditKg > 0 ? ` (GAIL payments +${rs(r.creditKg)}/kg stay in margin, not here)` : ''}.`, kg),
     f('Feedstock cost', 15, r?.feedKg, S.feedstock, x => `Delivered feedstock ${rs(x)}/kg CBG.`, kg),
     f('Electricity cost', 7, r?.powerKg, S.power, x => `Energy and demand charges ${rs(x)}/kg at this route's compression pressure.`, kg),
     f('Plant and connection capital', 8, r?.capitalKg, S.capital, x => `EPC, land and power connection recovery ${rs(x)}/kg (route works are in delivery).`, kg),
   ];
 }
 
-/** A route is feasible when its listed point is within reach and its base margin is positive. */
-function routeUsable(I, R, G, mode) {
+/** Trunk feasibility under Model 8.2: TPD > trunkStandaloneMinTpd is standalone; ≤ needs a cluster partner at the same IP. */
+export function trunkFeasibility(I, G = GAIL_OFFTAKE) {
+  const A = I.analysis || {}, min = G.trunkStandaloneMinTpd ?? 10, tpd = I.tpd || 0;
+  const TC = A.tapCluster, partners = TC?.plants || 0, partnerTpd = TC?.tpd || 0;
+  const combined = partnerTpd + tpd;
+  if (tpd > min) {
+    const ipId = A.tapoff?.f?.properties?.id, capMap = G.injectionPointCapacityTpd || {}, cap = ipId != null ? capMap[ipId] : null;
+    const assigned = tpd + partnerTpd;
+    let capacityFlag = null;
+    if (fin(cap) && assigned > cap) capacityFlag = `IP capacity ${cap} TPD is below assigned ${assigned} TPD (material constraint)`;
+    else if (!fin(cap)) capacityFlag = 'IP capacity unconfirmed';
+    return { ok: true, mode: 'standalone', partners, combined, capacityFlag, text: `Standalone trunk (≥ ${min + 0.001} TPD): no cluster partner required.` };
+  }
+  if (partners >= 1) {
+    return { ok: true, mode: 'cluster', partners, combined, capacityFlag: null, text: `Cluster trunk: ${partners + 1} plants, ${Math.round(combined)} TPD at the injection point${combined >= 20 ? '' : ' (preferably ≥ 20 TPD combined)'}.` };
+  }
+  return { ok: false, mode: 'needs_cluster_partner', partners: 0, combined: tpd, capacityFlag: null, text: 'Needs cluster partner: TPD ≤ 10 requires ≥ 2 plants at the same injection point.' };
+}
+
+/** A route is feasible when its listed point is within reach and its base margin is positive. Under 8.2, trunk also needs standalone TPD or a cluster partner. */
+export function routeUsable(I, R, G, mode) {
   const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, r = (R.routes || []).find(x => x.mode === mode), reach = G.reachKm[mode];
-  return (reach == null || (fin(dist[mode]) && dist[mode] <= reach)) && (!R.routes?.length || (r && r.marginKg > 0));
+  const inReach = reach == null || (fin(dist[mode]) && dist[mode] <= reach);
+  const marginOk = !R.routes?.length || (r && r.marginKg > 0);
+  if (!inReach || !marginOk) return false;
+  if (mode === 'trunk' && activeModelVersion(I.scoringModel) === MODEL_81_VERSION) return trunkFeasibility(I, G).ok;
+  return true;
 }
 
 /** Model 8.1 values every feasible delivery route together. A confirmed delivery route still overrides it. */
@@ -124,7 +150,7 @@ export function routePortfolio(I, R, G = GAIL_OFFTAKE) {
   const mean = k => members.reduce((s, m) => s + w(m) * (fin(byMode[m][k]) ? byMode[m][k] : 0), 0);
   const margins = members.map(m => byMode[m].marginKg), downs = members.map(m => byMode[m].downsideMargin).filter(fin);
   const route = {
-    mode: 'portfolio', marginKg: mean('marginKg'), downsideMargin: downs.length ? Math.min(...downs) : null, costKg: mean('costKg'), deliveryKg: mean('deliveryKg'),
+    mode: 'portfolio', marginKg: mean('marginKg'), downsideMargin: downs.length ? Math.min(...downs) : null, costKg: mean('costKg'), deliveryKg: mean('deliveryKg'), deliveryGrossKg: mean('deliveryGrossKg'),
     feedKg: mean('feedKg'), powerKg: mean('powerKg'), capitalKg: mean('capitalKg'), creditKg: mean('creditKg'), stateCreditKg: mean('stateCreditKg'),
     leadMonths: mean('leadMonths'), distanceKm: null, worksCr: mean('worksCr'), spread: [Math.min(...margins), Math.max(...margins)],
     members: members.map(m => ({ mode: m, weight: w(m), marginKg: byMode[m].marginKg, downsideMargin: byMode[m].downsideMargin, leadMonths: byMode[m].leadMonths })),
@@ -259,12 +285,17 @@ export function siteScore(I) {
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.
 // A field check ('pass' / 'fail') overrides the screen; both are shown.
+// DEM-only HAND (or legacy snapshots with "no mapped water" basis) never fails on HAND alone — review only.
 export function floodGate(F, field, G = FLOOD_GATE) {
   const occ = F?.occurrencePct, max = F?.maxOccurrence500m, hand = F?.hand, why = [];
+  const demOnly = F?.drainSource === 'dem' || (F?.drainSource == null && /no mapped water/i.test(F?.drainBasis || ''));
+  const demNote = demOnly ? ' (DEM-only drainage; confirm on site)' : '';
   if (fin(occ) && occ > G.occurrenceFailPct) why.push(`water seen at the pin in ${occ}% of observations`);
-  if (fin(hand) && hand < G.handFailM) why.push(`below the ${G.handFailM} m fail level`);
+  // HAND below handFailM fails only for mapped-water drainage.
+  if (fin(hand) && hand < G.handFailM && !demOnly) why.push(`below the ${G.handFailM} m fail level`);
   let status = why.length ? 'fail' : null;
-  if (!status && fin(hand) && hand < G.handReviewM) why.push(`below the ${G.handReviewM} m review level`);
+  if (!status && fin(hand) && hand < G.handReviewM) why.push(`below the ${G.handReviewM} m review level${demNote}`);
+  else if (!status && fin(hand) && hand < G.handFailM && demOnly) why.push(`below the ${G.handFailM} m fail level${demNote}`);
   if (!status && fin(max) && max > G.occurrenceFailPct) why.push(`water within ${G.bufferM} m in up to ${max}% of observations`);
   if (!status) status = why.length ? 'review' : fin(occ) && fin(hand) ? 'pass' : 'pending';
   const screen = status === 'pending' ? (F?.error ? `screen unavailable: ${F.error}` : 'flood screen pending') : `screen ${status}: JRC occurrence ${occ ?? '—'}% at pin, max ${max ?? '—'}% within ${G.bufferM} m; height above drainage ${hand ?? '—'} m${why.length ? ` (${why.join('; ')})` : ''}`;
@@ -286,15 +317,27 @@ export function evidenceIndex(S, I) {
   return { value: Math.round(value), level, label: value >= 70 ? 'High' : value >= 40 ? 'Medium' : 'Low', basis: 'Confirmed evidence 100%; entered/observed data 25–60%; planning priors 5–25%. Weighted with the score weights.' };
 }
 
+/** Economics used for verdict constraints and displayed margins: score-basis route, not the user's plan alone. */
+export function basisEconomicsView(S, I) {
+  if (I.basisEconomics && fin(I.basisEconomics.marginKg)) return I.basisEconomics;
+  if (S?.strategy?.bestRoute === 'portfolio' && S.strategy.portfolio) {
+    const P = S.strategy.portfolio, R = P.route || {};
+    return { ...I.economics, marginKg: P.baseMarginKg ?? R.marginKg, downsideMargin: P.downsideMarginKg ?? R.downsideMargin, costKg: R.costKg ?? I.economics?.costKg };
+  }
+  const row = S?.strategy?.routes?.find(r => r.mode === S?.strategy?.bestRoute);
+  if (row && fin(row.marginKg)) return { ...I.economics, marginKg: row.marginKg, downsideMargin: row.downsideMargin, costKg: row.costKg, costs: { ...I.economics?.costs, delivery: row.deliveryKg, feedstock: row.feedKg, power: row.powerKg, capital: row.capitalKg } };
+  return I.economics;
+}
+
 // C. Constraints that a high proximity score cannot override.
 export function constraints(S, I) {
-  const out = [], C = I.economics, P = I.estimates?.procurement?.selected, inv = I.estimates?.inputs?.inventorySummary;
+  const out = [], C = basisEconomicsView(S, I), plan = I.economics, P = I.estimates?.procurement?.selected, inv = I.estimates?.inputs?.inventorySummary;
   for (const g of S.gates.filter(g => g.ok === false)) out.push({ severity: 'critical', kind: 'gate', text: g.text });
   for (const g of S.gates.filter(g => g.status === 'review')) out.push({ severity: 'material', kind: 'flood', text: g.text });
   if (C?.marginKg != null && C.marginKg < 0) out.push({ severity: 'critical', kind: 'economics', text: `Base margin is −₹${Math.abs(C.marginKg).toFixed(2)}/kg after full delivered cost and annualised capital.` });
   else if (C?.downsideMargin != null && C.downsideMargin < 0) out.push({ severity: 'material', kind: 'economics', text: `Downside margin is −₹${Math.abs(C.downsideMargin).toFixed(2)}/kg (${DOWNSIDE_TEXT}).` });
-  const G = C?.digestate;
-  if (G?.coverage != null && G.coverage < 1) out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km takes ${Math.round(G.coverage * 100)}% of ${Math.round(G.digestateT).toLocaleString('en-IN')} t/yr digestate; ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr disposal costed at ₹${DISPOSAL_INR_T}/t (₹${(C.costs?.digestateDisposal ?? 0).toFixed(2)}/kg).` });
+  const G = (plan || C)?.digestate;
+  if (G?.coverage != null && G.coverage < 1) out.push({ severity: 'material', kind: 'digestate', text: `Estimated FOM demand within ${G.radiusKm} km takes ${Math.round(G.coverage * 100)}% of ${Math.round(G.digestateT).toLocaleString('en-IN')} t/yr digestate; ${Math.round(G.disposalT).toLocaleString('en-IN')} t/yr disposal costed at ₹${DISPOSAL_INR_T}/t (₹${((plan || C).costs?.digestateDisposal ?? 0).toFixed(2)}/kg).` });
   if (P && P.requiredT > 0 && P.shortfallT / P.requiredT > 0.1) out.push({ severity: 'material', kind: 'supply', text: `Screened Napier supply inside ${P.radius} km covers ${Math.round(100 * P.sourcedT / P.requiredT)}% of demand; the gap is costed as outside supply but not identified.` });
   if (inv?.annualShortfallT > 0 && I.evidence?.feedstock) out.push({ severity: 'critical', kind: 'supply', text: `Confirmed annual feedstock shortfall of ${Math.round(inv.annualShortfallT).toLocaleString('en-IN')} t.` });
   return out;
@@ -304,11 +347,18 @@ export function constraints(S, I) {
 export function infoFlags(I) {
   const flags = [], ga = I.analysis?.ga, r = ga?.residual_tpd ?? ga?.residual, out = (I.tpd || 0) * (I.utilisationPct ?? 100) / 100;
   if (fin(r) && r < out) flags.push({ kind: 'info', text: `Mapped GA residual ${+r.toFixed(2)} TPD is below planned output ${+out.toFixed(2)} TPD. Check adjacent GA, trunk cluster or cascade outlets before relying on this GA.` });
+  if (activeModelVersion(I.scoringModel) === MODEL_81_VERSION) {
+    const TF = trunkFeasibility(I, offtakeCfg(I));
+    if (TF.mode === 'needs_cluster_partner') flags.push({ kind: 'info', text: TF.text });
+    else if (TF.capacityFlag === 'IP capacity unconfirmed') flags.push({ kind: 'info', text: 'IP capacity unconfirmed: no published intake limit at this tap-off; not scored as a penalty.' });
+    else if (TF.capacityFlag) flags.push({ kind: 'info', text: TF.capacityFlag });
+  }
   return flags;
 }
 
 export function decide(S, I, extra = {}) {
-  const E = I.evidence || {}, gaps = [], market = I.economics;
+  const E = I.evidence || {}, gaps = [], market = basisEconomicsView(S, I);
+  const basisRoute = I.basisRoute || S.strategy?.bestRoute;
   if (S.have < S.of) gaps.push(`${S.of - S.have} parts unavailable`);
   if (!E.offtake) gaps.push('GAIL offtake assumed; injection / cascade acceptance not yet applied for');
   if (!E.feedstock) gaps.push('monthly feedstock and farm irrigation unconfirmed');
@@ -325,8 +375,9 @@ export function decide(S, I, extra = {}) {
   else if (material.length) { title = material.some(c => c.kind === 'supply') ? 'Feedstock gap to resolve' : 'Margin sensitive to downside'; tone = 'amber'; summary = material.map(c => c.text).join(' '); investigate = 'Investigate only if the gap can be closed'; }
   else if (!gaps.length) { title = S.score >= 70 ? 'Candidate for detailed DPR' : 'Compare alternatives'; tone = S.score >= 70 ? 'green' : 'amber'; summary = 'Entered checks confirmed; economics and engineering still need review.'; investigate = S.score >= 70 ? 'Yes: proceed to DPR' : 'Compare alternatives first'; }
   else if (I.estimates) { title = tierOf(S.score); tone = S.score >= 70 ? 'lime' : 'amber'; summary = 'Automatic planning estimate. Commercial and field verification remain separate.' + (S.tierChangePossible ? ` Unresolved inputs could move the score between ${S.unresolvedRange.join(' and ')}.` : ''); investigate = S.score >= 70 ? 'Yes: worth field investigation' : S.score >= 45 ? 'Possibly: investigate after cheaper alternatives' : 'Unlikely on current evidence'; }
+  const routeQuote = basisRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[basisRoute] || 'delivery';
   const verify = [
-    ...(I.estimates ? [{ k: 'economics', bad: !market?.complete, text: `Get EPC, feedstock and ${S.strategy?.bestRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[S.strategy?.bestRoute] || 'delivery'} quotations; Cost & margin uses planning values until quotes are entered.` }] : []),
+    ...(I.estimates ? [{ k: 'economics', bad: !(I.economics?.complete), text: `Get EPC, feedstock and ${routeQuote} quotations; Cost & margin uses planning values until quotes are entered.` }] : []),
     { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },
     { k: 'feedstock', bad: !E.feedstock, text: `Confirm monthly supply, irrigation and contracts; Napier needs about ${Math.round(extra.acres || 0).toLocaleString('en-IN')} acres before supply reserve.` },
     { k: 'water', bad: !E.water, text: `Test seasonal yield, quality and recovery at this pin against ${Math.round(I.waterM3Day || 0)} m³/day. Monitoring levels are not bore depth.` },
@@ -334,6 +385,6 @@ export function decide(S, I, extra = {}) {
     { k: 'site', bad: !E.setback, text: 'Verify plot boundaries, habitation setback, access, flood/drainage, title and protected land.' },
   ];
   const confidence = evidence ? (critical.length ? 'Low' : evidence.label) : (!gaps.length ? 'High' : gaps.length <= 3 && S.have === 4 ? 'Medium' : 'Low');
-  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I),
+  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I), basisRoute,
     strengths: Object.keys(S.parts).filter(k => S.parts[k].v >= 0.7 && S.parts[k].status !== 'unknown'), weak: Object.keys(S.parts).filter(k => S.parts[k].v < 0.5 && S.parts[k].status !== 'unknown'), verify };
 }

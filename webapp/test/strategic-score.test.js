@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateSite, routeEconomics } from '../src/assessment.js';
-import { siteScore, economicsFactors, offtakeFactors, strategicRoute, gailRoute, SITE_WEIGHTS, LEGACY_WEIGHTS } from '../src/sitescore.js';
+import { siteScore, economicsFactors, offtakeFactors, strategicRoute, gailRoute, constraints, SITE_WEIGHTS, LEGACY_WEIGHTS } from '../src/sitescore.js';
+import { decisionBriefHTML } from '../src/summary-ui.js';
 
 const wells = Array.from({ length: 8 }, (_, i) => ({ name: `W${i}`, d: i + 1, lat: 17 + i * .01, lon: 80 + i * .01, latest: { depth: 6 + i * .2, t: '2026-11-25' }, last_year: { depth: 5.5 + i * .2 }, age_days: 4 }));
 const live = { place: { state: 'Andhra Pradesh', district: 'NTR' }, land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * .6 }])) }, gw: { stations: wells, category: { category: 'safe', available_ham: 5000, draft_ham: 2500 } } };
@@ -39,6 +40,27 @@ test('cost & margin uses the best of the three routes even when the plan is casc
   assert.ok(trunk.deliveryKg < cascade.deliveryKg, 'a 1.5 km spur is cheaper than trucking 15 TPD');
 });
 
+test('when planned route differs from best route, chip strip and economics constraints match basisRoute', () => {
+  const A = evaluateSite({ ...noPay, deliveryMode: 'cascade' }, live, site(1.5));
+  assert.notEqual(A.score.strategy.bestRoute, 'cascade');
+  assert.equal(A.basisRoute, A.score.strategy.bestRoute);
+  assert.ok(Math.abs(A.basisEconomics.marginKg - A.score.strategy.routes.find(r => r.mode === A.basisRoute).marginKg) < 0.05);
+  assert.notEqual(A.basisEconomics.marginKg, A.economics.marginKg);
+  const html = decisionBriefHTML(A);
+  assert.match(html, /Trunk injection|Delivery path/i);
+  assert.match(html, new RegExp(A.basisEconomics.marginKg.toFixed(2).replace('.', '\\.')));
+  assert.match(html, /Your plan:.*Cascade/i);
+  assert.match(html, new RegExp(A.economics.marginKg.toFixed(2).replace('.', '\\.')));
+  // Economics constraints use basis margins, not the plan-route cascade figure
+  const blockers = constraints(A.score, A.scoreInputs);
+  const econ = blockers.filter(c => c.kind === 'economics');
+  for (const c of econ) {
+    if (/Base margin/.test(c.text)) assert.match(c.text, new RegExp(Math.abs(A.basisEconomics.marginKg).toFixed(2)));
+    if (/Downside margin/.test(c.text)) assert.match(c.text, new RegExp(Math.abs(A.basisEconomics.downsideMargin).toFixed(2)));
+  }
+  assert.match(A.decision.verify.find(v => v.k === 'economics').text, /Trunk pipeline/);
+});
+
 test('confirmed offtake fixes the score basis to the contracted route', () => {
   const routes = [{ mode: 'cascade', marginKg: 4 }, { mode: 'trunk', marginKg: 10 }, { mode: 'cgd', marginKg: 6 }], analysis = { tapoff: { d: 2 }, cgs: { d: 20 } };
   assert.equal(strategicRoute({ routes, analysis, deliveryMode: 'cascade' }).best.mode, 'trunk');
@@ -58,14 +80,29 @@ test('7.3k: the costed route is the GAIL route that earns the offtake credit, no
 });
 
 test('each cost element is scored against a fixed ₹/kg benchmark', () => {
-  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryKg: -4, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
-  const a = f({}), b = f({ deliveryKg: -1, marginKg: 20 });
-  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] >= 0.25, '₹3/kg delivery difference is visible');
+  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryGrossKg: 1.3, deliveryKg: -0.7, creditKg: 2, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
+  const a = f({}), b = f({ deliveryGrossKg: 4.3, deliveryKg: -3.7, creditKg: 8, marginKg: 20 });
+  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.25, 'gross delivery difference is visible on one scale');
+  assert.ok(a['Delivery cost-to-serve'] >= 0.85 && a['Delivery cost-to-serve'] <= 0.92, `1.3 ₹/kg trunk gross ≈ 85–90, got ${a['Delivery cost-to-serve']}`);
+  assert.ok(b['Delivery cost-to-serve'] >= 0.55 && b['Delivery cost-to-serve'] <= 0.70, `~15 km cascade gross ≈ 65, got ${b['Delivery cost-to-serve']}`);
   assert.ok(a['Base margin, best route'] > b['Base margin, best route']);
   // Feedstock ₹35/kg on the 7.3l scale [18, 38] → 0.15.
   assert.ok(Math.abs(a['Feedstock cost'] - 0.15) < 1e-9);
   const missing = economicsFactors({ priceKg: 100 }, { best: null });
   assert.ok(missing.every(x => x.known === false && x.value === 0.5));
+});
+
+test('delivery scores gross cost-to-serve; payments stay out of the delivery factor', () => {
+  const A = evaluateSite({ tpd: 15, deliveryMode: 'cascade' }, live, site(1.5));
+  const trunk = A.score.strategy.routes.find(r => r.mode === 'trunk');
+  const cascade = A.score.strategy.routes.find(r => r.mode === 'cascade');
+  assert.ok(trunk.deliveryGrossKg > 0 && cascade.deliveryGrossKg > 0);
+  assert.ok(trunk.deliveryGrossKg < cascade.deliveryGrossKg, 'short trunk spur is cheaper gross than cascade haul');
+  assert.ok(cascade.creditKg > trunk.creditKg, 'cascade still earns larger payments');
+  const tf = economicsFactors({ priceKg: A.score.strategy.priceKg }, { best: trunk }).find(f => f.label === 'Delivery cost-to-serve');
+  const cf = economicsFactors({ priceKg: A.score.strategy.priceKg }, { best: cascade }).find(f => f.label === 'Delivery cost-to-serve');
+  assert.ok(tf.value > cf.value, 'gross scale ranks trunk above cascade on delivery');
+  assert.match(tf.basis, /gross/i);
 });
 
 test('offtake rewards pipeline access, cascade depth and cluster partners separately', () => {

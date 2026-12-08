@@ -131,9 +131,9 @@ export function showSettings() {
     <p class="hint">Safe rollout: 7.3k stays the default until 8.1 calibration completes. Saved snapshots from a different model version show "Older model — reassess".</p>
     <div class="seg" role="radiogroup" aria-label="Scoring model">
       <label><input type="radio" name="scoring-model" value="7.3k" ${mode === '7.3k' ? 'checked' : ''}> ${esc(SCORING_MODELS['7.3k'].label)} (${esc(SCORING_MODELS['7.3k'].version)})</label>
-      <label><input type="radio" name="scoring-model" value="8.1" ${mode === '8.1' ? 'checked' : ''}> ${esc(SCORING_MODELS['8.1'].label)} (${esc(SCORING_MODELS['8.1'].version)})</label>
+      <label><input type="radio" name="scoring-model" value="8.2" ${mode === '8.2' ? 'checked' : ''}> ${esc(SCORING_MODELS['8.2'].label)} (${esc(SCORING_MODELS['8.2'].version)})</label>
     </div>
-    <h4>Route weights (8.1 beta)</h4>
+    <h4>Route weights (8.2)</h4>
     <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. 8.1 therefore values every feasible route together: base margin and offtake credit use these relative weights (equal by default), and the downside uses the worst feasible route. 7.3k is unaffected.</p>
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>

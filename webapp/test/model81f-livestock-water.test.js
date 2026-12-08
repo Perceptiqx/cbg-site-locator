@@ -108,7 +108,7 @@ test('8.1: district bovine density from the census snapshot drives fodder compet
 
 test('Overpass livestock query: tag searches for cattle places, bounded box, reduced radius for the fallback', () => {
   const q = livestockQuery([80.24, 16.88], 50), small = livestockQuery([80.24, 16.88], 15);
-  for (const s of ['amenity=animal_shelter', 'building=cowshed', 'farm=dairy', 'gau ?-?shala', '[timeout:5]']) assert.ok(q.includes(s), s);
+  for (const s of ['amenity=animal_shelter', 'building=cowshed', 'farm=dairy', 'gau ?-?shala', '[timeout:25]']) assert.ok(q.includes(s), s);
   const box = x => x.match(/nwr\(([-\d.,]+)\)/)[1].split(',').map(Number);
   const [s1, w1, n1, e1] = box(q), [s2, w2, n2, e2] = box(small);
   assert.ok(n1 - s1 > (n2 - s2) * 3 && e1 - w1 > (e2 - w2) * 3);
