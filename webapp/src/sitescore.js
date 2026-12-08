@@ -5,7 +5,7 @@
 // GA residual enters only through the GAIL offtake credit on CGD and cascade routes (gailRoute).
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { CASCADE_LIMITS } from './delivery-model.js';
-import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, INJECTION_POINT_STATUS } from './config/model-config.js';
+import { REASONABLE_ENDEAVOURS_FACTOR, FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, INJECTION_POINT_STATUS, FLOOD_MITIGATION } from './config/model-config.js';
 import { MODEL_81_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { setbackGate } from './habitation.js';
 import { featureStatus, injectionAccessMultiplier, normaliseInjectionStatus } from './injection-status.js';
@@ -473,6 +473,90 @@ export function infoFlags(I) {
   return flags;
 }
 
+/** Plain-language feasibility for first-time investors (Model 8.4.1). Score ranks sites; this verdict decides. */
+export function feasibilityVerdict(S, I, extra = {}) {
+  const C = basisEconomicsView(S, I);
+  const P = I.estimates?.procurement?.selected;
+  const coverage = P && P.requiredT > 0 ? P.sourcedT / P.requiredT : (fin(I.feedCoverage) ? I.feedCoverage : null);
+  const gates = S.gates || [];
+  const gateFail = gates.some(g => g.ok === false || g.status === 'fail');
+  const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
+  const baseOk = fin(C?.marginKg) && C.marginKg > 0;
+  const downOk = fin(C?.downsideMargin) && C.downsideMargin > 0;
+  const powerKm = I.estimates?.power?.lead?.d ?? I.connectionKm;
+  const powerFar = fin(powerKm) && powerKm > 10;
+  const A = I.analysis || {};
+  const tap = A.tapoff?.d, cgs = A.cgs?.d;
+  const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
+
+  let outcome = 'FEASIBLE WITH CONDITIONS', tone = 'amber';
+  if (gateFail || (fin(C?.marginKg) && C.marginKg <= 0) || (coverage != null && coverage < 1)) {
+    outcome = 'NOT FEASIBLE'; tone = 'red';
+  } else if (!gateReview && baseOk && downOk && (coverage == null || coverage >= 1.5) && !powerFar) {
+    outcome = 'FEASIBLE'; tone = 'green';
+  }
+
+  const why = [];
+  if (fin(injKm)) why.push(`GAIL injection point ${injKm.toFixed(1)} km away`);
+  else if (fin(A.cng?.d)) why.push(`Nearest CNG outlet ${A.cng.d.toFixed(1)} km away (cascade)`);
+  if (coverage != null) why.push(`Napier land for ${coverage.toFixed(1)}× your need within ${P?.radius ?? 25} km`);
+  if (fin(C?.marginKg)) why.push(`Profit ₹${C.marginKg.toFixed(0)}/kg after all costs`);
+  if (fin(C?.upfrontCr)) why.push(`Plant investment about ₹${C.upfrontCr.toFixed(0)} crore`);
+  if (why.length < 3 && fin(powerKm)) why.push(`Power connection about ${powerKm.toFixed(1)} km`);
+  while (why.length > 3) why.pop();
+
+  const conditions = [];
+  if (outcome === 'FEASIBLE WITH CONDITIONS') {
+    for (const g of gates.filter(g => g.status === 'review' || g.ok == null)) {
+      if (g.kind === 'flood') {
+        const mit = FLOOD_MITIGATION, lakh = Math.round((mit.platformRaiseM * mit.plantFootprintAcres * mit.fillLakhPerAcreMetre));
+        conditions.push(`Flood: get the highest flood level from the local revenue office; if the plot is under ${mit.platformRaiseM} m above it, budget about ₹${lakh} lakh to raise the platform.`);
+      } else if (g.kind === 'setback') conditions.push('Village setback: confirm the nearest habitation boundary on the ground and keep the plant beyond 1.5 km.');
+      else conditions.push((g.text || 'Confirm the open site check.').replace(/\bHAND\b/gi, 'height above drainage').replace(/\bRSS\b/g, 'combined stress'));
+    }
+    if (fin(C?.downsideMargin) && C.downsideMargin <= 0) conditions.push(`Downside profit is negative (₹${C.downsideMargin.toFixed(2)}/kg). Lock gas price, Napier contracts and power tariff before committing.`);
+    if (coverage != null && coverage >= 1 && coverage < 1.5) conditions.push(`Napier coverage is ${coverage.toFixed(1)}× — thin. Sign farmer agreements for more acres inside ${P?.radius ?? 25} km, or shrink plant size.`);
+    if (powerFar) conditions.push(`Nearest mapped substation/line is ${powerKm.toFixed(1)} km. Get a DISCOM feasibility letter for route, voltage and cost.`);
+  }
+
+  const nextChecks = [
+    'Confirm tap-off status and connection date with PIL/GAIL',
+    'Get an EPC quote for the plant',
+    'Sign Napier farmer / lease agreements for the acreage you need',
+    'Ask the DISCOM for a feasibility letter',
+    'Verify land title and boundaries',
+  ];
+
+  const annualKg = C?.annualKg, yearlyProfitCr = fin(C?.marginKg) && fin(annualKg) ? C.marginKg * annualKg / 1e7 : null;
+  const payback = fin(C?.upfrontCr) && yearlyProfitCr > 0 ? C.upfrontCr / yearlyProfitCr : null;
+  const waterM = (() => {
+    const gw = I.gw; if (!gw) return I.estimates?.groundwater?.summer ?? I.estimates?.groundwater?.depth;
+    return dryDepth(gw);
+  })();
+  const keyNumbers = {
+    investmentCr: C?.upfrontCr ?? null,
+    profitBase: C?.marginKg ?? null,
+    profitDown: C?.downsideMargin ?? null,
+    yearlyProfitCr,
+    paybackYears: payback,
+    injectionKm: injKm ?? null,
+    napierCoverage: coverage,
+    waterDepthM: fin(waterM) ? waterM : null,
+    substationKm: fin(powerKm) ? powerKm : null,
+  };
+
+  const headline = outcome === 'FEASIBLE' ? 'Feasible'
+    : outcome === 'NOT FEASIBLE' ? 'Not feasible'
+    : 'Feasible with conditions';
+  const summary = outcome === 'FEASIBLE'
+    ? 'On the modelled injection case, profit stays positive in the base and downside, feedstock coverage is solid, and no hard site gate fails.'
+    : outcome === 'NOT FEASIBLE'
+      ? 'A hard gate fails, base profit is not positive, or Napier coverage is below 1× — do not proceed on current evidence.'
+      : 'The site can work if the open conditions below are closed. Score is for ranking sites only.';
+
+  return { outcome, headline, tone, why, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary };
+}
+
 export function decide(S, I, extra = {}) {
   const E = I.evidence || {}, gaps = [], market = basisEconomicsView(S, I);
   const basisRoute = I.basisRoute || S.strategy?.bestRoute;
@@ -486,14 +570,12 @@ export function decide(S, I, extra = {}) {
   if (I.gw?.age_days > 120) gaps.push('regional groundwater reading over 120 days old');
   const blockers = constraints(S, I), critical = blockers.filter(c => c.severity === 'critical'), material = blockers.filter(c => c.severity === 'material');
   const evidence = I.estimates ? evidenceIndex(S, I) : null;
-  let title = 'Verification pending', tone = 'amber', summary = 'Complete essential checks before treating this site as feasible.', investigate = 'Investigate with caution';
-  if (critical.length) { title = critical.some(c => c.kind === 'economics') ? 'Procurement and sales do not balance' : 'Constraint to resolve'; tone = 'red'; summary = critical.map(c => c.text).join(' '); investigate = 'Not on current evidence unless the constraint is resolved'; }
-  else if (S.score == null) { title = 'Assessment incomplete'; tone = 'grey'; summary = 'Results arrive independently. Missing data stays unknown.'; investigate = 'Wait for source checks'; }
-  else if (material.length) { title = material.some(c => c.kind === 'supply') ? 'Feedstock gap to resolve' : 'Margin sensitive to downside'; tone = 'amber'; summary = material.map(c => c.text).join(' '); investigate = 'Investigate only if the gap can be closed'; }
-  else if (!gaps.length) { title = S.score >= 70 ? 'Candidate for detailed DPR' : 'Compare alternatives'; tone = S.score >= 70 ? 'green' : 'amber'; summary = 'Entered checks confirmed; economics and engineering still need review.'; investigate = S.score >= 70 ? 'Yes: proceed to DPR' : 'Compare alternatives first'; }
-  else if (I.estimates) { title = tierOf(S.score); tone = S.score >= 70 ? 'lime' : 'amber'; summary = 'Automatic planning estimate. Commercial and field verification remain separate.' + (S.tierChangePossible ? ` Unresolved inputs could move the score between ${S.unresolvedRange.join(' and ')}.` : ''); investigate = S.score >= 70 ? 'Yes: worth field investigation' : S.score >= 45 ? 'Possibly: investigate after cheaper alternatives' : 'Unlikely on current evidence'; }
+  const FV = feasibilityVerdict(S, I, extra);
+  // Model 8.4.1: first-screen verdict is FEASIBLE / WITH CONDITIONS / NOT FEASIBLE; score remains for ranking.
+  const title = FV.headline, tone = FV.tone, summary = FV.summary, investigate = FV.outcome;
   const routeQuote = basisRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[basisRoute] || 'delivery';
   const verify = [
+    { k: 'tapoff', bad: true, text: 'Confirm tap-off status and connection date with PIL/GAIL.' },
     ...(I.estimates ? [{ k: 'economics', bad: !(I.economics?.complete), text: `Get EPC, feedstock and ${routeQuote} quotations; Cost & margin uses planning values until quotes are entered.` }] : []),
     { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },
     { k: 'feedstock', bad: !E.feedstock, text: `Confirm monthly supply, irrigation and contracts; Napier needs about ${Math.round(extra.acres || 0).toLocaleString('en-IN')} acres before supply reserve.` },
@@ -507,6 +589,6 @@ export function decide(S, I, extra = {}) {
   if (G?.fomNetAnnual > 0) {
     strengthNotes.push({ kind: 'fom', text: `Net FOM income ₹${Math.round(G.fomNetAnnual / 1e5).toLocaleString('en-IN')} lakh/yr on ${Math.round(G.soldFomT || 0).toLocaleString('en-IN')} t sold (${Math.round(Math.min(1, G.coverage ?? 0) * 100)}% of saleable FOM absorbed locally).` });
   }
-  return { tone, title, summary, investigate, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I), basisRoute,
+  return { tone, title, summary, investigate, feasibility: FV, cap: null, confidence, evidence, constraints: blockers, gaps, flags: infoFlags(I), basisRoute,
     strengths: Object.keys(S.parts).filter(k => S.parts[k].v >= 0.7 && S.parts[k].status !== 'unknown'), strengthNotes, weak: Object.keys(S.parts).filter(k => S.parts[k].v < 0.5 && S.parts[k].status !== 'unknown'), verify };
 }
