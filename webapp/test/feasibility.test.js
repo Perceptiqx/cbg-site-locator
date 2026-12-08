@@ -9,7 +9,9 @@ const raw=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_loc
 const base={scoringModel:'7.3l',analysis:{score:80,ga:{residual_tpd:0}},tpd:15,needAcres:1000,napierAble25:5000,waterM3Day:150,waterSupplyM3Day:150,powerOptions:[{d:1,voltageKv:11,suitable:true}],evidence:{}};
 test('offtake and feedstock have equal weight; no renormalisation of missing data',()=>{
  assert.equal(SITE_WEIGHTS.offtake,SITE_WEIGHTS.feedstock);
- const s=siteScore({scoringModel:'7.3l',analysis:{score:100},tpd:15});assert.equal(s.score,null);assert.equal(s.provisional,35);assert.equal(decide(s,{}).title,'Assessment incomplete');
+ const s=siteScore({scoringModel:'7.3l',analysis:{score:100},tpd:15});assert.equal(s.score,null);assert.equal(s.provisional,35);
+ // Model 8.4.1: incomplete parts still get a plain-language feasibility headline (score stays null for ranking).
+ assert.match(decide(s,{}).title,/Feasible|Not feasible/i);
 });
 test('GA residual has no effect on score, decision or readiness',()=>{
  const low={...base,analysis:{score:80,ga:{residual_tpd:0}}},high={...base,analysis:{score:80,ga:{residual_tpd:200}}};
@@ -28,7 +30,8 @@ test('GA residual 0 vs 100 changes only the information flags',()=>{
 test('a failed setback remains a constraint even when the score is low',()=>{
  // Phase 6: judgement-only breach is review; regulatory breach stays critical.
  const i={...base,analysis:{score:5},napierAble25:50,villageKm:1,setbackKm:1.5,regulatorySetbackKm:1.2,habitation:{km:1,basis:'place'}};
- assert.equal(decide(siteScore(i),i).title,'Constraint to resolve');
+ assert.equal(decide(siteScore(i),i).title,'Not feasible');
+ assert.equal(decide(siteScore(i),i).feasibility.outcome,'NOT FEASIBLE');
  const pass=siteScore({...i,setbackKm:0.5,regulatorySetbackKm:null,habitation:{km:1,basis:'place'}});
  assert.equal(pass.gates.find(g=>g.kind==='setback').ok,true);
 });
