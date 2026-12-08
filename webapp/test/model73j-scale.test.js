@@ -9,23 +9,24 @@ const mk=(landFrac,depth,cng,tap,ga)=>{
 };
 const parts=A=>Object.fromEntries(Object.entries(A.score.parts).map(([k,p])=>[k,Math.round((p.v??p.value)*100)]));
 
+// Historical 7.3j fixtures; absolute bands updated for the 7.3l / 8.1b re-peg (see model73l-scale.test.js).
 test('7.3j: scores spread across good, mid, weak and poor sites instead of saturating', () => {
   const good=mk(.6,6,10,.7,13.9).score.score,mid=mk(.25,10,30,12,8).score.score,weak=mk(.08,18,60,30,3).score.score,poor=mk(.03,30,120,60,1).score.score;
-  assert.ok(good>=70&&good<85,'a good site is in the 70s, not saturated: '+good);
+  assert.ok(good>=65&&good<80,'a good site is not saturated: '+good);
   assert.ok(good-mid>=8,'good and mid are separated: '+good+' vs '+mid);
-  assert.ok(mid-weak>=20&&weak>poor);
-  assert.ok(mid<75&&weak<40&&poor<30);
+  assert.ok(mid-weak>=15&&weak>poor);
+  assert.ok(mid<70&&weak<40&&poor<30);
 });
 
 test('7.3j: neither economics nor feedstock is saturated at an ordinary site', () => {
   const P=parts(mk(.25,10,30,12,8));
-  assert.ok(P.economics<80&&P.economics>45,'economics '+P.economics);
-  assert.ok(P.feedstock<70&&P.feedstock>40,'feedstock '+P.feedstock);
+  assert.ok(P.economics<70&&P.economics>30,'economics '+P.economics);
+  assert.ok(P.feedstock<65&&P.feedstock>30,'feedstock '+P.feedstock);
   const G=mk(.6,6,10,.7,13.9),c=G.estimate.procurement.selected.criteria;
   assert.ok(c.affordability<.8&&c.logistics<.8&&c.land<.95,'no feedstock factor sits near 1 on a good site');
 });
 
-test('7.3j: an ideal site can still reach 80, but only a near-ideal one', () => {
+test('7.3j: an ideal site still outranks a good one', () => {
   const ideal=mk(.8,4,5,.2,20).score.score,good=mk(.6,6,10,.7,13.9).score.score;
   assert.ok(ideal>=good,'ideal is not below good: '+ideal+' vs '+good);
 });

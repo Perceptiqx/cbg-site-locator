@@ -46,9 +46,10 @@ import { researchHTML, runResearch, isRunning } from './fieldresearch.js';
 const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
 const SUGAR_SEASON_DAYS = 150, PRESS_MUD_SHARE = 0.035; // 3.5% of cane crushed, 150-day season
 
-export const RADII = [10, 15, 20, 25, 50];
+export const RADII = [10, 15, 20, 25, 30, 40, 50];
 export const feasInputs = () => normaliseInputs();
 export { needs };
+const clampRadius = km => Math.max(5, Math.min(75, Math.round(+km || 15)));
 
 const n2 = v => Number.isFinite(v)?v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const n0 = v => Math.round(v).toLocaleString('en-IN');
@@ -82,7 +83,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
   const farmResults={},farmQueries=new Set();
-  const landView={enabled:true,mode:'cover',selected:null};
+  const landView={enabled:true,mode:'cover',selected:null,lastCounts:null};
   const landExplorer=createLandExplorer(app.map,pt,d=>{landView.selected=d;const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(d);});
   let renderTimer,aiTimer,workbenchTimer,workbenchEpoch=0,workbenchRows=null;
   let routeKey='';
@@ -97,7 +98,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
-  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
+  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
   const applyFocusPrefs = () => {
@@ -142,7 +145,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="supply" role="tabpanel" aria-label="Supply and buyers">
         <div class="view-heading"><h3>Supply, land and gas buyers</h3><p>Assess the catchment and delivery route together.</p></div>
         ${mapCtlHTML(N)}
-        ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView))}
+        ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))}
         ${opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : ''}
         ${sec('feed','Napier procurement and land',partBadge('feedstock'),feedHTML(N))}
         ${sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I,model81:estimates.version===MODEL_81_VERSION}))}
@@ -187,9 +190,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     applyAnalysisView(el,selectedView);
     restoreReadingPosition(el,reading);
     const landResult=landExplorer.update({gw:live.gw,land:live.land,soil:live.soil,osm:live.osm,farms:I.farmParcels},I.radius,landView.enabled,landView.mode);
+    if(landResult?.counts)landView.lastCounts=landResult.counts;
     const landBox=el.querySelector('[data-land-summary]');if(landBox&&landResult&&landView.enabled)landBox.textContent=landResult.geojson.features.length+' screening cells / imported polygons · '+landResult.cellKm+' km grid · not available agricultural acreage. Land pixels: '+(live.land?.grid?'ready':live.err.land?'unavailable':live.land?'unavailable from provider':'loading')+'; soil pH: '+(live.soil?.phGrid?'ready':live.err.soil?'unavailable':'loading')+'; monitoring wells: '+(live.gw?.stations?.length||0)+'.';
     if(landView.selected)landView.selected=landResult?.details.get(landView.selected.id)||null;
     if(landView.selected){const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(landView.selected);}
+    document.dispatchEvent(new CustomEvent('catchment-radius-sync',{detail:{km:I.radius}}));
     updateMap();
     scheduleAI();
     if(live.place||live.err.place)scheduleRoutes();
@@ -250,14 +255,15 @@ export function mountFeasibility(el, pt, opts = {}) {
   function mapCtlHTML(N) {
     const r = I.radius, la = landAcres(live.land, r);
     const cover = estimates?.procurement.selected.coverage;
+    const custom = !RADII.includes(r);
     return `<div class="mapctl">
-      <div class="mc-h"><b>Catchment radius</b><span class="seg">${RADII.map(x => `<button class="${x === r ? 'on' : ''}" data-rad="${x}">${x} km</button>`).join('')}</span></div>
+      <div class="mc-h"><b>Catchment radius</b><span class="seg">${RADII.map(x => `<button class="${x === r ? 'on' : ''}" data-rad="${x}">${x} km</button>`).join('')}<label class="rad-custom">Custom <input type="number" data-rad-custom min="5" max="75" step="1" value="${r}" aria-label="Custom catchment radius km"></label></span></div>
       <div class="mc-land mc-land--facts">
         <span class="lg fact"><i style="background:${LAND_STYLE.farm.hex}"></i>Farmland <b>${la ? n0(la.farm) : '…'}</b> ac</span>
         <span class="lg fact"><i style="background:${LAND_STYLE.open.hex}"></i>Grass, scrub, fallow <b>${la ? n0(la.open) : '…'}</b> ac</span>
       </div>
-      ${la ? `<p class="hint">Within ${r} km: Napier needs <b>${n0(N.acres)} acres</b>, ${n1(N.acres / la.farm * 100)}% of the farmland. ${cover != null ? `Water/competition-adjusted supply after reserve covers procurement need ${n1(cover)}×; ownership and farmer availability remain unconfirmed.` : ''}</p>` : ''}
-      <p class="hint">Map overlays (land shade, wells, power, livestock, industries) are controlled from <b>Map layers</b> in the header — not here.</p>
+      ${la ? `<p class="hint">Within ${r} km${la.source === 'interpolated' ? ' (interpolated between fetched rings)' : ''}${custom ? ' · custom radius' : ''}: Napier needs <b>${n0(N.acres)} acres</b>, ${la.farm > 0 ? n1(N.acres / la.farm * 100) + '% of the farmland' : 'farmland acres unavailable'}. ${cover != null ? `Water/competition-adjusted supply after reserve covers procurement need ${n1(cover)}×; ownership and farmer availability remain unconfirmed.` : ''}</p>` : ''}
+      <p class="hint">Map overlays (land shade, wells, power, livestock, industries) are controlled from <b>Map layers</b> in the header — not here. Minimize the left panel to explore the radius full-screen; clicking nearby plants or wells keeps this site pinned.</p>
       ${wellsStrip()}
     </div>`;
   }
@@ -501,7 +507,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
   el.oninput=changeInput;
-  el.onchange=e=>{if(e.target.hasAttribute('data-industry-category')){industryFilter.category=e.target.value;render();return;}if(e.target.hasAttribute('data-industry-role')){industryFilter.role=e.target.value;render();return;}if(e.target.hasAttribute('data-land-mode')){landView.mode=e.target.value;landView.selected=null;render();return;}if(e.target.dataset.k)changeInput(e);};
+  el.onchange=e=>{if(e.target.hasAttribute('data-industry-category')){industryFilter.category=e.target.value;render();return;}if(e.target.hasAttribute('data-industry-role')){industryFilter.role=e.target.value;render();return;}if(e.target.hasAttribute('data-land-mode')){landView.mode=e.target.value;landView.selected=null;render();return;}if(e.target.hasAttribute('data-rad-custom')){landView.selected=null;I.radius=clampRadius(e.target.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();return;}if(e.target.dataset.k)changeInput(e);};
   el.addEventListener('toggle', e => {
     const d = e.target.closest?.('details[data-sec]'); if (!d) return;
     d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec);
@@ -524,7 +530,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-import-farms')) el.querySelector('[data-farms-file]').click();
     else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
     else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
-    else if (b.dataset.rad) { landView.selected=null; I.radius = +b.dataset.rad; setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
+    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
     else if(b.hasAttribute('data-land-explorer')){landView.enabled=!landView.enabled;landView.selected=null;render();}
     else if(b.dataset.breakdown){
       switchView('evidence');

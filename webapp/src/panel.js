@@ -10,10 +10,50 @@ import { addUserSite, removeUserSite, renameUserSite } from './tools.js';
 import { mountFeasibility } from './feasibility.js';
 import { resetFocus } from './sitemap.js';
 import {jumpToAnalysis} from './panel-navigation.js';
+import { closeInspect } from './site-inspect.js';
 
 let pin = null;
+const FLOAT_RADII = [10, 15, 20, 25, 30, 40, 50];
 const panel = () => $('#panel');
 const body = () => $('#panel-body');
+const siteFloat = () => document.getElementById('site-float');
+
+function siteTitle() {
+  return panel().querySelector('.card-head h2')?.textContent?.trim() || 'Current site';
+}
+
+function syncSiteFloat(radiusKm) {
+  const el = siteFloat(); if (!el) return;
+  const fromDom = +el.querySelector('.seg button.on')?.dataset.floatRad;
+  const activeR = Number.isFinite(+radiusKm) ? +radiusKm : (Number.isFinite(fromDom) ? fromDom : 15);
+  el.innerHTML = `
+    <button type="button" class="chip primary" data-float-restore>Restore analysis</button>
+    <div class="site-float-meta"><b>${esc(siteTitle())}</b><small>Map workspace · site stays pinned</small></div>
+    <div class="seg" title="Catchment radius">${FLOAT_RADII.map(x => `<button type="button" class="${x === activeR ? 'on' : ''}" data-float-rad="${x}">${x}</button>`).join('')}<label class="float-custom">Custom <input type="number" data-float-custom min="5" max="75" step="1" value="${activeR}" aria-label="Custom catchment radius km"></label></div>`;
+}
+
+export function minimizePanel() {
+  if (!panel().classList.contains('open') || !document.getElementById('feas')) return;
+  panel().classList.add('minimized');
+  panel().classList.remove('expanded');
+  document.getElementById('panel-expand')?.setAttribute('aria-expanded', 'false');
+  const float = siteFloat();
+  if (float) {
+    float.hidden = false;
+    const radBtn = document.querySelector('#feas [data-rad].on');
+    syncSiteFloat(radBtn ? +radBtn.dataset.rad : 15);
+  }
+  document.body.classList.add('site-map-workspace');
+  document.dispatchEvent(new CustomEvent('analysis-minimized'));
+}
+
+export function restorePanel() {
+  panel().classList.remove('minimized');
+  const float = siteFloat();
+  if (float) float.hidden = true;
+  document.body.classList.remove('site-map-workspace');
+  document.dispatchEvent(new CustomEvent('analysis-restored'));
+}
 
 export function initPanel() {
   $('#panel-close').addEventListener('click', closePanel);
@@ -21,7 +61,30 @@ export function initPanel() {
   document.getElementById('panel-top').onclick=()=>jumpToAnalysis('overview');
   panel().querySelector('.panel-nav').addEventListener('click',e=>{const b=e.target.closest('[data-panel-jump]');if(!b)return;const detail={section:b.dataset.panelJump,tab:true};body().dispatchEvent(new CustomEvent('analysis-navigate',{bubbles:true,detail}));if(detail.restored)return;const view=body().querySelector('[data-analysis-view]:not([hidden])');const top=b.dataset.panelJump==='overview'?0:view?body().scrollTop+view.getBoundingClientRect().top-body().getBoundingClientRect().top-12:0;body().scrollTo({top:Math.max(0,top),behavior:'instant'});});
   panel().querySelector('.panel-nav').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const items=[...panel().querySelectorAll('.panel-nav button')],i=items.indexOf(e.target);if(i<0)return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowRight'?1:-1)+items.length)%items.length;items[next].click();items[next].focus();});
-  document.getElementById('panel-expand').onclick=()=>{const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));document.getElementById('panel-expand').setAttribute('aria-label',on?'Collapse analysis':'Expand analysis');};
+  document.getElementById('panel-expand').onclick=()=>{panel().classList.remove('minimized');document.body.classList.remove('site-map-workspace');siteFloat() && (siteFloat().hidden = true);const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));document.getElementById('panel-expand').setAttribute('aria-label',on?'Collapse analysis':'Expand analysis');};
+  document.getElementById('panel-minimize')?.addEventListener('click', minimizePanel);
+  siteFloat()?.addEventListener('click', e => {
+    const b = e.target.closest('[data-float-restore],[data-float-rad]');
+    if (b?.hasAttribute('data-float-restore')) { restorePanel(); return; }
+    if (b?.dataset.floatRad) {
+      const km = +b.dataset.floatRad;
+      syncSiteFloat(km);
+      document.dispatchEvent(new CustomEvent('catchment-radius', { detail: { km } }));
+    }
+  });
+  siteFloat()?.addEventListener('change', e => {
+    if (!e.target.hasAttribute('data-float-custom')) return;
+    const km = Math.max(5, Math.min(75, Math.round(+e.target.value || 15)));
+    e.target.value = km;
+    syncSiteFloat(km);
+    document.dispatchEvent(new CustomEvent('catchment-radius', { detail: { km } }));
+  });
+  document.addEventListener('analyse-point', e => {
+    if (e.detail?.pt) showPoint(e.detail.pt, e.detail.title || null);
+  });
+  document.addEventListener('catchment-radius-sync', e => {
+    if (panel().classList.contains('minimized')) syncSiteFloat(e.detail?.km);
+  });
   const refreshOpen=()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);};
   document.addEventListener('site-data-refresh',refreshOpen);
   document.addEventListener('scoring-model-changed',refreshOpen);
@@ -29,7 +92,10 @@ export function initPanel() {
 
 export function closePanel() {
   document.getElementById('feas')?._dispose?.();
-  panel().classList.remove('open');
+  panel().classList.remove('open', 'expanded', 'minimized');
+  document.body.classList.remove('site-map-workspace');
+  const float = siteFloat(); if (float) float.hidden = true;
+  closeInspect();
   document.dispatchEvent(new CustomEvent('analysis-closed'));
   clearSelection(); resetFocus(); app.selected = null;
   pin?.remove(); pin = null;
@@ -39,6 +105,10 @@ function open(html) {
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
+  panel().classList.remove('minimized');
+  document.body.classList.remove('site-map-workspace');
+  const float = siteFloat(); if (float) float.hidden = true;
+  closeInspect();
   const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
   document.getElementById('layers')?.classList.remove('open');
   document.getElementById('btn-layers')?.classList.remove('active');

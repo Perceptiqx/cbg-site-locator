@@ -22,13 +22,13 @@ test('7.3 audit: on the trunk route (no GA cap) GA residual 0 vs 100 has zero ef
 });
 
 test('7.3 audit: a saved 7.2 site is flagged for reassessment and reopens cleanly on the 7.3 model', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-7.3k'); assert.equal(ESTIMATION_VERSION, SCORE_MODEL_VERSION);
+  assert.equal(SCORE_MODEL_VERSION, 'screening-7.3l'); assert.equal(ESTIMATION_VERSION, SCORE_MODEL_VERSION);
   const inputs72 = { tpd: 15, estimationVersion: 'screening-7.2', priceMmbtu: 2110, energyMmbtuKg: 0.05237, deliveryMode: 'cascade', mix: { napier: 100 } };
   const site = { inputs: inputs72, snapshot: { assessedAt: new Date().toISOString(), estimation: { version: 'screening-7.2' }, score: 77, economics: { marginKg: 20 }, gates: [] } };
   const saved = savedAssessment(site);
   assert.equal(saved.status, 'Older model — reassess'); assert.equal(saved.rankable, false); assert.equal(saved.score, 77);
   const A = evaluateSite(inputs72, live, analysis(13.92), null, { withSensitivity: true });
-  assert.equal(A.estimate.version, 'screening-7.3k');
+  assert.equal(A.estimate.version, 'screening-7.3l');
   assert.equal(A.inputs.priceScheme, 'acp_gobardhan'); assert.equal(A.inputs.energyMmbtuKg, PRICE_SCHEMES.acp_gobardhan.mmbtuPerKg);
   assert.equal(A.inputs.priceBasisCorrected, true);
   assert.ok(Number.isFinite(A.score.score)); assert.ok(A.investment.ok);

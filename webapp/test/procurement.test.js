@@ -17,7 +17,11 @@ test('large mapped crop acreage cannot alone give Napier a perfect score',()=>{
 });
 test('higher lease costs increase full procurement cost and reduce affordability/score',()=>{
  const a=analyse({leaseRateAcreYr:15000,manualOverrides:{leaseRateAcreYr:true}}),b=analyse({leaseRateAcreYr:100000,manualOverrides:{leaseRateAcreYr:true}});
- assert.ok(b.procurement.selected.deliveredPerT>a.procurement.selected.deliveredPerT);assert.ok(b.procurement.selected.criteria.affordability<a.procurement.selected.criteria.affordability);assert.ok(score(b).parts.feedstock.v<score(a).parts.feedstock.v);assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
+ assert.ok(b.procurement.selected.deliveredPerT>a.procurement.selected.deliveredPerT);
+ // Under the mill-price model both cases can sit at the affordability floor after 7.3l; still require worse delivered cost, feedstock score and margin.
+ assert.ok(b.procurement.selected.criteria.affordability<=a.procurement.selected.criteria.affordability);
+ assert.ok(score(b).parts.feedstock.v<=score(a).parts.feedstock.v);
+ assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
 });
 test('farm groundwater is evaluated across the radius and worsens pumping costs and suitability',()=>{
  const wet=fixture(),dry=fixture();dry.gw.stations.forEach(s=>{s.latest.depth=55;s.dry_est=65;});

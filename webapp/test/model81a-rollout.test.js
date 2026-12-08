@@ -57,25 +57,25 @@ after(async () => {
   await fs.rm(new URL('./.runtime81a', import.meta.url), { recursive: true, force: true });
 });
 
-test('scoring model defaults to 7.3k, toggles safely to 8.1a, and flags saved version mismatches', () => {
+test('scoring model defaults to 7.3k, toggles safely to 8.1b, and flags saved version mismatches', () => {
   setup();
   assert.equal(ui.getScoringModel(), '7.3k');
-  assert.equal(ui.activeModelVersion(), 'screening-7.3k');
+  assert.equal(ui.activeModelVersion(), 'screening-7.3l');
 
   const r73 = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(r73.score.modelVersion, 'screening-7.3k');
-  assert.equal(r73.estimate.version, 'screening-7.3k');
+  assert.equal(r73.score.modelVersion, 'screening-7.3l');
+  assert.equal(r73.estimate.version, 'screening-7.3l');
 
   ui.setScoringModel('8.1');
   assert.equal(ui.getScoringModel(), '8.1');
-  assert.equal(ui.activeModelVersion(), '8.1a');
+  assert.equal(ui.activeModelVersion(), '8.1b');
   assert.ok(events.includes('scoring-model-changed'));
 
   const r81 = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(r81.score.modelVersion, '8.1a');
-  assert.equal(r81.estimate.version, '8.1a');
+  assert.equal(r81.score.modelVersion, '8.1b');
+  assert.equal(r81.estimate.version, '8.1b');
 
-  // Saved under 7.3k while 8.1 is active -> flagged for reassessment
+  // Saved under older 7.3k while 8.1 is active -> flagged for reassessment
   const nowIso = new Date().toISOString();
   const legacySaved = ui.savedAssessment({
     inputs: { tpd: 15 },
@@ -84,10 +84,10 @@ test('scoring model defaults to 7.3k, toggles safely to 8.1a, and flags saved ve
   assert.equal(legacySaved.current, false);
   assert.equal(legacySaved.status, 'Older model — reassess');
 
-  // Saved under 8.1a while 8.1 is active -> current
+  // Saved under 8.1b while 8.1 is active -> current
   const fresh81 = ui.savedAssessment({
     inputs: { tpd: 15 },
-    snapshot: { assessedAt: nowIso, score: r81.score.score, modelVersion: '8.1a', inputs: r81.inputs, economics: r81.economics, estimation: r81.estimate },
+    snapshot: { assessedAt: nowIso, score: r81.score.score, modelVersion: '8.1b', inputs: r81.inputs, economics: r81.economics, estimation: r81.estimate },
   });
   assert.equal(fresh81.current, true);
 });

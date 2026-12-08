@@ -159,6 +159,8 @@ function addOverlays() {
 
   // measure on top
   src('ov-measure', overlay.measure);
+  map.addLayer({ id: 'ov-measure-fill', type: 'fill', source: 'ov-measure', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#117d68', 'fill-opacity': 0.18 } });
+  map.addLayer({ id: 'ov-measure-outline', type: 'line', source: 'ov-measure', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': '#117d68', 'line-width': 2.5 } });
   map.addLayer({ id: 'ov-measure-line', type: 'line', source: 'ov-measure', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#202124', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
   map.addLayer({ id: 'ov-measure-pt', type: 'circle', source: 'ov-measure', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#202124', 'circle-stroke-width': 2 } });
   map.addLayer({ id: 'ov-measure-label', type: 'symbol', source: 'ov-measure', filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': ['get', 'label'], 'text-font': FONT_BOLD, 'text-size': 11.5, 'text-offset': [0, -1.3], 'text-allow-overlap': true }, paint: { 'text-color': '#202124', 'text-halo-color': '#fff', 'text-halo-width': 2 } });

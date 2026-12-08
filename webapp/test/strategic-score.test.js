@@ -60,9 +60,10 @@ test('7.3k: the costed route is the GAIL route that earns the offtake credit, no
 test('each cost element is scored against a fixed ₹/kg benchmark', () => {
   const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryKg: -4, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
   const a = f({}), b = f({ deliveryKg: -1, marginKg: 20 });
-  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.3, '₹3/kg delivery difference is visible');
+  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] >= 0.25, '₹3/kg delivery difference is visible');
   assert.ok(a['Base margin, best route'] > b['Base margin, best route']);
-  assert.equal(a['Feedstock cost'], 0.25);
+  // Feedstock ₹35/kg on the 7.3l scale [18, 38] → 0.15.
+  assert.ok(Math.abs(a['Feedstock cost'] - 0.15) < 1e-9);
   const missing = economicsFactors({ priceKg: 100 }, { best: null });
   assert.ok(missing.every(x => x.known === false && x.value === 0.5));
 });

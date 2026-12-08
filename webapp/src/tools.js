@@ -3,12 +3,18 @@ import { app, $, esc, copy, toast, gdir, gstreet } from './app.js';
 import {toCSV} from './lib/csv.js';
 import {savedAssessment,comparisonStatus,importSiteRecords,commonBasis,DELIVERY_SCOPE} from './saved-assessments.js';
 import { store } from './lib/store.js';
-import { km, fmtKm, fmtLL, lineLength } from './lib/geo.js';
+import { km, fmtKm, fmtLL, fmtM, fmtAcres, lineLength, ringMetrics } from './lib/geo.js';
 import { analyse } from './analysis.js';
 import { prepareFeatures, applyFilters, addDataLayer, removeDataLayer, setMeasure, addRing, setVisible, clearRings, setOpportunity } from './mapcore.js';
 import { getDraft } from './site-state.js';
 import { economics, needs } from './engine.js';
 import { closePanel, showPoint, showFeature } from './panel.js';
+import { ROUTE_NAMES } from './sitescore.js';
+
+const PATH_LABEL = { ...ROUTE_NAMES, interim: 'Interim cascade → injection' };
+const pathLabel = mode => PATH_LABEL[mode] || mode || '–';
+const fmtNum = (v, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-IN', { maximumFractionDigits: d }) : '–');
+const scoreDelta = (score, best) => (Number.isFinite(score) && Number.isFinite(best) ? (score === best ? 'lead' : `${score - best > 0 ? '+' : ''}${score - best}`) : '–');
 
 export const changed = () => document.dispatchEvent(new CustomEvent('data-changed'));
 
@@ -159,34 +165,66 @@ const strip = p => Object.fromEntries(Object.entries(p).filter(([k]) => !k.start
 
 // ---------- compare ----------
 function compareRows() {
-  return app.raw.sites.features.map(f => {
+  const rows = app.raw.sites.features.map(f => {
     const a=analyse(f.geometry.coordinates,f.properties.ga_code||f.properties.snapshot?.gaContext?.code,undefined,f.properties.inputs?.ownPlantId);
     const saved=savedAssessment(f.properties);
     const distance=(v,d=1)=>Number.isFinite(v)?+v.toFixed(d):null;
+    const offtakePath = pathLabel(saved.bestRoute || saved.deliveryMode);
     return {
       f,a,saved,row:{
-        full_site_score:saved.score,equity_npv_cr:saved.equityNpvCr,equity_irr_pct:saved.equityIrr==null?null:+(saved.equityIrr*100).toFixed(1),min_dscr_p90:saved.minDscrP90==null?null:+saved.minDscrP90.toFixed(2),investment_decision:saved.investmentDecision,score_range:saved.scoreRange?.join('–')||'',decision:saved.decision,evidence:saved.confidence,assessment_status:saved.status,model:saved.model,observed_sources:`${saved.observed}/4`,plant_tpd:saved.inputs?.tpd??null,cost_kg:saved.costKg,margin_kg:saved.marginKg,downside_margin_kg:saved.downsideMargin,dscr:saved.dscr,upfront_cr:saved.upfrontCr,feed_coverage:saved.feedCoverage,assessed_at:saved.assessedAt,investigate:saved.investigate,evidence_index:saved.evidenceIndex,unresolved_range:saved.unresolvedRange?.join('–')||'',cash_kg:saved.cashKg,financing_kg:saved.financingKg,capital_kg:saved.capitalKg,working_capital_cr:saved.workingCapitalCr,delivery_mode:saved.deliveryMode,best_route:saved.bestRoute||'',best_route_margin_kg:saved.bestRouteMarginKg,economics_score:saved.partScores.economics??null,offtake_score:saved.partScores.offtake??null,feedstock_score:saved.partScores.feedstock??null,water_score:saved.partScores.water??null,power_score:saved.partScores.power??null,cascade_km:saved.inputs?.roadKm??null,cascade_outlets:saved.inputs?.cascadePlan?.outletsUsed??null,cascade_vehicles:saved.inputs?.cascadePlan?.vehicles??null,trunk_pipe_km:saved.inputs?.pipelineOptions?.trunk?.km??(saved.inputs?.pipelineTarget!=='cgd'?saved.inputs?.pipelineKm:null)??null,cgd_pipe_km:saved.inputs?.pipelineOptions?.cgd?.km??null,
+        full_site_score:saved.score,equity_npv_cr:saved.equityNpvCr,equity_irr_pct:saved.equityIrr==null?null:+(saved.equityIrr*100).toFixed(1),min_dscr_p90:saved.minDscrP90==null?null:+saved.minDscrP90.toFixed(2),investment_decision:saved.investmentDecision,score_range:saved.scoreRange?.join('–')||'',decision:saved.decision,evidence:saved.confidence,assessment_status:saved.status,model:saved.model,observed_sources:`${saved.observed}/4`,plant_tpd:saved.inputs?.tpd??null,cost_kg:saved.costKg,margin_kg:saved.marginKg,downside_margin_kg:saved.downsideMargin,dscr:saved.dscr,upfront_cr:saved.upfrontCr,feed_coverage:saved.feedCoverage,assessed_at:saved.assessedAt,investigate:saved.investigate,evidence_index:saved.evidenceIndex,unresolved_range:saved.unresolvedRange?.join('–')||'',cash_kg:saved.cashKg,financing_kg:saved.financingKg,capital_kg:saved.capitalKg,working_capital_cr:saved.workingCapitalCr,delivery_mode:saved.deliveryMode,best_route:saved.bestRoute||'',best_route_margin_kg:saved.bestRouteMarginKg,offtake_path:offtakePath,top_blocker:saved.topBlocker||'',economics_score:saved.partScores.economics??null,offtake_score:saved.partScores.offtake??null,feedstock_score:saved.partScores.feedstock??null,water_score:saved.partScores.water??null,power_score:saved.partScores.power??null,cascade_km:saved.inputs?.roadKm??null,cascade_outlets:saved.inputs?.cascadePlan?.outletsUsed??null,cascade_vehicles:saved.inputs?.cascadePlan?.vehicles??null,trunk_pipe_km:saved.inputs?.pipelineOptions?.trunk?.km??(saved.inputs?.pipelineTarget!=='cgd'?saved.inputs?.pipelineKm:null)??null,cgd_pipe_km:saved.inputs?.pipelineOptions?.cgd?.km??null,
         site: f.properties.label || f.properties.name, name: f.properties.name, latitude: f.geometry.coordinates[1], longitude: f.geometry.coordinates[0],
         score: a.score, tapoff_km: distance(a.tapoff.d,2), tapoff: a.tapoff.f?.properties.name, cgs_km: distance(a.cgs.d), cgs: a.cgs.f?.properties.name,
         nearest_cng_km: distance(a.cng.d), cng_25km: a.n25, cng_50km: a.cng50, ga: a.ga?.code, ga_residual_tpd: a.ga?.residual_tpd,
         plants_75km: a.plants75.length, plants_75km_tpd: +a.plants75Tpd.toFixed(1),
       },
     };
-  }).sort((x, y) => (y.saved.equityNpvCr ?? -Infinity) - (x.saved.equityNpvCr ?? -Infinity));
+  });
+  // Default decision sort: base margin, then site score (absolute scores alone compress above ~75).
+  return rows.sort((x, y) => {
+    const am = x.saved.marginKg, bm = y.saved.marginKg;
+    if (Number.isFinite(am) || Number.isFinite(bm)) return (bm ?? -Infinity) - (am ?? -Infinity);
+    return (y.saved.score ?? -Infinity) - (x.saved.score ?? -Infinity);
+  });
+}
+function decisionTableHTML(rows, cohort) {
+  const bestScore = Math.max(...rows.filter(r => r.saved.rankable && Number.isFinite(r.saved.score)).map(r => r.saved.score), -Infinity);
+  const bestMargin = Math.max(...rows.filter(r => r.saved.rankable && Number.isFinite(r.saved.marginKg)).map(r => r.saved.marginKg), -Infinity);
+  return `<div class="tbl-wrap"><table class="cmp decision-shortlist"><thead><tr>
+      <th>Rank</th><th>Site</th><th>Score</th><th>vs lead</th><th>Offtake path</th><th>Base margin</th><th>Downside</th><th>Top blocker</th>
+    </tr></thead><tbody>${rows.map((r, i) => {
+    const lead = cohort.canRank && r.saved.rankable && Number.isFinite(r.saved.marginKg) && r.saved.marginKg === bestMargin;
+    const scoreLead = cohort.canRank && r.saved.rankable && Number.isFinite(r.saved.score) && r.saved.score === bestScore;
+    return `<tr class="${lead ? 'selected-row' : ''}">
+      <td><b>${i + 1}</b></td>
+      <td><button class="link" data-cmp="${i}">${esc(r.row.site)}</button></td>
+      <td class="${scoreLead ? 'best' : ''}">${fmtNum(r.saved.score, 0)}</td>
+      <td>${esc(scoreDelta(r.saved.score, Number.isFinite(bestScore) ? bestScore : null))}</td>
+      <td>${esc(r.row.offtake_path)}</td>
+      <td class="${lead ? 'best' : ''}">${fmtNum(r.saved.marginKg)}</td>
+      <td class="${Number.isFinite(r.saved.downsideMargin) && r.saved.downsideMargin < 0 ? 'neg' : ''}">${fmtNum(r.saved.downsideMargin)}</td>
+      <td><small>${esc(r.saved.topBlocker || 'None flagged')}</small></td>
+    </tr>`;
+  }).join('')}</tbody></table></div>
+  <p class="hint">Ranked by base margin, then score. When scores sit in a narrow band above 70, use margin, offtake path and the top blocker — not a 2–3 point score gap.</p>`;
 }
 function showCompare() {
   const rows=compareRows(),cohort=comparisonStatus(rows.map(r=>r.saved));
   const best = (k, hi) => { const v = rows.filter(r=>r.saved.rankable).map(r => r.row[k]).filter(x => typeof x === 'number' && Number.isFinite(x)); return hi ? Math.max(...v) : Math.min(...v); };
   const metrics = [
-    ['Equity NPV @12%, ₹ Cr (rank)','equity_npv_cr',true],['Equity IRR, %','equity_irr_pct',true],['P90 minimum DSCR','min_dscr_p90',true],['Investment case','investment_decision',null],['Site score /100 (saved assessment)','full_site_score',true],['Score planning range','score_range',null],['Cost & margin /100','economics_score',true],['Gas offtake & route access /100','offtake_score',true],['Feedstock & land /100','feedstock_score',true],['Plant water /100','water_score',true],['Power access /100','power_score',true],['Best route (score basis)','best_route',null],['Best-route margin, ₹/kg','best_route_margin_kg',true],['Assessment status','assessment_status',null],['Model version','model',null],['Observed source groups','observed_sources',null],['Plant size, TPD','plant_tpd',null], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Downside margin, ₹/kg','downside_margin_kg',true],['Cash operating cost, ₹/kg','cash_kg',false],['Financing (seasonal stock), ₹/kg','financing_kg',false],['Annualised capital, ₹/kg','capital_kg',false],['Working capital, ₹cr','working_capital_cr',null],['Delivery route','delivery_mode',null],['Cascade: volume-weighted road km','cascade_km',false],['Cascade: outlets needed','cascade_outlets',null],['Cascade: vehicles','cascade_vehicles',false],['Trunk spur route, km','trunk_pipe_km',false],['CGD spur route, km','cgd_pipe_km',false],['DSCR','dscr',true],['Worth investigating?','investigate',null],['Evidence index /100','evidence_index',null],['Score range from unresolved inputs','unresolved_range',null],['Gross funding, ₹cr','upfront_cr',false],['Feedstock coverage','feed_coverage',null],['Decision','decision',null], ['Evidence','evidence',null], ['Assessed at','assessed_at',null], ['Current gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
+    ['Equity NPV @12%, ₹ Cr','equity_npv_cr',true],['Equity IRR, %','equity_irr_pct',true],['P90 minimum DSCR','min_dscr_p90',true],['Investment case','investment_decision',null],['Site score /100 (saved assessment)','full_site_score',true],['Score planning range','score_range',null],['Cost & margin /100','economics_score',true],['Gas offtake & route access /100','offtake_score',true],['Feedstock & land /100','feedstock_score',true],['Plant water /100','water_score',true],['Power access /100','power_score',true],['Best route (score basis)','best_route',null],['Best-route margin, ₹/kg','best_route_margin_kg',true],['Assessment status','assessment_status',null],['Model version','model',null],['Observed source groups','observed_sources',null],['Plant size, TPD','plant_tpd',null], ['Cost, ₹/kg', 'cost_kg', false], ['Margin, ₹/kg', 'margin_kg', true], ['Downside margin, ₹/kg','downside_margin_kg',true],['Cash operating cost, ₹/kg','cash_kg',false],['Financing (seasonal stock), ₹/kg','financing_kg',false],['Annualised capital, ₹/kg','capital_kg',false],['Working capital, ₹cr','working_capital_cr',null],['Delivery route','delivery_mode',null],['Cascade: volume-weighted road km','cascade_km',false],['Cascade: outlets needed','cascade_outlets',null],['Cascade: vehicles','cascade_vehicles',false],['Trunk spur route, km','trunk_pipe_km',false],['CGD spur route, km','cgd_pipe_km',false],['DSCR','dscr',true],['Worth investigating?','investigate',null],['Evidence index /100','evidence_index',null],['Score range from unresolved inputs','unresolved_range',null],['Gross funding, ₹cr','upfront_cr',false],['Feedstock coverage','feed_coverage',null],['Decision','decision',null], ['Evidence','evidence',null], ['Assessed at','assessed_at',null], ['Current gas access /100', 'score', true], ['To GAIL tap-off, km', 'tapoff_km', false], ['To city gate station, km', 'cgs_km', false],
     ['Nearest operational CNG, km', 'nearest_cng_km', false], ['Operational CNG ≤ 25 km', 'cng_25km', true], ['Operational CNG ≤ 50 km', 'cng_50km', true],
     ['GA residual intake, TPD (caps CGD routes)', 'ga_residual_tpd', null], ['Registered plants ≤ 75 km', 'plants_75km', false], ['Their capacity, TPD', 'plants_75km_tpd', false],
   ];
   if(!rows.length){modal('<h2>Compare saved sites</h2><p>No sites saved. Drop a pin and explicitly save a site in this browser.</p>');return;}
   modal(`<h2>Compare saved sites</h2><p class="hint">${esc(cohort.message)}</p>
+    <h3 class="cmp-decision-h">Decision shortlist</h3>
+    ${decisionTableHTML(rows, cohort)}
+    <details class="cmp-full"><summary>Full comparison table</summary>
     <div class="tbl-wrap"><table class="cmp"><thead><tr><th></th>${rows.map((r, i) => `<th><button class="link" data-cmp="${i}">${esc(r.row.site)}</button></th>`).join('')}</tr></thead>
     <tbody>${metrics.map(([label, k, hi]) => { const b = hi==null?null:best(k, hi); return `<tr><th>${label}</th>${rows.map(r => `<td class="${cohort.canRank && r.saved.rankable && hi!=null && typeof r.row[k]==='number' && r.row[k] === b ? 'best' : ''}">${esc(typeof r.row[k]==='number'?r.row[k].toLocaleString('en-IN',{maximumFractionDigits:2}):r.row[k]??'–')}${k === 'ga_residual_tpd' && r.row.ga ? ` <small>(${r.row.ga})</small>` : ''}</td>`).join('')}</tr>`; }).join('')}
     <tr><th>Nearest tap-off</th>${rows.map(r => `<td><small>${esc(r.row.tapoff)}</small></td>`).join('')}</tr></tbody></table></div>
+    </details>
     <p class="hint">Green highlights comparable, recent snapshots only. Cost, profit and decision come from the same saved assessment; current gas-network proximity is separate. Different scenarios, old models and missing evidence are flagged. Click a site name to rerun its live assessment, then explicitly save the updated snapshot. Saved sites remain in this browser.</p>
     <details class="cmp-basis"><summary>Recalculate on a common price and delivery route</summary>
       <div class="inputs"><label class="inp"><span>CBG price, ₹/MMBtu</span><input type="number" id="cmp-price" min="500" max="4000" step="10" value="${esc(rows.find(r=>r.saved.inputs)?.saved.inputs.priceMmbtu??'')}"></label>
@@ -212,26 +250,69 @@ export function modal(html) { $('#modal-body').onclick = null; $('#modal-body').
 export function closeModal() { $('#modal').classList.remove('open'); }
 
 // ---------- measure ----------
-export const measure = { on: false, pts: [] };
-function renderMeasure() {
-  const pts = measure.pts; let run = 0;
-  const feats = pts.map((p, i) => { if (i) run += km(pts[i - 1], p); return { type: 'Feature', properties: { label: i ? fmtKm(run) : 'Start' }, geometry: { type: 'Point', coordinates: p } }; });
-  if (pts.length > 1) feats.unshift({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } });
-  setMeasure({ type: 'FeatureCollection', features: feats });
-  $('#measure-chip').innerHTML = measure.on
-    ? `<b>${fmtKm(lineLength(pts))}</b> straight-line · click to add points · <button data-m="undo">Undo</button> <button data-m="done">Done</button>`
-    : '';
-  $('#measure-chip').classList.toggle('show', measure.on);
+// mode: 'distance' (open polyline) or 'land' (parcel polygon — typically 4 corners)
+export const measure = { on: false, mode: 'land', pts: [], closed: false };
+function measureChipHTML() {
+  const pts = measure.pts;
+  if (!measure.on) return '';
+  const modeBtns = `<span class="meas-modes"><button data-m="mode" data-mode="land" class="${measure.mode === 'land' ? 'on' : ''}">Land</button><button data-m="mode" data-mode="distance" class="${measure.mode === 'distance' ? 'on' : ''}">Distance</button></span>`;
+  const undoDone = `<button data-m="undo">Undo</button> <button data-m="done">Done</button>`;
+  if (measure.mode === 'land') {
+    if (measure.closed && pts.length >= 3) {
+      const M = ringMetrics([...pts, pts[0]]);
+      const sides = M.sidesM.map((d, i) => `S${i + 1} ${fmtM(d)}`).join(' · ');
+      return `${modeBtns}<b>${fmtAcres(M.acres)} acres</b> · ${M.hectares.toFixed(2)} ha · ${Math.round(M.areaM2).toLocaleString('en-IN')} m² · about ${fmtM(M.lengthM)} × ${fmtM(M.widthM)} · ${sides} · ${undoDone}<button data-m="clear">Clear</button>`;
+    }
+    const need = Math.max(0, 4 - pts.length);
+    const hint = pts.length < 3
+      ? `click ${need || 4} corners of the parcel`
+      : pts.length === 3
+        ? 'click 4th corner (or Close after 3+)'
+        : 'click more corners or Close parcel';
+    const closeBtn = pts.length >= 3 ? ' <button data-m="close">Close parcel</button>' : '';
+    return `${modeBtns}<b>${pts.length || 0} corner${pts.length === 1 ? '' : 's'}</b> · ${hint}${closeBtn} · ${undoDone}`;
+  }
+  return `${modeBtns}<b>${fmtKm(lineLength(pts))}</b> straight-line · click to add points · ${undoDone}`;
 }
-export function toggleMeasure(on = !measure.on, start) {
-  measure.on = on; measure.pts = start ? [start] : on ? measure.pts : [];
+function renderMeasure() {
+  const pts = measure.pts;
+  const feats = [];
+  if (measure.mode === 'land' && measure.closed && pts.length >= 3) {
+    const ring = [...pts, pts[0]];
+    const M = ringMetrics(ring);
+    feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } });
+    pts.forEach((p, i) => feats.push({ type: 'Feature', properties: { label: i ? fmtM(M.sidesM[i - 1] || 0) : `${fmtAcres(M.acres)} ac` }, geometry: { type: 'Point', coordinates: p } }));
+  } else {
+    let run = 0;
+    pts.forEach((p, i) => { if (i) run += km(pts[i - 1], p); feats.push({ type: 'Feature', properties: { label: i ? (measure.mode === 'land' ? fmtM(km(pts[i - 1], p) * 1000) : fmtKm(run)) : '1' }, geometry: { type: 'Point', coordinates: p } }); });
+    if (pts.length > 1) feats.unshift({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } });
+  }
+  setMeasure({ type: 'FeatureCollection', features: feats });
+  const chip = $('#measure-chip');
+  if (chip) { chip.innerHTML = measureChipHTML(); chip.classList.toggle('show', measure.on); }
+}
+export function toggleMeasure(on = !measure.on, start, mode) {
+  if (mode === 'land' || mode === 'distance') measure.mode = mode;
+  measure.on = on;
+  measure.closed = false;
+  measure.pts = start ? [start] : on ? measure.pts : [];
   if (!on) measure.pts = [];
   app.map.getCanvas().style.cursor = on ? 'crosshair' : '';
   if (on) app.map.doubleClickZoom.disable(); else app.map.doubleClickZoom.enable();
-  $('#btn-measure').classList.toggle('active', on);
+  $('#btn-measure')?.classList.toggle('active', on);
   renderMeasure();
 }
-export function measureClick(pt) { measure.pts.push(pt); renderMeasure(); }
+export function measureClick(pt) {
+  if (measure.closed) { measure.closed = false; measure.pts = [pt]; renderMeasure(); return; }
+  measure.pts.push(pt);
+  if (measure.mode === 'land' && measure.pts.length === 4) measure.closed = true;
+  renderMeasure();
+}
+function closeLandParcel() {
+  if (measure.mode !== 'land' || measure.pts.length < 3) return;
+  measure.closed = true;
+  renderMeasure();
+}
 
 // ---------- context menu ----------
 function contextMenu(pt, x, y) {
@@ -240,7 +321,8 @@ function contextMenu(pt, x, y) {
     <button data-c="copy"><b>${fmtLL(pt)}</b><small>Click to copy</small></button>
     <hr><button data-c="analyse">◎ Analyse this spot</button>
     <button data-c="save">＋ Save as candidate site</button>
-    <button data-c="measure">📏 Measure distance from here</button>
+    <button data-c="measure">📏 Measure land parcel from here</button>
+    <button data-c="measure-dist">Straight-line distance from here</button>
     <button data-c="r25">◯ 25 km ring here</button>
     <button data-c="r75">◯ 75 km ring (cluster radius)</button>
     <hr><a href="${gdir(pt)}" target="_blank" rel="noopener">➜ Directions to here (Google Maps)</a>
@@ -255,7 +337,8 @@ function contextMenu(pt, x, y) {
       case 'copy': copy(fmtLL(pt)); break;
       case 'analyse': showPoint(pt); break;
       case 'save': { const n = prompt('Name this candidate site', 'New site'); if (n) {const f=addUserSite(pt,n);if(f)showFeature('sites',f);} break; }
-      case 'measure': toggleMeasure(true, pt); break;
+      case 'measure': toggleMeasure(true, pt, 'land'); break;
+      case 'measure-dist': toggleMeasure(true, pt, 'distance'); break;
       case 'r25': addRing(pt, 25); break;
       case 'r75': addRing(pt, 75, '#0b8043'); break;
       case 'center': app.map.easeTo({ center: pt }); break;
@@ -269,7 +352,9 @@ function showHelp() {
   <p>Gas buyers, GAIL injection points and registered CBG plants across Andhra Pradesh and Telangana, for siting CBG plants anywhere in the two states. Drop a pin anywhere, analyse it, and save it as a potential site.</p>
   <h3>Using the map</h3><ul>
     <li><b>Click empty map</b> to drop a pin and get a site analysis. Drag the pin to try nearby spots.</li>
-    <li><b>Right-click</b> (or long-press) for coordinates, rings, measuring and Google Maps.</li>
+    <li><b>Right-click</b> (or long-press) for coordinates, rings, land-parcel measure and Google Maps.</li>
+    <li><b>Measure → Land</b> click four parcel corners for acres, hectares, side lengths and approximate length × width.</li>
+    <li><b>While a site is open</b>, clicking nearby plants, wells or stations shows their details without replacing your pin. Minimize the left panel for a full-map radius workspace.</li>
     <li><b>Click a GAIL IP/SV</b> to see its 75 km radius and every registered plant in it.</li>
     <li><b>Layers</b> sets the base map, 3D terrain, filters and the opportunity surface.</li>
     <li><b>Import</b> or drag in a CSV (with lat/lon columns) or GeoJSON to add your own layer.</li></ul>
@@ -280,7 +365,7 @@ function showHelp() {
 // ---------- init ----------
 export function initTools() {
   $('#btn-reset').onclick = resetPortalView;
-  $('#btn-measure').onclick = () => toggleMeasure();
+  $('#btn-measure').onclick = () => toggleMeasure(undefined, undefined, measure.on ? measure.mode : 'land');
   $('#btn-compare').onclick = showCompare;
   $('#btn-help').onclick = showHelp;
   $('#btn-import').onclick = () => $('#file').click();
@@ -296,7 +381,16 @@ export function initTools() {
   $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
   $('#measure-chip').addEventListener('click', e => {
     const b = e.target.closest('[data-m]'); if (!b) return;
-    if (b.dataset.m === 'undo') { measure.pts.pop(); renderMeasure(); } else toggleMeasure(false);
+    if (b.dataset.m === 'mode') { measure.mode = b.dataset.mode; measure.closed = false; measure.pts = []; renderMeasure(); return; }
+    if (b.dataset.m === 'close') { closeLandParcel(); return; }
+    if (b.dataset.m === 'clear') { measure.pts = []; measure.closed = false; renderMeasure(); return; }
+    if (b.dataset.m === 'undo') {
+      if (measure.closed) measure.closed = false;
+      else measure.pts.pop();
+      renderMeasure();
+      return;
+    }
+    toggleMeasure(false);
   });
 
   // drag and drop import

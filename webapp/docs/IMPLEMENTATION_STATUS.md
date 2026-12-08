@@ -2,9 +2,23 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## screening-7.3l / 8.1b: score discrimination — 3 December 2026
+
+**Problem.** After full ACP top-line price, ₹5 cr/TPD EPC and ₹1,100/t Napier, ordinary irrigated / trunk-adjacent corridor sites still compressed into the mid–high 70s/80s, so absolute scores stopped ranking shortlisted pins.
+
+**Re-peg (library).** `economics_scale`: margin 50%→12% of price, downside 20%→−18%, delivery −₹8→+₹2/kg, feedstock ₹18→38/kg, power ₹5→14, capital ₹16→38. `procurement_score_scale`: coverageScale 2.0, affordability 18%→32% of gas price, logistics zero at 32 road km. Napier book walk-away share tracks 32%.
+
+**Versions.** `SCORE_MODEL_VERSION` / `ESTIMATION_VERSION` = `screening-7.3l`; `MODEL_81_VERSION` = `8.1b`. Saved older snapshots show “Older model — reassess”. Settings toggle ids stay `7.3k` | `8.1` (label shows 7.3l).
+
+**Shortlist.** Compare opens with a decision table ranked by base margin then score: rank, score, delta vs lead, offtake path, base/downside margin, top blocker. Full metric table stays under a details fold.
+
+**Summary.** When score ≥75 and the planning band is narrow, the decision brief tells the user to rank by margin, path and next actions — not a 2–3 point score gap.
+
+**Spread check (synthetic).** Good ~67–70, mid ~54–55, weak <40, poor lower; Cost & margin on a good site sits high-50s rather than ~90. Tests: `test/model73l-scale.test.js`.
+
 ## Model 8.1: phased offtake (cascade → injection) and Excel costing — 3 December 2026
 
-Under `8.1 (beta)` only; `7.3k` is unchanged.
+Under `8.1 (beta)` only; `7.3k` / `7.3l` defaults are unchanged for non-8.1 paths.
 
 - **Commercial path.** Default score basis is **interim**: cascade to any nearby CGD from COD for about 6–12 months (mid 9, `interim_injection_81`), then pipeline injection with no haul. Spur laying (₹1 Cr/km steel), injection skid (₹2.5 Cr), compression pay (₹8 cascade / ₹2 pipe) and firm offtake credit drive cost. Lay duration is not scored as a risk. Priors from Marga 15 TPD Napier CBG Financial Model.xlsx.
 - **Any nearby CGD.** City-gate access is not limited to the primary GA. `capByGaResidual81` is empty — GA residual stays on the card as context; GAIL is assumed to buy wherever demand needs it.

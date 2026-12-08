@@ -37,6 +37,27 @@ function clip(poly,axis,value,greater){
  const inside=p=>greater?p[axis]>=value:p[axis]<=value,out=[];
  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=inside(a),ib=inside(b);if(ia)out.push(a);if(ia!==ib){const t=(value-a[axis])/(b[axis]-a[axis]);out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}}return out;
 }
+/** Advisor checklist for land evidence: what works, what is partial, what is still open. */
+export function dueDiligence(live={}, counts={}, radius){
+  const wells=(live.gw?.stations||[]).filter(w=>!w.qc&&Number.isFinite(w.latest?.depth));
+  const usable=wells.filter(w=>(w.age_days??999)<=240).length;
+  const farms=live.farms||[];
+  const verifiedFarms=farms.filter(f=>f.record?.survey_number&&f.record?.owner_name&&f.record?.source_url&&f.record?.record_date).length;
+  const hasGrid=!!live.land?.grid?.data;
+  const hasSoil=live.soil?.phGrid||Number.isFinite(live.soil?.phh2o);
+  const hasWaterGeom=(live.osm?.water||[]).some(w=>(w.geometry?.length||0)>1);
+  const unknownShare=counts.unknown||0,total=Object.values(counts).reduce((s,n)=>s+n,0);
+  return [
+    {id:'cover',title:'Observed land cover',state:hasGrid?'ready':'open',detail:hasGrid?`Satellite class grid loaded for screening cells${radius?` inside ${radius} km`:''}.`:'Land-cover grid not loaded yet for this pin.',next:'Treat cropland cells as leads only; walk the parcel before lease talks.'},
+    {id:'water',title:'Groundwater context',state:usable>=3?'ready':usable>0?'partial':'open',detail:usable?`${usable} usable monitoring well${usable===1?'':'s'} within screening distance.`:'Fewer than three recent wells — depth context stays unknown.',next:'Monitoring depth ≠ bore yield. Plan a test bore and seasonal water balance.'},
+    {id:'canal',title:'Mapped surface water',state:hasWaterGeom?'partial':'open',detail:hasWaterGeom?'OSM canals/rivers are mapped nearby; irrigation entitlement is not asserted.':'No canal/river geometry returned in the live OSM extract.',next:'Ask the irrigation / RWS department for ayacut and lifting rights.'},
+    {id:'soil',title:'Soil pH evidence',state:hasSoil?'partial':'open',detail:hasSoil?'Modelled or point soil pH is available locally.':'No local soil sample in the live extract.',next:'Lab test pH, EC and organic carbon on the candidate plot.'},
+    {id:'ownership',title:'Ownership / survey records',state:verifiedFarms?'partial':farms.length?'partial':'open',detail:verifiedFarms?`${verifiedFarms} imported parcel(s) carry survey, owner, source and date.`:(farms.length?`${farms.length} parcel(s) imported but provenance incomplete.`:'No authorised parcel records imported.'),next:'Import Dharani/Bhoomi extracts or digitise the plot with Measure → Land (four corners).'},
+    {id:'crop',title:'Crop identification',state:'open',detail:'No crop API is connected; cells never name Napier vs sugarcane vs paddy.',next:'Field visit or authorised crop layer before counting convertible acres as contracted supply.'},
+    {id:'suitability',title:'Napier screening layer',state:total?(unknownShare/total>0.6?'partial':'ready'):'open',detail:total?`Screening cells: ${Object.entries(counts).map(([k,v])=>`${v} ${k}`).join(', ')}.`:'Turn on land intelligence to generate screening cells.',next:'Green/caution is evidence triage, not a greenfield approval.'},
+  ];
+}
+
 export function landGrid(center,radius,live={},mode='water'){
  const r=Math.max(1,Math.min(50,+radius||1)),step=r<=10?.5:r<=25?1:2.5,kx=111.32*Math.cos(center[1]*Math.PI/180),ky=110.57;
  const circle=Array.from({length:96},(_,i)=>[r*Math.cos(i*Math.PI/48),r*Math.sin(i*Math.PI/48)]),features=[],details=new Map(),counts={};

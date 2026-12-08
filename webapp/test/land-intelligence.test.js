@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {landGrid,assessLand,waterAt,coverAt} from '../src/land-intelligence.js';
-import {createLandExplorer,handleLandClick,landDetailHTML} from '../src/land-explorer.js';
+import {landGrid,assessLand,waterAt,coverAt,dueDiligence} from '../src/land-intelligence.js';
+import {createLandExplorer,handleLandClick,landDetailHTML,landExplorerHTML} from '../src/land-explorer.js';
 const at=[80.4,17];
 const gw={stations:Array.from({length:5},(_,i)=>({lon:80.4+.01*i,lat:17,d:99,age_days:2,latest:{depth:5,t:'2026-11-29'},name:'Well '+i}))};
 test('spatial water recalculates distance, rejects stale/QC and does not assert yield',()=>{
@@ -36,6 +36,14 @@ test('ownership is never inferred and imported names are escaped in evidence car
 test('mapped water distance is geometry-based without asserting canal allocation',()=>{
  const A=assessLand(at,{gw,osm:{water:[{name:'Canal lead',geometry:[[80.4,16.99],[80.4,17.01]]}]}},at);
  assert.ok(A.mappedWater.km<.001);assert.equal(A.mappedWater.name,'Canal lead');
+});
+
+test('due diligence checklist stays honest about missing crop and ownership APIs',()=>{
+ const items=dueDiligence({gw,land:{grid:{data:[40]}},soil:{phh2o:6.5},osm:{water:[{geometry:[[80.4,17],[80.41,17]]}]},farms:[{record:{survey_number:'1',owner_name:'A',source_url:'https://example.gov.in',record_date:'2026-01-01'}}]},{caution:4,unknown:2},15);
+ assert.equal(items.find(i=>i.id==='crop').state,'open');
+ assert.equal(items.find(i=>i.id==='water').state,'ready');
+ assert.equal(items.find(i=>i.id==='ownership').state,'partial');
+ assert.ok(landExplorerHTML({enabled:false,mode:'water'},{gw},{},15).includes('Land due diligence'));
 });
 
 test('map clicks inspect cells without dropping another pin, and hidden/disposed layers stop intercepting',()=>{

@@ -14,7 +14,7 @@ import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
-export const ESTIMATION_VERSION = 'screening-7.3k';
+export const ESTIMATION_VERSION = 'screening-7.3l';
 export {MODEL_81_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD from the feedstock library. */
 export function plantCapexPrior(I) {

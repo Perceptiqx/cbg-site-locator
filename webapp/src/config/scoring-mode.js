@@ -1,11 +1,11 @@
-// Safe rollout toggle between screening-7.3k (default until calibration in B7) and Model 8.1 (beta).
+// Safe rollout toggle between screening-7.3l (default until calibration in B7) and Model 8.1 (beta).
 import { store } from '../lib/store.js';
 
-export const SCORE_MODEL_73 = 'screening-7.3k';
-export const MODEL_81_VERSION = '8.1a';
+export const SCORE_MODEL_73 = 'screening-7.3l';
+export const MODEL_81_VERSION = '8.1b';
 export const DEFAULT_SCORING_MODEL = '7.3k';
 export const SCORING_MODELS = {
-  '7.3k': { id: '7.3k', label: '7.3k', version: SCORE_MODEL_73 },
+  '7.3k': { id: '7.3k', label: '7.3l', version: SCORE_MODEL_73 },
   '8.1': { id: '8.1', label: '8.1 (beta)', version: MODEL_81_VERSION },
 };
 

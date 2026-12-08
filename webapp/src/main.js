@@ -17,10 +17,11 @@ import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-pane
 import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
 import { store } from './lib/store.js';
 import { initSettings, restorePublicSnapshot, refreshOnStart } from './settings.js';
-import { fmtLL } from './lib/geo.js';
+import { fmtLL, km } from './lib/geo.js';
 import { industrySnapshot } from './live/industries.js';
 import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
+import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect } from './site-inspect.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
@@ -79,12 +80,25 @@ async function boot() {
   map.on('mousemove', e => {
     $('#coords').textContent = `${fmtLL([e.lngLat.lng, e.lngLat.lat])} · z${map.getZoom().toFixed(1)}`;
     if (measure.on) return;
+    const focus = hitFocus(e.point);
+    if (focus) {
+      map.getCanvas().style.cursor = 'pointer';
+      const p = focus.properties;
+      const bits = [p.kind || p.group, Number.isFinite(+p.d) ? `${(+p.d).toFixed(1)} km` : null, p.depth != null ? `${(+p.depth).toFixed(1)} m` : null, p.tpd != null ? `${p.tpd} TPD` : null].filter(Boolean);
+      pop.setLngLat(focus.geometry?.type === 'Point' ? focus.geometry.coordinates : e.lngLat)
+        .setHTML(`<b>${esc(p.name || 'Nearby feature')}</b><small>${esc(bits.join(' · '))}${siteAnalysisActive() ? ' · click for details' : ''}</small>`)
+        .addTo(map);
+      return;
+    }
     const f = hit(e.point);
     map.getCanvas().style.cursor = f ? 'pointer' : '';
     if (!f) return pop.remove();
     const lid = layerOfMapLayer(f.layer.id), c = app.cfg[lid], p = f.properties;
+    const tip = siteAnalysisActive() && !p.cluster
+      ? `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''} · click for details (keeps your site)</small>`
+      : (p.cluster ? `<b>${p.point_count} ${esc(c.label)}</b><small>Click to zoom in</small>` : `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${p.operator && lid !== 'ipsv' ? ` · ${esc(p.operator)}` : ''}</small>`);
     pop.setLngLat(f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat)
-      .setHTML(p.cluster ? `<b>${p.point_count} ${esc(c.label)}</b><small>Click to zoom in</small>` : `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${p.operator && lid !== 'ipsv' ? ` · ${esc(p.operator)}` : ''}</small>`)
+      .setHTML(tip)
       .addTo(map);
   });
   map.on('mouseout', () => pop.remove());
@@ -94,6 +108,29 @@ async function boot() {
     pop.remove();
     if(!measure.on&&handleLandClick(e))return;
     if (measure.on) return measureClick([e.lngLat.lng, e.lngLat.lat]);
+    if (siteAnalysisActive()) {
+      const focus = hitFocus(e.point);
+      if (focus) {
+        const p = { ...focus.properties };
+        if (app.selected?.point && focus.geometry?.type === 'Point' && !Number.isFinite(+p.d)) p.d = +km(app.selected.point, focus.geometry.coordinates).toFixed(2);
+        return inspectNeighbor(p, focus.geometry);
+      }
+      const f = hit(e.point);
+      if (f) {
+        const lid = layerOfMapLayer(f.layer.id);
+        if (f.properties.cluster) {
+          map.getSource(f.source).getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 }));
+          return;
+        }
+        const orig = app.raw[lid]?.features.find(x => x.properties.id === f.properties.id) || f;
+        const props = { ...orig.properties };
+        if (app.selected?.point && orig.geometry?.type === 'Point') props.d = +km(app.selected.point, orig.geometry.coordinates).toFixed(2);
+        return inspectFromLayerFeature(lid, { ...orig, properties: props });
+      }
+      toast('Site stays pinned. Minimize the panel for map space, or Close to analyse a new pin.', 4200);
+      return;
+    }
+    closeInspect();
     const f = hit(e.point);
     if (f) {
       const lid = layerOfMapLayer(f.layer.id);
@@ -113,12 +150,19 @@ async function boot() {
     const k = e.key.toLowerCase();
     if (k === '/') { e.preventDefault(); $('#q').focus(); }
     else if (k === 'l') toggleLayers();
-    else if (k === 'm') toggleMeasure();
+    else if (k === 'm') toggleMeasure(undefined, undefined, 'land');
     else if (k === 'c') showCompare();
     else if (k === '3') { setTerrain(!app.terrain); refreshLayersPanel(); }
-    else if (k === 'escape') { if (measure.on) toggleMeasure(false); else if ($('#modal').classList.contains('open')) closeModal(); else closePanel(); }
+    else if (k === 'escape') {
+      if (measure.on) toggleMeasure(false);
+      else if (cardOpen()) closeInspect();
+      else if ($('#modal').classList.contains('open')) closeModal();
+      else closePanel();
+    }
     else if (k === 'enter' && measure.on) toggleMeasure(false);
   });
+
+  function cardOpen() { return $('#inspect-card')?.classList.contains('open'); }
 
   setTimeout(refreshOnStart,500);
   // Non-blocking snapshot warm-up; missing snapshots cleanly fall back to library defaults.

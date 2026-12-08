@@ -23,7 +23,7 @@
   </div>
 <nav aria-label="Product navigation"><details id="quick-layers" class="header-menu"><summary>Map layers <small id="layer-badge"></small></summary>  <section class="map-layer-bar" aria-label="Quick map layers"><div id="map-toggles"></div><button id="btn-clear-layers" class="clear-layers">Clear layers</button><button class="chip" id="btn-layers">All layers &amp; filters</button><button id="btn-menu" hidden>Filters</button></section></details><details id="quick-tools" class="header-menu"><summary>Tools</summary>  <div class="toolbar">
 
-    <button class="tb" id="btn-measure" title="Measure distance (M)"><span>📏</span>Measure</button>
+    <button class="tb" id="btn-measure" title="Measure land parcel (M)"><span>📏</span>Measure</button>
     <button class="tb" id="btn-compare" title="Compare candidate sites (C)"><span>⇄</span>Compare</button>
     <button class="tb" id="btn-import" title="Import CSV or GeoJSON"><span>⇪</span>Import</button>
     <button class="tb" id="btn-export" title="Export visible data"><span>⇩</span>Export</button>
@@ -48,11 +48,13 @@
 
 
   <aside id="panel" aria-label="Details">
-    <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
+    <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-minimize" title="Minimize for map workspace" aria-label="Minimize analysis">—</button><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
     <nav class="panel-nav" role="tablist" aria-label="Analysis sections"><button role="tab" data-panel-jump="overview" aria-selected="true">Summary</button><button role="tab" data-panel-jump="feed">Supply</button><button role="tab" data-panel-jump="power">Utilities</button><button role="tab" data-panel-jump="economics">Costs</button><button role="tab" data-panel-jump="score">Evidence</button></nav>
     <div class="grab"></div>
     <div id="panel-body" tabindex="0" aria-label="Scrollable site analysis"></div><footer class="panel-footer"><button id="panel-top">Back to top</button><span>Screening estimate · verify before investing</span></footer>
   </aside>
+  <div id="site-float" hidden aria-label="Minimized site workspace"></div>
+  <div id="inspect-card" aria-live="polite"></div>
 
 
   <aside id="layers" aria-label="Layers">

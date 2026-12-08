@@ -49,6 +49,9 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
   const nextLine = actions[0]?.text || D.summary || 'Review evidence and confirm offtake.';
   const route = S.strategy?.selectedRoute || S.strategy?.bestRoute || A.inputs?.deliveryMode;
   const pathLabel = PATH_LABEL[route] || ROUTE_NAMES[route] || route || 'Delivery path pending';
+  const score = S.score;
+  const rangeW = Array.isArray(S.range) && S.range.length === 2 ? S.range[1] - S.range[0] : null;
+  const crowded = Number.isFinite(score) && score >= 75 && (rangeW == null || rangeW <= 12);
   const parts = Object.keys(W).map(k => {
     const p = S.parts[k];
     const v = p ? Math.round(p.v * 100) : null;
@@ -80,6 +83,7 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
         <button type="button" class="margin-chip" data-goto="economics"><span>Downside</span><b class="${C.downsideMargin < 0 ? 'neg' : ''}">${rs(C.downsideMargin)}/kg</b></button>
         <button type="button" class="margin-chip" data-goto="delivery"><span>Delivery path</span><b>${esc(pathLabel)}</b></button>
       </div>
+      ${crowded ? `<p class="score-crowd-note">Score is high and the planning band is narrow. Rank this pin by <b>base margin</b>, offtake path and the next actions below — not by a 2–3 point score gap versus other corridor sites.</p>` : ''}
       <article class="next-actions" aria-label="Next actions">
         <h4>Next actions</h4>
         <ol>${actions.length ? actions.map(a => `<li><button type="button" class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('') : '<li class="hint">No urgent blockers in the modelled inputs.</li>'}</ol>

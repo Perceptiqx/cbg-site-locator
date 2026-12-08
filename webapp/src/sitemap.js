@@ -6,6 +6,7 @@ import { app } from './app.js';
 import { circle, km, destination } from './lib/geo.js';
 import { setFocus, setFocusView, clearFocus } from './mapcore.js';
 import { toAcres } from './live/landcover.js';
+import { landAreaAt } from './land-accounts.js';
 import {mergeIndustryLeads,selectIndustries} from '../shared/industry-model.js';
 
 export const LAND_STYLE = {
@@ -106,11 +107,12 @@ async function landImage(center, r, grid) {
   return { url: URL.createObjectURL(blob), coordinates: [[w, n], [e, n], [e, s], [w, s]] };
 }
 
-/** Acres of each land group inside r km (from the precomputed radius stats). */
+/** Acres of each land group inside r km (exact ring, or area-interpolated when the radius was not fetched). */
 export function landAcres(land, r) {
-  const b = land?.byRadius?.[r]; if (!b) return null;
+  const got = landAreaAt(land?.byRadius, r); if (!got?.area) return null;
+  const b = got.area;
   const sum = cls => cls.reduce((a, c) => a + toAcres(b[c] || 0), 0);
-  return { farm: sum(LAND_STYLE.farm.classes), open: sum(LAND_STYLE.open.classes) };
+  return { farm: sum(LAND_STYLE.farm.classes), open: sum(LAND_STYLE.open.classes), source: got.source };
 }
 
 let last = null, focusEpoch=0;
