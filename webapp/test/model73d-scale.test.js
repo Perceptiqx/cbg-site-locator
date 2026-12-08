@@ -27,11 +27,12 @@ test('7.3d benchmarks: linear between the library endpoints', () => {
 });
 
 test('7.3d: an achievable 7.3-cost-base route is not pinned to zero by stale benchmarks', () => {
-  // After 7.3l re-peg: a strong margin (~41% of price) still scores well above an ordinary ~32% site.
-  const F = route({ marginKg: 40.01, downsideMargin: 12.68, capitalKg: 22.9 });
+  // Model 8.3 Phase 4 scales: margin 28%→5%, downside −14%→−42% of price. Strong vs ordinary still separates.
+  const price = 95;
+  const F = route({ marginKg: price * 0.28, downsideMargin: price * -0.14, capitalKg: 22.9 }, price);
   assert.ok(val(F, 'Plant and connection') > 0.5);
-  assert.ok(val(F, 'Downside margin') > 0.7);
-  assert.ok(val(F, 'Base margin') > 0.7);
-  const M = route({ marginKg: 31.4, downsideMargin: 5, capitalKg: 22.9 });
+  assert.ok(val(F, 'Downside margin') > 0.9);
+  assert.ok(val(F, 'Base margin') > 0.9);
+  const M = route({ marginKg: price * 0.12, downsideMargin: price * -0.35, capitalKg: 22.9 }, price);
   assert.ok(val(M, 'Base margin') < val(F, 'Base margin') - 0.1 && val(M, 'Downside margin') < val(F, 'Downside margin') - 0.1);
 });

@@ -474,12 +474,12 @@
     "economics_scale": {
       "value": {
         "margin": [
-          0.5,
-          0.12
+          0.28,
+          0.05
         ],
         "downside": [
-          0.2,
-          -0.18
+          -0.14,
+          -0.42
         ],
         "delivery": [
           -8,
@@ -506,7 +506,34 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Re-pegged in 7.3l / 8.1b for Cost & margin discrimination; Model 8.2 adds deliveryGross [0, 10] so Delivery cost-to-serve scores GROSS Rs/kg (haul + compression energy for cascade; annualised spur + skid + O&M + compression energy for pipeline). GAIL payments stay only in margin/downside. Corridor scales: margin 50%→12%, downside 20%→−18%, delivery −₹8→+₹2/kg (legacy net), feedstock ₹18→38, power ₹5→14, capital ₹16→38. Gross targets: ~1.3 ₹/kg trunk ≈ 85–90, ~3.6 ₹/kg 15 km cascade ≈ 65 on deliveryGross."
+      "source": "Model 8.3 Phase 4 recalibration at steadyUtilisationPct 88 and Napier 25 t/t: margin 28%\u21925% of price (100\u21920), downside \u221214%\u2192\u221242%. Before Phase 4 (100%/22 t/t): margin [0.5,0.12], downside [0.2,-0.18]. Target: good synthetic site Cost & margin \u224880. DeliveryGross/feedstock/power/capital unchanged from 7.3l/8.2.",
+      "calibration_note": {
+        "before": {
+          "margin": [
+            0.5,
+            0.12
+          ],
+          "downside": [
+            0.2,
+            -0.18
+          ],
+          "utilPct": 100,
+          "napierRatio": 22
+        },
+        "after": {
+          "margin": [
+            0.28,
+            0.05
+          ],
+          "downside": [
+            -0.14,
+            -0.42
+          ],
+          "utilPct": 88,
+          "napierRatio": 25
+        },
+        "sites": "Record before/after on synthetic good/mid/poor (historical 80/64/30 bands) in IMPLEMENTATION_STATUS and model83-operating-base.test.js"
+      }
     },
     "gail_offtake": {
       "value": {
@@ -597,7 +624,7 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-03",
-      "source": "Re-pegged in 7.3l / 8.1b with Cost & margin. coverageScale 2.0 and a 18–32% affordability window keep irrigated 15–25 km catchments from parking Napier near the evidence cap; logistics reaches 0 at 32 road km so haul distance still separates sites"
+      "source": "Re-pegged in 7.3l / 8.1b with Cost & margin. coverageScale 2.0 and a 18\u201332% affordability window keep irrigated 15\u201325 km catchments from parking Napier near the evidence cap; logistics reaches 0 at 32 road km so haul distance still separates sites"
     },
     "napier_book": {
       "value": {
@@ -624,13 +651,16 @@
           "yieldPct": 10,
           "leaseInrPerAcre": 5000,
           "farmGateInrPerT": 100
-        }
+        },
+        "ratioTPerTCbg": 25,
+        "ratioLow": 22,
+        "ratioHigh": 28
       },
       "unit": "km bands from the plant (straight line); km; cuts per year; % of acres leased by the plant; share of the gas price Napier may consume; sensitivity step sizes",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-12-03",
-      "source": "Napier operating book (user request 30 Nov 2026): price generalised per km under 15 and 20 km from the Rs 1,100/t delivered mill price (napier_mill_price), with an own-lease alternative that carries the full growing cost. Napier is cut about every 45 to 60 days, so 6 cuts a year is a planning prior. The feedstock budget cap tracks procurement_score_scale.budgetShare[1] (32% after 7.3l). Not a quote; replace with local contracts"
+      "asOf": "2026-12-08",
+      "source": "Napier operating book (user request 30 Nov 2026): price generalised per km under 15 and 20 km from the Rs 1,100/t delivered mill price (napier_mill_price), with an own-lease alternative that carries the full growing cost. Napier is cut about every 45 to 60 days, so 6 cuts a year is a planning prior. The feedstock budget cap tracks procurement_score_scale.budgetShare[1] (32% after 7.3l). Not a quote; replace with local contracts; Model 8.3 Phase 4: base Napier ratio 25 t/t CBG (low 22, high 28; DTE 22\u201326 band extended for planning). Upside scenario keeps 22 t/t at 100% utilisation."
     },
     "project_cost_priors": {
       "value": {
@@ -772,7 +802,7 @@
       "status": "estimated",
       "clause": "H5/5.2.2",
       "asOf": "2026-11-30",
-      "source": "GOBARdhan Handbook 2026 cl. 5.2.1-5.2.5 (minimum intake = 50% of preceding-quarter average CNG-T + PNG-D, so total consumption ≈ 2 x minIntake); station absorption clamped to [300, 3000] kg/day with 1000 kg/day fallback"
+      "source": "GOBARdhan Handbook 2026 cl. 5.2.1-5.2.5 (minimum intake = 50% of preceding-quarter average CNG-T + PNG-D, so total consumption \u2248 2 x minIntake); station absorption clamped to [300, 3000] kg/day with 1000 kg/day fallback"
     },
     "buildings_min_confidence": {
       "value": 0.7,
@@ -1116,6 +1146,31 @@
       "status": "estimated",
       "asOf": "2026-12-08",
       "source": "Model 8.2: cascade outlet absorption shared with registered GOBARdhan plants (operational and under construction) within competitorRadiusKm of each outlet. split=inverseDistance shares free capacity by 1/roadKm; nearest gives the closest plant first. Station absorption stays 1,000 kg/day CNG (500-1,500) and 2,000 mother; BGL FY25 averaged 1,430 kg/day CNG per station (context only). Radius ladder 15/25/50/75 km; 0-50 km earns Rs 0 transport pay so haul there is borne by the producer. Synchro-scheme CGD outlets with an operator are counted; outlets without an operator are included and labelled eligibility unverified"
+    },
+    "operating_base": {
+      "value": {
+        "steadyUtilisationPct": 88,
+        "rangePct": [
+          80,
+          92
+        ]
+      },
+      "unit": "percent of nameplate CBG output after the cashflow ramp; per-kg economics and steady cashflow years use this, not 100%",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 4: realistic base case. Steady utilisation 88% (planning range 80\u201392); keep cashflow ramp 50/70/85%. Not a plant guarantee \u2014 replace with operating data."
+    },
+    "upside_scenario": {
+      "value": {
+        "utilisationPct": 100,
+        "napierRatio": 22
+      },
+      "unit": "percent; t Napier per t CBG",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 4: labelled Upside keeps the previous optimistic base (100% utilisation, 22 t/t) visible next to the realistic base."
     }
   },
   "feedstocks": [
@@ -1123,9 +1178,9 @@
       "id": "napier",
       "name": "Napier grass (hybrid / Super Napier)",
       "kind": "dedicated_crop",
-      "t_per_tpd_cbg": 22,
-      "t_per_tpd_confidence": "high",
-      "t_per_tpd_source": "User research 1:22; DTE: 90-110 m3 biogas/t = 38-46 kg CBG/t (22-26 t per t CBG)",
+      "t_per_tpd_cbg": 25,
+      "t_per_tpd_confidence": "medium",
+      "t_per_tpd_source": "Model 8.3 Phase 4 base 25 t/t (low 22, high 28); prior user research 1:22 and DTE 22\u201326 t per t CBG remain the low/historical band",
       "price_inr_per_t": 1200,
       "price_confidence": "low",
       "price_source": "Placeholder farm-gate contract price; get local quotes",
@@ -1150,7 +1205,11 @@
       "storage_loss_pct": 12,
       "moisture_pct": 80,
       "max_share_of_mix": 1.0,
-      "notes": "Harvest at 70-90 days for best methane (Arciplug). Silage recommended for year-round supply. Irrigated; needs water in dry months."
+      "notes": "Harvest at 70-90 days for best methane (Arciplug). Silage recommended for year-round supply. Irrigated; needs water in dry months.",
+      "t_per_tpd_low": 22,
+      "t_per_tpd_high": 28,
+      "t_per_tpd_status": "estimated",
+      "t_per_tpd_asOf": "2026-12-08"
     },
     {
       "id": "paddy_straw",

@@ -46,11 +46,12 @@ test('delivered cost changes offtake attractiveness without using GA intake',()=
  const a=siteScore({...base,deliveryCostKg:1,priceKg:100}),b=siteScore({...base,deliveryCostKg:20,priceKg:100});assert.ok(a.parts.offtake.v>b.parts.offtake.v);
 });
 test('storage loss is grossed up by 1/(1-loss), and invalid inputs are bounded',()=>{
- assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12}).acres,1237.5);
+ assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:22}).acres,1237.5);
+ assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12}).acres,1406.25); // Phase 4 default Napier 25 t/t
  const i=normaliseInputs({tpd:-10,napierYield:0,loss:100,tariff:NaN});assert.equal(i.tpd,1);assert.equal(i.napierYield,1);assert.equal(i.loss,90);assert.equal(i.tariff,7);assert.ok(Number.isFinite(needs(i).acres));
 });
 test('cascade cost accounts for round trips, payload, trips and annual fleet cost',()=>{
- const d=delivery({tpd:12,days:330,roadKm:30,cascadePayloadKg:500,cascadeCycleHours:4,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:396000});
+ const d=delivery({tpd:12,days:330,utilisationPct:100,roadKm:30,cascadePayloadKg:500,cascadeCycleHours:4,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:396000});
  assert.equal(d.trips,24);assert.equal(d.vehicles,4);assert.equal(d.cascade,(24*(60*50+100)*330+396000)/(12000*330)-deliveryCredit('cascade',30));
 });
 test('unquoted routes and costs never produce a complete profitability claim',()=>{

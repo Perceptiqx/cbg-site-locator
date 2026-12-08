@@ -10,7 +10,7 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
@@ -131,6 +131,12 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const irrMm=weather.monthly.reduce((s,r,m)=>s+Math.max(0,(weather.monthlyEt0?.[m]??weather.et0/12)-.7*r),0)/I.irrigationEfficiency;
   // Yield responds conservatively to observed regional stress; no automatic claim of irrigation entitlement.
   put('napierYield',100*(.7+.3*G.score),45,125,'t/acre/year','100 t/acre/yr irrigated planning baseline × (0.7 + 0.3 × water suitability)');
+  {
+    const util=OPERATING_BASE.steadyUtilisationPct, [ulo,uhi]=OPERATING_BASE.rangePct||[80,92];
+    put('utilisationPct',util,ulo,uhi,'percent','Model 8.3 operating_base steady utilisation after cashflow ramp; per-kg economics use this, not 100%');
+    const ratio=NAPIER_BOOK.ratioTPerTCbg ?? 25, rLo=NAPIER_BOOK.ratioLow ?? 22, rHi=NAPIER_BOOK.ratioHigh ?? 28;
+    put('napierRatio',ratio,rLo,rHi,'t/t CBG','Model 8.3 napier_book base ratio; Upside scenario keeps 22 t/t at 100% utilisation');
+  }
   put('waterPerTpd',10,6,15,'m3/day/TPD','Project makeup-water benchmark; EPC recycle balance unconfirmed');
   put('loadFactor',.7,.6,.8,'fraction','Planning daily load factor (average ÷ peak); EPC duty cycle unconfirmed');
   put('powerFactor',.9,.85,.95,'fraction','Planning power factor; DISCOM minimum and correction equipment unconfirmed');

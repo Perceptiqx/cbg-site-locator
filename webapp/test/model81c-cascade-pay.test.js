@@ -80,7 +80,7 @@ test('8.1: gas no nearby station can take is costed at the search limit, not nex
 });
 
 test('8.1 shows what is kept from the payments after haul', () => {
-  const A = run(stations(3, 15, 15), { scoringModel: '8.1' });
+  const A = run(stations(3, 15, 15), { scoringModel: '8.1', utilisationPct: 100 });
   const D = delivery(A.inputs);
   assert.ok(Math.abs((D.credit.cascade - D.cascadeHaulKg) - 5.17) < 0.05, 'a 3-15 km cluster keeps about ₹5.17 of the ₹8 after haul');
 });

@@ -2,7 +2,7 @@ import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
 import {transportPay} from './delivery-model.js';
 import {priceStack} from './price-stack.js';
-import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST } from './config/model-config.js';
+import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST, OPERATING_BASE, NAPIER_BOOK } from './config/model-config.js';
 // sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside).
 import {deliveryCredit,cgdConnectivityAid} from './delivery-model.js';
 import {GAIL_OFFTAKE} from './config/model-config.js';
@@ -15,7 +15,7 @@ const SCHEME_FIELDS = {priceMmbtu: 'inrPerMmbtu', energyMmbtuKg: 'mmbtuPerKg'};
 const LEGACY_PRICE = {priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES.sync_gail.mmbtuPerKg};
 export const DEFAULTS = {
   ...FARM_DEFAULTS,
-  tpd: 15, napierShare: 100, napierRatio: 22, napierYield: 100, days: 330, loss: 12, radius: 25,
+  tpd: 15, napierShare: 100, napierRatio: NAPIER_BOOK.ratioTPerTCbg ?? 25, napierYield: 100, days: 330, loss: 12, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: 1.5, priceScheme: DEFAULT_PRICE_SCHEME,
   priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', fomAgriAcres: 0, availableEquityCr: 0, machineryCapexCr: 0,
   ownPlantId:'', plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
@@ -30,7 +30,7 @@ export const DEFAULTS = {
   waterCapexLakh: 0, irrigationEfficiency: 0.8, irrigationSource: 'unknown', canalMonths: [],
   plantCapexCr: 0, landCapexCr: 0, plantLandAcres: 0, landLakhPerAcre: 0, preopCr: 0, grantsCr: 0, subsidyDelayMonths: 12, workingCapitalCr: 0,
   labourLakhYr: 0, maintenanceLakhYr: 0, otherOpexLakhYr: 0, manureNetLakhYr: 0,
-  interestPct: 10, years: 15, debtSharePct: 70, loanYears: 10, utilisationPct: 100,
+  interestPct: 10, years: 15, debtSharePct: 70, loanYears: 10, utilisationPct: OPERATING_BASE.steadyUtilisationPct ?? 88,
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
   competingSupplyPct: 0, dairyDensityPerKm2: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
 };

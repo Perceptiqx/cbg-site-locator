@@ -47,8 +47,9 @@ test('fleet scales with distance and trips', () => {
 
 test('estimate uses the outlet list: more nearby outlets lower cascade cost', () => {
   const base = { pt: [80.4, 17], score: 70, cgs: { d: 20 }, tapoff: { d: 1.5 } };
-  const a = estimateSite({ tpd: 15 }, live, { ...base, cng: { d: 3.6 }, cascadeOutlets: outlets([3.6, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]) });
-  const b = estimateSite({ tpd: 15 }, live, { ...base, cng: { d: 10.4 }, cascadeOutlets: outlets([10.4, 12, 13, 15, 16, 18, 20, 22, 24, 25, 27, 29, 31, 33, 35]) });
+  // Pin 100% utilisation so outlet count matches the historic absorption arithmetic (Phase 4 default is 88%).
+  const a = estimateSite({ tpd: 15, utilisationPct: 100 }, live, { ...base, cng: { d: 3.6 }, cascadeOutlets: outlets([3.6, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]) });
+  const b = estimateSite({ tpd: 15, utilisationPct: 100 }, live, { ...base, cng: { d: 10.4 }, cascadeOutlets: outlets([10.4, 12, 13, 15, 16, 18, 20, 22, 24, 25, 27, 29, 31, 33, 35]) });
   assert.ok(b.inputs.roadKm < a.inputs.roadKm);
   assert.ok(delivery(b.inputs).cascade < delivery(a.inputs).cascade);
   assert.match(a.records.roadKm.method, /Volume-weighted/);

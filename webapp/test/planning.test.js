@@ -40,7 +40,7 @@ test('CGD and trunk pipeline cases use different source leads',()=>{
  assert.equal(a.inputs.pipelineKm,20.7);assert.ok(Math.abs(b.inputs.pipelineKm-3.45)<.06);assert.match(a.records.pipelineKm.method,/city gate/);assert.match(b.records.pipelineKm.method,/trunk/);
 });
 test('lower output scales variable water and procurement financing without shrinking fixed infrastructure',()=>{
- const I=base({deliveryMode:'trunk'}),a=economics(I),b=economics({...I,utilisationPct:50});
+ const I=base({deliveryMode:'trunk',utilisationPct:100}),a=economics(I),b=economics({...I,utilisationPct:50});
  assert.equal(a.fundedCapitalCr,b.fundedCapitalCr);assert.ok(Math.abs(a.costs.procurementFinance-b.costs.procurementFinance)<1e-8);
  const annualA=a.costs.water*a.annualKg; // water cost includes fixed water capital.
  const waterCapital=I.waterCapexLakh*1e5*(I.interestPct/100)*(1+I.interestPct/100)**I.years/((1+I.interestPct/100)**I.years-1);

@@ -1,10 +1,12 @@
 // Monthly project and equity cash flow (screening, pre-tax). All terms come from feedstock_library.json.
 import { normaliseInputs, economics, delivery, supplyPlan, digestateBalance, capitalAid } from './engine.js';
-import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T } from './config/model-config.js';
+import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T, UPSIDE_SCENARIO } from './config/model-config.js';
 
 const CF = CASHFLOW;
+const UPSIDE = UPSIDE_SCENARIO || { utilisationPct: 100, napierRatio: 22 };
 export const SCENARIOS = {
   base: { label: 'Base' },
+  upside: { label: 'Upside (100% utilisation, Napier 22 t/t)', utilisationPct: UPSIDE.utilisationPct, napierRatio: UPSIDE.napierRatio },
   downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true, rss: true },
   acpOff: { label: 'ACP not active (sync price)', priceScheme: 'sync_gail' },
   subsidyDelay: { label: `Subsidy delayed ${CF.subsidyDelayScenarioMonths} months`, aidDelayMonths: CF.subsidyDelayScenarioMonths },
@@ -26,7 +28,11 @@ const npvAt = (flows, annualPct) => flows.reduce((s, v, i) => s + v / (1 + annua
 
 // Everything that does not change inside a scenario: economics, per-kg costs and aid terms.
 function prepare(raw, sc) {
-  const I = normaliseInputs(sc.priceScheme ? { ...raw, priceScheme: sc.priceScheme } : raw);
+  const patch = {};
+  if (sc.priceScheme) patch.priceScheme = sc.priceScheme;
+  if (sc.utilisationPct != null) patch.utilisationPct = sc.utilisationPct;
+  if (sc.napierRatio != null) patch.napierRatio = sc.napierRatio;
+  const I = normaliseInputs(Object.keys(patch).length ? { ...raw, ...patch } : raw);
   const C = economics(I, { computeBreakEven: false });
   if (C.marginKg == null) return null;
   const D = delivery(I), F = supplyPlan(I), u = I.utilisationPct / 100, cash = C.breakdown.cash;
@@ -164,7 +170,7 @@ export function investmentCase(raw) {
 }
 function computeCase(raw) {
   // Build unique scenario keys so stress/p90 alias is not double-run.
-  const keys = [...new Set(['base', 'downside', 'acpOff', 'subsidyDelay', 'fomZero', 'stress'])];
+  const keys = [...new Set(['base', 'upside', 'downside', 'acpOff', 'subsidyDelay', 'fomZero', 'stress'])];
   const runs = Object.fromEntries(keys.map(k => [k, cashflow(raw, SCENARIOS[k])]));
   runs.p90 = runs.stress; // export alias for saved assessments
   const B = runs.base;

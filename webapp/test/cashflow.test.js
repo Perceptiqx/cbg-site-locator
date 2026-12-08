@@ -5,7 +5,8 @@ import { economics, normaliseInputs } from '../src/engine.js';
 import { CASHFLOW, BANK_GUARANTEE } from '../src/config/model-config.js';
 import { savedAssessment } from '../src/saved-assessments.js';
 
-const base = { tpd: 15, planningEstimate: true, plantCapexCr: 97.5, landCapexCr: 2, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50, roadKm: 50, cascadePayloadKg: 4000, cascadeCycleHours: 8, truckKmRate: 40, plantState: 'AP', availableEquityCr: 40 };
+// Cashflow unit fixtures pin Upside-like util/ratio so DSCR/aid arithmetic stays independent of Phase 4 operating_base.
+const base = { tpd: 15, utilisationPct: 100, napierRatio: 22, planningEstimate: true, plantCapexCr: 97.5, landCapexCr: 2, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50, roadKm: 50, cascadePayloadKg: 4000, cascadeCycleHours: 8, truckKmRate: 40, plantState: 'AP', availableEquityCr: 40 };
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
 
 test('IRR of a known monthly stream', () => {
