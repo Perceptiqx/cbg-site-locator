@@ -17,14 +17,14 @@ const MIRRORS = [
 export function industryQuery([lon,lat],radiusKm=50){
  const dy=radiusKm/111.32,dx=radiusKm/(111.32*Math.max(.01,Math.cos(lat*Math.PI/180)));
  const box=[Math.max(-90,lat-dy),Math.max(-180,lon-dx),Math.min(90,lat+dy),Math.min(180,lon+dx)].join(',');
- return '[out:json][timeout:5];(nwr('+box+')[industrial];nwr('+box+')[man_made=works];nwr('+box+')[landuse=industrial][name];nwr('+box+')[craft~"^(sugar|oil_mill|rice|dairy|mill)$"];);out center;';
+ return '[out:json][timeout:25];(nwr('+box+')[industrial];nwr('+box+')[man_made=works];nwr('+box+')[landuse=industrial][name];nwr('+box+')[craft~"^(sugar|oil_mill|rice|dairy|mill)$"];);out center;';
 }
 // Goshalas, dairy and cattle farms: tagged features plus name matches on a few tag families (a bare name scan of a 50 km box is too slow).
 export function livestockQuery([lon,lat],radiusKm=50){
  const dy=radiusKm/111.32,dx=radiusKm/(111.32*Math.max(.01,Math.cos(lat*Math.PI/180)));
  const b=[Math.max(-90,lat-dy),Math.max(-180,lon-dx),Math.min(90,lat+dy),Math.min(180,lon+dx)].join(',');
  const gosh='["name"~"gau ?-?shala|go ?-?shala|go ?-?sala|gau ?sadan|pinjra ?pol|panjrapol",i]',farm='["name"~"dairy farm|milk farm|cow farm|buffalo farm|cattle farm|cattle unit|cow shelter",i]';
- return '[out:json][timeout:5];(nwr('+b+')[amenity=animal_shelter];nwr('+b+')[amenity=animal_breeding];nwr('+b+')[building=cowshed];nwr('+b+')[landuse=farmyard][animal~"cow|cattle|buffalo"];nwr('+b+')[farm=dairy];nwr('+b+')'+gosh+';nwr('+b+')[landuse=farmyard]'+farm+';nwr('+b+')[building~"^(farm|farm_auxiliary|barn)$"]'+farm+';);out center;';
+ return '[out:json][timeout:25];(nwr('+b+')[amenity=animal_shelter];nwr('+b+')[amenity=animal_breeding];nwr('+b+')[building=cowshed];nwr('+b+')[landuse=farmyard][animal~"cow|cattle|buffalo"];nwr('+b+')[farm=dairy];nwr('+b+')'+gosh+';nwr('+b+')[landuse=farmyard]'+farm+';nwr('+b+')[building~"^(farm|farm_auxiliary|barn)$"]'+farm+';);out center;';
 }
 // Independent parts run with at most two upstream operations.
 function queries([lon, lat]) {
@@ -42,19 +42,58 @@ function queries([lon, lat]) {
 
 // Independent parts, bounded failover and last-good data; never mark a timeout complete.
 const partCache=new Map();
-async function overpass(q,seed=0,part,pt){
- const errors=[],t0=Date.now();
- for(let n=0;n<3;n++){
-  const hostURL=MIRRORS[n===0?0:1+((seed+n-1)%(MIRRORS.length-1))],host=new URL(hostURL).host;
-  const query=n===2?(part==='industry'?industryQuery(pt,15):part==='livestock'?livestockQuery(pt,15):q.replaceAll('around:30000','around:15000').replaceAll('around:12000','around:6000')):q;
-  try{const r=await fetchT(hostURL,{method:'POST',body:new URLSearchParams({data:query.replace('[timeout:22]','[timeout:5]')}),headers:{accept:'application/json'}},6500);
-   if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();
-   if(data.remark||!Array.isArray(data.elements))throw Error(data.remark||'Malformed Overpass response');
-   return {data,mirror:host,ms:Date.now()-t0,limited:n===2,...(part==='industry'||part==='livestock'?{radiusKm:n===2?15:50}:part==='power'?{stationRadiusKm:n===2?15:30,lineRadiusKm:n===2?6:12}:{}),fetched:new Date().toISOString()};
-  }catch(e){errors.push(host+': '+e.message);}
- }
- throw Error(errors.join('; '));
+/** Parse an Overpass body only when status/content-type look like JSON; otherwise provider_busy. */
+export function classifyOverpassBody(r, text) {
+  const ct = (r.headers?.get?.('content-type') || '').toLowerCase();
+  const snippet = String(text || '').trim().slice(0, 120);
+  const looksJson = ct.includes('json') || ct.includes('javascript') || /^\s*[{[]/.test(text || '');
+  if (!r.ok) {
+    if (!looksJson) return { busy: true, error: `provider_busy HTTP ${r.status}: ${snippet}` };
+    return { busy: false, error: `HTTP ${r.status}` };
+  }
+  if (!looksJson) return { busy: true, error: `provider_busy: ${snippet}` };
+  try {
+    const data = JSON.parse(text);
+    if (data.remark || !Array.isArray(data.elements)) return { busy: false, error: data.remark || 'Malformed Overpass response', data };
+    return { busy: false, data };
+  } catch {
+    return { busy: true, error: `provider_busy: ${snippet}` };
+  }
 }
+
+async function overpass(q, seed = 0, part, pt) {
+  const errors = [], t0 = Date.now();
+  let allBusy = true;
+  const heavy = part === 'industry' || part === 'livestock';
+  const fetchMs = heavy ? 28000 : 6500;
+  for (let n = 0; n < 3; n++) {
+    const hostURL = MIRRORS[n === 0 ? 0 : 1 + ((seed + n - 1) % (MIRRORS.length - 1))], host = new URL(hostURL).host;
+    const query = n === 2
+      ? (part === 'industry' ? industryQuery(pt, 15) : part === 'livestock' ? livestockQuery(pt, 15) : q.replaceAll('around:30000', 'around:15000').replaceAll('around:12000', 'around:6000'))
+      : q;
+    // Keep short timeouts for light parts; livestock/industry keep their 25 s server budget.
+    const dataQ = heavy ? query : query.replace('[timeout:22]', '[timeout:5]').replace('[timeout:25]', '[timeout:5]');
+    try {
+      const r = await fetchT(hostURL, { method: 'POST', body: new URLSearchParams({ data: dataQ }), headers: { accept: 'application/json' } }, fetchMs);
+      const text = await r.text();
+      const parsed = classifyOverpassBody(r, text);
+      if (parsed.busy) { errors.push(host + ': ' + parsed.error); continue; }
+      allBusy = false;
+      if (parsed.error) throw Error(parsed.error);
+      return {
+        data: parsed.data, mirror: host, ms: Date.now() - t0, limited: n === 2,
+        ...(heavy ? { radiusKm: n === 2 ? 15 : 50 } : part === 'power' ? { stationRadiusKm: n === 2 ? 15 : 30, lineRadiusKm: n === 2 ? 6 : 12 } : {}),
+        fetched: new Date().toISOString(),
+      };
+    } catch (e) {
+      allBusy = false;
+      errors.push(host + ': ' + e.message);
+    }
+  }
+  if (allBusy) throw Error('provider busy, retry: ' + errors.map(e => e.slice(0, 160)).join('; '));
+  throw Error(errors.join('; '));
+}
+export const _test = { overpass, classifyOverpassBody, reset() { partCache.clear(); } };
 
 const kv = v => {
   const n = String(v || '').split(/[;,]/).map(s => parseFloat(s)).filter(isFinite);
