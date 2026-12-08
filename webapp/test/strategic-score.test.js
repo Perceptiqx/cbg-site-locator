@@ -80,13 +80,28 @@ test('7.3k: the costed route is the GAIL route that earns the offtake credit, no
 });
 
 test('each cost element is scored against a fixed ₹/kg benchmark', () => {
-  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryKg: -4, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
-  const a = f({}), b = f({ deliveryKg: -1, marginKg: 20 });
-  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.3, '₹3/kg delivery difference is visible');
+  const f = r => Object.fromEntries(economicsFactors({ priceKg: 100 }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, deliveryGrossKg: 1.3, deliveryKg: -0.7, creditKg: 2, feedKg: 35, powerKg: 8, capitalKg: 12, ...r } }).map(x => [x.label, x.value]));
+  const a = f({}), b = f({ deliveryGrossKg: 4.3, deliveryKg: -3.7, creditKg: 8, marginKg: 20 });
+  assert.ok(a['Delivery cost-to-serve'] - b['Delivery cost-to-serve'] > 0.25, 'gross delivery difference is visible on one scale');
+  assert.ok(a['Delivery cost-to-serve'] >= 0.85 && a['Delivery cost-to-serve'] <= 0.92, `1.3 ₹/kg trunk gross ≈ 85–90, got ${a['Delivery cost-to-serve']}`);
+  assert.ok(b['Delivery cost-to-serve'] >= 0.55 && b['Delivery cost-to-serve'] <= 0.70, `~15 km cascade gross ≈ 65, got ${b['Delivery cost-to-serve']}`);
   assert.ok(a['Base margin, best route'] > b['Base margin, best route']);
   assert.equal(a['Feedstock cost'], 0.25);
   const missing = economicsFactors({ priceKg: 100 }, { best: null });
   assert.ok(missing.every(x => x.known === false && x.value === 0.5));
+});
+
+test('delivery scores gross cost-to-serve; payments stay out of the delivery factor', () => {
+  const A = evaluateSite({ tpd: 15, deliveryMode: 'cascade' }, live, site(1.5));
+  const trunk = A.score.strategy.routes.find(r => r.mode === 'trunk');
+  const cascade = A.score.strategy.routes.find(r => r.mode === 'cascade');
+  assert.ok(trunk.deliveryGrossKg > 0 && cascade.deliveryGrossKg > 0);
+  assert.ok(trunk.deliveryGrossKg < cascade.deliveryGrossKg, 'short trunk spur is cheaper gross than cascade haul');
+  assert.ok(cascade.creditKg > trunk.creditKg, 'cascade still earns larger payments');
+  const tf = economicsFactors({ priceKg: A.score.strategy.priceKg }, { best: trunk }).find(f => f.label === 'Delivery cost-to-serve');
+  const cf = economicsFactors({ priceKg: A.score.strategy.priceKg }, { best: cascade }).find(f => f.label === 'Delivery cost-to-serve');
+  assert.ok(tf.value > cf.value, 'gross scale ranks trunk above cascade on delivery');
+  assert.match(tf.basis, /gross/i);
 });
 
 test('offtake rewards pipeline access, cascade depth and cluster partners separately', () => {

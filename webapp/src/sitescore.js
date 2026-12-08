@@ -87,10 +87,13 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   const f = (label, weight, x, [good, bad], basis, fmt) => fin(x) ? { label, weight, value: lin(x, good, bad), basis: `${basis(x)} ${fmt(good)} scores 100, ${fmt(bad)} scores 0.` } : { label, weight, value: 0.5, known: false, basis: 'Not calculable: unresolved 0.5 midpoint.' };
   const p = v => `${Math.round(v * 100)}%`, kg = v => `₹${v}/kg`;
   const dist = r?.mode === 'cascade' ? (fin(r.distanceKm) ? ` over ${r.distanceKm.toFixed(1)} km weighted road distance` : '') : fin(r?.distanceKm) ? ` with a ${r.distanceKm.toFixed(1)} km spur (₹${(r.worksCr || 0).toFixed(2)} cr works)` : '';
+  // Model 8.2: score gross cost-to-serve (before GAIL payments). Payments stay in margin/downside only.
+  const gross = fin(r?.deliveryGrossKg) ? r.deliveryGrossKg : fin(r?.deliveryKg) && fin(r?.creditKg) ? r.deliveryKg + r.creditKg : r?.deliveryKg;
+  const grossScale = S.deliveryGross || S.delivery;
   return [
     f('Base margin, best route', 35, pct(r?.marginKg), S.margin, x => `${route}: ${rs(r.marginKg)}/kg = ${p(x)} of net price after full cost and annualised capital.`, p),
     f('Downside margin', 15, pct(r?.downsideMargin), S.downside, x => `${rs(r.downsideMargin)}/kg (${p(x)}) at ${DOWNSIDE_TEXT}.`, p),
-    f('Delivery cost-to-serve', 20, r?.deliveryKg, S.delivery, x => `${route} delivery ${rs(x)}/kg${dist}.`, kg),
+    f('Delivery cost-to-serve', 20, gross, grossScale, x => `${route} gross delivery ${rs(x)}/kg${dist}${fin(r?.creditKg) && r.creditKg > 0 ? ` (GAIL payments +${rs(r.creditKg)}/kg stay in margin, not here)` : ''}.`, kg),
     f('Feedstock cost', 15, r?.feedKg, S.feedstock, x => `Delivered feedstock ${rs(x)}/kg CBG.`, kg),
     f('Electricity cost', 7, r?.powerKg, S.power, x => `Energy and demand charges ${rs(x)}/kg at this route's compression pressure.`, kg),
     f('Plant and connection capital', 8, r?.capitalKg, S.capital, x => `EPC, land and power connection recovery ${rs(x)}/kg (route works are in delivery).`, kg),
@@ -124,7 +127,7 @@ export function routePortfolio(I, R, G = GAIL_OFFTAKE) {
   const mean = k => members.reduce((s, m) => s + w(m) * (fin(byMode[m][k]) ? byMode[m][k] : 0), 0);
   const margins = members.map(m => byMode[m].marginKg), downs = members.map(m => byMode[m].downsideMargin).filter(fin);
   const route = {
-    mode: 'portfolio', marginKg: mean('marginKg'), downsideMargin: downs.length ? Math.min(...downs) : null, costKg: mean('costKg'), deliveryKg: mean('deliveryKg'),
+    mode: 'portfolio', marginKg: mean('marginKg'), downsideMargin: downs.length ? Math.min(...downs) : null, costKg: mean('costKg'), deliveryKg: mean('deliveryKg'), deliveryGrossKg: mean('deliveryGrossKg'),
     feedKg: mean('feedKg'), powerKg: mean('powerKg'), capitalKg: mean('capitalKg'), creditKg: mean('creditKg'), stateCreditKg: mean('stateCreditKg'),
     leadMonths: mean('leadMonths'), distanceKm: null, worksCr: mean('worksCr'), spread: [Math.min(...margins), Math.max(...margins)],
     members: members.map(m => ({ mode: m, weight: w(m), marginKg: byMode[m].marginKg, downsideMargin: byMode[m].downsideMargin, leadMonths: byMode[m].leadMonths })),

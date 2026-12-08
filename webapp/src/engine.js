@@ -120,19 +120,24 @@ export function delivery(raw,N=needs(raw)) {
   const credit=routeCredits(I);
   // Haul and fleet cost before compression energy and payments; per one-way km it is the average cost of distance.
   const cascadeHaulKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
-  const cascade=cascadeKnown ? cascadeHaulKg+I.compressionKwhKg*I.tariff-credit.cascade : null;
-  // Model 8.1: handbook connectivity aid on the CGD spur pipe (not the skid). The 7.3k figures are unchanged.
+  const compressionEnergyKg=I.compressionKwhKg*I.tariff;
+  // Gross cost-to-serve before GAIL payments (Model 8.2 scoring basis for the delivery factor).
+  const cascadeGrossKg=cascadeKnown ? cascadeHaulKg+compressionEnergyKg : null;
+  const cascade=cascadeKnown ? cascadeGrossKg-credit.cascade : null;
+  // Model 8.1/8.2: handbook connectivity aid on the CGD spur pipe (not the skid). The 7.3k figures are unchanged.
   const pipeInr=I.pipelineKm*I.pipelineRateLakhKm*1e5, aidOn=activeModelVersion(I.scoringModel)===MODEL_81_VERSION&&I.pipelineTarget==='cgd';
   const pipelineAidInr=aidOn?cgdConnectivityAid(I.pipelineKm,pipeInr):0;
   const pipelineCapital=pipeInr+I.injectionSkidLakh*1e5-pipelineAidInr;
   const pipelineKnown=I.pipelineKm>0&&I.pipelineRateLakhKm>0&&I.injectionSkidLakh>0;
   const pipelineCapitalKg=pipelineKnown?pipelineCapital*capitalFactor/annualKg:null;
-  const pipeline=pipelineKnown ? pipelineCapitalKg+I.pipelineAnnualLakh*1e5/annualKg+I.compressionKwhKg*I.tariff-credit.pipeline : null;
+  const pipelineGrossKg=pipelineKnown ? pipelineCapitalKg+I.pipelineAnnualLakh*1e5/annualKg+compressionEnergyKg : null;
+  const pipeline=pipelineKnown ? pipelineGrossKg-credit.pipeline : null;
   const fraction=Math.min(1,I.interimDays/I.days);
+  const selectedGross=I.deliveryMode==='cascade'?cascadeGrossKg:I.deliveryMode==='interim'?(cascadeGrossKg!=null&&pipelineGrossKg!=null?fraction*cascadeGrossKg+(1-fraction)*pipelineGrossKg:null):pipelineGrossKg;
   const selected=I.deliveryMode==='cascade'?cascade:I.deliveryMode==='interim'?(cascade!=null&&pipeline!=null?fraction*cascade+(1-fraction)*pipeline:null):pipeline;
   const pipelineShare=I.deliveryMode==='cascade'?0:I.deliveryMode==='interim'?1-fraction:1;
   const selectedCapital=selected==null?null:pipelineShare*(pipelineCapitalKg||0);
-  return {cascade,cascadeHaulKg,pipelineAidInr,pipeline,selected,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,pipelineShare,credit,selectedCredit:credit.selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
+  return {cascade,cascadeHaulKg,cascadeGrossKg,pipelineAidInr,pipeline,pipelineGrossKg,selected,selectedGross,selectedCapital,selectedCash:selected==null?null:selected-selectedCapital,pipelineShare,credit,selectedCredit:credit.selected,trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,pipelineCapital,annualKg,dayKg,
     warnings:['Road/pipeline routes and operator acceptance require verification.',!I.roadVerified&&'Road km are unverified.',I.deliveryMode==='trunk'&&'Cluster members, pressure, allocation and commissioning date require agreement.'].filter(Boolean)};
 }
 export function supplyPlan(raw) {
