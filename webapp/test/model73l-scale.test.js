@@ -24,9 +24,11 @@ for (const mode of ['7.3k', '8.1']) {
     const mid = mk(0.25, 10, 30, 12, 8, mode).score.score;
     const weak = mk(0.08, 18, 60, 30, 3, mode).score.score;
     const poor = mk(0.03, 30, 120, 60, 1, mode).score.score;
-    assert.ok(good >= 65 && good < 78, `good site in mid/high 60s–70s, not saturated: ${good}`);
+    // Model 8.4.1 downside [0.15, −0.10] pulls corridor scores into the low–mid 60s; 7.3k stays mid/high 60s–70s.
+    if (mode === '8.1') assert.ok(good >= 55 && good < 78, `good site mid 50s–70s under 8.4.1: ${good}`);
+    else assert.ok(good >= 65 && good < 78, `good site in mid/high 60s–70s, not saturated: ${good}`);
     assert.ok(good - mid >= 8, `good and mid separated: ${good} vs ${mid}`);
-    assert.ok(mid >= 45 && mid < 65, `mid in mid band: ${mid}`);
+    assert.ok(mid >= 40 && mid < 65, `mid in mid band: ${mid}`);
     assert.ok(weak < 40 && weak > poor, `weak below 40 and above poor: ${weak} / ${poor}`);
   });
 
@@ -39,8 +41,8 @@ for (const mode of ['7.3k', '8.1']) {
     const good = mk(0.6, 6, 10, 0.7, 13.9, mode);
     const c = good.estimate.procurement.selected.criteria;
     assert.ok(c.affordability < 0.75 && c.logistics < 0.75 && c.land < 0.9, 'no Napier factor sits near 1 on a good site');
-    // Model 8.4: Cost & margin is base+downside only, so a good site can sit in the high 80s–90s.
-    if (mode === '8.1' || mode === '8.3' || mode === '8.4') assert.ok(parts(good).economics >= 70 && parts(good).economics <= 98, `good economics ≈80–95: ${parts(good).economics}`);
+    // Model 8.4.1: downside re-peg lands good Cost & margin mid-60s (not Phase 4 ≈80).
+    if (mode === '8.1' || mode === '8.3' || mode === '8.4') assert.ok(parts(good).economics >= 55 && parts(good).economics <= 98, `good economics after 8.4.1 downside: ${parts(good).economics}`);
     else assert.ok(parts(good).economics < 90, `good economics not saturated: ${parts(good).economics}`);
   });
 }

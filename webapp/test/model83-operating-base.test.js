@@ -21,7 +21,7 @@ test('Phase 4 library: operating_base, napier ratio band, upside and recalibrate
   assert.equal(NAPIER_BOOK.ratioHigh, 35);
   assert.deepEqual(UPSIDE_SCENARIO, { utilisationPct: 100, napierRatio: 24.5, methaneYieldM3PerKgVs: 0.30 });
   assert.deepEqual(ECONOMICS_SCALE.margin, [0.28, 0.05]);
-  assert.deepEqual(ECONOMICS_SCALE.downside, [-0.14, -0.42]);
+  assert.deepEqual(ECONOMICS_SCALE.downside, [0.15, -0.10]);
   for (const k of ['operating_base', 'upside_scenario', 'economics_scale', 'napier_book']) {
     const m = GLOBALS[k];
     for (const f of ['status', 'source', 'asOf', 'unit']) assert.ok(m[f], `${k}.${f}`);
@@ -49,15 +49,9 @@ test('Phase 4: Upside scenario restores 100% util and 22 t/t; equity IRR above r
   assert.ok(Math.abs(U.years[1].kg - 15 * 1000 * 330) < 1, 'Upside steady year at 100% nameplate');
 });
 
-test('Phase 4: Napier yield appears in margin sensitivity', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: true });
-  const row = A.sensitivity.rows.find(r => r.path === 'napierYield' || /Napier yield/i.test(r.label));
-  assert.ok(row, 'Napier yield sensitivity row');
-  assert.ok(row.low < row.high, 'yield bounds from estimation records');
-  // Mill-price buying can make margin invariant to yield; own-lease / acre-cost paths still move.
-  const lease = evaluateSite({ tpd: 15, scoringModel: '8.3', leaseRateAcreYr: 30000, farmFertilizerAcreYr: 14000, farmLabourAcreYr: 10000, manualOverrides: { leaseRateAcreYr: true, farmFertilizerAcreYr: true, farmLabourAcreYr: true } }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: true });
-  const leaseRow = lease.sensitivity.rows.find(r => r.path === 'napierYield');
-  assert.ok(leaseRow && (leaseRow.swing > 0 || row.low < row.high));
+test('Model 8.4.1: Napier yield is not a sensitivity row', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.4' }, mkLive(0.6, 6), analysis(10, 0.7, 13.9), null, { withSensitivity: true });
+  assert.ok(!A.sensitivity.rows.some(r => r.path === 'napierYield' || /Napier yield/i.test(r.label)));
 });
 
 test('Phase 4 calibration: good site Cost & margin ≈80 after re-peg (before/after note)', () => {
@@ -66,8 +60,8 @@ test('Phase 4 calibration: good site Cost & margin ≈80 after re-peg (before/af
   const mid = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.25, 10), analysis(30, 12, 8), null, { withSensitivity: false });
   const poor = evaluateSite({ tpd: 15, scoringModel: '8.3' }, mkLive(0.03, 30), analysis(120, 60, 1), null, { withSensitivity: false });
   const g = parts(good).economics, m = parts(mid).economics, p = parts(poor).economics;
-  // Model 8.4 scores Cost & margin on base+downside only (site-varying), so good sites land higher than the Phase 4 six-factor ≈80 target.
-  assert.ok(g >= 72 && g <= 98, `good Cost & margin after 8.4 factor trim, got ${g}`);
+  // Model 8.4.1 downside scale [0.15, −0.10]: corridor sites with mild negative downside land mid-60s, not the old Phase 4 ≈80.
+  assert.ok(g >= 55 && g <= 90, `good Cost & margin after 8.4.1 downside re-peg, got ${g}`);
   assert.ok(g > m && m > p, `spread good ${g} > mid ${m} > poor ${p}`);
   assert.equal(good.inputs.utilisationPct, 90);
   assert.equal(good.inputs.napierRatio, 29.4);
