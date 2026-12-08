@@ -319,7 +319,7 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
         const F = I.flood || A.estimate?.flood || {};
         if (F.basis || F.handBasis) bits.push(`flood evidence ${F.basis || F.handBasis}`);
         if (F.observedFlood?.hit) bits.push(`observed flood hit (${(F.observedFlood.events || []).join(', ') || 'extent'})`);
-        if (Number.isFinite(F.handM)) bits.push(`HAND ${F.handM} m`);
+        if (Number.isFinite(F.hand ?? F.handM)) bits.push(`HAND ${F.hand ?? F.handM} m`);
         if (Number.isFinite(F.drainDistanceKm)) bits.push(`drain ${F.drainDistanceKm} km`);
       }
       if (g.kind === 'setback' || /habitation|setback|village/i.test(g.text || '')) {

@@ -49,14 +49,18 @@ export function basisInputsOf(I,score){
 }
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
  const estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs,N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
- const habitatInfo=habitationDistance(analysis.pt,live);
+ const habitatMapped=habitationDistance(analysis.pt,live);
+ const habitatFallback=Number.isFinite(analysis.habitation?.km)?analysis.habitation
+  :Number.isFinite(raw?.villageKm??I.villageKm)?{km:+(raw.villageKm??I.villageKm),basis:raw?.setbackBasis||analysis.habitation?.basis||I.setbackBasis||'place',name:analysis.habitation?.name}
+  :null;
+ const habitatInfo=habitatMapped.km!=null?habitatMapped:(habitatFallback||habitatMapped);
  const habitat=habitatInfo.km!=null?habitatInfo.km:Infinity;
  const powerOptions=[...(live.osm?.lines||[]),...(live.osm?.substations||[])].map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:[...(x.voltages_kv||[]),x.voltage_kv].some(v=>v===11||v===33)}));
  const routes=F.valid?routeEconomics(I,C):[];
  const scoreInputs={analysis,estimates:estimate,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
   villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,floodMitigation:I.floodMitigation===true,
-  flood:(()=>{const raw=live.flood||(live.err?.flood?{error:live.err.flood}:null);if(!raw||raw.error)return raw;const pt=analysis.pt;return pt?attachObservedFlood({...raw,floodMitigation:I.floodMitigation===true},pt,OBSERVED_FLOODS):{...raw,floodMitigation:I.floodMitigation===true};})()};
+  flood:(()=>{const raw=live.flood||analysis.flood||(live.err?.flood?{error:live.err.flood}:null);if(!raw||raw.error)return raw;const pt=analysis.pt;return pt?attachObservedFlood({...raw,floodMitigation:I.floodMitigation===true},pt,OBSERVED_FLOODS):{...raw,floodMitigation:I.floodMitigation===true};})()};
  const score=siteScore(scoreInputs);
  const basisRoute=score.strategy?.bestRoute||I.deliveryMode||null;
  const basisInputs=basisInputsOf(I,score);
