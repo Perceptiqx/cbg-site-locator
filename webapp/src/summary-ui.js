@@ -1,6 +1,6 @@
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
-import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors } from './sitescore.js';
+import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors, dryDepth } from './sitescore.js';
 import { PRICE_SCHEMES, DOWNSIDE_TEXT, CASHFLOW, BANK_GUARANTEE } from './config/model-config.js';
 const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
@@ -64,16 +64,31 @@ export function deliveryPathLabel(A) {
  * Progressive decision brief: strip → why bars/actions → caller keeps full detail collapsed.
  * Uses only evaluateSite() numbers; no new scores.
  */
+function keyNumbersHTML(K) {
+  if (!K) return '';
+  const cell = (label, value) => `<div class="key-num"><span>${esc(label)}</span><b>${value}</b></div>`;
+  const money = (v, d = 0) => fin(v) ? `₹${n(Math.abs(v), d)}${v < 0 ? ' loss' : ''}` : '–';
+  return `<div class="key-numbers" aria-label="Key numbers">
+    ${cell('Investment', fin(K.investmentCr) ? `₹${n(K.investmentCr, 1)} cr` : '–')}
+    ${cell('Profit / kg', `${money(K.profitBase, 0)} / ${money(K.profitDown, 0)}`)}
+    ${cell('Yearly profit', fin(K.yearlyProfitCr) ? `₹${n(K.yearlyProfitCr, 1)} cr` : '–')}
+    ${cell('Payback', fin(K.paybackYears) ? `${n(K.paybackYears, 1)} yr` : '–')}
+    ${cell('Injection', fin(K.injectionKm) ? `${n(K.injectionKm, 1)} km` : '–')}
+    ${cell('Napier', fin(K.napierCoverage) ? `${n(K.napierCoverage, 1)}×` : '–')}
+    ${cell('Water depth', fin(K.waterDepthM) ? `${n(K.waterDepthM, 1)} m` : '–')}
+    ${cell('Substation', fin(K.substationKm) ? `${n(K.substationKm, 1)} km` : '–')}
+  </div>`;
+}
+
 export function decisionBriefHTML(A, { pending = false } = {}) {
   const S = A.score, D = A.decision, plan = A.economics, W = S.weights || SITE_WEIGHTS;
   const C = A.basisEconomics || plan;
-  const actions = nextActions(A, 5);
-  const nextLine = actions[0]?.text || D.summary || 'Review evidence and confirm offtake.';
+  const FV = D.feasibility;
   const basisRoute = A.basisRoute || S.strategy?.bestRoute || null;
-  const pathMode = deliveryPathMode(A) || basisRoute;
   const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
   const pathLabel = deliveryPathLabel(A);
-  const planDiffers = planRoute && pathMode && planRoute !== pathMode;
+  // Hide "Your plan" when it equals the score-basis route (interim chip remaps to trunk/CGD for display only).
+  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
   const planLabel = routeLabel(planRoute) || planRoute;
   const score = S.score;
   const rangeW = Array.isArray(S.range) && S.range.length === 2 ? S.range[1] - S.range[0] : null;
@@ -91,18 +106,27 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
     </button>`;
   }).join('');
 
+  const whyList = (FV?.why || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
+  const condList = (FV?.conditions || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
+  const checkList = (FV?.nextChecks || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
+
   return `<section class="decision-brief" aria-label="Decision brief">
     <div class="decision-strip ${pending ? 'grey' : esc(D.tone)}">
-      <div class="decision-strip__score"><b>${S.score ?? '–'}</b><small>/100</small></div>
+      <div class="decision-strip__score"><b>${S.score ?? '–'}</b><small>/100</small><span class="decision-strip__rank">rank score</span></div>
       <div class="decision-strip__body">
-        <span class="decision-strip__k">${pending ? 'Provisional verdict' : 'Verdict'}</span>
-        <strong>${pending ? 'Source checks still running' : esc(D.investigate || D.title)}</strong>
-        <p>${pending ? 'Score and cost range update as evidence arrives.' : esc(D.title)}${S.range ? ` · planning range ${S.range.join('–')}` : ''}</p>
-        <p class="decision-strip__next"><span>What to do next</span> ${esc(nextLine)}</p>
+        <span class="decision-strip__k">${pending ? 'Provisional verdict' : 'Feasibility'}</span>
+        <strong>${pending ? 'Source checks still running' : esc(FV?.headline || D.title)}</strong>
+        <p>${pending ? 'Score and cost range update as evidence arrives.' : esc(FV?.summary || D.summary)}</p>
       </div>
     </div>
+    ${pending ? '' : `<div class="feasibility-plain">
+      ${whyList ? `<article><h4>Why</h4><ul>${whyList}</ul></article>` : ''}
+      ${condList ? `<article><h4>Conditions to close</h4><ul>${condList}</ul></article>` : ''}
+      ${checkList ? `<article><h4>Next checks</h4><ul>${checkList}</ul></article>` : ''}
+      ${keyNumbersHTML(FV?.keyNumbers)}
+    </div>`}
     <div class="why-site">
-      <div class="why-site__head"><h3>Why this site</h3><span>Click a bar for the calculation</span></div>
+      <div class="why-site__head"><h3>Full detail</h3><span>Score parts · click a bar for the calculation</span></div>
       <div class="why-bars">${parts}</div>
       <div class="margin-chips" aria-label="Commercial snapshot">
         <button type="button" class="margin-chip" data-goto="economics"><span>Base margin</span><b class="${C.marginKg < 0 ? 'neg' : ''}">${rs(C.marginKg)}/kg</b></button>
@@ -111,31 +135,26 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
       </div>
       ${firstScreenMetricsHTML(A)}
       ${planDiffers ? `<p class="hint plan-route-secondary">Your plan: ${esc(planLabel)} · base ${rs(plan.marginKg)} / downside ${rs(plan.downsideMargin)}</p>` : ''}
-      ${crowded ? `<p class="score-crowd-note">Score is high and the planning band is narrow. Rank this pin by <b>base margin</b>, offtake path and the next actions below — not by a 2–3 point score gap versus other corridor sites.</p>` : ''}
-      <article class="next-actions" aria-label="Next actions">
-        <h4>Next actions</h4>
-        <ol>${actions.length ? actions.map(a => `<li><button type="button" class="text-action" data-goto="${a.go}">${esc(a.text)}</button></li>`).join('') : '<li class="hint">No urgent blockers in the modelled inputs.</li>'}</ol>
-      </article>
+      ${crowded ? `<p class="score-crowd-note">Score is high and the planning band is narrow. Rank this pin by <b>base margin</b>, offtake path and next checks — not by a 2–3 point score gap versus other corridor sites.</p>` : ''}
     </div>
   </section>`;
 }
 
 /** Model 8.4 first-screen site-varying metrics (gates already on the strip). */
 export function firstScreenMetricsHTML(A) {
-  const S = A.score, C = A.basisEconomics || A.economics, P = A.estimate?.procurement?.selected, An = A.analysis || {};
+  const S = A.score, C = A.basisEconomics || A.economics, P = A.estimate?.procurement?.selected, An = A.analysis || A.scoreInputs?.analysis || {};
   const tap = An.tapoff?.d, cgs = An.cgs?.d;
   const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
-  const injStatus = fin(tap) && (!fin(cgs) || tap <= cgs)
-    ? (An.tapoff?.f?.properties?.status || A.inputs?.injectionPointStatusTrunk || A.inputs?.injectionPointStatus || 'unknown')
-    : (An.cgs?.f?.properties?.status || A.inputs?.injectionPointStatusCgd || 'unknown');
   const plan = A.inputs?.cascadePlan || A.estimate?.inputs?.cascadePlan;
   const cascadeKm = plan?.weightedKm;
-  const gw = A.estimate?.groundwater, depth = gw?.dryDepthM ?? gw?.drySeasonDepthM ?? gw?.depthM ?? gw?.stations?.[0]?.latest?.depth;
+  // Nearest fresh (recent) monitoring well dry-season depth — not the blended catchment estimate.
+  const nearest = A.scoreInputs?.gw;
+  const depth = nearest ? dryDepth(nearest) : (A.estimate?.groundwater?.summer ?? A.estimate?.groundwater?.depth);
   const subKm = A.estimate?.power?.lead?.d;
   const gates = (S.gates || []).map(g => `${g.kind || 'gate'}:${g.status || (g.ok === false ? 'fail' : g.ok ? 'pass' : 'review')}`).join(' · ') || '—';
   const cells = [
     ['Gates', gates, 'checks'],
-    ['Injection', fin(injKm) ? `${injKm.toFixed(1)} km · ${injStatus}` : '—', 'offtake'],
+    ['Injection', fin(injKm) ? `${injKm.toFixed(1)} km · status to confirm` : '—', 'offtake'],
     ['Cascade km', fin(cascadeKm) ? `${cascadeKm.toFixed(1)} km` : '—', 'delivery'],
     ['Napier ×', P ? `${P.coverage.toFixed(1)}×` : '—', 'feed'],
     ['Delivered ₹/t', P ? `₹${Math.round(P.deliveredPerT).toLocaleString('en-IN')}` : '—', 'feed'],
@@ -151,7 +170,7 @@ export function decisionSummaryHTML(A, { pending = false } = {}) {
   const basisRoute = A.basisRoute || S.strategy?.bestRoute;
   const pathMode = deliveryPathMode(A) || basisRoute;
   const planRoute = S.strategy?.selectedRoute || A.inputs?.deliveryMode;
-  const planDiffers = planRoute && pathMode && planRoute !== pathMode;
+  const planDiffers = planRoute && basisRoute && planRoute !== basisRoute;
   const strengths = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v >= 0.65).sort((a, b) => b[1].v * W[b[0]] - a[1].v * W[a[0]]);
   const weak = Object.entries(S.parts).filter(([, p]) => p.status !== 'unknown' && p.v < 0.5);
   const unresolved = Object.entries(S.parts).filter(([, p]) => p.status === 'unknown' || (p.unresolvedWeight || 0) >= 30);
@@ -307,7 +326,29 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   const basisMode = A.basisRoute || S.strategy?.bestRoute || I.deliveryMode;
   const planDiffers = A.basisRoute && I.deliveryMode && A.basisRoute !== I.deliveryMode;
   lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, modelLine, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${basisMode}${planDiffers ? ` (your plan: ${I.deliveryMode})` : ''}`, '');
-  lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
+  {
+    const FV = D.feasibility;
+    if (FV) {
+      lines.push('## Decision', '', `**${FV.headline}.** ${FV.summary}`, '');
+      if (FV.why?.length) lines.push('### Why', '', ...FV.why.map(t => `- ${t}`), '');
+      if (FV.conditions?.length) lines.push('### Conditions to close', '', ...FV.conditions.map(t => `- ${t}`), '');
+      if (FV.nextChecks?.length) lines.push('### Next checks', '', ...FV.nextChecks.map(t => `- ${t}`), '');
+      const K = FV.keyNumbers || {};
+      lines.push('### Key numbers', '',
+        `- Investment: ${fin(K.investmentCr) ? `₹${n(K.investmentCr, 1)} cr` : '–'}`,
+        `- Profit ₹/kg (base / downside): ${fin(K.profitBase) ? n(K.profitBase, 2) : '–'} / ${fin(K.profitDown) ? n(K.profitDown, 2) : '–'}`,
+        `- Yearly profit: ${fin(K.yearlyProfitCr) ? `₹${n(K.yearlyProfitCr, 1)} cr` : '–'}`,
+        `- Payback: ${fin(K.paybackYears) ? `${n(K.paybackYears, 1)} years` : '–'}`,
+        `- Injection: ${fin(K.injectionKm) ? `${n(K.injectionKm, 1)} km` : '–'}`,
+        `- Napier coverage: ${fin(K.napierCoverage) ? `${n(K.napierCoverage, 1)}×` : '–'}`,
+        `- Water depth: ${fin(K.waterDepthM) ? `${n(K.waterDepthM, 1)} m` : '–'}`,
+        `- Substation: ${fin(K.substationKm) ? `${n(K.substationKm, 1)} km` : '–'}`,
+        '');
+      lines.push(`Site score ${S.score ?? 'pending'}/100 (for ranking sites). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
+    } else {
+      lines.push('## Decision', '', `**${D.investigate}.** ${D.title}. ${D.summary}`, '', `Site score ${S.score ?? 'pending'}/100 (planning range ${S.range?.join('–') ?? '–'}; unresolved inputs alone ${S.unresolvedRange?.join('–') ?? '–'}). Evidence confidence ${D.evidence ? `${D.evidence.value}/100 (${D.evidence.label})` : D.confidence}.`, '');
+    }
+  }
   lines.push('| Part | Weight | Score | Status | Basis |', '| --- | --- | --- | --- | --- |');
   for (const [k, p] of Object.entries(S.parts)) {
     const scoreTxt = p.status === 'unknown'
@@ -373,12 +414,13 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   if (L) {
     const kva = A.basisNeeds?.kva ?? A.needs?.kva ?? L.kva;
     const kwhDay = A.basisNeeds?.kwhDay ?? L.kwhDay;
+    // Costed workbook kWh/kg (I.kwhPerKg), not the component load-model total.
+    const costedKwhKg = I.kwhPerKg ?? L.kwhKg;
     const powerPart = S.parts?.power;
     const powerScore = powerPart?.status === 'unknown'
       ? `Unresolved (planning ${Math.round((powerPart.low || 0) * 100)}–${Math.round((powerPart.high || 1) * 100)})`
       : `${Math.round((powerPart?.v ?? 0) * 100)}/100`;
-    lines.push('', '## Power', '', `Power access score: ${powerScore}.`, '', `Load ${n(kwhDay)} kWh/day (${n(L.kwhKg, 3)} kWh/kg), average ${n(A.basisNeeds?.averageKw ?? L.averageKw)} kW, peak ${n(A.basisNeeds?.peakKw ?? L.peakKw)} kW, ${n(kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
-    for (const c of L.components) lines.push(`- ${c.label}: ${n(c.kwhDay)} kWh/day (${n(c.kwhKg, 3)} kWh/kg)`);
+    lines.push('', '## Power', '', `Power access score: ${powerScore}.`, '', `Costed ${n(costedKwhKg, 3)} kWh/kg (workbook basis) · ${n(kwhDay)} kWh/day at nameplate, average ${n(A.basisNeeds?.averageKw ?? L.averageKw)} kW, peak ${n(A.basisNeeds?.peakKw ?? L.peakKw)} kW, ${n(kva)} kVA, transformer ${n(L.transformerKva)} kVA.`, '');
     const sel = P?.options?.selected;
     lines.push('', sel ? `Selected planning connection: ${sel.name}, ${sel.kv} kV ${sel.method}, ${n(sel.routeKm, 1)} km route, ₹${n(sel.capitalLakh)} lakh (₹${n(sel.lowLakh)}–${n(sel.highLakh)} lakh), ${sel.leadMonths?.join('–')} months. ${sel.why}.` : 'No eligible connection candidate; a labelled 5 km 11 kV planning scenario is used.', `Tariff basis: ${X?.tariffVerified ? 'verified official order' : 'planning rate; official order not verified in this app'}.`);
   }

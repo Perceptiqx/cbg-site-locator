@@ -65,8 +65,10 @@ test('pipeline options are target-specific and distance-driven', () => {
 });
 
 test('switching route on a common basis uses that route’s own distance and compression', () => {
-  const E = estimateSite({ tpd: 15, deliveryMode: 'cascade' }, live, { pt: [80.4, 17], score: 70, cng: { d: 5 }, cgs: { d: 20 }, tapoff: { d: 1.5 }, cascadeOutlets: outlets([5, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34]) });
+  // Keep cascade (Model 8.x would otherwise auto-pick interim when a tap-off is in reach).
+  const E = estimateSite({ tpd: 15, deliveryMode: 'cascade', manualOverrides: { deliveryMode: true } }, live, { pt: [80.4, 17], score: 70, cng: { d: 5 }, cgs: { d: 20 }, tapoff: { d: 1.5 }, cascadeOutlets: outlets([5, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34]) });
   const trunk = routeInputs(E.inputs, { deliveryMode: 'trunk' }), cgd = routeInputs(E.inputs, { deliveryMode: 'cgd' });
+  assert.equal(E.inputs.deliveryMode, 'cascade');
   assert.equal(trunk.pipelineKm, E.inputs.pipelineOptions.trunk.km);
   assert.equal(cgd.pipelineKm, E.inputs.pipelineOptions.cgd.km);
   assert.ok(cgd.pipelineKm > trunk.pipelineKm);

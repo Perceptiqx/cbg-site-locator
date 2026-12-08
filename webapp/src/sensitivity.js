@@ -12,7 +12,6 @@ const MARGIN_INPUTS = [
   ['kwhPerKg', 'Process electricity', null, 'Component load model range'],
   ['tariff', 'Electricity tariff', null, 'Planning rate unless a verified schedule applies'],
   ['utilisationPct', 'Output utilisation', I => [Math.min(I.utilisationPct, 75), I.utilisationPct], 'Ramp-up, downtime and feed-quality risk'],
-  ['napierYield', 'Napier yield', null, 'Irrigated yield range; acres and feedstock cost move with yield'],
   ['roadKm', 'Cascade road distance', null, 'Routed or allowance distance; buyer location unconfirmed'],
   ['pipelineKm', 'Pipeline route length', null, 'Listed lead × 1.15 route factor; no surveyed alignment'],
   ['interestPct', 'Interest / discount rate', I => [Math.max(0, I.interestPct - 2), I.interestPct + 2], '±2 percentage points'],
@@ -45,17 +44,6 @@ export function sensitivity(A) {
       marginLow: Math.min(m, base), marginHigh: Math.max(m, base), swing: Math.abs(base - m), changesDecision: (base >= 0) !== (m >= 0) });
   }
   rows.sort((x, y) => y.swing - x.swing);
-  // Model 8.3: always surface Napier yield even when it is not in the top swing set.
-  const yieldIdx = rows.findIndex(r => r.path === 'napierYield');
-  if (yieldIdx > 7) { const [y] = rows.splice(yieldIdx, 1); rows.splice(7, 0, y); }
-  else if (yieldIdx < 0 && E.records?.napierYield) {
-    const rec = E.records.napierYield, lo = rec.low, hi = rec.high;
-    if (lo != null && hi != null && lo !== hi) {
-      const margin = v => { const I = structuredClone(I0); write(I, 'napierYield', v); return economics(I, { computeBreakEven: false }).marginKg; };
-      const a = margin(lo), b = margin(hi), worst = Math.min(a, b), best = Math.max(a, b);
-      rows.push({ path: 'napierYield', label: 'Napier yield', basis: 'Irrigated yield range; acres and feedstock cost move with yield', low: lo, high: hi, value: I0.napierYield, marginLow: worst, marginHigh: best, swing: best - worst, changesDecision: (base >= 0) !== (worst >= 0) || (base >= 0) !== (best >= 0) });
-    }
-  }
   const S = A.score, W = S.weights || SITE_WEIGHTS, raw = Object.entries(S.parts).reduce((s, [k, p]) => s + W[k] * p.v, 0);
   const unresolved = Object.entries(S.parts).filter(([, p]) => (p.unresolvedWeight || 0) > 0).map(([k, p]) => {
     const lo = p.ulow ?? p.low, hi = p.uhigh ?? p.high, points = W[k] * (hi - lo);
