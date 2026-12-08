@@ -225,13 +225,16 @@
         "drainRadiusKm": 2,
         "drainOccurrencePct": 25,
         "drainMinDistM": 150,
-        "drainDemPercentile": 5
+        "drainDemPercentile": 5,
+        "waterHandFailKm": 1.0,
+        "waterHandReviewKm": 2.0,
+        "observedBufferM": 500
       },
-      "unit": "% of JRC observations / metres; drainMinDistM metres from pin; drainDemPercentile for DEM-only fallback",
+      "unit": "% of JRC observations / metres; drainMinDistM metres from pin; drainDemPercentile for DEM-only fallback; waterHandFailKm / waterHandReviewKm for water-based HAND distance bands; observedBufferM for NRSC/APSAC extents",
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Scoring review 7.3 B3 / Model 8.2 hand-v2. JRC Global Surface Water occurrence 1984-2021 (Pekel et al. 2016) and Copernicus GLO-30 DEM. Pin elevation is the median of the 3x3 DEM cells around the pin. HAND = pin elev minus lowest mapped-water cell (occurrence >= drainOccurrencePct) within drainRadiusKm, excluding cells within drainMinDistM of the pin; if no mapped water, DEM drain is the drainDemPercentile elevation of eligible cells (not the single-cell minimum). DEM-only HAND below handFailM is review, not fail. Thresholds are judgement, not a flood-return-period model"
+      "source": "Model 8.3 Phase 5: FAIL if pin in observed flood, occurrence >10%, or water HAND <2 m with drain \u22641.0 km; REVIEW if water HAND <2 m at 1\u20132 km, DEM-only HAND <5 m, or observed flood within 500 m. HAND-v2 metric unchanged. Prior 8.2 source retained for DEM method."
     },
     "digestate_mass_factor": {
       "value": {
@@ -1171,6 +1174,18 @@
       "status": "estimated",
       "asOf": "2026-12-08",
       "source": "Model 8.3 Phase 4: labelled Upside keeps the previous optimistic base (100% utilisation, 22 t/t) visible next to the realistic base."
+    },
+    "flood_mitigation": {
+      "value": {
+        "platformRaiseM": 2,
+        "fillLakhPerAcreMetre": 8,
+        "plantFootprintAcres": 5
+      },
+      "unit": "m raise; lakh INR per acre-metre of fill; acres plant footprint",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 5: platform raise above highest flood level. Capex = raise_m \u00d7 footprint_acres \u00d7 fillLakhPerAcreMetre / 100 Cr. Confirm HFL on site; not a design quote."
     }
   },
   "feedstocks": [

@@ -2,7 +2,8 @@ import {FARM_DEFAULTS} from './farm-defaults.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
 import {transportPay} from './delivery-model.js';
 import {priceStack} from './price-stack.js';
-import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST, OPERATING_BASE, NAPIER_BOOK } from './config/model-config.js';
+import {PRICE_SCHEMES,DEFAULT_PRICE_SCHEME,INCLUDE_DELIVERY_PAY,CENTRAL_AID,STATE_INCENTIVE,MACHINERY_SHARE, DIGESTATE_MASS, FOM_MARKET, DISPOSAL_INR_T, DOWNSIDE, TRANSPORT_PAY_ROUTES, PROJECT_COST, OPERATING_BASE, NAPIER_BOOK, FLOOD_MITIGATION } from './config/model-config.js';
+export { FLOOD_MITIGATION };
 // sync_gail used as Model 8.1 downside price floor (ACP base, sync-sensitive downside).
 import {deliveryCredit,cgdConnectivityAid} from './delivery-model.js';
 import {GAIL_OFFTAKE} from './config/model-config.js';
@@ -33,6 +34,7 @@ export const DEFAULTS = {
   interestPct: 10, years: 15, debtSharePct: 70, loanYears: 10, utilisationPct: OPERATING_BASE.steadyUtilisationPct ?? 88,
   evidence: {}, farmParcels: [], ownFarmSharePct: 0, farmCostAcreYr: 0,
   competingSupplyPct: 0, dairyDensityPerKm2: 0, storageCostTMonth: 0, loadFactor: 0.7, powerFactor: 0.9, biogasCh4Pct: 55,
+  floodMitigation: false, floodMitigationCapexCr: 0,
 };
 const BOUNDS = {fomAgriAcres:[0,3000000],availableEquityCr:[0,1000],farmerMarginPct:[0,100],leaseRateAcreYr:[0,300000],farmTruckKmRate:[0,300],buyerPaymentDays:[0,365],farmerPaymentDays:[0,365],seasonalBufferDays:[0,365],salesDeductionPct:[0,30],creditLossPct:[0,20],farmStorageMonths:[0,12],farmPayloadT:[1,40],tpd:[1,100],napierShare:[0,100],napierRatio:[1,200],napierYield:[1,300],days:[1,365],loss:[0,90],radius:[5,50],setbackKm:[0,10],priceMmbtu:[0,10000],energyMmbtuKg:[0.001,0.1],kwhPerKg:[0.01,10],tariff:[0,100],waterPerTpd:[0.1,1000],irrigationEfficiency:[0.1,1],seasonalFactor:[0.01,1],pumpHours:[1,24],safetyFactor:[1,3],competingSupplyPct:[0,100],dairyDensityPerKm2:[0,5000],ownFarmSharePct:[0,100],utilisationPct:[1,100],interestPct:[0,50],years:[1,50],loanYears:[1,30],debtSharePct:[0,100],loadFactor:[0.3,1],powerFactor:[0.7,1],biogasCh4Pct:[40,75]};
 export function normaliseInputs(raw = {}) {
@@ -53,6 +55,12 @@ export function normaliseInputs(raw = {}) {
   I.powerConfirmed = raw.powerConfirmed === true;
   I.waterLevelKnown = raw.waterLevelKnown === true;
   I.roadVerified = raw.roadVerified === true;
+  I.floodMitigation = raw.floodMitigation === true;
+  if (!I.floodMitigation) I.floodMitigationCapexCr = 0;
+  else if (!(raw.manualOverrides?.floodMitigationCapexCr) && !(I.floodMitigationCapexCr > 0)) {
+    const M = FLOOD_MITIGATION;
+    I.floodMitigationCapexCr = (M.platformRaiseM * M.plantFootprintAcres * M.fillLakhPerAcreMetre) / 100;
+  }
   I.pipelineTarget=['cgd','trunk'].includes(raw.pipelineTarget)?raw.pipelineTarget:'trunk';
   I.deliveryMode = ['cascade','cgd','trunk','interim'].includes(raw.deliveryMode) ? raw.deliveryMode : 'cascade';
   // Price and energy basis follow the scheme unless entered by the user. A value equal to the scheme it
@@ -197,7 +205,7 @@ export function digestateBalance(I,F=supplyPlan(I),u=I.utilisationPct/100){
 }
 export function economics(raw,{computeBreakEven=true}={}) {
   const I=normaliseInputs(raw),N=needs(I),F=supplyPlan(I),factor=crf(I.interestPct/100,I.years);
-  const plantCapital=(I.plantCapexCr+I.landCapexCr+I.preopCr)*1e7,powerCapital=(I.connectionKm*I.lineLakhKm+I.powerFixedLakh)*1e5,waterCapital=I.waterCapexLakh*1e5;
+  const plantCapital=(I.plantCapexCr+I.landCapexCr+I.preopCr+(I.floodMitigation?I.floodMitigationCapexCr:0))*1e7,powerCapital=(I.connectionKm*I.lineLakhKm+I.powerFixedLakh)*1e5,waterCapital=I.waterCapexLakh*1e5;
   const fixedFarming=N.acres*I.ownFarmSharePct/100*I.farmCostAcreYr;
   // Base case = full top-line price of a 100% successful project: no allowance is deducted. The quality/settlement allowance and the
   // buyer-credit allowance are applied once, in the downside only.

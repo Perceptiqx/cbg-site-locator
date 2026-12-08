@@ -41,6 +41,8 @@ import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
+import { attachObservedFlood } from './observed-flood.js';
+import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
 import { showFocus, setFocusView, resetFocus, LAND_STYLE, landAcres, depthColor } from './sitemap.js';
 import { researchHTML, runResearch, isRunning } from './fieldresearch.js';
 const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
@@ -403,7 +405,13 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (live.soil) out.push(`<p>Soil (SoilGrids modelled pH, 0–5 cm): <b>${esc(live.soil.texture)}</b>; clay ${Number.isFinite(live.soil.clay)?n0(live.soil.clay)+'%':'not fetched'}, sand ${Number.isFinite(live.soil.sand)?n0(live.soil.sand)+'%':'not fetched'}, pH ${Number.isFinite(live.soil.phh2o)?n1(live.soil.phh2o):'not covered'}.</p>`);
     else if (live.err.soil) out.push(`<p class="muted">Soil data not available here (${esc(live.err.soil)}).</p>`);
     else out.push(live.err.soil?`<p class="validation">Soil source unavailable: ${esc(live.err.soil)}. Unknown soil is not scored as fertile.</p>`:spin('Fetching spatial soil pH (ISRIC WCS)…'));
-    if (live.flood) { const g = floodGate(live.flood, I.evidence?.flood), F = live.flood; out.push(`<p>Flood screen: <b>${esc(g.screen)}</b>${g.status !== g.screen ? ` · field check <b>${esc(g.status)}</b> overrides` : ''}. Surface water at pin ${F.occurrencePct ?? '—'}% of 1984–2021 observations, max ${F.maxOccurrence500m ?? '—'}% within 500 m; height above nearest drainage ${F.hand ?? '—'} m (${esc(F.drainBasis || 'not computed')}, ${F.drainDistanceKm ?? '—'} km)${F.stale ? ' · last complete result' : ''}. <span class="hint">JRC Global Surface Water and Copernicus GLO-30 DEM; a screening proxy, not a flood-return-period study.</span></p>`); }
+    if (live.flood) {
+      const F = attachObservedFlood({ ...live.flood, floodMitigation: I.floodMitigation === true }, pt, OBSERVED_FLOODS);
+      const g = floodGate(F, I.evidence?.flood, undefined, { mitigation: I.floodMitigation === true, inputs: I });
+      const obs = F.observedFlood;
+      out.push(`<p>Flood screen: <b>${esc(g.screen)}</b>${g.status !== g.screen ? ` · field check <b>${esc(g.status)}</b> overrides` : ''}. Surface water at pin ${F.occurrencePct ?? '—'}% of 1984–2021 observations, max ${F.maxOccurrence500m ?? '—'}% within 500 m; height above nearest drainage ${F.hand ?? '—'} m (${esc(F.drainBasis || 'not computed')}, ${F.drainDistanceKm ?? '—'} km)${obs ? `; observed floods ${obs.hit ? 'HIT' : 'nearby'} ${(obs.events || []).join(', ') || 'none'} (${obs.nearestM ?? '—'} m)` : ''}${F.stale ? ' · last complete result' : ''}. <span class="hint">JRC Global Surface Water, Copernicus GLO-30 DEM and NRSC/APSAC observed extents; a screening proxy, not a flood-return-period study.</span></p>
+        <p class="flood-mitigation"><label><input type="checkbox" data-input="floodMitigation" ${I.floodMitigation ? 'checked' : ''}/> Raise platform above highest flood level</label>${I.floodMitigation ? ` · adds ₹${n(I.floodMitigationCapexCr, 2)} Cr fill (planning; confirm HFL on site)${g.mitigated ? ' · gate <b>review (mitigated)</b>' : ''}` : ' · turns a flood fail into review (mitigated) and adds fill capex to plant capital'}.</p>`);
+    }
     else out.push(live.err.flood ? `<p class="validation">Flood screen unavailable: ${esc(live.err.flood)}. The flood gate stays pending, not passed.</p>` : spin('Screening flood exposure (JRC surface water, Copernicus DEM)…'));
     if (live.osm?.water?.length) out.push(`<p>Nearest mapped water: ${live.osm.water.slice(0, 3).map(w => `${esc(w.name)} (${esc(w.kind)}, ${fmtKm(w.d)})`).join(' · ')}</p>`);
     out.push(gwHTML());

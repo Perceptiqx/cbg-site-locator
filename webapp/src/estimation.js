@@ -10,7 +10,7 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,FLOOD_MITIGATION} from './config/model-config.js';
 import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
 import {livestockSupply} from './livestock-sites.js';
@@ -245,6 +245,10 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('pipelineLeadMonths',is81?INTERIM_INJECTION_81.months:PO.leadMonths,is81?INTERIM_INJECTION_81.lowMonths:PO.leadLow,is81?INTERIM_INJECTION_81.highMonths:PO.leadHigh,'months',is81?`Model 8.1: pipeline injection assumed ${INTERIM_INJECTION_81.lowMonths}–${INTERIM_INJECTION_81.highMonths} months after COD (user decision 3 Dec 2026); cascade covers the interim. Lay duration is not scored as a risk`:(pipelineTarget==='trunk'?'Trunk connectivity approval, tap-off works and commissioning: planning schedule; no operator commitment':'CGD acceptance and tie-in: planning schedule; no operator commitment'));
   const capex=plantCapexPrior(I);
   put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
+  {
+    const M=FLOOD_MITIGATION, mitCr=(M.platformRaiseM*M.plantFootprintAcres*M.fillLakhPerAcreMetre)/100;
+    put('floodMitigationCapexCr',mitCr,mitCr*0.5,mitCr*2,'crore INR',`Flood platform raise ${M.platformRaiseM} m × ${M.plantFootprintAcres} acres × ₹${M.fillLakhPerAcreMetre} lakh/acre-m (library flood_mitigation); applied only when flood mitigation is selected`);
+  }
   put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
   {const PC=PROJECT_COST,R=PROJECT_COST_RANGE;
    put('plantLandAcres',I.tpd*PC.landAcresPerTpd,I.tpd*PC.landAcresPerTpd*R.low,I.tpd*PC.landAcresPerTpd*R.high,'acres',`${PC.landAcresPerTpd} acres per TPD (library project_cost_priors)`);

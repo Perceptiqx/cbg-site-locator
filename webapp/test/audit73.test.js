@@ -32,5 +32,8 @@ test('7.3 audit: a saved 7.2 site is flagged for reassessment and reopens cleanl
   assert.equal(A.inputs.priceScheme, 'acp_gobardhan'); assert.equal(A.inputs.energyMmbtuKg, PRICE_SCHEMES.acp_gobardhan.mmbtuPerKg);
   assert.equal(A.inputs.priceBasisCorrected, true);
   assert.ok(Number.isFinite(A.score.score)); assert.ok(A.investment.ok);
-  assert.ok(A.score.gates.some(g => g.kind === 'flood' && g.status === 'pass'));
+  // Model 8.3: Penuganchiprolu pin sits in the Munneru screening extent → flood fail/review, not pass.
+  const flood = A.score.gates.find(g => g.kind === 'flood');
+  assert.ok(flood && flood.status !== 'pass', `expected observed-flood screen, got ${flood?.status}`);
+  assert.ok(flood.text.match(/observed|munneru|Flood/i));
 });

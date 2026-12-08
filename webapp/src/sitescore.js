@@ -269,7 +269,7 @@ export function siteScore(I) {
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });
   if (E.offtake && !(I.offtakeCoverage >= 1)) gates.push({ ok: false, text: I.offtakeCoverage === 0 ? 'Confirmed buyer acceptance is zero.' : 'Entered buyer acceptance does not cover full planned output.' });
   if ((!X || E.water) && I.waterSupplyM3Day >= 0 && I.waterSupplyM3Day < I.waterM3Day && (I.waterSupplyM3Day > 0 || E.water)) gates.push({ ok: false, text: 'Entered plant water supply is below demand.' });
-  gates.push(floodGate(I.flood, E.flood));
+  gates.push(floodGate(I.flood, E.flood, FLOOD_GATE, { mitigation: I.floodMitigation === true, inputs: I }));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
   const weighted = side => Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (side ? (p[side] ?? clamp(p.v + (side === 'low' ? -0.12 : 0.12))) : p.v), 0);
@@ -285,22 +285,49 @@ export function siteScore(I) {
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.
 // A field check ('pass' / 'fail') overrides the screen; both are shown.
-// DEM-only HAND (or legacy snapshots with "no mapped water" basis) never fails on HAND alone — review only.
-export function floodGate(F, field, G = FLOOD_GATE) {
-  const occ = F?.occurrencePct, max = F?.maxOccurrence500m, hand = F?.hand, why = [];
+// Model 8.3: water-based HAND < handFailM fails only when drain ≤ waterHandFailKm; 1–2 km is review.
+// DEM-only HAND never fails on HAND alone — review only. Observed NRSC/APSAC extents can fail or review.
+export function floodGate(F, field, G = FLOOD_GATE, opts = {}) {
+  const occ = F?.occurrencePct, max = F?.maxOccurrence500m, hand = F?.hand, drainKm = F?.drainDistanceKm, why = [];
   const demOnly = F?.drainSource === 'dem' || (F?.drainSource == null && /no mapped water/i.test(F?.drainBasis || ''));
   const demNote = demOnly ? ' (DEM-only drainage; confirm on site)' : '';
-  if (fin(occ) && occ > G.occurrenceFailPct) why.push(`water seen at the pin in ${occ}% of observations`);
-  // HAND below handFailM fails only for mapped-water drainage.
-  if (fin(hand) && hand < G.handFailM && !demOnly) why.push(`below the ${G.handFailM} m fail level`);
-  let status = why.length ? 'fail' : null;
-  if (!status && fin(hand) && hand < G.handReviewM) why.push(`below the ${G.handReviewM} m review level${demNote}`);
-  else if (!status && fin(hand) && hand < G.handFailM && demOnly) why.push(`below the ${G.handFailM} m fail level${demNote}`);
-  if (!status && fin(max) && max > G.occurrenceFailPct) why.push(`water within ${G.bufferM} m in up to ${max}% of observations`);
-  if (!status) status = why.length ? 'review' : fin(occ) && fin(hand) ? 'pass' : 'pending';
-  const screen = status === 'pending' ? (F?.error ? `screen unavailable: ${F.error}` : 'flood screen pending') : `screen ${status}: JRC occurrence ${occ ?? '—'}% at pin, max ${max ?? '—'}% within ${G.bufferM} m; height above drainage ${hand ?? '—'} m${why.length ? ` (${why.join('; ')})` : ''}`;
-  if (field === 'pass' || field === 'fail') return { ok: field === 'pass', kind: 'flood', status: field, screen: status, text: `Flood and drainage: field check ${field} (${screen}).` };
-  return { ok: status === 'pass' ? true : status === 'fail' ? false : null, kind: 'flood', status, screen: status, text: status === 'pending' ? `Flood check pending (${screen}).` : `Flood and drainage ${screen}. Confirm on site.` };
+  const failKm = G.waterHandFailKm ?? 1, reviewKm = G.waterHandReviewKm ?? G.drainRadiusKm ?? 2;
+  const obs = F?.observedFlood, obsBuf = G.observedBufferM ?? G.bufferM ?? 500;
+  const failReasons = [], reviewReasons = [];
+
+  if (obs?.hit) failReasons.push(`inside observed flood extent (${(obs.events || []).join(', ') || 'event'})`);
+  if (fin(occ) && occ > G.occurrenceFailPct) failReasons.push(`water seen at the pin in ${occ}% of observations`);
+  if (fin(hand) && hand < G.handFailM && !demOnly) {
+    // Unknown drain distance: treat as fail (conservative). Near drain ≤ failKm → fail; else ≤ reviewKm → review.
+    if (!fin(drainKm) || drainKm <= failKm) failReasons.push(`water-based HAND ${hand} m < ${G.handFailM} m with drain ${fin(drainKm) ? `${drainKm} km ≤ ${failKm} km` : 'distance unknown'}`);
+    else if (drainKm <= reviewKm) reviewReasons.push(`water-based HAND ${hand} m < ${G.handFailM} m at ${drainKm} km (1–${reviewKm} km band)`);
+  }
+
+  if (demOnly && fin(hand) && hand < G.handReviewM) reviewReasons.push(`DEM-only HAND ${hand} m below the ${G.handReviewM} m review level${demNote}`);
+  else if (demOnly && fin(hand) && hand < G.handFailM) reviewReasons.push(`DEM-only HAND ${hand} m below the ${G.handFailM} m fail level${demNote}`);
+  else if (!demOnly && fin(hand) && hand >= G.handFailM && hand < G.handReviewM) reviewReasons.push(`HAND ${hand} m below the ${G.handReviewM} m review level`);
+  if (fin(max) && max > G.occurrenceFailPct) reviewReasons.push(`water within ${G.bufferM} m in up to ${max}% of observations`);
+  if (!obs?.hit && obs && fin(obs.nearestM) && obs.nearestM <= obsBuf) reviewReasons.push(`observed flood within ${obs.nearestM} m (events ${(obs.events || []).join(', ') || 'listed'})`);
+
+  let status = failReasons.length ? 'fail' : reviewReasons.length ? 'review' : fin(occ) && fin(hand) ? 'pass' : 'pending';
+  why.push(...failReasons, ...reviewReasons);
+
+  // Mitigation: platform raise turns a screen fail into review (mitigated); field check still overrides.
+  const mitigated = opts.mitigation === true || F?.floodMitigation === true || opts.inputs?.floodMitigation === true;
+  let mitigationNote = '';
+  if (mitigated && (status === 'fail' || status === 'review')) {
+    status = 'review';
+    mitigationNote = ' · mitigated: raise platform above highest flood level (confirm HFL on site)';
+  }
+
+  const screen = status === 'pending' ? (F?.error ? `screen unavailable: ${F.error}` : 'flood screen pending')
+    : `screen ${status}: JRC occurrence ${occ ?? '—'}% at pin, max ${max ?? '—'}% within ${G.bufferM} m; height above drainage ${hand ?? '—'} m${fin(drainKm) ? ` (${drainKm} km)` : ''}${why.length ? ` (${why.join('; ')})` : ''}${mitigationNote}`;
+  if (field === 'pass' || field === 'fail') return { ok: field === 'pass', kind: 'flood', status: field, screen: status, mitigated, text: `Flood and drainage: field check ${field} (${screen}).` };
+  return {
+    ok: status === 'pass' ? true : status === 'fail' ? false : null, kind: 'flood', status, screen: status, mitigated,
+    evidence: { occurrence: occ, hand, drainKm, drainSource: F?.drainSource, observed: obs || null },
+    text: status === 'pending' ? `Flood check pending (${screen}).` : `Flood and drainage ${screen}. Confirm on site.`,
+  };
 }
 
 // B. Evidence completeness: weighted share of each part supported by observation or confirmation.

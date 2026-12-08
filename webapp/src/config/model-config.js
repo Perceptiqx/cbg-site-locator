@@ -29,6 +29,7 @@ export const CASCADE_COMPETITION = cfg('cascade_competition');
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
+export const FLOOD_MITIGATION = cfg('flood_mitigation');
 export const ECONOMICS_SCALE = cfg('economics_scale');
 export const NAPIER_MILL_PRICE = cfg('napier_mill_price');
 export const PROCUREMENT_SCALE = cfg('procurement_score_scale');
