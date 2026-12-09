@@ -91,7 +91,13 @@ function valueSummary(id, body) {
   if (id === 'groundwater') return { stations: body.stationCount ?? count(body.stations), category: body.category?.category ?? null, errors: count(body.errors) };
   if (id === 'landcover') return { year: body.year ?? null, radii: count(body.radii), providerFailures: count(body.providerFailures), stale: !!body.stale };
   if (id === 'roads') return { roadClasses: count(body.roads), partOk: body.parts?.roads?.ok ?? null, stale: !!body.parts?.roads?.stale };
-  if (id === 'routes') return { roadKm: body.routes?.[0]?.roadKm ?? null, access: body.routes?.[0]?.access ?? null };
+  if (id === 'routes') return {
+    roadKm: body.routes?.[0]?.roadKm ?? null,
+    access: body.routes?.[0]?.access ?? null,
+    routingEngine: body.routingEngine || body.routes?.[0]?.routingEngine || null,
+    source: body.source || null,
+    step: body.step || body.routes?.[0]?.step || null,
+  };
   if (id === 'soil') return { ph: body.phh2o ?? null, stale: !!body.stale };
   if (id === 'flood') return { ok: body.ok ?? false, occurrencePct: body.occurrencePct ?? null, hand: body.hand ?? null, partial: !!body.partial, stale: !!body.stale };
   if (id === 'apiic') return {
