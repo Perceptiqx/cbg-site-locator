@@ -70,8 +70,10 @@ function sourceHealth(row, now) {
   };
 }
 
-/** Model 8.5.2: 8 s per-source timeout; probes run fully in parallel. */
+/** Model 8.6: 8 s per-source timeout; live probes in batches of 4; wall <45 s. */
 export const PROBE_TIMEOUT_MS = 8000;
+export const PROBE_BATCH_SIZE = 4;
+export const LIVE_BUDGET_MS = 45000;
 const probeSpecs = pin => [
   { id: 'groundwater', method: 'GET', path: `/api/groundwater?lat=${pin.lat}&lon=${pin.lon}&r=20` },
   { id: 'landcover', method: 'GET', path: `/api/landcover?lat=${pin.lat}&lon=${pin.lon}` },
@@ -161,14 +163,43 @@ async function localProbe(spec, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
 async function liveProbes(pins, probe = localProbe) {
   const jobs = pins.flatMap(pin => probeSpecs(pin).map(spec => ({ pin, spec })));
   const results = new Map();
-  // Parallel across all pin×source jobs (bounded only by per-probe 8 s timeout).
-  await Promise.all(jobs.map(async job => {
-    let result;
-    try { result = await probe(job.spec, { pin: job.pin, timeoutMs: PROBE_TIMEOUT_MS }); }
-    catch (error) { result = { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: error.message }; }
-    results.set(`${job.pin.id}:${job.spec.id}`, result);
-  }));
+  const started = Date.now();
+  for (let i = 0; i < jobs.length; i += PROBE_BATCH_SIZE) {
+    if (Date.now() - started > LIVE_BUDGET_MS) {
+      for (const job of jobs.slice(i)) {
+        results.set(`${job.pin.id}:${job.spec.id}`, {
+          httpStatus: 504, latencyMs: Date.now() - started, value: null, step: 'error',
+          error: `Live probe budget ${LIVE_BUDGET_MS} ms exceeded`,
+        });
+      }
+      break;
+    }
+    const batch = jobs.slice(i, i + PROBE_BATCH_SIZE);
+    await Promise.all(batch.map(async job => {
+      let result;
+      try { result = await probe(job.spec, { pin: job.pin, timeoutMs: PROBE_TIMEOUT_MS }); }
+      catch (error) { result = { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: error.message }; }
+      results.set(`${job.pin.id}:${job.spec.id}`, result);
+    }));
+  }
   return results;
+}
+
+/** Preview HTTP probe helper — uses VERCEL_AUTOMATION_BYPASS_SECRET when set. */
+export function previewHeaders(extra = {}) {
+  const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || '';
+  return {
+    ...extra,
+    ...(bypass ? { 'x-vercel-protection-bypass': bypass } : {}),
+  };
+}
+
+export async function previewFetch(url, init = {}) {
+  const headers = previewHeaders(init.headers || {});
+  // Cache-bust preview CDN
+  const u = new URL(url);
+  u.searchParams.set('_cb', String(Date.now()));
+  return fetch(u, { ...init, headers });
 }
 
 function baseHealthReport({ now = Date.now() } = {}) {
@@ -191,7 +222,7 @@ function baseHealthReport({ now = Date.now() } = {}) {
   const warn = sources.filter(s => s.ok && s.ageDays != null && s.ageDays > 7);
   return {
     ok: failing.length === 0,
-    model: '8.5',
+    model: '8.6',
     checkedAt: new Date(now).toISOString(),
     pins,
     sources,
@@ -203,12 +234,12 @@ function baseHealthReport({ now = Date.now() } = {}) {
 
 /**
  * Non-live calls remain synchronous. A live call returns a Promise and performs
- * real bounded handler probes, two at a time, without making upstream failure
- * fatal to the report shape.
+ * bounded handler probes in batches of 4 (8 s each, wall <45 s).
  */
 export function healthReport({ now = Date.now(), live = false, probe = localProbe } = {}) {
   const report = baseHealthReport({ now });
   if (!live) return report;
+  const t0 = Date.now();
   return liveProbes(report.pins, probe).then(results => {
     for (const pin of report.pins) {
       for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
@@ -222,9 +253,12 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
     report.live = {
       requested: true,
       timeoutMs: PROBE_TIMEOUT_MS,
-      concurrency: 'parallel',
-      ok: rows.some(row => row.step === 'live'),
-      counts: Object.fromEntries(['live', 'estimate', 'error'].map(step => [step, rows.filter(row => row.step === step).length])),
+      batchSize: PROBE_BATCH_SIZE,
+      budgetMs: LIVE_BUDGET_MS,
+      elapsedMs: Date.now() - t0,
+      concurrency: `batches-of-${PROBE_BATCH_SIZE}`,
+      ok: rows.some(row => row.step === 'live' || row.step === 'snapshot' || row.step === 'estimate'),
+      counts: Object.fromEntries(['live', 'estimate', 'error', 'snapshot'].map(step => [step, rows.filter(row => row.step === step).length])),
     };
     return report;
   });

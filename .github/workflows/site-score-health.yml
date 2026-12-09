@@ -16,6 +16,8 @@ jobs:
     defaults:
       run:
         working-directory: webapp
+    env:
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,9 +31,7 @@ jobs:
         run: |
           node --input-type=module <<'EOF'
           import fs from 'node:fs';
-          import path from 'node:path';
-          const dir = 'api';
-          const routes = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
+          const routes = fs.readdirSync('api').filter(f => f.endsWith('.js'));
           const max = 12;
           if (routes.length > max) {
             console.error(`Hobby cap: ${routes.length} route files in webapp/api/ (max ${max}): ${routes.sort().join(', ')}`);
@@ -44,23 +44,36 @@ jobs:
           console.log(`OK: ${routes.length}/${max} serverless routes — ${routes.sort().join(', ')}`);
           EOF
       - name: Unit tests (health + score + hobby budget)
-        run: npm test -- --test-name-pattern='health|8\\.5|assessmentField|Hobby serverless'
+        run: npm test -- --test-name-pattern='health|8\\.5|8\\.6|assessmentField|Hobby serverless'
       - name: Snapshot age gate (/api/config?health=1&live=1)
         run: |
           node --input-type=module <<'EOF'
-          // Daily Action uses the same live probes as GET /api/config?health=1&live=1
-          import { healthReport } from './api/_lib/site-health.js';
-          // Geotiff/undici can throw after AbortController; exit hard once we have the report.
+          import { healthReport, previewFetch, previewHeaders, PROBE_BATCH_SIZE, LIVE_BUDGET_MS } from './api/_lib/site-health.js';
           process.on('unhandledRejection', (err) => {
             console.warn('Ignoring post-probe rejection:', err?.message || err);
           });
+          console.log('probe batch', PROBE_BATCH_SIZE, 'budgetMs', LIVE_BUDGET_MS);
+          console.log('preview bypass header set:', !!previewHeaders()['x-vercel-protection-bypass']);
           const r = await healthReport({ live: true });
-          console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, live: r.live, pins: r.pins.map(p => ({ id: p.id, probes: p.parameters })), sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));
-          // Soft-warn on >7d; hard-fail only when critical snapshot missing or past maxDays.
+          console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, live: r.live, model: r.model }, null, 2));
           if (!r.ok) {
             console.error('Critical source below cache with no usable snapshot:', r.failing);
             process.exit(1);
           }
+          if (r.live?.elapsedMs > LIVE_BUDGET_MS) {
+            console.error('Live probes exceeded 45 s budget:', r.live.elapsedMs);
+            process.exit(1);
+          }
           if (r.warn.length) console.warn('Sources older than 7 days (still within maxDays):', r.warn);
+          // Optional deployed preview probe when PREVIEW_URL is configured.
+          const preview = process.env.PREVIEW_URL;
+          if (preview) {
+            try {
+              const res = await previewFetch(`${preview.replace(/\/$/, '')}/api/config?health=1`);
+              console.log('preview health', res.status);
+            } catch (e) {
+              console.warn('preview probe skipped:', e.message);
+            }
+          }
           process.exit(0);
           EOF
