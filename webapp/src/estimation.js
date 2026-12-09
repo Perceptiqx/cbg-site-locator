@@ -312,6 +312,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
    });
    put('landLakhPerAcre',LV.value,LV.value*R.low,LV.value*R.high,'lakh INR/acre',`${LV.match}: ₹${LV.base} lakh/acre × ${LV.factor.toFixed(2)} road-distance factor${Number.isFinite(roadKm)?` at ${round(roadKm)} km`:''}. ${LV.source}; ${LV.step==='live'?'IGRS registration benchmark, not a sale valuation':'interim planning estimate pending Mac IGRS harvest'}`,LV.source);
    I.landValueAssessment=LV;
+   if(records.landLakhPerAcre)Object.assign(records.landLakhPerAcre,{step:LV.step||'estimate',estimated:LV.step!=='live',label:LV.step==='live'?'IGRS live':'estimate (mandal prior)'});
    const land=I.plantLandAcres*I.landLakhPerAcre*(1+PC.landDevelopmentPct/100)/100;
    put('landCapexCr',land,land*R.low,land*R.high,'crore INR',`${round(I.plantLandAcres)} acres x Rs ${I.landLakhPerAcre} lakh/acre plus ${PC.landDevelopmentPct}% registration and development`);
    const base=I.plantCapexCr+I.landCapexCr,misc=I.plantCapexCr*PC.preopMiscPctEpc/100,fee=(base+misc)*I.debtSharePct/100*PC.loanProcessingPctDebt/100,pre=misc+fee;

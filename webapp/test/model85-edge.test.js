@@ -72,18 +72,42 @@ test('edge: TPD 2, 5, 10, 11, 25, 50 — 10 vs 11 trunk standalone boundary', ()
 
 test('edge: no injection in reach + outlets; no injection + no outlets', () => {
   const live = baseLive();
+  const far = { tapoff: { d: 60 }, cgs: { d: 55 }, cng: { d: 40 }, mother: { d: 45 }, cng50: 0 };
   const withOutlets = evaluateSite({ tpd: 15 }, live, baseAn({
-    tapoff: { d: 60 }, cgs: { d: 55 },
+    ...far,
+    cascadeOutlets: Array.from({ length: 5 }, (_, i) => ({ d: 12 + i * 6, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   }), null, {});
   assert.ok(Number.isFinite(withOutlets.score.score));
   assert.ok(withOutlets.inputs.roadKm > 0);
 
   const none = evaluateSite({ tpd: 15 }, live, baseAn({
-    tapoff: { d: 80 }, cgs: { d: 70 }, cng: { d: 45 }, mother: { d: 50 },
+    ...far,
     cascadeOutlets: [],
   }), null, {});
   assert.ok(none.inputs.roadKm > 0, 'regional cascade km, not ₹0 delivery');
   assert.match(none.estimate?.records?.roadKm?.basis || none.inputs?.estimatedFields && 'estimate' || 'estimate', /./);
+  // Model 8.5.2 §6b: no injection + no outlets scores lower than no injection + outlets
+  // (regional cascade estimate, not ₹0 delivery).
+  assert.ok(none.score.score <= withOutlets.score.score,
+    `no-outlets ${none.score.score} must score ≤ outlets ${withOutlets.score.score}`);
+  assert.ok((none.inputs.roadKm || 0) > 0 && (withOutlets.inputs.roadKm || 0) > 0);
+});
+
+test('edge: 5 TPD negative margin score ≤ same pin 15 TPD', () => {
+  const live = baseLive({
+    land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * 0.15 }])) },
+    gw: { stations: wells(14), category: { category: 'semi_critical' } },
+  });
+  const an = baseAn({
+    ga: { code: '5.06', residual_tpd: 2 },
+    tapCluster: { plants: 0, tpd: 0 },
+    cascadeOutlets: Array.from({ length: 2 }, (_, i) => ({ d: 40 + i * 10, type: 'cng', name: `O${i}`, absorptionKgDay: 400 })),
+  });
+  const A15 = evaluateSite({ tpd: 15 }, baseLive(), baseAn(), null, {});
+  const A5 = evaluateSite({ tpd: 5, plantCapexCr: 120, utilisationPct: 55, napierRatio: 40 }, live, an, null, {});
+  const m5 = A5.basisEconomics?.marginKg ?? A5.economics?.marginKg;
+  assert.ok(m5 < 0, `5 TPD margin negative, got ${m5}`);
+  assert.ok(A5.score.score <= A15.score.score, `5 TPD ${A5.score.score} must not beat 15 TPD ${A15.score.score}`);
 });
 
 test('edge: Telangana pin (TG tariff / land / GW)', () => {

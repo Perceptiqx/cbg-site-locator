@@ -1,13 +1,14 @@
 import { json } from './_lib/util.js';
 import { healthReport } from './_lib/site-health.js';
 
-/** GET /api/config — research/industry flags. GET /api/config?health=1 — Model 8.5 source health. */
+/** GET /api/config — research/industry flags. Health moved to /api/health (8.5.2). */
 export async function GET(req) {
   const url = new URL(req?.url || 'http://localhost/api/config', 'http://localhost');
+  // Back-compat shim: still answer ?health=1 but prefer /api/health (60 s maxDuration).
   if (url.searchParams.get('health') === '1' || url.searchParams.get('health') === 'true') {
     const live = url.searchParams.get('live') === '1';
     const report = await healthReport({ live });
-    return json(report, { status: report.ok ? 200 : 503, cache: 300 });
+    return json(report, { status: report.ok ? 200 : 503, cache: live ? 60 : 300 });
   }
   return json({
     research: {
@@ -22,7 +23,7 @@ export async function GET(req) {
       fssai: !!process.env.FSSAI_INDUSTRY_FEED_URL,
       disclosures: !!process.env.INDUSTRY_DISCLOSURES_FEED_URL,
     },
-    health: { path: '/api/config?health=1', livePath: '/api/config?health=1&live=1', pins: ['A', 'B', 'C'], model: '8.5' },
+    health: { path: '/api/health', livePath: '/api/health?live=1', pins: ['A', 'B', 'C'], model: '8.5' },
     keysStored: 'server-environment-only',
   });
 }

@@ -22,9 +22,10 @@ jobs:
         run: npm ci
       - name: Unit tests (health + score)
         run: npm test -- --test-name-pattern='health|8\\.5|assessmentField'
-      - name: Snapshot age gate
+      - name: Snapshot age gate (/api/health?live=1)
         run: |
           node --input-type=module <<'EOF'
+          // Daily Action uses the same live probes as GET /api/health?live=1
           import { healthReport } from './api/_lib/site-health.js';
           const r = await healthReport({ live: true });
           console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, live: r.live, pins: r.pins.map(p => ({ id: p.id, probes: p.parameters })), sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));
