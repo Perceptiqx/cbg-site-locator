@@ -1,45 +1,59 @@
 /**
- * Model 8.6 §2 — Overture habitation clusters, road access, industry 250 m dedupe.
+ * Model 8.6 §2 — Overture 100 m habitation grid, road access, industry 250 m dedupe.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clusterHabitation, habitationFromOverture, dedupeIndustryLeads, overtureRoadAccess,
+  clusterHabitation, gridHabitation, habitationFromGrid, habitationFromOverture,
+  dedupeIndustryLeads, overtureRoadAccess, HABITATION_CELL_M,
 } from '../shared/overture-habitation.js';
 import { habitationDistance } from '../src/habitation.js';
 import { roadAccessGate, nearestAllWeatherKm } from '../src/site-gates.js';
 import { mergeIndustryLeads } from '../api/_lib/overture.js';
 
-test('8.6 building cluster ≥10 in 150 m → village point', () => {
-  const buildings = [];
-  for (let i = 0; i < 12; i++) {
-    buildings.push({ lon: 80.25 + (i % 4) * 0.0004, lat: 16.88 + Math.floor(i / 4) * 0.0004 });
-  }
-  const villages = clusterHabitation(buildings, { minCount: 10, radiusM: 150 });
-  assert.ok(villages.length >= 1);
-  assert.equal(villages[0].basis, 'building_cluster');
-  assert.ok(villages[0].buildingCount >= 10);
-  assert.equal(villages[0].step, 'snapshot');
-  const H = habitationFromOverture([80.25, 16.88], villages);
+test('8.6 habitation grid: 100 m cells with building counts; no footprints', () => {
+  // Force all 12 centroids into the same 100 m cell by jittering around one centre.
+  const lon0 = 80.2502, lat0 = 16.8802;
+  const buildings = Array.from({ length: 12 }, (_, i) => ({
+    lon: lon0 + (i % 4) * 1e-6, lat: lat0 + Math.floor(i / 4) * 1e-6,
+  }));
+  const cells = gridHabitation(buildings);
+  assert.equal(cells.length, 1);
+  assert.equal(cells[0].cellM, HABITATION_CELL_M);
+  assert.equal(cells[0].buildingCount, 12);
+  const H = habitationFromGrid([lon0, lat0], cells);
   assert.ok(H && Number.isFinite(H.km));
-  assert.equal(H.basis, 'building_cluster');
+  assert.equal(H.basis, 'habitation_grid');
+  assert.ok(H.buildingCount >= 10);
 });
 
-test('8.6 sparse buildings (<10) do not invent a village', () => {
-  const buildings = Array.from({ length: 5 }, (_, i) => ({ lon: 80.3 + i * 0.0002, lat: 16.9 }));
+test('8.6 sparse buildings (<10 per cell) do not set setback habitation', () => {
+  const buildings = Array.from({ length: 5 }, (_, i) => ({ lon: 80.3 + i * 0.002, lat: 16.9 }));
+  const cells = gridHabitation(buildings);
+  assert.equal(habitationFromGrid([80.3, 16.9], cells), null);
   assert.equal(clusterHabitation(buildings).length, 0);
 });
 
-test('8.6 habitationDistance prefers Overture cluster over place node', () => {
-  const settlements = clusterHabitation(
-    Array.from({ length: 15 }, (_, i) => ({ lon: 80.25 + (i % 5) * 0.0003, lat: 16.883 + Math.floor(i / 5) * 0.0003 })),
+test('8.6 habitationDistance prefers Overture grid over place node', () => {
+  const lon0 = 80.2502, lat0 = 16.8832;
+  const cells = gridHabitation(
+    Array.from({ length: 15 }, (_, i) => ({ lon: lon0 + (i % 5) * 1e-6, lat: lat0 + Math.floor(i / 5) * 1e-6 })),
   );
-  const H = habitationDistance([80.25, 16.883], {
-    settlements,
+  const H = habitationDistance([lon0, lat0], {
+    habitation: cells,
     osm: { places: [{ d: 0.2, name: 'Far place', place: 'village' }], parts: { places: { ok: true } } },
   });
-  assert.equal(H.basis, 'building_cluster');
+  assert.equal(H.basis, 'habitation_grid');
   assert.equal(H.step, 'snapshot');
+});
+
+test('8.6 habitationFromOverture still reads legacy cluster settlements', () => {
+  const villages = clusterHabitation(
+    Array.from({ length: 12 }, (_, i) => ({ lon: 80.25 + (i % 4) * 0.0003, lat: 16.88 + Math.floor(i / 4) * 0.0003 })),
+  );
+  assert.ok(villages.length >= 1);
+  const H = habitationFromOverture([80.25, 16.88], villages);
+  assert.ok(H && Number.isFinite(H.km));
 });
 
 test('8.6 overtureRoadAccess uses class+surface; missing widens (null km)', () => {

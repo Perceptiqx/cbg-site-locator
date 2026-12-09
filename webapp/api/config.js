@@ -12,7 +12,8 @@ export async function GET(req) {
   if (url.searchParams.get('health') === '1' || url.searchParams.get('health') === 'true') {
     const live = url.searchParams.get('live') === '1';
     const report = await healthReport({ live });
-    return json(report, { status: report.ok ? 200 : 503, cache: live ? 60 : 300 });
+    // Live probes hard-stop at 40 s and always return HTTP 200 with completed + "timed out".
+    return json(report, { status: live || report.ok ? 200 : 503, cache: live ? 60 : 300 });
   }
   return json({
     research: {
@@ -31,7 +32,8 @@ export async function GET(req) {
       path: '/api/config?health=1',
       livePath: '/api/config?health=1&live=1',
       pins: ['A', 'B', 'C'],
-      model: '8.5',
+      model: '8.6',
+      liveBudgetMs: 40000,
     },
     keysStored: 'server-environment-only',
   });

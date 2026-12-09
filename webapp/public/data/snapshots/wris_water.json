@@ -1,15 +1,18 @@
 {
- "asOf": "2026-12-09T10:11:33.637Z",
+ "asOf": "2026-12-09T11:19:28.804Z",
  "snapshotDate": "2026-12-09",
- "source": "OSM water tiles (India-WRIS unreachable; fallback)",
  "sourceUrl": "https://indiawris.gov.in/",
  "step": "snapshot",
- "wrisStatus": "fallback:timeout",
+ "source": "OSM water tiles (India-WRIS unreachable after retries; fallback)",
+ "wrisStatus": "fallback:https://indiawris.gov.in/wris/api/canals: timeout; https://indiawris.gov.in/Dataset/Canal: timeout; https://indiawris.gov.in/wris/api/canals: timeout; https://indiawris.gov.in/Dataset/Canal: timeout; https://indiawris.gov.in/wris/api/canals: timeout; https://indiawris.gov.in/Dataset/Canal: timeout",
+ "wrisAttempts": 5,
  "tiles": 991,
+ "tilesTouched": 0,
  "featuresTagged": 40982,
  "wrisFeaturesAdded": 0,
  "notes": [
+  "Dated WRIS canal harvest at Action time only — never live at request",
   "flood_tank / canal_command / fom_water flags set on each feature",
-  "WRIS API unavailable from this host — OSM canals used for command/FOM priors"
+  "WRIS API unavailable — OSM canals used for command/FOM priors"
  ]
 }

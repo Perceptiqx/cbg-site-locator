@@ -30,13 +30,14 @@ test('/api/config?health=1&live=1 records status, latency, value and step for ev
       step: spec.id === 'apiic' ? 'estimate' : 'live',
     }),
   });
-  assert.deepEqual(r.live.counts, { live: 18, estimate: 3, error: 0, snapshot: 0 });
+  assert.deepEqual(r.live.counts, { live: 18, estimate: 3, error: 0, snapshot: 0, 'timed out': 0 });
+  assert.equal(r.ok, true);
   for (const pin of r.pins) {
     for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
       assert.equal(pin.parameters[id].httpStatus, 200);
       assert.equal(typeof pin.parameters[id].latencyMs, 'number');
       assert.ok(pin.parameters[id].value);
-      assert.match(pin.parameters[id].step, /live|estimate|error/);
+      assert.match(pin.parameters[id].step, /live|estimate|error|timed out|snapshot/);
     }
   }
 });

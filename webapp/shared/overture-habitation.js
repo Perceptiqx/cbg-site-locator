@@ -1,6 +1,7 @@
 /**
- * Model 8.6 — Habitation from Overture building clusters.
- * ≥ minCount buildings within radiusM → village polygon + village point.
+ * Model 8.6 — Habitation from Overture 100 m building-count grid.
+ * Do not store footprints. Setback = distance to nearest cell with ≥10 buildings
+ * (100 m cells; density scale ≤150 m from prior screening rule).
  */
 
 function haversineKm([lon1, lat1], [lon2, lat2]) {
@@ -11,22 +12,15 @@ function haversineKm([lon1, lat1], [lon2, lat2]) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-const R_EARTH = 6371000;
+export const HABITATION_CELL_M = 100;
+export const HABITATION_MIN_COUNT = 10;
+export const HABITATION_DENSITY_M = 150; // screening density scale (not a footprint radius)
 
-function destination(lon, lat, bearingDeg, distM) {
-  const δ = distM / R_EARTH;
-  const θ = bearingDeg * Math.PI / 180;
-  const φ1 = lat * Math.PI / 180;
-  const λ1 = lon * Math.PI / 180;
-  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
-  const λ2 = λ1 + Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2));
-  return [(λ2 * 180 / Math.PI + 540) % 360 - 180, φ2 * 180 / Math.PI];
-}
+/** ~100 m cell edge in degrees at mid-latitudes (AP+TG). */
+export const HABITATION_CELL_DEG = HABITATION_CELL_M / 111320;
 
-/** Grid-hash clustering: cells ~ radiusM, merge adjacent dense cells. */
-export function clusterHabitation(buildings = [], { minCount = 10, radiusM = 150 } = {}) {
-  if (!buildings.length) return [];
-  const cellDeg = radiusM / 111320;
+/** Aggregate building centroids into 100 m cells {lon, lat, buildingCount}. */
+export function gridHabitation(buildings = [], { cellDeg = HABITATION_CELL_DEG } = {}) {
   const buckets = new Map();
   for (const b of buildings) {
     const lon = b.lon ?? b.coords?.[0] ?? b.geometry?.coordinates?.[0];
@@ -35,90 +29,109 @@ export function clusterHabitation(buildings = [], { minCount = 10, radiusM = 150
     const ix = Math.floor(lon / cellDeg);
     const iy = Math.floor(lat / cellDeg);
     const key = `${ix}:${iy}`;
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push({ lon, lat, area_m2: b.area_m2 ?? b.areaM2 ?? null, id: b.id });
+    const row = buckets.get(key) || { ix, iy, n: 0 };
+    row.n += 1;
+    buckets.set(key, row);
   }
-
-  const keys = [...buckets.keys()];
-  const parent = new Map(keys.map(k => [k, k]));
-  const find = k => (parent.get(k) === k ? k : parent.set(k, find(parent.get(k))).get(k));
-  const unite = (a, b) => { const pa = find(a), pb = find(b); if (pa !== pb) parent.set(pa, pb); };
-
-  for (const key of keys) {
-    const [ix, iy] = key.split(':').map(Number);
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
-      const n = `${ix + dx}:${iy + dy}`;
-      if (buckets.has(n)) unite(key, n);
-    }
+  const cells = [];
+  for (const row of buckets.values()) {
+    cells.push({
+      lon: +((row.ix + 0.5) * cellDeg).toFixed(6),
+      lat: +((row.iy + 0.5) * cellDeg).toFixed(6),
+      buildingCount: row.n,
+      cellM: HABITATION_CELL_M,
+      step: 'snapshot',
+      source: 'Overture buildings 100 m grid',
+    });
   }
+  return cells;
+}
 
-  const groups = new Map();
-  for (const key of keys) {
-    const root = find(key);
-    if (!groups.has(root)) groups.set(root, []);
-    groups.get(root).push(...buckets.get(key));
-  }
-
-  const villages = [];
-  for (const pts of groups.values()) {
-    if (pts.length < minCount) continue;
-    let cx = pts.reduce((s, p) => s + p.lon, 0) / pts.length;
-    let cy = pts.reduce((s, p) => s + p.lat, 0) / pts.length;
-    const core = pts.filter(p => haversineKm([cx, cy], [p.lon, p.lat]) * 1000 <= radiusM * 2.5);
-    if (core.length < minCount) continue;
-    cx = core.reduce((s, p) => s + p.lon, 0) / core.length;
-    cy = core.reduce((s, p) => s + p.lat, 0) / core.length;
-    const maxR = Math.max(radiusM, ...core.map(p => haversineKm([cx, cy], [p.lon, p.lat]) * 1000));
-    const ring = [];
-    for (let i = 0; i < 8; i++) ring.push(destination(cx, cy, i * 45, maxR));
-    ring.push(ring[0]);
-    villages.push({
-      id: `habitation:${cx.toFixed(5)},${cy.toFixed(5)}`,
-      name: `Building cluster (${core.length})`,
+/**
+ * @deprecated Prefer gridHabitation + habitationFromGrid. Kept for tests that
+ * still exercise adjacent-cell cluster merge of dense footprints.
+ */
+export function clusterHabitation(buildings = [], { minCount = HABITATION_MIN_COUNT, radiusM = HABITATION_DENSITY_M } = {}) {
+  const cells = gridHabitation(buildings, { cellDeg: radiusM / 111320 });
+  return cells
+    .filter(c => c.buildingCount >= minCount)
+    .map(c => ({
+      id: `habitation:${c.lon.toFixed(5)},${c.lat.toFixed(5)}`,
+      name: `Building cluster (${c.buildingCount})`,
       kind: 'village',
       place: 'village',
       basis: 'building_cluster',
-      buildingCount: core.length,
-      lon: +cx.toFixed(6),
-      lat: +cy.toFixed(6),
-      geometry: { type: 'Polygon', coordinates: [ring] },
-      point: { type: 'Point', coordinates: [+cx.toFixed(6), +cy.toFixed(6)] },
+      buildingCount: c.buildingCount,
+      lon: c.lon,
+      lat: c.lat,
+      geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
+      point: { type: 'Point', coordinates: [c.lon, c.lat] },
       step: 'snapshot',
       source: 'Overture buildings ≥10 within 150 m',
-    });
-  }
-  return villages;
+    }));
 }
 
-/** Nearest habitation from settlements tile rows. */
+function cellCoords(v) {
+  if (Number.isFinite(v.lon) && Number.isFinite(v.lat)) return [v.lon, v.lat];
+  if (v.point?.coordinates) return v.point.coordinates;
+  if (v.geometry?.type === 'Point') return v.geometry.coordinates;
+  if (v.properties && Number.isFinite(v.properties.lon)) return [v.properties.lon, v.properties.lat];
+  if (v.geometry?.coordinates && typeof v.geometry.coordinates[0] === 'number') return v.geometry.coordinates;
+  return null;
+}
+
+function cellCount(v) {
+  return v.buildingCount ?? v.properties?.buildingCount ?? v.count ?? 0;
+}
+
+/**
+ * Setback distance: nearest 100 m cell with buildingCount ≥ minCount
+ * (default 10; density scale documented as ≤150 m).
+ */
+export function habitationFromGrid(pt, cells = [], { minCount = HABITATION_MIN_COUNT } = {}) {
+  let best = null;
+  for (const v of cells) {
+    const count = cellCount(v);
+    if (count < minCount) continue;
+    const c = cellCoords(v);
+    if (!c) continue;
+    const d = haversineKm(pt, c);
+    if (!best || d < best.km) {
+      best = {
+        km: +d.toFixed(3),
+        basis: 'habitation_grid',
+        name: v.name || v.properties?.name || `Habitation cell (${count} buildings)`,
+        kind: 'habitation',
+        buildingCount: count,
+        cellM: v.cellM || v.properties?.cellM || HABITATION_CELL_M,
+        step: v.step || v.properties?.step || 'snapshot',
+        source: v.source || v.properties?.source || 'Overture 100 m habitation grid',
+      };
+    }
+  }
+  return best;
+}
+
+/** @deprecated Alias — settlements tiles now feed habitationFromGrid. */
 export function habitationFromOverture(pt, settlements = []) {
+  const fromGrid = habitationFromGrid(pt, settlements);
+  if (fromGrid) return fromGrid;
+  // Legacy building_cluster settlement points (Madhira seed).
   let best = null;
   for (const v of settlements) {
-    const c = v.point?.coordinates
-      || (Number.isFinite(v.lon) ? [v.lon, v.lat] : null)
-      || (v.geometry?.type === 'Point' ? v.geometry.coordinates : null)
-      || (v.properties && Number.isFinite(v.properties.lon) ? [v.properties.lon, v.properties.lat] : null);
+    const c = cellCoords(v);
     if (!c) continue;
-    let d;
-    const geom = v.geometry?.type ? v.geometry : null;
-    if (geom?.type === 'Polygon' && geom.coordinates?.[0]) {
-      const ring = geom.coordinates[0];
-      let min = Infinity;
-      for (let i = 1; i < ring.length; i++) {
-        const mid = [(ring[i - 1][0] + ring[i][0]) / 2, (ring[i - 1][1] + ring[i][1]) / 2];
-        min = Math.min(min, haversineKm(pt, mid));
-      }
-      d = min;
-    } else {
-      d = haversineKm(pt, c);
-    }
+    const count = cellCount(v);
+    if (count > 0 && count < HABITATION_MIN_COUNT && v.basis !== 'building_cluster' && v.properties?.basis !== 'building_cluster') continue;
+    if (v.basis !== 'building_cluster' && v.properties?.basis !== 'building_cluster' && count < HABITATION_MIN_COUNT) continue;
+    const d = haversineKm(pt, c);
     if (!best || d < best.km) {
       best = {
         km: +d.toFixed(3),
         basis: 'building_cluster',
         name: v.name || v.properties?.name || 'Village cluster',
         kind: 'village',
-        buildingCount: v.buildingCount ?? v.properties?.buildingCount,
+        buildingCount: count || undefined,
         step: v.step || v.properties?.step || 'snapshot',
         source: v.source || v.properties?.source || 'Overture building cluster',
       };

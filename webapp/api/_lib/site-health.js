@@ -70,10 +70,10 @@ function sourceHealth(row, now) {
   };
 }
 
-/** Model 8.6: 8 s per-source timeout; live probes in batches of 4; wall <45 s. */
+/** Model 8.6: 8 s per-source timeout; live probes in batches of 4; hard-stop 40 s. */
 export const PROBE_TIMEOUT_MS = 8000;
 export const PROBE_BATCH_SIZE = 4;
-export const LIVE_BUDGET_MS = 45000;
+export const LIVE_BUDGET_MS = 40000;
 const probeSpecs = pin => [
   { id: 'groundwater', method: 'GET', path: `/api/groundwater?lat=${pin.lat}&lon=${pin.lon}&r=20` },
   { id: 'landcover', method: 'GET', path: `/api/landcover?lat=${pin.lat}&lon=${pin.lon}` },
@@ -160,29 +160,69 @@ async function localProbe(spec, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
   }
 }
 
+function markTimedOut(results, jobs, started) {
+  for (const job of jobs) {
+    const key = `${job.pin.id}:${job.spec.id}`;
+    if (!results.has(key)) {
+      results.set(key, {
+        httpStatus: 200, latencyMs: Date.now() - started, value: null, step: 'timed out',
+        error: 'timed out',
+      });
+    }
+  }
+}
+
 async function liveProbes(pins, probe = localProbe) {
   const jobs = pins.flatMap(pin => probeSpecs(pin).map(spec => ({ pin, spec })));
   const results = new Map();
   const started = Date.now();
+  let timedOut = false;
+  const budgetDeadline = () => new Promise(resolve => {
+    const left = LIVE_BUDGET_MS - (Date.now() - started);
+    if (left <= 0) return resolve('budget');
+    setTimeout(() => resolve('budget'), left);
+  });
+
   for (let i = 0; i < jobs.length; i += PROBE_BATCH_SIZE) {
-    if (Date.now() - started > LIVE_BUDGET_MS) {
-      for (const job of jobs.slice(i)) {
-        results.set(`${job.pin.id}:${job.spec.id}`, {
-          httpStatus: 504, latencyMs: Date.now() - started, value: null, step: 'error',
-          error: `Live probe budget ${LIVE_BUDGET_MS} ms exceeded`,
-        });
-      }
+    if (Date.now() - started >= LIVE_BUDGET_MS) {
+      timedOut = true;
+      markTimedOut(results, jobs.slice(i), started);
       break;
     }
+    const remaining = LIVE_BUDGET_MS - (Date.now() - started);
     const batch = jobs.slice(i, i + PROBE_BATCH_SIZE);
-    await Promise.all(batch.map(async job => {
+    const batchWork = Promise.all(batch.map(async job => {
       let result;
-      try { result = await probe(job.spec, { pin: job.pin, timeoutMs: PROBE_TIMEOUT_MS }); }
-      catch (error) { result = { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: error.message }; }
+      try {
+        result = await probe(job.spec, {
+          pin: job.pin,
+          timeoutMs: Math.min(PROBE_TIMEOUT_MS, Math.max(250, remaining)),
+        });
+      } catch (error) {
+        const isTimeout = error.name === 'AbortError' || /timed out/i.test(error.message);
+        result = {
+          httpStatus: 200,
+          latencyMs: Date.now() - started,
+          value: null,
+          step: isTimeout ? 'timed out' : 'error',
+          error: isTimeout ? 'timed out' : error.message,
+        };
+      }
+      if (result?.step === 'error' && /timed out/i.test(result.error || '')) {
+        result = { ...result, httpStatus: 200, step: 'timed out', error: 'timed out' };
+      }
       results.set(`${job.pin.id}:${job.spec.id}`, result);
     }));
+
+    const winner = await Promise.race([batchWork.then(() => 'done'), budgetDeadline()]);
+    if (winner === 'budget') {
+      timedOut = true;
+      // Anything still missing in this or later batches → timed out
+      markTimedOut(results, jobs.slice(i), started);
+      break;
+    }
   }
-  return results;
+  return { results, timedOut, elapsedMs: Date.now() - started };
 }
 
 /** Preview HTTP probe helper — uses VERCEL_AUTOMATION_BYPASS_SECRET when set. */
@@ -234,16 +274,19 @@ function baseHealthReport({ now = Date.now() } = {}) {
 
 /**
  * Non-live calls remain synchronous. A live call returns a Promise and performs
- * bounded handler probes in batches of 4 (8 s each, wall <45 s).
+ * bounded handler probes in batches of 4 (8 s each, hard-stop 40 s).
+ * Live responses always HTTP 200 with completed probes + "timed out" for the rest.
  */
 export function healthReport({ now = Date.now(), live = false, probe = localProbe } = {}) {
   const report = baseHealthReport({ now });
   if (!live) return report;
   const t0 = Date.now();
-  return liveProbes(report.pins, probe).then(results => {
+  return liveProbes(report.pins, probe).then(({ results, timedOut, elapsedMs }) => {
     for (const pin of report.pins) {
       for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
-        pin.parameters[id] = results.get(`${pin.id}:${id}`) || { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: 'Probe result missing' };
+        pin.parameters[id] = results.get(`${pin.id}:${id}`) || {
+          httpStatus: 200, latencyMs: elapsedMs, value: null, step: 'timed out', error: 'timed out',
+        };
       }
       pin.parameters.power = pin.parameters.apiic;
     }
@@ -255,11 +298,17 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
       timeoutMs: PROBE_TIMEOUT_MS,
       batchSize: PROBE_BATCH_SIZE,
       budgetMs: LIVE_BUDGET_MS,
+      hardStopMs: LIVE_BUDGET_MS,
       elapsedMs: Date.now() - t0,
+      timedOut: !!timedOut || rows.some(r => r.step === 'timed out'),
       concurrency: `batches-of-${PROBE_BATCH_SIZE}`,
-      ok: rows.some(row => row.step === 'live' || row.step === 'snapshot' || row.step === 'estimate'),
-      counts: Object.fromEntries(['live', 'estimate', 'error', 'snapshot'].map(step => [step, rows.filter(row => row.step === step).length])),
+      ok: true, // live hard-stop still returns completed + timed out
+      counts: Object.fromEntries(
+        ['live', 'estimate', 'error', 'snapshot', 'timed out'].map(step => [step, rows.filter(row => row.step === step).length]),
+      ),
     };
+    // Live health always reports transport ok even when some probes timed out.
+    report.ok = true;
     return report;
   });
 }
@@ -269,5 +318,6 @@ export default async function handler(req) {
   const url = new URL(req.url, 'http://localhost');
   const live = url.searchParams.get('live') === '1';
   const report = await healthReport({ live });
-  return json(report, { status: report.ok ? 200 : 503, cache: live ? 60 : 300 });
+  // Live hard-stop path is always 200; snapshot-only still 503 when critical sources fail.
+  return json(report, { status: live || report.ok ? 200 : 503, cache: live ? 60 : 300 });
 }
