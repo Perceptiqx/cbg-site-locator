@@ -1,16 +1,21 @@
 // Monthly project and equity cash flow (screening, pre-tax). All terms come from feedstock_library.json.
 import { normaliseInputs, economics, delivery, supplyPlan, digestateBalance, capitalAid } from './engine.js';
-import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T } from './config/model-config.js';
+import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T, UPSIDE_SCENARIO } from './config/model-config.js';
 
 const CF = CASHFLOW;
+const UPSIDE = UPSIDE_SCENARIO || { utilisationPct: 100, napierRatio: 22 };
 export const SCENARIOS = {
   base: { label: 'Base' },
-  downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true, rss: true },
+  upside: { label: `Upside (100% utilisation, Napier ${UPSIDE.napierRatio ?? 24.5} t/t)`, utilisationPct: UPSIDE.utilisationPct, napierRatio: UPSIDE.napierRatio },
+  downside: { label: 'Downside', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, yield: DOWNSIDE.yield, loadFactorPts: DOWNSIDE.loadFactorPts, pipelineDelayMonths: DOWNSIDE.pipelineDelayMonths, noDeliveryPay: true, noState: true, rss: true },
   acpOff: { label: 'ACP not active (sync price)', priceScheme: 'sync_gail' },
   subsidyDelay: { label: `Subsidy delayed ${CF.subsidyDelayScenarioMonths} months`, aidDelayMonths: CF.subsidyDelayScenarioMonths },
   fomZero: { label: 'No FOM sales, all digestate disposed', fomZero: true },
 };
-SCENARIOS.p90 = { label: 'P90 (combined)', ...Object.assign({}, ...CF.p90.map(k => SCENARIOS[k])), label: 'P90 (combined)' };
+const stressKeys = CF.stress || CF.p90 || ['downside', 'subsidyDelay', 'fomZero'];
+SCENARIOS.stress = { label: 'Combined stress (downside + subsidy delay + no FOM)', ...Object.assign({}, ...stressKeys.map(k => SCENARIOS[k])), label: 'Combined stress (downside + subsidy delay + no FOM)' };
+/** @deprecated Alias for saved assessments that still key on p90. */
+SCENARIOS.p90 = SCENARIOS.stress;
 
 export function irr(flows) {
   const npv = r => flows.reduce((s, v, i) => s + v / (1 + r) ** i, 0);
@@ -23,13 +28,18 @@ const npvAt = (flows, annualPct) => flows.reduce((s, v, i) => s + v / (1 + annua
 
 // Everything that does not change inside a scenario: economics, per-kg costs and aid terms.
 function prepare(raw, sc) {
-  const I = normaliseInputs(sc.priceScheme ? { ...raw, priceScheme: sc.priceScheme } : raw);
+  const patch = {};
+  if (sc.priceScheme) patch.priceScheme = sc.priceScheme;
+  if (sc.utilisationPct != null) patch.utilisationPct = sc.utilisationPct;
+  if (sc.napierRatio != null) patch.napierRatio = sc.napierRatio;
+  const I = normaliseInputs(Object.keys(patch).length ? { ...raw, ...patch } : raw);
   const C = economics(I, { computeBreakEven: false });
   if (C.marginKg == null) return null;
   const D = delivery(I), F = supplyPlan(I), u = I.utilisationPct / 100, cash = C.breakdown.cash;
   const fullKg = C.annualKg / u, purchasedT = F.feeds.reduce((s, f) => s + (f.purchaseT || 0), 0);
   const grossGap = D.cascade != null && D.pipeline != null ? Math.max(0, (D.cascade + D.credit.cascade) - (D.pipeline + D.credit.pipeline)) : 0;
-  return { I, C, D, u, fullKg, cash, purchasedT, grossGap, digestateT: digestateBalance(I, F, 1).digestateT };
+  const DG1 = digestateBalance(I, F, 1);
+  return { I, C, D, u, fullKg, cash, purchasedT, grossGap, digestateT: DG1.digestateT, fomNetAnnual: DG1.fomNetAnnual || 0, potentialFomT: DG1.potentialFomT || 0 };
 }
 
 /** Runs one scenario. knobs: feedMult and steadyUtil override for break-even searches. */
@@ -42,10 +52,25 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   // Base runs at the full top-line price; the downside (and P90) alone carry the sales allowance and buyer-credit allowance.
   const priceKg = C.priceKg * (sc.rss ? C.downside.allowPriceKg / C.priceKg : 1) * (1 + (sc.price || 0) * k0);
   const fixedMonth = ((cash.powerDemand || 0) * powerMult + (cash.labour || 0) + (cash.maintenance || 0) + (cash.other || 0)) * C.annualKg / 12;
-  const outputKgCost = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.rss ? C.downside.creditKg : 0) + (cash.delivery || 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
+  // Model 8.4.1: first interim months cost cascade delivery, then pipeline (life-share blend stays in per-kg score economics).
+  const interimMonths = I.deliveryMode === 'interim'
+    ? Math.min(ops, Math.max(0, Math.round((I.interimDays || 0) / Math.max(1, I.days) * 12)))
+    : 0;
+  const cascadeDelKg = D.cascadeCash ?? D.cascade;
+  const pipelineDelKg = D.pipelineCash != null ? D.pipelineCash : (D.pipeline != null ? D.pipeline - (D.pipelineCapitalKg || 0) : null);
+  const blendedDelKg = cash.delivery || 0;
+  const deliveryKgFor = k => {
+    if (I.deliveryMode === 'interim' && cascadeDelKg != null && pipelineDelKg != null) return k <= interimMonths ? cascadeDelKg : pipelineDelKg;
+    return blendedDelKg;
+  };
+  const outputKgCostBase = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.rss ? C.downside.creditKg : 0) + (sc.noDeliveryPay ? C.downside.lostCreditKg : 0);
   const feedFullMonth = (cash.feedstock || 0) * C.annualKg / u / 12;
-  const disposalFullMonth = sc.fomZero ? P.digestateT * DISPOSAL_INR_T / 12 : (cash.digestateDisposal || 0) * C.annualKg / u / 12;
-  const manureFullMonth = sc.fomZero ? 0 : I.manureNetLakhYr * 1e5 / 12;
+  const disposalFullMonth = sc.fomZero
+    ? (P.potentialFomT || P.digestateT) * DISPOSAL_INR_T / 12
+    : (cash.digestateDisposal || 0) * C.annualKg / u / 12;
+  // FOM sales: modelled net income (or manual manureNetLakhYr); fomZero zeroes it and disposes all product.
+  const manureFullMonth = sc.fomZero ? 0
+    : (I.manualOverrides?.manureNetLakhYr ? I.manureNetLakhYr * 1e5 : (P.fomNetAnnual || 0)) / 12;
   const stateMonth = sc.noState ? 0 : C.capitalAid.stateAnnual * 1e7 / 12, stateMonths = C.capitalAid.stateYears * 12;
 
   const capex = C.fundedCapitalCr * 1e7, debtFacility = C.debtCr * 1e7, aidPlanned = C.aidCr * 1e7;
@@ -59,8 +84,10 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   for (const t of tranches) receipts[Math.min(T, Math.max(0, M + t.monthFromCod + delay))] += t.cr * 1e7;
   const releaseMonth = Math.min(T, M + Math.max(...tranches.map(t => t.monthFromCod)) + delay);
 
+  const moratorium = CF.moratoriumMonthsFromCod ?? CF.moratoriumMonths ?? 6;
+  const dsraMonths = CF.dsraMonths ?? 0;
   const project = new Array(T).fill(0), equity = new Array(T).fill(0), years = [];
-  let debt = 0, bridge = 0, aidCash = 0, bg = 0, rec = 0, inv = 0, pay = 0, principal = 0;
+  let debt = 0, bridge = 0, aidCash = 0, bg = 0, rec = 0, inv = 0, pay = 0, principal = 0, dsra = 0, dsraFunded = 0;
   for (let m = 0; m < T; m++) {
     let p = 0, e = 0;
     // Construction draws, debt pro rata with capitalised interest, aid share bridged until received.
@@ -72,6 +99,15 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
       p -= draw; e += -draw + debtDraw + bridgeDraw + fromAid;
     }
     if (m === M && aidCash) { e += aidCash; aidCash = 0; }
+    // DSRA funded at COD from equity (months of post-moratorium debt service).
+    if (m === M && dsraMonths > 0 && debt > 0) {
+      const amortMonths = Math.max(1, I.loanYears * 12 - moratorium);
+      const monthlyPrincipal = debt / amortMonths;
+      const monthlyService = debt * r + monthlyPrincipal;
+      dsraFunded = monthlyService * dsraMonths;
+      dsra = dsraFunded;
+      e -= dsraFunded;
+    }
     const receipt = receipts[m];
     if (receipt) {
       const repay = Math.min(bridge, receipt); bridge -= repay; p += receipt; e += receipt - repay;
@@ -83,30 +119,52 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
     if (m >= M) {
       const k = m - M + 1, util = ramp(k), kg = fullKg / 12 * util * y;
       const revenue = kg * priceKg + manureFullMonth * util;
-      const opex = fixedMonth + kg * outputKgCost + (feedFullMonth * feedMult + disposalFullMonth) * util + (k <= (sc.pipelineDelayMonths || 0) ? kg * grossGap * D.pipelineShare : 0);
+      const opex = fixedMonth + kg * (outputKgCostBase + deliveryKgFor(k)) + (feedFullMonth * feedMult + disposalFullMonth) * util + (k <= (sc.pipelineDelayMonths || 0) ? kg * grossGap * D.pipelineShare : 0);
       const state = k <= stateMonths ? stateMonth : 0;
       const feedMonth = feedFullMonth * feedMult * util;
       const nRec = revenue * I.buyerPaymentDays / 30, nInv = feedMonth * I.seasonalBufferDays / 30, nPay = feedMonth * I.farmerPaymentDays / 30;
       let dWc = (nRec - rec) + (nInv - inv) - (nPay - pay); rec = nRec; inv = nInv; pay = nPay;
       if (m === T - 1) dWc -= rec + inv - pay;
       const cfo = revenue - opex + state - dWc;
-      if (k === 1) principal = debt / Math.max(1, I.loanYears * 12 - CF.moratoriumMonths);
-      const interest = debt * r, amort = k > CF.moratoriumMonths ? Math.min(debt, principal) : 0;
-      debt -= amort; if (debt < 1) debt = 0; p += cfo; e += cfo - interest - amort;
+      // Moratorium from COD: interest is serviced; principal starts after moratoriumMonthsFromCod.
+      if (k === 1) principal = debt / Math.max(1, I.loanYears * 12 - moratorium);
+      const interest = debt * r, amort = k > moratorium ? Math.min(debt, principal) : 0;
+      const service = interest + amort;
+      debt -= amort; if (debt < 1) debt = 0;
+      // Year-1 (and any) CFADS shortfall draws the DSRA before equity.
+      let shortfall = 0, fromDsra = 0;
+      if (cfo < service) {
+        shortfall = service - cfo;
+        fromDsra = Math.min(dsra, shortfall);
+        dsra -= fromDsra;
+      }
+      p += cfo; e += cfo - service + fromDsra;
       const yi = Math.floor((k - 1) / 12);
       years[yi] ??= { cfads: 0, service: 0, kg: 0 };
-      years[yi].cfads += cfo; years[yi].service += interest + amort; years[yi].kg += kg;
+      years[yi].cfads += cfo; years[yi].service += service; years[yi].kg += kg;
     }
     project[m] = p; equity[m] = e;
   }
   let cum = 0, peak = 0, payback = null;
   equity.forEach((v, m) => { cum += v; peak = Math.max(peak, -cum); if (payback == null && cum >= 0 && m >= M) payback = (m + 1) / 12; });
-  const dscrs = years.filter(x => x.service > 1000).map(x => x.cfads / x.service);
+  const dscrRows = years.map((x, i) => ({ year: i + 1, dscr: x.service > 1000 ? x.cfads / x.service : null, cfads: x.cfads, service: x.service })).filter(x => x.dscr != null);
+  const dscrs = dscrRows.map(x => x.dscr);
+  const postRampRows = dscrRows.filter(x => x.year > 1);
+  const postRampDscrs = postRampRows.map(x => x.dscr);
+  const minIdx = dscrs.length ? dscrs.indexOf(Math.min(...dscrs)) : -1;
+  const minPostIdx = postRampDscrs.length ? postRampDscrs.indexOf(Math.min(...postRampDscrs)) : -1;
+  const year1 = years[0], y1Shortfall = year1 && year1.service > year1.cfads ? year1.service - year1.cfads : 0;
   return {
     ok: true, label: sc.label, months: T, project, equity, years,
     projectIrr: irr(project), equityIrr: irr(equity), projectNpvCr: npvAt(project, CF.discountRatePct) / 1e7, equityNpvCr: npvAt(equity, CF.discountRatePct) / 1e7,
-    minDscr: dscrs.length ? Math.min(...dscrs) : null, avgDscr: dscrs.length ? dscrs.reduce((a, b) => a + b, 0) / dscrs.length : null,
+    minDscr: dscrs.length ? Math.min(...dscrs) : null,
+    minDscrPostRamp: postRampDscrs.length ? Math.min(...postRampDscrs) : null,
+    minDscrYear: minIdx >= 0 ? dscrRows[minIdx].year : null,
+    minDscrPostRampYear: minPostIdx >= 0 ? postRampRows[minPostIdx].year : null,
+    avgDscr: dscrs.length ? dscrs.reduce((a, b) => a + b, 0) / dscrs.length : null,
+    dsraCr: dsraFunded / 1e7, dsraRemainingCr: dsra / 1e7, year1ShortfallCr: y1Shortfall / 1e7,
     peakEquityCr: peak / 1e7, paybackYears: payback, firstYearPlf: y1, aidReceivedCr: receipts.reduce((a, b) => a + b, 0) / 1e7,
+    moratoriumMonthsFromCod: moratorium,
   };
 }
 
@@ -127,7 +185,10 @@ export function investmentCase(raw) {
   return out;
 }
 function computeCase(raw) {
-  const runs = Object.fromEntries(Object.entries(SCENARIOS).map(([k, sc]) => [k, cashflow(raw, sc)]));
+  // Build unique scenario keys so stress/p90 alias is not double-run.
+  const keys = [...new Set(['base', 'upside', 'downside', 'acpOff', 'subsidyDelay', 'fomZero', 'stress'])];
+  const runs = Object.fromEntries(keys.map(k => [k, cashflow(raw, SCENARIOS[k])]));
+  runs.p90 = runs.stress; // export alias for saved assessments
   const B = runs.base;
   if (!B.ok) return { ok: false, reason: B.reason, scenarios: runs };
   const P = prepare(raw, SCENARIOS.base), I = P.I;
@@ -135,20 +196,32 @@ function computeCase(raw) {
   const feedMult = solve(m => npv({ feedMult: m }), 0, 5);
   const avgFeedPrice = P.purchasedT > 0 ? P.C.annualFeedstockCost / (P.purchasedT * P.u) : null;
   const breakEvenUtil = solve(x => npv({ steadyUtil: x }), 0.05, 1);
-  const p90 = runs.p90, available = I.availableEquityCr;
+  const stress = runs.stress, available = I.availableEquityCr;
   // The equity test applies only to promoter equity you enter; otherwise the equity needed is reported as information.
   const equityEntered = I.manualOverrides?.availableEquityCr === true;
-  const dscrOk = p90.ok && p90.minDscr != null && p90.minDscr >= CF.minDscr, equityOk = !equityEntered || B.peakEquityCr <= available;
-  const reasons = [!dscrOk && `P90 minimum DSCR ${p90.minDscr == null ? 'not computed' : p90.minDscr.toFixed(2)} < ${CF.minDscr}`, !equityOk && `peak equity ₹${B.peakEquityCr.toFixed(1)} Cr > available ₹${available.toFixed(1)} Cr`].filter(Boolean);
+  const postRamp = stress.ok ? stress.minDscrPostRamp : null;
+  const dscrOk = stress.ok && postRamp != null && postRamp >= CF.minDscr;
+  const y1Gap = stress.ok ? (stress.year1ShortfallCr || 0) : 0;
+  // Year-1 CFADS shortfall (before DSRA draws) must fit in the COD-funded DSRA; leftover equity headroom is a secondary cushion when entered.
+  const equityCushion = equityEntered ? Math.max(0, available - B.peakEquityCr) : 0;
+  const y1Ok = y1Gap <= (stress.dsraCr || 0) + equityCushion + 1e-9;
+  const equityOk = !equityEntered || B.peakEquityCr <= available;
+  const reasons = [
+    !dscrOk && `Stress min post-ramp DSCR ${postRamp == null ? 'not computed' : postRamp.toFixed(2)} < ${CF.minDscr}`,
+    dscrOk && !y1Ok && `Year-1 cash shortfall ₹${y1Gap.toFixed(2)} Cr not covered by DSRA/equity`,
+    !equityOk && `peak equity ₹${B.peakEquityCr.toFixed(1)} Cr > available ₹${available.toFixed(1)} Cr`,
+  ].filter(Boolean);
   return {
     ok: true, scenarios: runs, availableEquityCr: available, equityEntered, equityRequiredCr: B.peakEquityCr, minDscrRequired: CF.minDscr, discountRatePct: CF.discountRatePct,
     breakEven: { feedMultiplier: feedMult, feedPriceInrT: feedMult != null && avgFeedPrice != null ? feedMult * avgFeedPrice : null, avgFeedPriceInrT: avgFeedPrice, utilisationPct: breakEvenUtil == null ? null : breakEvenUtil * 100 },
-    bankable: dscrOk && equityOk, decision: dscrOk && equityOk ? 'Bankable on screening' : 'Not bankable on screening', reasons,
+    bankable: dscrOk && y1Ok && equityOk, decision: dscrOk && y1Ok && equityOk ? 'Bankable on screening' : 'Not bankable on screening', reasons,
   };
 }
 
 /** Compact figures kept with a saved site. */
 export const investmentSummary = V => V?.ok ? {
   equityNpvCr: V.scenarios.base.equityNpvCr, equityIrr: V.scenarios.base.equityIrr, projectIrr: V.scenarios.base.projectIrr,
-  minDscrP90: V.scenarios.p90.minDscr, peakEquityCr: V.scenarios.base.peakEquityCr, decision: V.decision, bankable: V.bankable,
+  minDscrP90: V.scenarios.stress?.minDscrPostRamp ?? V.scenarios.p90?.minDscrPostRamp ?? V.scenarios.stress?.minDscr,
+  minDscrPostRampStress: V.scenarios.stress?.minDscrPostRamp ?? null,
+  peakEquityCr: V.scenarios.base.peakEquityCr, decision: V.decision, bankable: V.bankable,
 } : null;

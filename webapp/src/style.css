@@ -355,3 +355,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ai-cta {background:#eef5ff;border-color:#c2d7f8;}
 .ai-cta b {color:#174ea6;}
 @media(max-width:720px){.toolbar{max-width:calc(100vw - 1rem);overflow-x:auto;justify-content:flex-start;}.inputs{grid-template-columns:1fr 1fr;}.verdict .v-title{font-size:1.05rem;}}
+
+/* Legacy model switch banner (Model 8.3) */
+.legacy-model-banner{margin:.5rem 0 .75rem;padding:.75rem .9rem;border:1px solid #f9ab00;border-left:4px solid #e37400;background:#fff8e1;border-radius:6px;}
+.legacy-model-banner p{margin:0 0 .5rem;color:#3c4043;line-height:1.4;}
+.legacy-model-banner__actions{display:flex;flex-wrap:wrap;gap:.5rem;}

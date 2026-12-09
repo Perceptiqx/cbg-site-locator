@@ -1,27 +1,28 @@
-// Safe rollout toggle between screening-7.3l (default until calibration in B7) and Model 8.2 (supersedes 8.1 beta).
+// Model 8.5.1 — single scoring model. Stored 7.3k/7.3l/8.1–8.4 preferences force-migrate to 8.5.
+// Saved assessment snapshots keep their own modelVersion label for "Older model — reassess".
 import { store } from '../lib/store.js';
 
-export const SCORE_MODEL_73 = 'screening-7.3l';
-/** Model 8.2 supersedes 8.1b; keep MODEL_81_VERSION as an alias so existing === checks still match. */
-export const MODEL_82_VERSION = '8.2';
-export const MODEL_81_VERSION = MODEL_82_VERSION;
-export const DEFAULT_SCORING_MODEL = '7.3k';
+export const MODEL_85_VERSION = '8.5';
+export const DEFAULT_SCORING_MODEL = '8.5';
 export const SCORING_MODELS = {
-  '7.3k': { id: '7.3k', label: '7.3l', version: SCORE_MODEL_73 },
-  '8.2': { id: '8.2', label: '8.2', version: MODEL_82_VERSION },
-  // Legacy store / URL value maps to 8.2
-  '8.1': { id: '8.2', label: '8.2', version: MODEL_82_VERSION },
+  '8.5': { id: '8.5', label: '8.5', version: MODEL_85_VERSION },
 };
 
 let overrideMode = null;
 
+/** Map any store/URL/radio value to 8.5 (force-migrate legacy prefs). */
 export function normaliseScoringModel(mode) {
-  return mode === '8.1' || mode === '8.2' ? '8.2' : DEFAULT_SCORING_MODEL;
+  void mode;
+  return '8.5';
 }
 
 export function getScoringModel() {
   if (overrideMode) return overrideMode;
-  return normaliseScoringModel(store.get('scoringModel', DEFAULT_SCORING_MODEL));
+  const raw = store.get('scoringModel', DEFAULT_SCORING_MODEL);
+  const next = normaliseScoringModel(raw);
+  // Persist migration so legacy store keys do not linger.
+  if (raw !== next) store.set('scoringModel', next);
+  return next;
 }
 
 export function setScoringModel(mode) {
@@ -29,21 +30,21 @@ export function setScoringModel(mode) {
   overrideMode = next;
   store.set('scoringModel', next);
   if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-    document.dispatchEvent(new CustomEvent('scoring-model-changed', { detail: { mode: next, version: activeModelVersion(next) } }));
+    document.dispatchEvent(new CustomEvent('scoring-model-changed', { detail: { mode: next, version: MODEL_85_VERSION } }));
   }
   return next;
 }
 
 export function activeModelVersion(mode = getScoringModel()) {
-  return normaliseScoringModel(mode) === '8.2' ? MODEL_82_VERSION : SCORE_MODEL_73;
+  void mode;
+  return MODEL_85_VERSION;
 }
 
 export function resetScoringModelOverride() {
   overrideMode = null;
 }
 
-// Model 8.x route portfolio: relative weights for trunk injection, CGD DC unit and cascade to a station.
-// No assignment probability is published, so the library default is equal weights; the user may edit them.
+// Route portfolio: relative weights for trunk / CGD / cascade what-if offtake credit.
 export const ROUTE_MODES = ['trunk', 'cgd', 'cascade'];
 
 /** Normalised shares (sum 1). Missing, negative or non-finite weights count as 0; all-zero falls back to equal. */

@@ -14,14 +14,12 @@ test('CGD connectivity aid: 50% of the pipe, steel norm cap Rs 50 lakh/km, max 7
   assert.equal(cgdConnectivityAid(0, 0), 0);
 });
 
-test('delivery(): aid lowers CGD spur capital only under 8.1; 7.3k unchanged', () => {
+test('8.5 delivery aid lowers eligible CGD and standalone-trunk spur capital', () => {
   const base = { tpd: 15, deliveryMode: 'cgd', pipelineTarget: 'cgd', pipelineKm: 12, pipelineRateLakhKm: 100, injectionSkidLakh: 150 };
-  const old = delivery({ ...base, scoringModel: '7.3k' }), A = delivery({ ...base, scoringModel: '8.1' });
-  assert.equal(old.pipelineAidInr, 0);
-  assert.equal(old.pipelineCapital, 12 * 100 * 1e5 + 150 * 1e5);
+  const gross = 12 * 100 * 1e5 + 150 * 1e5;
+  const A = delivery({ ...base, scoringModel: '8.5' });
   assert.equal(A.pipelineAidInr, 0.5 * 12 * 100 * 1e5);
-  assert.equal(A.pipelineCapital, old.pipelineCapital - A.pipelineAidInr);
-  assert.ok(A.pipeline < old.pipeline, 'lower annualised capital lowers the spur cost');
-  const trunk = delivery({ ...base, pipelineTarget: 'trunk', scoringModel: '8.1' });
-  assert.equal(trunk.pipelineAidInr, 0, 'trunk clause not applied to the plant spur');
+  assert.equal(A.pipelineCapital, gross - A.pipelineAidInr);
+  const trunk = delivery({ ...base, pipelineTarget: 'trunk', scoringModel: '8.5' });
+  assert.ok(trunk.pipelineAidInr > 0, '8.5 applies spur support on standalone trunk');
 });

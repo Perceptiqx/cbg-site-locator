@@ -1,6 +1,6 @@
 {
   "_about": "Feedstock library for the feasibility engine. Every number is a default the user can edit in the UI; the engine rescores on edit. confidence: high = published benchmark, medium = published range with local judgement, low = placeholder to verify with quotes or lab tests (BMP). status: verified = handbook/official source with clause/ref, estimated = planning prior, verify = unconfirmed term to verify. Prices in INR, 2025-26.",
-  "_updated": "2026-11-30",
+  "_updated": "2026-12-08",
   "globals": {
     "cbg_price_inr_per_mmbtu": {
       "value": 2110,
@@ -137,13 +137,13 @@
       "value": {
         "AP": {
           "fciShare": 0.2,
-          "capCrPerTpd": 1.0,
+          "capCrPerTpd": 1,
           "years": 5,
           "minTpd": 10
         },
         "TG": {
           "fciShare": 0.2,
-          "capCrPerTpd": 1.0,
+          "capCrPerTpd": 1,
           "years": 5,
           "minTpd": 0
         }
@@ -172,8 +172,8 @@
     },
     "competitor_status_weights": {
       "value": {
-        "operational": 1.0,
-        "commissioned": 1.0,
+        "operational": 1,
+        "commissioned": 1,
         "under_construction": 0.7,
         "planned": 0.3,
         "registered": 0.3,
@@ -225,13 +225,16 @@
         "drainRadiusKm": 2,
         "drainOccurrencePct": 25,
         "drainMinDistM": 150,
-        "drainDemPercentile": 5
+        "drainDemPercentile": 5,
+        "waterHandFailKm": 1,
+        "waterHandReviewKm": 2,
+        "observedBufferM": 500
       },
-      "unit": "% of JRC observations / metres; drainMinDistM metres from pin; drainDemPercentile for DEM-only fallback",
+      "unit": "% of JRC observations / metres; drainMinDistM metres from pin; drainDemPercentile for DEM-only fallback; waterHandFailKm / waterHandReviewKm for water-based HAND distance bands; observedBufferM for NRSC/APSAC extents",
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Scoring review 7.3 B3 / Model 8.2 hand-v2. JRC Global Surface Water occurrence 1984-2021 (Pekel et al. 2016) and Copernicus GLO-30 DEM. Pin elevation is the median of the 3x3 DEM cells around the pin. HAND = pin elev minus lowest mapped-water cell (occurrence >= drainOccurrencePct) within drainRadiusKm, excluding cells within drainMinDistM of the pin; if no mapped water, DEM drain is the drainDemPercentile elevation of eligible cells (not the single-cell minimum). DEM-only HAND below handFailM is review, not fail. Thresholds are judgement, not a flood-return-period model"
+      "source": "Model 8.3 Phase 5: FAIL if pin in observed flood, occurrence >10%, or water HAND <2 m with drain ≤1.0 km; REVIEW if water HAND <2 m at 1–2 km, DEM-only HAND <5 m, or observed flood within 500 m. HAND-v2 metric unchanged. Prior 8.2 source retained for DEM method."
     },
     "digestate_mass_factor": {
       "value": {
@@ -249,13 +252,21 @@
       "value": {
         "radiusKm": 30,
         "tPerAcreYr": 2,
-        "uptakeShare": 0.05
+        "uptakeShare": 0.05,
+        "fomMoistureMaxPct": 70,
+        "solidsRecovery": 0.35,
+        "priceInrPerT": 2500,
+        "mdaSupportInrPerT": 0,
+        "processingCostInrPerT": 400,
+        "kgPerKgCbg": 3.2,
+        "soldShare": 0.5,
+        "disposalInrPerT": 150
       },
-      "unit": "km / t FOM per acre per year / share of cropland buying",
+      "unit": "km / t FOM per acre per year / share; FCO moisture %; t FOM product per t wet digestate; INR/t",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 B4. FOM application about 2 t/acre/yr (FCO 1985 FOM schedule; MoA&FW market development assistance guidance as reported); 5% adoption is judgement"
+      "asOf": "2026-12-08",
+      "source": "Model 8.4 Marga workbook: 3.2 kg FOM per kg CBG, 50% sold, Rs 2,500/t net price, Rs 400/t drying, MDA off; unsold disposal Rs 150/t."
     },
     "land_accounting": {
       "value": {
@@ -296,7 +307,7 @@
           }
         },
         "cattleShare": {
-          "goshala": 1.0,
+          "goshala": 1,
           "dairy_farm": 0.5,
           "cattle_shed": 0.6
         },
@@ -359,22 +370,25 @@
     "offtake_costing_81": {
       "value": {
         "cascadeLogisticsInrPerKgAt40Km": 4.7,
-        "cascadeFillCapexCr": 2.0,
+        "cascadeFillCapexCr": 2,
         "injectionSkidCr": 2.5,
-        "steelSpurCrPerKm": 1.0,
+        "steelSpurCrPerKm": 1,
         "injectionOmInrPerKg": 0.75,
         "cascadeCompressionKwhKg": 0.3,
         "pipelineCompressionKwhKg": 0.22,
         "cascadeGasLossShare": 0.005,
         "pipelineGasLossShare": 0.002,
         "detourBase": 1.35,
-        "detourShrinkKm": 25
+        "detourShrinkKm": 25,
+        "cascadeLogisticsBaseInrPerKg": 1.5,
+        "cascadeLogisticsPerKm": 0.08,
+        "cascadeFillCapexCrAt15Tpd": 2
       },
       "unit": "INR/kg, crore INR, kWh/kg, share, ratio",
       "confidence": "medium",
       "status": "estimated",
-      "asOf": "2026-12-03",
-      "source": "Marga Green Energy 15 TPD Napier CBG Financial Model.xlsx Model!A108-A118 (Cascade vs Pipeline injection): Rs 8/kg cascade and Rs 2/kg pipeline compression pay; ~Rs 4.7/kg cascade logistics at 40 km; Rs 1 Cr/km steel spur; Rs 2.5 Cr injection skid; Rs 0.75/kg injection O&M placeholder; 0.30 vs 0.22 kWh/kg final compression; 0.5% vs 0.2% handling loss. Used as Model 8.1 planning priors; replace with EPC/GAIL quotes."
+      "asOf": "2026-12-08",
+      "source": "Model 8.4 Marga workbook Model!A106:E118: cascade logistics Rs/kg = 1.5 + 0.08 × volume-weighted km; compression pay Rs 8/kg cascade / Rs 2/kg pipeline; injection O&M Rs 0.75/kg; spur Rs 1 cr/km; skid Rs 2.5 cr; gas loss 0.5%/0.2%; cascade fill capex Rs 2 cr at 15 TPD."
     },
     "fom_cropland_share_prior": {
       "value": 0.35,
@@ -391,8 +405,8 @@
       "unit": "INR/t",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 B4: hauling and land-spreading cost for unsold digestate; judgement, not a quote"
+      "asOf": "2026-12-08",
+      "source": "Model 8.4 Marga workbook: unsold FOM disposal Rs 150/t."
     },
     "downside": {
       "value": {
@@ -403,13 +417,14 @@
         "pipelineDelayMonths": 6,
         "combine": "root_sum_square",
         "keepTransportPay": true,
-        "syncPriceFloor81": true
+        "syncPriceFloor81": false,
+        "loadFactorPts": -0.1
       },
       "unit": "fractional change / months",
       "confidence": "medium",
       "status": "estimated",
-      "asOf": "2026-12-03",
-      "source": "Scoring review 7.3 B5 / 7.3h, revised 3 Dec 2026 for Model 8.1: when syncPriceFloor81 is true the downside realisation also cannot exceed the GAIL synchronisation price (Rs 1,478/MMBtu, about Rs 77.4/kg), so both ACP and sync workbook prices enter the score (ACP base, sync-sensitive downside). Cascade transport payment stays; compression payment and state incentive stay out of the downside."
+      "asOf": "2026-12-08",
+      "source": "Model 8.4: price -10%, Napier +20%, power +20%, load factor -10 pts; syncPriceFloor81 false (no sync-price cap on downside). Legacy yield shock retained for 7.3l cashflow labels."
     },
     "cashflow": {
       "value": {
@@ -428,9 +443,16 @@
         "discountRatePct": 12,
         "bridgeSpreadPct": 1,
         "moratoriumMonths": 6,
+        "moratoriumMonthsFromCod": 12,
+        "dsraMonths": 6,
         "minDscr": 1.2,
         "subsidyDelayScenarioMonths": 12,
         "p90": [
+          "downside",
+          "subsidyDelay",
+          "fomZero"
+        ],
+        "stress": [
           "downside",
           "subsidyDelay",
           "fomZero"
@@ -439,8 +461,8 @@
       "unit": "months / shares / % per year / ratio",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 C (investment case). Construction S-curve, ramp-up and lender covenant are planning conventions, not quotes"
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 3: moratoriumMonthsFromCod 12 (typical term-loan practice; confirm with lender); DSRA 6 months funded at COD; stress scenario = former P90 (downside + subsidy delay + no FOM). Construction S-curve and ramp remain planning conventions."
     },
     "bank_guarantee": {
       "value": {
@@ -467,12 +489,12 @@
     "economics_scale": {
       "value": {
         "margin": [
-          0.5,
-          0.12
+          0.28,
+          0.05
         ],
         "downside": [
-          0.2,
-          -0.18
+          0.15,
+          -0.1
         ],
         "delivery": [
           -8,
@@ -499,7 +521,181 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Re-pegged in 7.3l / 8.1b for Cost & margin discrimination; Model 8.2 adds deliveryGross [0, 10] so Delivery cost-to-serve scores GROSS Rs/kg (haul + compression energy for cascade; annualised spur + skid + O&M + compression energy for pipeline). GAIL payments stay only in margin/downside. Corridor scales: margin 50%→12%, downside 20%→−18%, delivery −₹8→+₹2/kg (legacy net), feedstock ₹18→38, power ₹5→14, capital ₹16→38. Gross targets: ~1.3 ₹/kg trunk ≈ 85–90, ~3.6 ₹/kg 15 km cascade ≈ 65 on deliveryGross."
+      "source": "Model 8.4.1: downside scale +15%→−10% of price (100→0) without a sync-price cap. Margin [0.28,0.05] retained from 8.3/8.4. DeliveryGross/feedstock/power/capital unchanged from 7.3l/8.2."
+    },
+    "site_score_weights": {
+      "value": {
+        "economics": 30,
+        "offtake": 25,
+        "feedstock": 25,
+        "water": 12,
+        "power": 8,
+        "location_cost": {
+          "feedstock": 35,
+          "delivery": 30,
+          "power": 15,
+          "siteWorks": 10,
+          "fomCredit": 10
+        },
+        "offtake_factors": {
+          "injectionDistance": 60,
+          "routeFeasible": 15,
+          "capacityHeadroom": 15,
+          "interimCascade": 10
+        },
+        "feedstock_factors": {
+          "coverage": 35,
+          "irrigation": 25,
+          "yield": 15,
+          "haulKm": 15,
+          "competition": 10
+        },
+        "power_factors": {
+          "routeKm": 60,
+          "voltage": 40
+        },
+        "water_factors": {
+          "extraction": 40,
+          "depth": 25,
+          "trend": 15,
+          "demand": 20
+        }
+      },
+      "unit": "percent of parent part (parts sum 100; factor weights sum 100 within each part)",
+      "confidence": "medium",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5 pin-driven site score: Location cost 30 / Gas offtake 25 / Feedstock & land 25 / Plant water 12 / Power 8. ₹/kg costs only in Location cost."
+    },
+    "site_score_scales": {
+      "value": {
+        "minSpan": {
+          "feedstockInrPerKg": 6,
+          "deliveryGrossInrPerKg": 6,
+          "powerInrPerKg": 4,
+          "siteWorksInrPerKg": 2,
+          "fomCreditInrPerKg": 3
+        },
+        "byTpd": {
+          "lte8": {
+            "feedstockInrPerKg": { "p10": 28.0, "p90": 34.5 },
+            "deliveryGrossInrPerKg": { "p10": 3.5, "p90": 10.0 },
+            "powerInrPerKg": { "p10": 15.5, "p90": 20.0 },
+            "siteWorksInrPerKg": { "p10": 1.2, "p90": 3.5 },
+            "fomCreditInrPerKg": { "p10": 12.0, "p90": 8.0 }
+          },
+          "mid8to20": {
+            "feedstockInrPerKg": { "p10": 29.419, "p90": 35.5 },
+            "deliveryGrossInrPerKg": { "p10": 2.69, "p90": 8.8 },
+            "powerInrPerKg": { "p10": 14.535, "p90": 18.6 },
+            "siteWorksInrPerKg": { "p10": 0.964, "p90": 3.0 },
+            "fomCreditInrPerKg": { "p10": 11.885, "p90": 8.234 }
+          },
+          "gt20": {
+            "feedstockInrPerKg": { "p10": 30.5, "p90": 37.0 },
+            "deliveryGrossInrPerKg": { "p10": 2.2, "p90": 8.5 },
+            "powerInrPerKg": { "p10": 13.5, "p90": 17.8 },
+            "siteWorksInrPerKg": { "p10": 0.8, "p90": 2.9 },
+            "fomCreditInrPerKg": { "p10": 11.5, "p90": 7.5 }
+          }
+        },
+        "feedstockInrPerKg": { "p10": 29.419, "p90": 35.5 },
+        "deliveryGrossInrPerKg": { "p10": 2.69, "p90": 8.8 },
+        "powerInrPerKg": { "p10": 14.535, "p90": 18.6 },
+        "siteWorksInrPerKg": { "p10": 0.964, "p90": 3.0 },
+        "fomCreditInrPerKg": { "p10": 11.885, "p90": 8.234 },
+        "injectionKm": {
+          "good": 1,
+          "bad": 25
+        },
+        "cascadeWeightedKm": {
+          "good": 15,
+          "bad": 80
+        },
+        "capacityHeadroom": {
+          "good": 1.5,
+          "bad": 1
+        },
+        "napierCoverage": {
+          "good": 2,
+          "bad": 1
+        },
+        "napierYieldTAcre": {
+          "good": 160,
+          "bad": 90
+        },
+        "haulRoadKm": {
+          "good": 8,
+          "bad": 30
+        },
+        "competitionShare": {
+          "good": 0,
+          "bad": 0.4
+        },
+        "powerRouteKm": {
+          "good": 1,
+          "bad": 15
+        },
+        "calibration": {
+          "pins": 41,
+          "districts": [
+            "NTR",
+            "Krishna",
+            "Khammam"
+          ],
+          "tpd": 15,
+          "asOf": "2026-12-08",
+          "note": "Model 8.5.1 TPD bands with minSpan; mid band from 8.5 calibration"
+        }
+      },
+      "unit": "p10 scores 100 and p90 scores 0 for Location cost ₹/kg by TPD band (lower better except fomCredit invert); minSpan enforced; other keys are lin(good,bad) anchors",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-09",
+      "source": "Model 8.5.1 TPD-aware Location-cost scales (≤8 / 8–20 / >20) with minSpan floors"
+    },
+    "land_use_gate": {
+      "value": {
+        "failClasses": [
+          10,
+          80,
+          90,
+          95
+        ],
+        "reviewClasses": [
+          50
+        ],
+        "labels": {
+          "10": "tree cover / forest",
+          "50": "built-up",
+          "80": "water",
+          "90": "herbaceous wetland",
+          "95": "mangroves"
+        }
+      },
+      "unit": "ESA WorldCover / Esri IO class codes at the plant pin",
+      "confidence": "medium",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5: water/forest/wetland at pin = fail; built-up = review. Cropland/grass/bare pass the land-use gate (title/habitation stay separate)."
+    },
+    "road_access_gate": {
+      "value": {
+        "allWeatherMaxKm": 2,
+        "classes": [
+          "motorway",
+          "trunk",
+          "primary",
+          "secondary",
+          "tertiary"
+        ],
+        "approachLakhPerKm": 25
+      },
+      "unit": "km to nearest OSM all-weather highway class; approach road planning ₹ lakh/km when beyond max",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.5: no all-weather road within 2 km → review; approach cost enters Site works ₹/kg. OSM highway motorway–tertiary."
     },
     "gail_offtake": {
       "value": {
@@ -524,7 +720,7 @@
         ],
         "capByGaResidual81": [],
         "trunkStandaloneMinTpd": 10,
-        "trunkStandaloneAid": false,
+        "trunkStandaloneAid": true,
         "injectionPointCapacityTpd": {}
       },
       "unit": "share of planned output credited as accepted under a firm Tripartite Agreement; reach in straight-line km to the listed tap-off / city gate; gaNeighbourKm is the radius whose registered plants and gas stations identify adjacent GAs; trunkStandaloneMinTpd TPD; trunkStandaloneAid boolean; injectionPointCapacityTpd map of IP/SV id to TPD",
@@ -532,7 +728,7 @@
       "status": "verified",
       "clause": "H5/2.3.1, H5/4.2, H5/4.3, H5/5.1.1, H5/5.3.1, H5/7.1, H5/8.3.2",
       "asOf": "2026-12-08",
-      "source": "User decision 3 Dec 2026: under Model 8.1, capByGaResidual81 is empty because GAIL is assumed to buy from any nearby CGD to meet demand (residuals stay informational). 7.3k still uses capByGaResidual. GOBARdhan Handbook (Assured Offtake guidelines): firm offtake on both routes is a Tripartite Agreement with GAIL as Synchro Operator, party to every agreement and responsible for payment (cl. 4.2, 7.1, 8.3.2); assured offtake up to 100% of CBG available for sale at the producer's option (cl. 2.3.1); the CGD entity sets the delivery mode, including cascade at a retail outlet (cl. 3.2 vi, 4.3). Take-or-pay on the offtaker is 90% of nominated quantity from year 2, none in year 1 (App. I 1.6). CGD-route firm requests (pipeline or cascade) may not exceed the residual intake capacity of the primary GA or adjacent secondary GAs, and one request may select several GAs (cl. 5.1, 5.3.1, process step 1); the trunk route has no such cap (cl. 7). Applied by user decision 29 Nov 2026, replacing the earlier information-only rule. GA polygons are not published, so adjacent GAs are approximated by the GAs of registered plants and gas stations within gaNeighbourKm (judgement). Route preference trunk, then CGD DC unit, then cascade is the user's decision (29 Nov 2026); reach limits are judgement matching the Pipeline injection access scale Model 8.2: trunkStandaloneMinTpd 10 (standalone above; cluster partner required at or below); trunkStandaloneAid optional; injectionPointCapacityTpd map reserved for portal capacity when published."
+      "source": "User decision 3 Dec 2026: under Model 8.1, capByGaResidual81 is empty because GAIL is assumed to buy from any nearby CGD to meet demand (residuals stay informational). 7.3k still uses capByGaResidual. GOBARdhan Handbook (Assured Offtake guidelines): firm offtake on both routes is a Tripartite Agreement with GAIL as Synchro Operator, party to every agreement and responsible for payment (cl. 4.2, 7.1, 8.3.2); assured offtake up to 100% of CBG available for sale at the producer's option (cl. 2.3.1); the CGD entity sets the delivery mode, including cascade at a retail outlet (cl. 3.2 vi, 4.3). Take-or-pay on the offtaker is 90% of nominated quantity from year 2, none in year 1 (App. I 1.6). CGD-route firm requests (pipeline or cascade) may not exceed the residual intake capacity of the primary GA or adjacent secondary GAs, and one request may select several GAs (cl. 5.1, 5.3.1, process step 1); the trunk route has no such cap (cl. 7). Applied by user decision 29 Nov 2026, replacing the earlier information-only rule. GA polygons are not published, so adjacent GAs are approximated by the GAs of registered plants and gas stations within gaNeighbourKm (judgement). Route preference trunk, then CGD DC unit, then cascade is the user's decision (29 Nov 2026); reach limits are judgement matching the Pipeline injection access scale Model 8.2: trunkStandaloneMinTpd 10 (standalone above; cluster partner required at or below); trunkStandaloneAid true under Model 8.4 (50% spur support capped at Rs 0.5 cr/km); injectionPointCapacityTpd map reserved for portal capacity when published."
     },
     "route_portfolio": {
       "value": {
@@ -557,29 +753,33 @@
       "unit": "INR per tonne fresh Napier delivered to the plant; reference radius in km (midpoint of 15 to 20 km); roadFactor converts straight-line to road km",
       "confidence": "medium",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "User decision 30 Nov 2026: Napier price to the mill within a 15 to 20 km radius is Rs 1,100/t delivered. The farm-gate price is this less the haul at the reference radius; zones further out add the two-way haul beyond it. Replaces the bottom-up cost-plus build (lease, fertiliser, labour, 15% farmer margin), which gave about Rs 1,540/t ex-farm and stays as a cross-check. Get written quotes from growers"
+      "asOf": "2026-12-08",
+      "source": "Superseded as the 8.4 scoring price path by marga_15tpd own/contract delivered build (Workings!A17–A27). Retained for legacy 7.3l / market-anchor UI. User decision 30 Nov 2026 had Rs 1,100/t within 15–20 km."
     },
     "opex_priors": {
       "value": {
-        "staffBase": 15,
-        "staffPerTpd": 1.25,
-        "lakhPerHead": 4.3,
-        "maintenancePctCapex": 4,
-        "insurancePctCapex": 0.3,
-        "consumablesLakhPerTpd": 2
+        "staffBase": 30,
+        "staffPerTpd": 2,
+        "lakhPerHead": 3.5,
+        "maintenancePctCapex": 2.5,
+        "insurancePctCapex": 0.35,
+        "insurancePctProjectExLand": 0.35,
+        "consumablesLakhPerTpd": 0,
+        "chemicalsInrPerKg": 1.8,
+        "adminCrBase": 0.5,
+        "adminCrPerTpd": 0.03
       },
       "low": 0.7,
       "high": 1.5,
-      "unit": "heads; heads per TPD; lakh INR per head per year; % of plant EPC capital per year; lakh INR per TPD per year (low/high are multipliers)",
+      "unit": "heads; heads per TPD; lakh INR per head per year; % of EPC; % of project cost ex-land; INR/kg; crore INR/year",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Staffing: Bharat Bioenergy indicates 20-35 on-roll staff at 10 TPD and 30-50 at 20 TPD (staff = 15 + 1.25 x TPD gives 27.5 and 40), excluding feedstock collection; cost per head from Perfect Biogas (7 staff, Rs 30 lakh/yr = Rs 4.3 lakh). Maintenance 3-4% of capex (Perfect Biogas) to 4-6% (Adhara Viveka). Insurance about 0.3% of capex and consumables are judgement. Published total opex of Rs 40-55/kg including feedstock (IMARC 2026) is the cross-check. Replace with an O&M quote"
+      "asOf": "2026-12-08",
+      "source": "Model 8.4 Phase A2 (estimated): staff = 30 + 2×TPD at Rs 3.5 lakh/head; admin Rs cr = 0.5 + 0.03×TPD; repairs 2.5% of EPC; insurance 0.35% of project cost ex-land; chemicals Rs 1.8/kg."
     },
     "procurement_score_scale": {
       "value": {
-        "coverageScale": 2.0,
+        "coverageScale": 2,
         "budgetShare": [
           0.18,
           0.32
@@ -617,13 +817,16 @@
           "yieldPct": 10,
           "leaseInrPerAcre": 5000,
           "farmGateInrPerT": 100
-        }
+        },
+        "ratioTPerTCbg": 29.4,
+        "ratioLow": 24.5,
+        "ratioHigh": 35
       },
       "unit": "km bands from the plant (straight line); km; cuts per year; % of acres leased by the plant; share of the gas price Napier may consume; sensitivity step sizes",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-12-03",
-      "source": "Napier operating book (user request 30 Nov 2026): price generalised per km under 15 and 20 km from the Rs 1,100/t delivered mill price (napier_mill_price), with an own-lease alternative that carries the full growing cost. Napier is cut about every 45 to 60 days, so 6 cuts a year is a planning prior. The feedstock budget cap tracks procurement_score_scale.budgetShare[1] (32% after 7.3l). Not a quote; replace with local contracts"
+      "asOf": "2026-12-08",
+      "source": "Model 8.4: Napier kg/kg from Workings solids/VS/methane-yield/recovery/CH4/density with 5% silage; base methane yield 0.25 → ≈29.4 kg/kg. Separate 12% storage loss removed (double-count)."
     },
     "project_cost_priors": {
       "value": {
@@ -712,9 +915,9 @@
     },
     "capex_inr_cr_per_tpd": {
       "value": {
-        "default": 5.0,
+        "default": 5,
         "paddy_straw": 6.5,
-        "napier": 5.0
+        "napier": 5
       },
       "low": 0.8,
       "high": 1.25,
@@ -736,8 +939,8 @@
       "value": [
         76.5,
         12.5,
-        85.0,
-        20.0
+        85,
+        20
       ],
       "unit": "WGS84 degrees [minLon, minLat, maxLon, maxLat]",
       "confidence": "high",
@@ -1012,7 +1215,7 @@
           "source": "GOBARdhan Handbook 2026 cl. 8/4.1.5: 50% financial assistance for CGD connectivity"
         },
         "cgdSteelNormCrKm": {
-          "value": 1.0,
+          "value": 1,
           "unit": "crore INR/km",
           "clause": "H8/4.1.5",
           "status": "verified",
@@ -1108,7 +1311,247 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-08",
-      "source": "Model 8.2: cascade outlet absorption shared with registered GOBARdhan plants (operational and under construction) within competitorRadiusKm of each outlet. split=inverseDistance shares free capacity by 1/roadKm; nearest gives the closest plant first. Station absorption stays 1,000 kg/day CNG (500-1,500) and 2,000 mother; BGL FY25 averaged 1,430 kg/day CNG per station (context only). Radius ladder 15/25/50/75 km; 0-50 km earns Rs 0 transport pay so haul there is borne by the producer. Synchro-scheme CGD outlets with an operator are counted; outlets without an operator are included and labelled eligibility unverified"
+      "source": "Model 8.2: cascade outlet absorption shared with registered GOBARdhan plants (operational and under construction) within competitorRadiusKm of each outlet. split=inverseDistance shares free capacity by 1/roadKm; nearest gives the closest plant first. Station absorption stays 1,000 kg/day CNG (500-1,500) and 2,000 mother; BGL FY25 averaged 1,430 kg/day CNG per station (context only). Radius ladder 15/25/50/75 km; 0-50 km earns Rs 0 transport pay so haul there is borne by the producer. Synchro-scheme CGD outlets with an operator are counted; outlets without an operator are included and labelled eligibility unverified; Model 8.3 Phase 7: per-outlet transport pay always; under-construction plants included by default; competition active whenever plant list is present."
+    },
+    "operating_base": {
+      "value": {
+        "steadyUtilisationPct": 90,
+        "rangePct": [
+          70,
+          90
+        ],
+        "year1": 70,
+        "year2": 85
+      },
+      "unit": "percent of nameplate CBG output after the cashflow ramp; per-kg economics and steady cashflow years use this, not 100%",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.4 Marga workbook: plant load factor 0.70 / 0.85 / 0.90; per-kg figures use 0.90."
+    },
+    "upside_scenario": {
+      "value": {
+        "utilisationPct": 100,
+        "napierRatio": 24.5,
+        "methaneYieldM3PerKgVs": 0.3
+      },
+      "unit": "percent; t Napier per t CBG",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.4: Upside at 100% utilisation with methane yield high end (0.30 → ~24.5 kg Napier/kg CBG)."
+    },
+    "flood_mitigation": {
+      "value": {
+        "platformRaiseM": 2,
+        "fillLakhPerAcreMetre": 8,
+        "plantFootprintAcres": 5
+      },
+      "unit": "m raise; lakh INR per acre-metre of fill; acres plant footprint",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 5: platform raise above highest flood level. Capex = raise_m × footprint_acres × fillLakhPerAcreMetre / 100 Cr. Confirm HFL on site; not a design quote."
+    },
+    "habitation_setback": {
+      "value": {
+        "km": 1.5,
+        "regulatoryKm": null
+      },
+      "unit": "km straight-line to nearest habitation edge; regulatoryKm null until a PCB/consent condition is entered",
+      "confidence": "low",
+      "status": "user-judgement",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 6: client-stated 1.5 km village setback (user judgement). regulatoryKm reserved for AP PCB / consent conditions when documented. Distance prefers building footprint edge, then OSM residential polygon, then place node."
+    },
+    "gail_synchro_cgd": {
+      "value": {
+        "entities": [
+          {
+            "id": "megha",
+            "names": [
+              "Megha City Gas",
+              "Megha",
+              "MCGDPL"
+            ],
+            "states": [
+              "TG",
+              "Telangana"
+            ],
+            "gaCodes": [
+              "9.68"
+            ]
+          },
+          {
+            "id": "bgl",
+            "names": [
+              "Bhagyanagar Gas",
+              "BGL"
+            ],
+            "states": [
+              "TG",
+              "AP",
+              "Telangana",
+              "Andhra Pradesh"
+            ],
+            "gaCodes": [
+              "5.06",
+              "9.68"
+            ]
+          },
+          {
+            "id": "torrent",
+            "names": [
+              "Torrent Gas",
+              "Torrent"
+            ],
+            "states": [
+              "AP",
+              "Andhra Pradesh"
+            ],
+            "gaCodes": []
+          },
+          {
+            "id": "mngl",
+            "names": [
+              "MNGL",
+              "Maharashtra Natural Gas"
+            ],
+            "states": [
+              "MH",
+              "Maharashtra"
+            ],
+            "gaCodes": []
+          },
+          {
+            "id": "agp",
+            "names": [
+              "AGP City Gas",
+              "AGP"
+            ],
+            "states": [
+              "AP",
+              "Andhra Pradesh"
+            ],
+            "gaCodes": []
+          }
+        ],
+        "excludeIneligible": false,
+        "buyerConcentrationPct": 80
+      },
+      "unit": "CGD entity matchers; boolean exclude; concentration % of cascade volume",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-08",
+      "source": "Model 8.3 Phase 7: GAIL synchro CGD list for cascade outlet eligibility (planning). Unknown operators = eligibility unverified and included unless excludeIneligible. Buyer concentration note when one entity > buyerConcentrationPct of cascade volume. Confirm against current GAIL synchro roster."
+    },
+    "marga_15tpd": {
+      "value": {
+        "sourceLabel": "User financial model, 8 Dec 2026",
+        "biomethane": {
+          "totalSolids": 0.22,
+          "volatileSolids": 0.9,
+          "methaneYieldM3PerKgVs": 0.25,
+          "methaneYieldLow": 0.21,
+          "methaneYieldHigh": 0.3,
+          "methaneYieldWorkbook": 0.28,
+          "recovery": 0.97,
+          "ch4Fraction": 0.96,
+          "cbgDensityKgPerM3": 0.717,
+          "silageLoss": 0.05,
+          "statusMethaneYield": "lab range, plant mid-range; confirm with BMP test"
+        },
+        "napier": {
+          "yieldTPerAcreYr": 150,
+          "ownAcres": 200,
+          "leaseInrPerAcreYr": 27000,
+          "cultivationInrPerAcreYr": 30000,
+          "plantingInrPerAcre": 25000,
+          "plantingYears": 5,
+          "harvestInrPerT": 150,
+          "handlingInrPerT": 40,
+          "contractFarmGateInrPerT": 800,
+          "transportInrPerTKm": 12,
+          "workbookOwnLeadKm": 8,
+          "workbookContractLeadKm": 15,
+          "farmGateExcludesHarvestFlag": "confirm farm gate excludes harvest"
+        },
+        "plantLoadFactor": {
+          "year1": 0.7,
+          "year2": 0.85,
+          "steady": 0.9
+        },
+        "power": {
+          "processKwhPerKg": 1.5,
+          "cascadeCompressionKwhPerKg": 0.3,
+          "pipelineCompressionKwhPerKg": 0.22,
+          "powerFactor": 0.95,
+          "tariffInrPerKvah": 7.15,
+          "demandChargeInrPerKvaMonth": 500,
+          "contractedKvaPerTpd": 130,
+          "workbookFixedKva": 2000,
+          "workbookNoPowerFactor": true
+        },
+        "opex": {
+          "chemicalsInrPerKg": 1.8,
+          "repairsPctEpc": 0.025,
+          "insurancePctProjectExLand": 0.0035,
+          "staffBase": 30,
+          "staffPerTpd": 2,
+          "lakhPerHead": 3.5,
+          "adminCrBase": 0.5,
+          "adminCrPerTpd": 0.03,
+          "workbookStaff": 60,
+          "workbookAdminCr": 0.9
+        },
+        "fom": {
+          "kgPerKgCbg": 3.2,
+          "soldShare": 0.5,
+          "priceInrPerT": 2500,
+          "dryingInrPerT": 400,
+          "mdaInrPerT": 0,
+          "disposalInrPerT": 150
+        },
+        "offtake": {
+          "cascadeCompressionPayInrPerKg": 8,
+          "pipelineCompressionPayInrPerKg": 2,
+          "cascadeLogisticsBaseInrPerKg": 1.5,
+          "cascadeLogisticsPerKm": 0.08,
+          "cascadeGasLossShare": 0.005,
+          "pipelineGasLossShare": 0.002,
+          "injectionOmInrPerKg": 0.75,
+          "spurCrPerKm": 1,
+          "skidCr": 2.5,
+          "spurSupportShare": 0.5,
+          "spurSupportCapCrPerKm": 0.5,
+          "cascadeCapexCrAt15Tpd": 2,
+          "workbookCascadeKm": 40,
+          "logisticsHireIncludesCascadesFlag": "confirm whether logistics hire includes cascades"
+        },
+        "capex": {
+          "epcCrPerTpdAt15": 5,
+          "epcScaleExponent": 0.3,
+          "referenceTpd": 15
+        },
+        "downside": {
+          "price": -0.1,
+          "feed": 0.2,
+          "power": 0.2,
+          "loadFactorPts": -0.1,
+          "syncPriceFloor81": false
+        },
+        "golden": {
+          "workbookNapierKgPerKg": 26.21,
+          "workbookDeliveredInrPerT": 1049,
+          "workbookCashCostInrPerKg": 61.9,
+          "tolerance": 0.01
+        }
+      },
+      "unit": "workbook priors (Model 8.4)",
+      "confidence": "medium",
+      "status": "user-confirmed",
+      "asOf": "2026-12-08",
+      "source": "User financial model, 8 Dec 2026 (Marga 15 TPD Napier CBG Financial Model.xlsx Model + Workings). Methane yield mid-range flagged for BMP confirm; TPD scaling rules estimated."
     }
   },
   "feedstocks": [
@@ -1116,9 +1559,9 @@
       "id": "napier",
       "name": "Napier grass (hybrid / Super Napier)",
       "kind": "dedicated_crop",
-      "t_per_tpd_cbg": 22,
-      "t_per_tpd_confidence": "high",
-      "t_per_tpd_source": "User research 1:22; DTE: 90-110 m3 biogas/t = 38-46 kg CBG/t (22-26 t per t CBG)",
+      "t_per_tpd_cbg": 25,
+      "t_per_tpd_confidence": "medium",
+      "t_per_tpd_source": "Model 8.3 Phase 4 base 25 t/t (low 22, high 28); prior user research 1:22 and DTE 22–26 t per t CBG remain the low/historical band",
       "price_inr_per_t": 1200,
       "price_confidence": "low",
       "price_source": "Placeholder farm-gate contract price; get local quotes",
@@ -1142,8 +1585,12 @@
       "harvest_interval_days": 60,
       "storage_loss_pct": 12,
       "moisture_pct": 80,
-      "max_share_of_mix": 1.0,
-      "notes": "Harvest at 70-90 days for best methane (Arciplug). Silage recommended for year-round supply. Irrigated; needs water in dry months."
+      "max_share_of_mix": 1,
+      "notes": "Harvest at 70-90 days for best methane (Arciplug). Silage recommended for year-round supply. Irrigated; needs water in dry months.",
+      "t_per_tpd_low": 22,
+      "t_per_tpd_high": 28,
+      "t_per_tpd_status": "estimated",
+      "t_per_tpd_asOf": "2026-12-08"
     },
     {
       "id": "paddy_straw",
@@ -1198,7 +1645,7 @@
       ],
       "storage_loss_pct": 10,
       "moisture_pct": 70,
-      "max_share_of_mix": 1.0,
+      "max_share_of_mix": 1,
       "notes": "Single-point sourcing, no pretreatment. Competes with composting/fertiliser use. Cane tonnage x 3.5% x mill's free share."
     },
     {
@@ -1232,7 +1679,7 @@
       ],
       "storage_loss_pct": 5,
       "moisture_pct": 82,
-      "max_share_of_mix": 1.0,
+      "max_share_of_mix": 1,
       "notes": "Scattered household cattle: low collectable share. Good co-substrate for straw/Napier (inoculum, nutrients)."
     },
     {

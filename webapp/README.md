@@ -131,6 +131,16 @@ Vercel functions in Web-standard form (`export async function GET/POST(request)`
 
 Set the secrets with `npx vercel env add ANTHROPIC_API_KEY production` (and `preview`). `ANTHROPIC_MODEL` is optional. Without a key the research button shows a clear error. `vercel.json` holds the per-function time limits and regions.
 
+### Server environment variables
+
+| Variable | Required for | Notes |
+| --- | --- | --- |
+| `DATA_GOV_API_KEY` | Udyam MSME unit list (`/api/industries` → udyam) | Personal data.gov.in key, **server-side only**. Never `VITE_`-prefix it or put it in browser storage. Without it the connector returns `needs-key`, not a fake inventory. |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | AI field research | Plus `RESEARCH_PASSCODE` |
+| `FSSAI_INDUSTRY_FEED_URL` / `INDUSTRY_DISCLOSURES_FEED_URL` | Optional authorised JSON feeds | HTTPS only |
+
+APIIC WFS uses a **pinned GoDaddy certificate chain** for `gisviewer.apiic.in` only (`api/_lib/apiic-ca.js`). If live WFS still fails, the app falls back to `public/data/snapshots/apiic_utilities.json`. OCMMS often blocks Vercel — refresh locally with `node scripts/data/fetchers/ocmms_snapshot.mjs --state "Andhra Pradesh" --district "NTR"` and commit `public/data/snapshots/ocmms.json`. Local map Geofabrik extract: `node scripts/data/fetchers/local_map_geofabrik.mjs` (Overpass remains the live fallback).
+
 ## Earlier feasibility specification
 
 The earlier aspirational build spec for feedstock supply, competition, mix optimisation, ₹/kg economics, water, power and the live AI agent is in **`docs/FEASIBILITY_SPEC.md`**. The default feedstock values (with sources) are in `public/data/feedstock_library.json`, and the seed reference data is in `../data/feasibility/`.
@@ -161,5 +171,20 @@ npm test
 npm run build
 npm run refresh-data -- --locator /absolute/path/to/public-locator.json
 ```
+
+Model 8.5.1 maintenance:
+
+```bash
+# Live calibration: start the app first, or point at a deployed API.
+CALIBRATE_BASE_URL=http://localhost:5173 node ../scripts/calibrate-site-score.mjs
+
+# Explicit offline test fixture; never used automatically.
+node ../scripts/calibrate-site-score.mjs --fixture
+
+# Mac: save AP/TG IGRS agricultural result pages as <district>.html.
+node scripts/data/fetchers/land_values_snapshot.mjs --html-dir ~/Downloads/igrs
+```
+
+Live calibration stores a step for every source and rejects the run when more than 20% are estimates/errors. The land fetcher retains labelled mandal priors if a portal is blocked; it does not replace them with a flat ₹30 lakh/acre assumption.
 
 See `server-settings.example` for server-key configuration. Settings reports missing configuration; no secret keys are compiled into the browser.

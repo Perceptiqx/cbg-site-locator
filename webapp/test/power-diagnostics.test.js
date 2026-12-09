@@ -14,10 +14,10 @@ test('stale power and reduced coverage remain explicit',()=>{
  assert.equal(d.state,'limited');assert.equal(d.lineRadiusKm,6);
 });
 test('electricity energy, preliminary kVA and demand charges have distinct units and costs',()=>{
- const n=needs({tpd:15,kwhPerKg:.9,tariff:7,days:330,demandChargeKvaMonth:450});
+ const n=needs({tpd:15,kwhPerKg:.9,tariff:7,days:330,demandChargeKvaMonth:450,scoringModel:'8.5',powerFactor:0.9,loadFactor:0.7});
  assert.equal(n.kwhDay,13500);assert.equal(n.averageKw,562.5);
- assert.ok(Math.abs(n.kva-892.857142857)<.00001);assert.equal(n.powerCostCr,3.1185);
- assert.ok(Math.abs(n.powerDemandCostCr-.48214285714285715)<1e-10);
- const b=needs({tpd:15,kwhPerKg:.9,tariff:7,days:300,demandChargeKvaMonth:450});
+ assert.equal(n.kva,15*130);assert.equal(n.powerCostCr,3.1185);
+ assert.ok(Math.abs(n.powerDemandCostCr-(15*130*450*12/1e7))<1e-10);
+ const b=needs({tpd:15,kwhPerKg:.9,tariff:7,days:300,demandChargeKvaMonth:450,scoringModel:'8.5',powerFactor:0.9,loadFactor:0.7});
  assert.ok(b.powerCostCr<n.powerCostCr);assert.equal(b.powerDemandCostCr,n.powerDemandCostCr);
 });

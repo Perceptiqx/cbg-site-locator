@@ -1,19 +1,25 @@
 // Shared evaluation for the live card, saved-site recalculation and counterfactual scenarios.
 import {estimateSite} from './estimation.js';
-import {needs,supplyPlan,waterPlan,delivery,economics} from './engine.js';
-import {siteScore,decide,nearestGW} from './sitescore.js';
+import {needs,supplyPlan,waterPlan,delivery,economics,interimFraction,normaliseInputs} from './engine.js';
+import {siteScore,decide,nearestGW,floodGate} from './sitescore.js';
 import {sensitivity} from './sensitivity.js';
 import {routeInputs} from './saved-assessments.js';
 import {investmentCase} from './cashflow.js';
-import {MODEL_81_VERSION,activeModelVersion} from './config/scoring-mode.js';
+import {attachObservedFlood} from './observed-flood.js';
+import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
+import {habitationDistance} from './habitation.js';
+import {nearestAllWeatherKm,autoFloodPlatform} from './site-gates.js';
+import {coverAt} from './land-intelligence.js';
+import {FLOOD_GATE} from './config/model-config.js';
+import {normaliseLivePayload} from './missing-data.js';
 export const ROUTES=['cascade','cgd','trunk'];
 /** Full economics on each delivery route with that route's own distance, works, lead time and compression load.
- * Model 8.1 also costs the phased interim path (cascade then pipeline) when it is the selected or default mode. */
+ * The phased interim path (cascade then pipeline) is always included. */
 export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
- const modes=activeModelVersion(I.scoringModel)===MODEL_81_VERSION?['cascade','cgd','trunk','interim']:ROUTES;
+ const modes=['cascade','cgd','trunk','interim'];
  return modes.map(mode=>{
   const R=mode===I.deliveryMode?I:routeInputs(I,{deliveryMode:mode}),E=mode===I.deliveryMode?C:economics(R,{computeBreakEven:false}),D=delivery(R);
-  const fraction=mode==='interim'?Math.min(1,(R.interimDays||0)/Math.max(1,R.days||330)):null;
+  const fraction=mode==='interim'?interimFraction(R):null;
   return {mode,costKg:E.costKg,marginKg:E.marginKg,downsideMargin:E.downsideMargin,deliveryKg:D.selected,deliveryGrossKg:D.selectedGross,creditKg:D.selectedCredit,stateCreditKg:E.stateCreditKg,feedKg:E.costs.feedstock,powerKg:E.costs.power,capitalKg:E.costs.capital,
    leadMonths:mode==='cascade'?0:mode==='interim'?(R.pipelineLeadMonths||0):R.pipelineLeadMonths,distanceKm:mode==='cascade'?R.roadKm:mode==='interim'?R.pipelineKm:R.pipelineKm,worksCr:mode==='cascade'?0:D.pipelineCapital/1e7,
    interimDays:mode==='interim'?R.interimDays:null,interimFraction:fraction};
@@ -32,20 +38,61 @@ export function basisEconomicsOf(I,C,score){
  }
  return {...C,basisRoute:mode||I.deliveryMode||null};
 }
+/** Inputs for the score-basis route — used for economics, sensitivity, investment case and power kVA. */
+export function basisInputsOf(I,score){
+ const mode=score?.strategy?.bestRoute;
+ if(!mode||mode===I.deliveryMode)return I;
+ if(mode==='portfolio'){
+  const members=score.strategy.portfolio?.members||[];
+  const pick=members.find(m=>m.mode==='trunk')||members.find(m=>m.mode==='cgd')||members[0];
+  const deliveryMode=pick?.mode||I.pipelineTarget||'trunk';
+  return deliveryMode===I.deliveryMode?I:routeInputs(I,{deliveryMode});
+ }
+ return routeInputs(I,{deliveryMode:mode});
+}
 export function evaluateSite(raw,live={},analysis={},research=null,{withSensitivity=false}={}){
- const estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs,N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
- const habitat=live.osm?.parts?.places?.ok?Math.min(live.osm.villages?.[0]?.d??Infinity,live.osm.residential?.[0]?.d??Infinity):Infinity;
+ live=normaliseLivePayload(live);
+ analysis=analysis&&typeof analysis==='object'?analysis:{};
+ let estimate=estimateSite(raw,live,analysis,research),I=estimate.inputs;
+ I.landDataStep=live.land?.byRadius?'live':'estimate';
+ estimate.coverage.land=I.landDataStep;
+ const habitatMapped=habitationDistance(analysis.pt,live);
+ const habitatFallback=Number.isFinite(analysis.habitation?.km)?analysis.habitation
+  :Number.isFinite(raw?.villageKm??I.villageKm)?{km:+(raw.villageKm??I.villageKm),basis:raw?.setbackBasis||analysis.habitation?.basis||I.setbackBasis||'place',name:analysis.habitation?.name}
+  :null;
+ const habitatInfo=habitatMapped.km!=null?habitatMapped:(habitatFallback||habitatMapped);
+ const habitat=habitatInfo.km!=null?habitatInfo.km:Infinity;
  const powerOptions=[...(live.osm?.lines||[]),...(live.osm?.substations||[])].map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:[...(x.voltages_kv||[]),x.voltage_kv].some(v=>v===11||v===33)}));
+ const roadAccessKm=Number.isFinite(raw?.roadAccessKm)?+raw.roadAccessKm:nearestAllWeatherKm(live.osm);
+ const pinLandClass=Number.isFinite(raw?.pinLandClass)?+raw.pinLandClass:(analysis.pt?coverAt(analysis.pt,live.land):null);
+ const floodRaw=(()=>{const f=live.flood||analysis.flood||(live.err?.flood?{error:live.err.flood}:null);if(!f||f.error)return f;const pt=analysis.pt;return pt?attachObservedFlood({...f},pt,OBSERVED_FLOODS):f;})();
+ // Model 8.5: auto platform capex on flood review/fail unless HFL marked safe.
+ const prelimFlood=floodGate(floodRaw,I.evidence?.flood,FLOOD_GATE,{mitigation:false,inputs:I});
+ const platform=autoFloodPlatform({...I,hflSafe:raw?.hflSafe===true},prelimFlood);
+ if(platform.floodMitigation&&!I.floodMitigation){
+  I=normaliseInputs({...I,floodMitigation:true,floodMitigationCapexCr:platform.floodMitigationCapexCr,manualOverrides:{...I.manualOverrides}});
+  estimate={...estimate,inputs:I};
+ }
+ const N=needs(I),F=supplyPlan(I),W=waterPlan(I,estimate.weather),C=economics(I,{computeBreakEven:false});
  const routes=F.valid?routeEconomics(I,C):[];
- const scoreInputs={analysis,estimates:estimate,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
-  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
-  feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,flood:live.flood||(live.err?.flood?{error:live.err.flood}:null)};
+ const flood=floodRaw?{...floodRaw,floodMitigation:I.floodMitigation===true}:floodRaw;
+ const scoreInputs={analysis,estimates:estimate,landDataStep:I.landDataStep,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:I.interimDays,ownPlantId:I.ownPlantId,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
+  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
+  feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,floodMitigation:I.floodMitigation===true,
+  flood,land:live.land||null,osm:live.osm||null,roadAccessKm,pinLandClass,hflSafe:raw?.hflSafe===true,interestPct:I.interestPct,years:I.years};
  const score=siteScore(scoreInputs);
+ const basisRoute=score.strategy?.bestRoute||I.deliveryMode||null;
+ const basisInputs=basisInputsOf(I,score);
  const basisEconomics=basisEconomicsOf(I,C,score);
+ const basisNeeds=needs(basisInputs);
  scoreInputs.basisEconomics=basisEconomics;
- scoreInputs.basisRoute=basisEconomics.basisRoute||score.strategy?.bestRoute||null;
- const decision=decide(score,scoreInputs,{acres:N.acres,kva:N.kva});
- const A={estimate,inputs:I,needs:N,supply:F,water:W,economics:C,basisRoute:scoreInputs.basisRoute,basisEconomics,scoreInputs,score,decision};
- if(withSensitivity){A.sensitivity=sensitivity(A);A.investment=investmentCase(I);}
+ scoreInputs.basisRoute=basisEconomics.basisRoute||basisRoute;
+ scoreInputs.basisInputs=basisInputs;
+ const decision=decide(score,scoreInputs,{acres:N.acres,kva:basisNeeds.kva});
+ const A={estimate,inputs:I,needs:{...N,kva:basisNeeds.kva,kwhDay:basisNeeds.kwhDay,averageKw:basisNeeds.averageKw,peakKw:basisNeeds.peakKw},supply:F,water:W,economics:C,planEconomics:C,basisRoute:scoreInputs.basisRoute,basisInputs,basisEconomics,basisNeeds,scoreInputs,score,decision,autoFloodPlatform:platform,roadAccessKm,pinLandClass};
+ if(withSensitivity){
+  A.sensitivity=sensitivity({...A,economics:basisEconomics,inputs:basisInputs,estimate:{...estimate,inputs:basisInputs}});
+  A.investment=investmentCase(basisInputs);
+ }
  return A;
 }

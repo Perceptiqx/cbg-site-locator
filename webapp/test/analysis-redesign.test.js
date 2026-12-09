@@ -18,6 +18,8 @@ test('disposed selections cannot advance progress from late source responses',()
 test('partial provider results and missing credentials are distinct from a ready check',()=>{
  assert.equal(sourceState({parts:{power:{ok:true},industry:{ok:false}}}),'partial');
  assert.equal(sourceState({sources:[{status:'needs-key'}]}),'partial');assert.equal(sourceState({sources:[{status:'updated'}]}),'ready');
+ assert.equal(sourceState({sources:[{status:'snapshot',snapshotDate:'2026-12-08'}]}),'ready');
+ assert.equal(sourceState({stationCount:15,errors:[],sources:[{status:'updated'},{status:'updated'}]}),'ready');
 });
 test('a known AP utility is not silently used as a Telangana connection candidate',()=>{
  const c=powerCandidates({place:{state:'Telangana'},osm:{substations:[{name:'AP substation',kind:'substation',state:'Andhra Pradesh',d:.1,voltages_kv:[33,11]}],lines:[{name:'TG feeder',operator:'TGNPDCL',d:2,voltage_kv:11}]}});

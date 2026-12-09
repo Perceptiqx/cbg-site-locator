@@ -25,10 +25,10 @@ test('library carries interim and Excel offtake costing priors', () => {
   assert.equal(OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km, 4.7);
   assert.equal(OFFTAKE_COSTING_81.injectionSkidCr, 2.5);
   assert.equal(OFFTAKE_COSTING_81.steelSpurCrPerKm, 1);
-  assert.equal(GLOBALS.downside.value.syncPriceFloor81, true);
+  assert.equal(GLOBALS.downside.value.syncPriceFloor81, false);
 });
 
-test('8.1 detour shrink pulls a short routed trip toward 1.35', () => {
+test('8.5 detour shrink pulls a short routed trip toward 1.35', () => {
   const raw = detourFactor(17.5, 9.6); // ~1.82
   const shrunk = detourFactor(17.5, 9.6, { shrink: true });
   assert.ok(raw > 1.7, `raw ${raw}`);
@@ -36,41 +36,37 @@ test('8.1 detour shrink pulls a short routed trip toward 1.35', () => {
   assert.equal(detourFactor(null, 9.6, { shrink: true }), 1.35);
 });
 
-test('8.1 defaults to interim when a tap-off is nearby; no residual cap; planned status is info only', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.1' }, live, analysis(), null, {});
+test('8.5 defaults to interim when a tap-off is nearby; status is informational', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis(), null, {});
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.equal(A.score.strategy.bestRoute, 'interim');
-  const qty = A.score.parts.offtake.factors.find(f => f.label === 'GAIL offtake quantity');
-  assert.equal(qty.value, 1);
-  assert.match(qty.basis, /contextual only/);
-  const access = A.score.parts.offtake.factors.find(f => f.label === 'Pipeline injection access');
-  assert.match(access.basis, /planned/);
-  assert.ok(access.value > 0.95, '0.82 km trunk still scores near 100');
-  const timing = A.score.parts.offtake.factors.find(f => f.label === 'Commissioning timing, GAIL route');
-  assert.ok(timing.value >= 0.8, `timing ${timing.value} stays high for 6–12 month injection`);
+  assert.equal(A.score.parts.offtake.gail.credit, 1);
+  const access = A.score.parts.offtake.factors.find(f => f.label === 'Injection distance');
+  assert.match(access.basis, /confirm with PIL\/GAIL/i);
+  // Model 8.4.1: status is not a score penalty — 0.8 km scores ~100.
+  assert.ok(access.value > 0.99, `planned access ${access.value}`);
+  assert.equal(A.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
+  assert.equal(A.score.parts.offtake.factors.length, 4);
 });
 
-test('8.1 cascade-only when no injection point is within reach', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.1' }, live, analysis(60, 60), null, {});
+test('8.5 is cascade-only when no injection point is within reach', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis(60, 60), null, {});
   assert.equal(A.inputs.deliveryMode, 'cascade');
   assert.equal(A.score.strategy.bestRoute, 'cascade');
 });
 
-test('8.1 downside uses the sync price floor so both workbook prices enter the score', () => {
+test('8.5 downside has no sync-price floor', () => {
   const raw = { tpd: 15, deliveryMode: 'cascade', roadKm: 40, truckKmRate: 15, tripFixedCost: 300, cascadePayloadKg: 480, cascadeCycleHours: 5, cascadeAnnualCost: 14e5, plantCapexCr: 75, landCapexCr: 4, preopCr: 3, labourLakhYr: 60, maintenanceLakhYr: 3, otherOpexLakhYr: 2, kwhPerKg: 1.8, tariff: 7.15, planningEstimate: true, mix: { napier: 100 }, supply: { napier: { annualT: 200000 } }, salesDeductionPct: 0 };
-  const base = economics({ ...raw, scoringModel: '7.3k' }, { computeBreakEven: false });
-  const m81 = economics({ ...raw, scoringModel: '8.1' }, { computeBreakEven: false });
+  const m85 = economics({ ...raw, scoringModel: '8.5' }, { computeBreakEven: false });
   const syncKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;
-  assert.ok(m81.downside.priceKg <= syncKg + 1e-6, `8.1 downside price ${m81.downside.priceKg} ≤ sync ${syncKg}`);
-  assert.ok(m81.priceKg > syncKg, 'base case stays on ACP');
-  assert.ok(m81.downside.priceKg < base.downside.priceKg - 1, 'sync floor is tighter than the 10% ACP shock alone');
+  assert.ok(m85.priceKg > syncKg, 'base case stays on ACP');
+  // With syncPriceFloor81 false, a −10% ACP shock stays above the sync table price.
+  assert.ok(m85.downside.priceKg > syncKg, `8.5 downside ${m85.downside.priceKg} is not capped at sync ${syncKg}`);
 });
 
 test('cluster warns when a nearby registered plant is not selected as own', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.1' }, live, analysis(), null, {});
-  const cluster = A.score.parts.offtake.factors.find(f => f.label === 'GAIL cluster potential');
-  assert.match(cluster.basis, /Your registered project/);
-  const B = evaluateSite({ tpd: 15, scoringModel: '8.1', ownPlantId: 'P-HAPL-TS-0001' }, live, analysis(0.8, 30, { tapCluster: { radiusKm: 25, plants: 0, tpd: 0 }, plant: { d: 1.2, f: { properties: { id: 'P-HAPL-TS-0001', name: 'Harivi', tpd: 12 } } } }), null, {});
-  const clusterB = B.score.parts.offtake.factors.find(f => f.label === 'GAIL cluster potential');
-  assert.doesNotMatch(clusterB.basis, /Your registered project/);
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis(), null, {});
+  assert.ok((A.decision.flags || []).some(f => /Your registered project/.test(f.text)));
+  const B = evaluateSite({ tpd: 15, scoringModel: '8.5', ownPlantId: 'P-HAPL-TS-0001' }, live, analysis(0.8, 30, { tapCluster: { radiusKm: 25, plants: 0, tpd: 0 }, plant: { d: 1.2, f: { properties: { id: 'P-HAPL-TS-0001', name: 'Harivi', tpd: 12 } } } }), null, {});
+  assert.ok(!(B.decision.flags || []).some(f => /Your registered project/.test(f.text)));
 });

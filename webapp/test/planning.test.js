@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normaliseInputs,supplyPlan,waterPlan,economics,needs} from '../src/engine.js';
+import {normaliseInputs,supplyPlan,waterPlan,economics,needs,delivery} from '../src/engine.js';
 import {evaluateSite} from '../src/assessment.js';
 import {estimateSite,ESTIMATION_VERSION} from '../src/estimation.js';
+import {activeModelVersion} from '../src/config/scoring-mode.js';
 import {buildScenarioRows,scenarioInputs} from '../src/scenario-workbench.js';
 import {savedAssessment,comparisonStatus,importSiteRecords} from '../src/saved-assessments.js';
 import {csvCell,toCSV} from '../src/lib/csv.js';
@@ -22,24 +23,25 @@ test('duplicate harvest months are sanitised and empty months mean no available 
  const none=supplyPlan({tpd:1,supply:{napier:{annualT:30000,months:[]}}});assert.equal(none.feeds[0].annualPurchasedT,0);assert.equal(none.coverage,0);
 });
 test('explicit Napier supply ceiling overrides abundant mapped cropland, including zero',()=>{
- const A=evaluateSite({supply:{napier:{annualT:1000}},manualOverrides:{'supply.napier.annualT':true}},live,analysis);
- assert.ok(A.estimate.procurement.selected.totalAvailableT<=1000/1.5+.01);assert.ok(A.score.parts.feedstock.v<.1);
- const B=evaluateSite({supply:{napier:{annualT:0}},manualOverrides:{'supply.napier.annualT':true},evidence:{feedstock:true}},live,analysis);
- assert.equal(B.score.parts.feedstock.v,0);assert.ok(B.score.gates.some(g=>g.ok===false));
+ const A=evaluateSite({ scoringModel: '8.5', supply:{napier:{annualT:1000}},manualOverrides:{'supply.napier.annualT':true}},live,analysis);
+ assert.ok(A.estimate.procurement.selected.totalAvailableT<=1000/1.5+.01);
+ assert.equal(A.score.parts.feedstock.factors.find(f=>/coverage/i.test(f.label)).value,0);
+ const B=evaluateSite({ scoringModel: '8.5', supply:{napier:{annualT:0}},manualOverrides:{'supply.napier.annualT':true},evidence:{feedstock:true}},live,analysis);
+ assert.equal(B.score.parts.feedstock.factors.find(f=>/coverage/i.test(f.label)).value,0);assert.ok(B.score.gates.some(g=>g.ok===false));
 });
 test('confirmed zero water remains zero despite an assumed bore discharge',()=>{
  const I=base({waterSupplyM3Day:0,boreYieldLpm:200,manualOverrides:{waterSupplyM3Day:true},evidence:{water:true}});
- assert.equal(waterPlan(I).available,0);const A=evaluateSite(I,live,analysis);assert.equal(A.score.parts.water.v,0);assert.equal(A.score.have,5);assert.ok(A.score.gates.some(g=>g.ok===false));
+ assert.equal(waterPlan(I).available,0);const A=evaluateSite({...I,scoringModel:'8.5'},live,analysis);assert.equal(A.score.parts.water.v,0);assert.equal(A.score.have,5);assert.ok(A.score.gates.some(g=>g.ok===false));
 });
 test('invalid recipe totals prevent a profitability claim and produce a constraint',()=>{
- const A=evaluateSite({mix:{napier:75}},live,analysis);assert.equal(A.economics.costKg,null);assert.equal(A.economics.marginKg,null);assert.ok(A.score.gates.some(g=>g.ok===false));
+ const A=evaluateSite({ scoringModel: '8.5', mix:{napier:75}},live,analysis);assert.equal(A.economics.costKg,null);assert.equal(A.economics.marginKg,null);assert.ok(A.score.gates.some(g=>g.ok===false));
 });
 test('CGD and trunk pipeline cases use different source leads',()=>{
  const a=estimateSite({deliveryMode:'cgd'},live,analysis),b=estimateSite({deliveryMode:'trunk'},live,analysis);
  assert.equal(a.inputs.pipelineKm,20.7);assert.ok(Math.abs(b.inputs.pipelineKm-3.45)<.06);assert.match(a.records.pipelineKm.method,/city gate/);assert.match(b.records.pipelineKm.method,/trunk/);
 });
 test('lower output scales variable water and procurement financing without shrinking fixed infrastructure',()=>{
- const I=base({deliveryMode:'trunk'}),a=economics(I),b=economics({...I,utilisationPct:50});
+ const I=base({deliveryMode:'trunk',utilisationPct:100}),a=economics(I),b=economics({...I,utilisationPct:50});
  assert.equal(a.fundedCapitalCr,b.fundedCapitalCr);assert.ok(Math.abs(a.costs.procurementFinance-b.costs.procurementFinance)<1e-8);
  const annualA=a.costs.water*a.annualKg; // water cost includes fixed water capital.
  const waterCapital=I.waterCapexLakh*1e5*(I.interestPct/100)*(1+I.interestPct/100)**I.years/((1+I.interestPct/100)**I.years-1);
@@ -47,9 +49,10 @@ test('lower output scales variable water and procurement financing without shrin
  assert.ok(b.costs.labour>a.costs.labour);
 });
 test('pipeline cash flow removes capital recovery before servicing debt on all owned assets',()=>{
- const I=base({deliveryMode:'trunk'}),C=economics(I);
+ const I=base({deliveryMode:'trunk',scoringModel:'8.5'}),C=economics({...I,scoringModel:'8.5'});
  const project=(I.plantCapexCr+I.landCapexCr+I.preopCr)+(I.connectionKm*I.lineLakhKm+I.powerFixedLakh+I.waterCapexLakh+I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)/100;
- assert.ok(Math.abs(C.fundedCapitalCr-project)<1e-8);assert.ok(Math.abs(C.cashOpexAnnual+C.capitalRecoveryAnnual-C.costKg*C.annualKg)<.001);
+ const pipelineAidCr=delivery(I).pipelineAidInr/1e7;
+ assert.ok(Math.abs(C.fundedCapitalCr-(project-pipelineAidCr))<1e-8);assert.ok(Math.abs(C.cashOpexAnnual+C.capitalRecoveryAnnual-C.costKg*C.annualKg)<.001);
  assert.ok(C.debtService>0);assert.ok(Math.abs(C.dscr-C.annualCash/C.debtService)<1e-9);
 });
 test('break-even solves full fixed-design profit rather than capital-only recovery',()=>{
@@ -68,7 +71,7 @@ test('workbench produces all capacity/route cases without network calls or modif
 test('workbench cancels obsolete work rather than applying a partial comparison',async()=>{
  let checks=0;const rows=await buildScenarioRows(base({}),live,analysis,null,{current:()=>++checks<2});assert.equal(rows,null);
 });
-const saved=(extra={})=>({inputs:base({}),snapshot:{score:70,confidence:'Low',decision:'Screening',assessedAt:new Date().toISOString(),gates:[],estimation:{version:ESTIMATION_VERSION,coverage:{land:true,groundwater:true},scoreRange:[55,80]},economics:{costKg:60,marginKg:40,dscr:2},...extra}});
+const saved=(extra={})=>({inputs:base({}),snapshot:{score:70,confidence:'Low',decision:'Screening',assessedAt:new Date().toISOString(),gates:[],estimation:{version:activeModelVersion(),coverage:{land:true,groundwater:true},scoreRange:[55,80]},economics:{costKg:60,marginKg:40,dscr:2},...extra}});
 test('comparison uses frozen economics from the same saved assessment',()=>{
  const s=saved();s.inputs.priceMmbtu=9000;const a=savedAssessment(s);assert.equal(a.costKg,60);assert.equal(a.marginKg,40);assert.equal(a.observed,2);assert.equal(a.current,true);
 });

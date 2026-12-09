@@ -1,37 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GLOBALS } from '../src/config/model-config.js';
-import { ECONOMICS_SCALE, economicsFactors } from '../src/sitescore.js';
+import { SITE_SCORE_SCALES } from '../src/config/model-config.js';
+import { economicsFactors } from '../src/sitescore.js';
 
-const route = (r, priceKg = 95) => economicsFactors({ priceKg }, { best: { mode: 'cascade', ...r }, routes: [], basis: 'test' });
+const factors = r => economicsFactors({
+  scoringModel: '8.5', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15,
+  economics: { costs: { feedstock: r.feedKg, power: r.powerKg }, annualKg: 15 * 1000 * 330 * 0.9, digestate: { fomNetAnnual: 2e7 } },
+  estimates: { inputs: { landCapexCr: 2, waterCapexLakh: 20, floodMitigation: false } },
+}, { best: { mode: 'cascade', marginKg: 20, ...r }, routes: [], basis: 'test' });
 const val = (F, label) => F.find(f => f.label.startsWith(label)).value;
 
-test('7.3d economics benchmarks come from the library with provenance', () => {
-  const e = GLOBALS.economics_scale;
-  assert.deepEqual(ECONOMICS_SCALE, e.value);
-  for (const k of ['source', 'unit', 'confidence', 'status']) assert.ok(e[k], k);
-  for (const [good, bad] of Object.values(e.value)) assert.notEqual(good, bad);
-});
-
-test('7.3d benchmarks: linear between the library endpoints', () => {
-  const [mg, mb] = ECONOMICS_SCALE.margin, [dg, db] = ECONOMICS_SCALE.downside, [cg, cb] = ECONOMICS_SCALE.capital;
-  const F = route({ marginKg: 95 * (mg + mb) / 2, downsideMargin: 95 * (dg + db) / 2, capitalKg: (cg + cb) / 2 });
-  assert.ok(Math.abs(val(F, 'Base margin') - 0.5) < 1e-9);
-  assert.ok(Math.abs(val(F, 'Downside margin') - 0.5) < 1e-9);
-  assert.ok(Math.abs(val(F, 'Plant and connection') - 0.5) < 1e-9);
-  const top = route({ marginKg: 95 * mg, downsideMargin: 95 * dg, capitalKg: cg }), floor = route({ marginKg: 0, downsideMargin: 95 * db, capitalKg: cb });
-  for (const l of ['Base margin', 'Downside margin', 'Plant and connection']) {
-    assert.equal(val(top, l), 1);
-    assert.ok(Math.abs(val(floor, l)) < 1e-12, l);
+test('8.5 Location cost uses calibrated p10/p90 scales', () => {
+  for (const key of ['feedstockInrPerKg', 'deliveryGrossInrPerKg', 'powerInrPerKg', 'siteWorksInrPerKg', 'fomCreditInrPerKg']) {
+    assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p10), key);
+    assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p90), key);
+    assert.notEqual(SITE_SCORE_SCALES[key].p10, SITE_SCORE_SCALES[key].p90);
   }
 });
 
-test('7.3d: an achievable 7.3-cost-base route is not pinned to zero by stale benchmarks', () => {
-  // After 7.3l re-peg: a strong margin (~41% of price) still scores well above an ordinary ~32% site.
-  const F = route({ marginKg: 40.01, downsideMargin: 12.68, capitalKg: 22.9 });
-  assert.ok(val(F, 'Plant and connection') > 0.5);
-  assert.ok(val(F, 'Downside margin') > 0.7);
-  assert.ok(val(F, 'Base margin') > 0.7);
-  const M = route({ marginKg: 31.4, downsideMargin: 5, capitalKg: 22.9 });
-  assert.ok(val(M, 'Base margin') < val(F, 'Base margin') - 0.1 && val(M, 'Downside margin') < val(F, 'Downside margin') - 0.1);
+test('8.5 Location cost has five factors and no margin factors', () => {
+  const F = factors({ feedKg: 28, deliveryGrossKg: 2, powerKg: 10 });
+  assert.deepEqual(F.map(f => f.label), ['Delivered feedstock ₹/kg', 'Delivery ₹/kg (gross)', 'Power ₹/kg', 'Site works ₹/kg', 'FOM credit ₹/kg']);
+  assert.equal(F.reduce((sum, f) => sum + f.weight, 0), 100);
+  assert.ok(!F.some(f => /margin/i.test(f.label)));
+});
+
+test('lower ₹/kg costs score higher under 8.5', () => {
+  const low = factors({ feedKg: 25, deliveryGrossKg: 1, powerKg: 8 });
+  const high = factors({ feedKg: 38, deliveryGrossKg: 5, powerKg: 16 });
+  for (const label of ['Delivered feedstock', 'Delivery', 'Power']) {
+    assert.ok(val(low, label) > val(high, label), label);
+  }
 });

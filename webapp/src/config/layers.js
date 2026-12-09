@@ -116,6 +116,13 @@ export const LAYERS = [
   // Portal feature types beyond plants/IP-SV (KVK today). Registry lives in shared/gobardhan-features.js.
   ...gobardhanLayerConfigs(),
   {
+    id: 'observed_floods', label: 'Observed floods (NRSC/APSAC)', group: 'Feasibility reference', file: 'observed_floods.json',
+    geom: 'fill', render: 'fill', color: '#1565c0', visible: false, kind: 'Observed flood extent',
+    fields: [['Event', 'event'], ['Date', 'date'], ['Agency', 'agency'], ['Status', 'status'], ['Precision', 'precision'], ['Source', 'source'], ['Source link', 'sourceUrl']],
+    search: ['event', 'id', 'agency'],
+    facets: [{ field: 'agency', label: 'Agency' }, { field: 'status', label: 'Status' }],
+  },
+  {
     id: 'sources', label: 'Industries, mills and utility references', group: 'Feasibility reference', file: 'local_sources.geojson',
     geom: 'point', render: 'icon', color: '#8d6e63', visible: true, cluster: true,
     // Built at load time from researched references plus the public industry snapshot; records fetched

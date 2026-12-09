@@ -2,9 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { offtakeFactors } from '../src/sitescore.js';
 import { normaliseInputs } from '../src/engine.js';
-import { REASONABLE_ENDEAVOURS_FACTOR, GAIL_OFFTAKE } from '../src/config/model-config.js';
 
-const qty = (I) => offtakeFactors({ analysis: { score: 80 }, ...I }, { best: { mode: 'cascade' } }).find(f => f.label === 'GAIL offtake quantity');
+const factors = extra => offtakeFactors({
+  scoringModel: '8.5',
+  tpd: 15,
+  analysis: { tapoff: { d: 2 }, cgs: { d: 50 }, ga: { residual_tpd: 30 }, tapCluster: { tpd: 0, plants: 0 } },
+  estimates: { inputs: { cascadePlan: { outletsUsed: 6, weightedKm: 25, shortfallPct: 0 } } },
+  ...extra,
+}, { best: { mode: 'interim' } });
 
 test('offtake arrangement defaults to none and rejects unknown values', () => {
   assert.equal(normaliseInputs({}).offtakeArrangement, 'none');
@@ -12,17 +17,17 @@ test('offtake arrangement defaults to none and rejects unknown values', () => {
   assert.equal(normaliseInputs({ offtakeArrangement: 'firm' }).offtakeArrangement, 'firm');
 });
 
-test('no entered quantity defaults to GAIL offtake on the preferred route', () => {
-  const f = qty({ offtakeCoverage: null, tpd: 15, analysis: { score: 80, ga: { code: '5.06', residual_tpd: 30 } } });
-  assert.equal(f.value, GAIL_OFFTAKE.credit.cascade); assert.notEqual(f.known, false);
-  assert.match(f.basis, /Tripartite Agreement with GAIL/);
+test('8.5 offtake uses four access factors, not a legacy buyer-quantity factor', () => {
+  const F = factors();
+  assert.deepEqual(F.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom', 'Interim cascade depth']);
+  assert.equal(F.reduce((sum, f) => sum + f.weight, 0), 100);
+  const distance = F.find(f => f.label === 'Injection distance');
+  assert.ok(distance.value > 0.95 && distance.value < 1);
+  assert.match(distance.basis, /2\.0 km/);
 });
 
-test('reasonable endeavours credits 0.4 of the accepted share; firm credits all of it', () => {
-  assert.equal(REASONABLE_ENDEAVOURS_FACTOR, 0.4);
-  const none = qty({ offtakeCoverage: 0.8 }), re = qty({ offtakeCoverage: 0.8, offtakeArrangement: 'reasonable_endeavours' }), firm = qty({ offtakeCoverage: 0.8, offtakeArrangement: 'firm' });
-  assert.equal(none.value, 0.8); assert.equal(firm.value, 0.8); assert.ok(Math.abs(re.value - 0.32) < 1e-9);
-  assert.notEqual(re.known, false); assert.notEqual(firm.known, false);
-  assert.match(firm.basis, /firm arrangement \(entered, unconfirmed\)/);
-  assert.match(qty({ offtakeCoverage: 0.8, offtakeArrangement: 'firm', evidence: { offtake: true } }).basis, /\(confirmed\)/);
+test('legacy buyer-arrangement inputs do not change the 8.5 access score', () => {
+  const none = factors();
+  const entered = factors({ offtakeCoverage: 0.8, offtakeArrangement: 'reasonable_endeavours' });
+  assert.deepEqual(entered, none);
 });

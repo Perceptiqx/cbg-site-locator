@@ -47,8 +47,9 @@ test('fleet scales with distance and trips', () => {
 
 test('estimate uses the outlet list: more nearby outlets lower cascade cost', () => {
   const base = { pt: [80.4, 17], score: 70, cgs: { d: 20 }, tapoff: { d: 1.5 } };
-  const a = estimateSite({ tpd: 15 }, live, { ...base, cng: { d: 3.6 }, cascadeOutlets: outlets([3.6, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]) });
-  const b = estimateSite({ tpd: 15 }, live, { ...base, cng: { d: 10.4 }, cascadeOutlets: outlets([10.4, 12, 13, 15, 16, 18, 20, 22, 24, 25, 27, 29, 31, 33, 35]) });
+  // Pin 100% utilisation so outlet count matches the historic absorption arithmetic (Phase 4 default is 88%).
+  const a = estimateSite({ tpd: 15, utilisationPct: 100 }, live, { ...base, cng: { d: 3.6 }, cascadeOutlets: outlets([3.6, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]) });
+  const b = estimateSite({ tpd: 15, utilisationPct: 100 }, live, { ...base, cng: { d: 10.4 }, cascadeOutlets: outlets([10.4, 12, 13, 15, 16, 18, 20, 22, 24, 25, 27, 29, 31, 33, 35]) });
   assert.ok(b.inputs.roadKm < a.inputs.roadKm);
   assert.ok(delivery(b.inputs).cascade < delivery(a.inputs).cascade);
   assert.match(a.records.roadKm.method, /Volume-weighted/);
@@ -64,8 +65,10 @@ test('pipeline options are target-specific and distance-driven', () => {
 });
 
 test('switching route on a common basis uses that route’s own distance and compression', () => {
-  const E = estimateSite({ tpd: 15, deliveryMode: 'cascade' }, live, { pt: [80.4, 17], score: 70, cng: { d: 5 }, cgs: { d: 20 }, tapoff: { d: 1.5 }, cascadeOutlets: outlets([5, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34]) });
+  // Keep cascade (Model 8.x would otherwise auto-pick interim when a tap-off is in reach).
+  const E = estimateSite({ tpd: 15, deliveryMode: 'cascade', manualOverrides: { deliveryMode: true } }, live, { pt: [80.4, 17], score: 70, cng: { d: 5 }, cgs: { d: 20 }, tapoff: { d: 1.5 }, cascadeOutlets: outlets([5, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34]) });
   const trunk = routeInputs(E.inputs, { deliveryMode: 'trunk' }), cgd = routeInputs(E.inputs, { deliveryMode: 'cgd' });
+  assert.equal(E.inputs.deliveryMode, 'cascade');
   assert.equal(trunk.pipelineKm, E.inputs.pipelineOptions.trunk.km);
   assert.equal(cgd.pipelineKm, E.inputs.pipelineOptions.cgd.km);
   assert.ok(cgd.pipelineKm > trunk.pipelineKm);

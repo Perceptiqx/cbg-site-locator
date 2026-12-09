@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "source": "OCMMS public consent report",
+  "sourceUrl": "https://ocmms.nic.in/OCMMS_NEW/deshboard.jsp",
+  "snapshotDate": "2026-12-08",
+  "notes": [
+    "OCMMS is often blocked from Vercel; refresh locally with scripts/data/fetchers/ocmms_snapshot.mjs.",
+    "Empty records until a district export is committed from an India network."
+  ],
+  "districts": {},
+  "records": []
+}

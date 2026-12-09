@@ -16,7 +16,7 @@ const ring = [4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34].map((d, 
 const site = (tap, extra = {}) => ({ pt: [80.243, 16.887], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: tap }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 }, ...extra });
 
 test('versions are a 7.3 phase and weights are unchanged', () => {
-  assert.match(SCORE_MODEL_VERSION, /^screening-7\.3[a-z]$/);
+  assert.match(SCORE_MODEL_VERSION, /^screening-(7\.3[a-z]|8\.\d)$/);
   assert.equal(ESTIMATION_VERSION, SCORE_MODEL_VERSION);
   assert.deepEqual(SITE_WEIGHTS, { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 });
 });
@@ -73,21 +73,21 @@ test('A2: each route carries its own credit; a user-entered credit overrides all
   assert.deepEqual([routeCredits(I).cascade, routeCredits(I).pipeline, I.deliveryCreditKg], [9.5, 2, 2]);
   const M = normaliseInputs({ deliveryMode: 'trunk', roadKm: 60, deliveryCreditKg: 1, manualOverrides: { deliveryCreditKg: true } });
   assert.deepEqual([routeCredits(M).cascade, routeCredits(M).pipeline], [1, 1]);
-  const A = evaluateSite({ tpd: 15 }, live, site(1.5));
+  const A = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5));
   const R = Object.fromEntries(routeEconomics(A.inputs).map(r => [r.mode, r]));
   assert.equal(R.cascade.creditKg, deliveryCredit('cascade', A.inputs.roadKm));
   assert.equal(R.trunk.creditKg, 2); assert.equal(R.cgd.creditKg, 2);
 });
 
 test('A2: base margin includes the delivery credit; the downside excludes it', () => {
-  const A = evaluateSite({ tpd: 15, deliveryMode: 'trunk' }, live, site(1.5));
+  const A = evaluateSite({ scoringModel: '8.5', tpd: 15, deliveryMode: 'trunk' }, live, site(1.5));
   const zero = economics({ ...A.inputs, deliveryCreditKg: 0, manualOverrides: { ...A.inputs.manualOverrides, deliveryCreditKg: true } });
   close(A.economics.marginKg - zero.marginKg, 2, 1e-6);
   close(A.economics.downsideMargin, zero.downsideMargin, 1e-6);
 });
 
 test('A2: with payments in the base case, the cascade credit (₹8) can outweigh a short trunk spur (₹2)', () => {
-  const A = evaluateSite({ tpd: 15 }, live, site(1.5));
+  const A = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5));
   const R = Object.fromEntries(A.score.strategy.routes.map(r => [r.mode, r]));
   assert.ok(R.trunk.deliveryKg + R.trunk.creditKg < R.cascade.deliveryKg + R.cascade.creditKg, 'physical cost: spur is cheaper');
   assert.ok(R.cascade.creditKg - R.trunk.creditKg >= 6);
@@ -99,7 +99,7 @@ test('A3: capex prior is gas-share-weighted from the library', () => {
   close(plantCapexPrior({ tpd: 15, mix: { napier: 75, press_mud: 25 } }).value, 75, 1e-9);
   const E = estimateSite({ tpd: 15 }, live, site(1.5)), r = E.records.plantCapexCr;
   assert.equal(r.value, 75, 'Napier EPC Rs 5 cr/TPD (user decision 30 Nov 2026)'); close(r.low, 60, 1e-6); close(r.high, 93.75, 0.01);
-  close(E.inputs.maintenanceLakhYr, 75 * 4, 0.01, 'maintenance is 4% of EPC (7.3h opex_priors)');
+  close(E.inputs.maintenanceLakhYr, E.inputs.plantCapexCr * 2.5, 0.01, 'maintenance is 2.5% of EPC (8.4 opex_priors)');
   close(E.inputs.machineryCapexCr, 7.5, 0.01);
   const user = estimateSite({ tpd: 15, plantCapexCr: 84, manualOverrides: { plantCapexCr: true }, estimationVersion: 'screening-7.2' }, live, site(1.5));
   assert.equal(user.inputs.plantCapexCr, 84, 'user override wins');
@@ -128,7 +128,7 @@ test('A4: state incentive by state, cap and minimum size', () => {
 });
 
 test('A4: state credit enters the base margin as an annualised ₹/kg; central aid only changes financing', () => {
-  const A = evaluateSite({ tpd: 15, deliveryMode: 'trunk' }, live, site(1.5)), C = A.economics, I = A.inputs;
+  const A = evaluateSite({ scoringModel: '8.5', tpd: 15, deliveryMode: 'trunk' }, live, site(1.5)), C = A.economics, I = A.inputs;
   assert.equal(I.plantState, 'AP');
   const eq = C.capitalAid.stateAnnual * 1e7 * crf(I.interestPct / 100, I.years) / crf(I.interestPct / 100, 5);
   close(C.stateCreditKg, eq / C.annualKg, 1e-9);
@@ -146,7 +146,7 @@ test('A4: state credit enters the base margin as an annualised ₹/kg; central a
 });
 
 test('GA residual changes nothing in score, range, gates, constraints or verdict', () => {
-  const a = evaluateSite({ tpd: 15 }, live, site(1.5, { ga: { code: '5.06', residual_tpd: 0 } })), b = evaluateSite({ tpd: 15 }, live, site(1.5, { ga: { code: '5.06', residual_tpd: 100 } }));
+  const a = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5, { ga: { code: '5.06', residual_tpd: 0 } })), b = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5, { ga: { code: '5.06', residual_tpd: 100 } }));
   assert.equal(a.score.score, b.score.score);
   assert.deepEqual(a.score.range, b.score.range);
   assert.deepEqual(a.score.gates, b.score.gates);
@@ -155,7 +155,7 @@ test('GA residual changes nothing in score, range, gates, constraints or verdict
 });
 
 test('same pin before/after 7.3a: lower margin; saved 7.2 snapshots show reassess', () => {
-  const A = evaluateSite({ tpd: 15 }, live, site(1.5));
+  const A = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5));
   const legacy = { ...A.inputs, priceMmbtu: 2110, energyMmbtuKg: 0.05237, plantCapexCr: 45, maintenanceLakhYr: 90, deliveryCreditKg: 0, plantState: '',
     manualOverrides: { ...A.inputs.manualOverrides, priceMmbtu: true, energyMmbtuKg: true, plantCapexCr: true, maintenanceLakhYr: true, deliveryCreditKg: true } };
   const before = routeEconomics(normaliseInputs(legacy)), after = routeEconomics(A.inputs);
@@ -165,11 +165,11 @@ test('same pin before/after 7.3a: lower margin; saved 7.2 snapshots show reasses
   }
   const saved = { inputs: A.inputs, snapshot: { assessedAt: new Date().toISOString(), estimation: { version: 'screening-7.2' }, score: 77 } };
   assert.equal(savedAssessment(saved).status, 'Older model — reassess');
-  assert.equal(savedAssessment({ ...saved, snapshot: { ...saved.snapshot, estimation: { version: ESTIMATION_VERSION } } }).status, 'Current screening snapshot');
+  assert.equal(savedAssessment({ ...saved, snapshot: { ...saved.snapshot, estimation: { version: ESTIMATION_VERSION } } }, Date.now(), { expectedVersion: ESTIMATION_VERSION }).status, 'Current screening snapshot');
 });
 
 test('sensitivity adds an "ACP not active" row at the synchronisation price', () => {
-  const A = evaluateSite({ tpd: 15 }, live, site(1.5), null, { withSensitivity: true });
+  const A = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5), null, { withSensitivity: true });
   const row = A.sensitivity.rows.find(r => r.path === 'priceScheme');
   assert.ok(row, 'row present');
   close(row.low, 77.4, 0.1); close(row.high, 98.0, 0.1);

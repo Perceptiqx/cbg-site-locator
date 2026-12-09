@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { floodMetrics, demTileUrl, GET, _test, FLOOD_METHOD, floodCacheKey } from '../api/_lib/flood.js';
 import { floodGate, siteScore, decide, constraints } from '../src/sitescore.js';
 import { evaluateSite } from '../src/assessment.js';
-import { FLOOD_GATE } from '../src/config/model-config.js';
+import { FLOOD_GATE, FLOOD_MITIGATION } from '../src/config/model-config.js';
+import { observedFloodAt, pointInRing } from '../src/observed-flood.js';
+import { economics, normaliseInputs } from '../src/engine.js';
+import OBSERVED from '../public/data/observed_floods.json' with { type: 'json' };
 
 const G = FLOOD_GATE;
 // 21 × 21 grid at ~111 m cells centred on the pin.
@@ -14,6 +17,9 @@ const gateOf = (flood, field) => siteScore({ ...base, flood, evidence: field ? {
 
 test('flood constants come from the library', () => {
   assert.deepEqual([G.occurrenceFailPct, G.handFailM, G.handReviewM, G.bufferM, G.drainMinDistM, G.drainDemPercentile], [10, 2, 5, 500, 150, 5]);
+  assert.equal(G.waterHandFailKm, 1);
+  assert.equal(G.waterHandReviewKm, 2);
+  assert.equal(G.observedBufferM, 500);
 });
 
 test('metrics: pin occurrence, max within the buffer, HAND to the lowest mapped-water cell', () => {
@@ -59,13 +65,13 @@ test('metrics: pin lowest on otherwise flat grid → hand not self-zero fail; ga
 });
 
 test('gate: pass, review and fail thresholds', () => {
-  assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 8, drainSource: 'water' }).status, 'pass');
+  assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 8, drainSource: 'water', drainDistanceKm: 1.2 }).status, 'pass');
   assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 8 }).ok, true);
-  assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 4.7, drainSource: 'water' }).status, 'review');
+  assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 4.7, drainSource: 'water', drainDistanceKm: 1.2 }).status, 'review');
   assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 30, hand: 8 }).status, 'review');
   assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 30, hand: 8 }).ok, null);
   assert.equal(floodGate({ occurrencePct: 15, maxOccurrence500m: 15, hand: 8 }).status, 'fail');
-  // Water-based HAND below fail → still fail
+  // Water-based HAND below fail with unknown/near drain → fail; at 1.78 km → review (Phase 5)
   assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 1.5, drainSource: 'water' }).ok, false);
   assert.equal(floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 1.5, drainSource: 'water' }).status, 'fail');
 });
@@ -77,10 +83,13 @@ test('gate: DEM-only HAND 1 m → review, never fail', () => {
   assert.match(g.text, /DEM-only drainage; confirm on site/);
 });
 
-test('gate: water-based HAND 1.5 m → still fail', () => {
-  const g = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 1.5, drainSource: 'water', drainBasis: 'lowest mapped-water cell' });
-  assert.equal(g.status, 'fail');
-  assert.equal(g.ok, false);
+test('gate: water-based HAND 1.5 m near drain → fail; at 1.78 km → review', () => {
+  const near = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 1.5, drainSource: 'water', drainDistanceKm: 0.8, drainBasis: 'lowest mapped-water cell' });
+  assert.equal(near.status, 'fail');
+  assert.equal(near.ok, false);
+  const far = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 0.1, drainSource: 'water', drainDistanceKm: 1.78, drainBasis: 'lowest mapped-water cell' });
+  assert.equal(far.status, 'review');
+  assert.equal(far.ok, null);
 });
 
 test('gate: old snapshot without drainSource, "no mapped water" basis, hand 0 → review', () => {
@@ -138,4 +147,47 @@ test('endpoint failure keeps the rest of the analysis working', async () => {
 
 test('DEM tile naming follows Copernicus GLO-30', () => {
   assert.match(demTileUrl([80.243, 16.887]), /Copernicus_DSM_COG_10_N16_00_E080_00_DEM\.tif$/);
+});
+
+test('Phase 5 / 8.4: estimated observed-hit is review; official hit fails; nearby unverified is review', () => {
+  const estimated = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: true, officialHit: false, events: ['munneru-2023'], nearestM: 0, features: [{ id: 'munneru-2023', inside: true, official: false }] } });
+  assert.equal(estimated.status, 'review');
+  assert.match(estimated.text, /Reported flooding nearby \(unverified\)/i);
+  const official = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: true, officialHit: true, events: ['official-2024'], nearestM: 0, features: [{ id: 'official-2024', inside: true, official: true, precision: 'official', sourceMapId: 'map-1' }] } });
+  assert.equal(official.status, 'fail');
+  assert.match(official.text, /official observed flood/i);
+  const near = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5, observedFlood: { hit: false, events: ['nrsc-ap-2024-09'], nearestM: 200, features: [{ id: 'nrsc-ap-2024-09', official: false, nearestM: 200 }] } });
+  assert.equal(near.status, 'review');
+  assert.match(near.text, /Reported flooding nearby \(unverified\)/i);
+});
+
+test('Phase 5: mitigation adds capex and changes fail to review (mitigated)', () => {
+  const F = { occurrencePct: 15, maxOccurrence500m: 20, hand: 1, drainSource: 'water', drainDistanceKm: 0.5 };
+  assert.equal(floodGate(F).status, 'fail');
+  const g = floodGate(F, null, G, { mitigation: true });
+  assert.equal(g.status, 'review');
+  assert.equal(g.mitigated, true);
+  assert.match(g.text, /mitigated/);
+  const I = normaliseInputs({ floodMitigation: true, plantCapexCr: 75, landCapexCr: 2, planningEstimate: true, roadKm: 10, cascadePayloadKg: 4000, cascadeCycleHours: 8, truckKmRate: 40, labourLakhYr: 60, maintenanceLakhYr: 100, otherOpexLakhYr: 20, waterPriceM3: 10, powerFixedLakh: 40 });
+  assert.ok(I.floodMitigationCapexCr > 0);
+  assert.equal(I.floodMitigationCapexCr, FLOOD_MITIGATION.platformRaiseM * FLOOD_MITIGATION.plantFootprintAcres * FLOOD_MITIGATION.fillLakhPerAcreMetre / 100);
+  const withMit = economics(I, { computeBreakEven: false });
+  const without = economics({ ...I, floodMitigation: false }, { computeBreakEven: false });
+  assert.ok(withMit.fundedCapitalCr > without.fundedCapitalCr);
+});
+
+test('Phase 5: old snapshot without observedFlood behaves as distance/HAND rules only', () => {
+  const g = floodGate({ occurrencePct: 0, maxOccurrence500m: 0, hand: 0.1, drainSource: 'water', drainDistanceKm: 1.78 });
+  assert.equal(g.status, 'review');
+  assert.equal(g.evidence?.observed, null);
+});
+
+test('Phase 5: observed_floods GeoJSON hit-tests the Munneru screening polygon', () => {
+  assert.ok(OBSERVED.features.length >= 3);
+  const inside = observedFloodAt([80.25, 16.88], OBSERVED);
+  assert.equal(inside.hit, true);
+  assert.ok(inside.events.includes('munneru-2023'));
+  const dry = observedFloodAt([79.5, 17.5], OBSERVED);
+  assert.equal(dry.hit, false);
+  assert.ok(pointInRing([80.25, 16.88], OBSERVED.features.find(f => f.properties.id === 'munneru-2023').geometry.coordinates[0]));
 });

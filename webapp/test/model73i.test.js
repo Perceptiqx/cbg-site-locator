@@ -11,7 +11,7 @@ test('7.3i: Napier EPC is Rs 5 cr/TPD and land, pre-operative and loan costs are
   const E=estimateSite({tpd:15},live,analysis),I=E.inputs;
   assert.equal(I.plantCapexCr,75);
   assert.ok(Math.abs(I.plantLandAcres-9)<0.01);
-  assert.ok(Math.abs(I.landCapexCr-9*30*1.15/100)<0.01,'land = acres x rate x 1.15');
+  assert.ok(Math.abs(I.landCapexCr-9*I.landLakhPerAcre*1.15/100)<0.01,'land = acres x matched mandal/district rate x 1.15');
   assert.ok(I.preopCr>75*0.06,'pre-operative includes misc plus loan processing');
   assert.ok(E.records.landCapexCr&&E.records.preopCr&&E.records.plantLandAcres);
 });

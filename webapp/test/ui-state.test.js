@@ -65,7 +65,7 @@ test('overview exposes model metrics and score clicks open their weighted eviden
  document.getElementById=id=>id==='panel-body'?root:null;
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='details[data-score-proof]'?proof:null,querySelectorAll:()=>parts};
  ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
- try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/30% weight/);assert.match(e.innerHTML,/Cost & margin/);
+ try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/30% weight/);assert.match(e.innerHTML,/Location cost/);
  const button={dataset:{breakdown:'feedstock'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);
  }finally{e._dispose();}

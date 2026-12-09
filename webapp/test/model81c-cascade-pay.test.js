@@ -31,29 +31,24 @@ test('deliveryCredit accepts the weighted payment and keeps the old slab otherwi
   assert.equal(deliveryCredit('cgd', 60, undefined, 0.5), 2, 'pipeline routes ignore the transport override');
 });
 
-test('8.1 pays stations beyond 50 km; 7.3k keeps the single slab', () => {
+test('8.5 uses per-outlet transport pay and keeps the mean slab as comparison', () => {
   const outlets = stations(25, 45, 15);
-  const old = run(outlets), A = run(outlets, { scoringModel: '8.1' });
-  assert.equal(old.inputs.cascadeTransportPayKg, null);
+  const A = run(outlets, { scoringModel: '8.5' });
   assert.ok(Number.isFinite(A.inputs.cascadeTransportPayKg) && A.inputs.cascadeTransportPayKg > 0, 'some gas goes beyond 50 km road');
-  assert.equal(transportPay(old.inputs.roadKm), 0, 'weighted distance is under 50 km');
-  assert.equal(delivery(old.inputs).credit.cascade, 8, '7.3k credit is the compression payment only');
+  assert.equal(A.inputs.cascadePlan.perOutletPay, true);
+  assert.ok(A.inputs.cascadePlan.meanSlabPayKg != null);
   const credit = delivery(A.inputs).credit;
   assert.ok(Math.abs(credit.cascade - (8 + A.inputs.cascadeTransportPayKg)) < 1e-9);
-  assert.equal(A.inputs.cascadePlan.perOutletPay, true);
-  assert.equal(old.inputs.cascadePlan.perOutletPay, false);
-  if (A.inputs.deliveryMode === 'cascade') assert.ok(A.economics.marginKg > old.economics.marginKg, 'the extra payment lifts the cascade margin');
 });
 
-test('close stations: both models give the same cascade credit', () => {
+test('close stations keep the 8.5 cascade credit at the compression payment', () => {
   const outlets = stations(3, 15, 15);
-  const old = run(outlets), A = run(outlets, { scoringModel: '8.1' });
-  assert.equal(delivery(old.inputs).credit.cascade, 8);
+  const A = run(outlets, { scoringModel: '8.5' });
   assert.equal(delivery(A.inputs).credit.cascade, 8);
 });
 
 test('a manual road distance keeps the single slab at that distance', () => {
-  const A = run(stations(25, 45, 15), { scoringModel: '8.1', roadKm: 70, manualOverrides: { roadKm: true } });
+  const A = run(stations(25, 45, 15), { scoringModel: '8.5', roadKm: 70, manualOverrides: { roadKm: true } });
   assert.equal(A.inputs.cascadeTransportPayKg, null);
   assert.equal(delivery(A.inputs).credit.cascade, 8 + 1.5);
 });
@@ -69,18 +64,20 @@ test('average haul cost per km is haul cost divided by weighted distance', () =>
   assert.ok(delivery(far.inputs).cascadeHaulKg / far.inputs.roadKm < delivery(near.inputs).cascadeHaulKg / near.inputs.roadKm, 'the fixed fleet cost spreads over more km');
 });
 
-test('8.1: gas no nearby station can take is costed at the search limit, not next to the cluster', () => {
+test('8.5 shortfall mode costs gas at the search limit, not next to the cluster', () => {
   const cluster = stations(0.5, 2, 8);
   const old = cascadeAllocation(cluster, 15000, { detour: 1.35 });
   const limit = cascadeAllocation(cluster, 15000, { detour: 1.35, shortfallMode: 'limit' });
   assert.ok(old.shortfallPct > 40, 'eight 1 TPD stations cannot take 15 TPD');
-  assert.ok(old.weightedKm < 5, '7.3k behaviour unchanged: unabsorbed gas sits near the cluster');
   assert.ok(limit.weightedKm > 40, 'unabsorbed share is costed at the search limit');
   assert.equal(limit.bands.at(-1).kgDay > 0, true, 'shortfall volume sits in the 75+ km band');
 });
 
-test('8.1 shows what is kept from the payments after haul', () => {
-  const A = run(stations(3, 15, 15), { scoringModel: '8.1' });
+test('8.5 score path uses workbook logistics hire; compression pay stays credited', () => {
+  const A = run(stations(3, 15, 15), { scoringModel: '8.5', utilisationPct: 100 });
   const D = delivery(A.inputs);
-  assert.ok(Math.abs((D.credit.cascade - D.cascadeHaulKg) - 5.17) < 0.05, 'a 3-15 km cluster keeps about ₹5.17 of the ₹8 after haul');
+  assert.ok(D.cascadeHaulKg != null);
+  // Logistics hire 1.5 + 0.08×weighted km; compression pay ₹8 remains in credit.cascade
+  assert.ok(D.credit.cascade >= 8, 'compression pay still in credit');
+  assert.ok(D.cascade < D.credit.cascade, 'net cascade cost is credit less haul');
 });

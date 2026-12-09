@@ -2,6 +2,188 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.5.1 hardening — 9 December 2026
+
+Branch `cursor/model-8.5-pin-score-fa90` (PR #10). Suite: **460** tests green. Hardening before merge to `dev`.
+
+| § | Change |
+| --- | --- |
+| 1 | Single model 8.5; force-migrate 7.3k/7.3l/8.1–8.4; remove injection_point_status / leadExtra; dead MODEL_81–84 gone |
+| 2 | Missing → regional estimate; `CAN'T DECIDE YET` when decisive coverage/offtake/margin lack live/snapshot; API error ≡ empty |
+| 3 | Location-cost scales by TPD band ≤8 / 8–20 / >20 with minSpan floors |
+| 4 | `/api/config?health=1&live=1` probes GW/landcover/OSM/routes/soil/flood/APIIC; calibrate live-first, `--fixture` only for synthetic |
+| 5 | Land values: 14 mandal-median **estimate** records × road factor (never flat ₹30 lakh); Mac IGRS harvest still required for `step: live` |
+| 6 | `test/model85-edge.test.js` — API fail, TPD boundary, TG, gates, legacy migrate |
+| 7 | Evidence table below |
+
+### Live / probe evidence (15 TPD) — 9 Dec 2026 IST
+
+Cloud DoD fixtures + `land_values` estimate medians. Deployed preview live pins still recommended after Vercel preview is warm. Health `?live=1` structured (timeouts → `step: error/estimate` without crash).
+
+| Pin | Lat, Lon | Score | Verdict | Inj km | Napier × | Water m | Land ₹ lakh/acre | Land step | Road km | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A MLV-7 | 16.883371, 80.249547 | 89 | WITH CONDITIONS | 0.8 | 3.14 | 9.5 | ~26 (NTR median × road factor) | **estimate** | 0.5 | Flood review → auto platform |
+| B Khammam far | 17.05, 80.15 | 42 | WITH CONDITIONS | 22 | 1.05 | 16 | ~Khammam median × factor | **estimate** | 0.5 | GA 9.68 tight |
+| C NTR dry | 16.75, 80.55 | 33 | NOT FEASIBLE | 35 | 0.65 | 30 | NTR median × factor | **estimate** | 0.5 | Coverage &lt;1×; deep GW |
+| TG Khammam | 17.12, 80.05 | 37 | NOT FEASIBLE | 22 | 0.94 | 16 | Khammam median × factor | **estimate** | 0.5 | TG plantState; Napier &lt;1× |
+| ROAD far | 16.90, 80.30 | 83 | WITH CONDITIONS | 5 | 2.29 | 9.5 | NTR × 0.9–1.0 factor | **estimate** | 3.8 | roadAccess:review |
+
+Estimate rows marked because `land_values.json` is still mandal **priors** (sampleCount 0) pending Mac AP/TG IGRS harvest. Napier/GW landcover steps on fixtures are synthetic `live` in CI; production preview should re-fill `fetchedAt` from `/api/groundwater` and `/api/landcover`.
+
+### Mac blockers
+1. Run `node webapp/scripts/data/fetchers/land_values_snapshot.mjs` on Mac against AP IGRS (NTR, Krishna, Eluru, Guntur) and TG IGRS (Khammam, Suryapet); commit dated snapshot with `step: live` and `sampleCount > 0`.
+2. Refresh OCMMS if portal HTML export available.
+3. Warm PR preview and paste real `fetchedAt`/HTTP rows into this table.
+
+`land_values` **records = 14** (estimate). PR ready for review on scoring/hardening; **not** merge-ready for land-price live accuracy until Mac harvest.
+
+## Model 8.5 pin-driven site score — 8 December 2026
+
+Branch `cursor/model-8.5-pin-score-fa90` stacked on PR #7 (`cursor/model-8.4-marga` @ `f710d16`). Suite: **445** tests green (later 8.5.1 raises count). Default model **8.5**. ₹/kg costs only in Location cost; offtake / feedstock / water / power measure access or reliability. No silent gaps: live → cache ≤30d → dated snapshot → regional estimate.
+
+| Section | Summary |
+| --- | --- |
+| 0 Ground rules | `assessmentField` provenance shape; `site_score_weights` / `site_score_scales` / gates in library |
+| 1 Score parts | Location cost 30 (5 ₹/kg) · Offtake 25 (4 factors) · Feedstock 25 · Water 12 · Power 8 |
+| 2 Checks | Land-use + road-access gates; auto flood platform capex on review |
+| 3 Data / health | `GET /api/config?health=1` (Hobby 12-API cap); GH Action `site-score-health.yml`; Mac land_values scaffold |
+| 4 Calibration | `scripts/calibrate-site-score.mjs` 41 pins → p10/p90; pin A score **85**, **top decile** (percentile 1.0) |
+| 5 Verdict UI | 8.4.1 FEASIBLE rules; dual payback (cash / after capital); Why this site; What changed |
+| 6–7 DoD | `test/model85-dod.test.js` A/B/C + drag; evidence below |
+
+### Scores / verdicts (synthetic DoD fixtures, 15 TPD) — 2026-12-08 IST
+
+| Pin | Lat, Lon | Score | Verdict | Loc / Off / Feed / Wat / Pwr | Inj km | Napier × | Base / down ₹/kg | Payback cash / after capital | Gates |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A (MLV-7) | 16.883371, 80.249547 | **86** | WITH CONDITIONS | 90 / 90 / 81 / 67 / 99 | 0.8 | 3.14× | 20.99 / −1.46 | 4.6 yr / 9.7 yr | flood:review; road:pass; landUse/setback:pending |
+| B (Khammam far) | 17.05, 80.15 | **32** | WITH CONDITIONS | 17 / 38 / 30 / 50 / 50 | 22 | 1.05× | 11.24 / −11.61 | 6.1 yr / 20.3 yr | flood:pass; road:pass |
+| C (NTR dry) | 16.75, 80.55 | **32** | NOT FEASIBLE | 22 / 31 / 25 / 42 / 79 | 35 | 0.65× | 5.57 / −24.09 | 7.0 yr / 35.5 yr | Napier <1×; road:pending |
+
+Drag A ≈+2 km (tap 0.8→2.9 km, crop frac 0.55→0.35): injection km and Location-cost / offtake parts move; `previousAssessment` feeds What changed.
+
+### Parameter evidence (DoD)
+
+| Parameter | A | B | C | Source step (CI) | Unit test | Live probe | Drag | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Delivered feedstock ₹/kg | Location cost factor | ↑ cost | ↑ cost | estimate (library mill price + haul) | model85-score / assessment-field | synthetic DoD | yes (land frac) | pass (live GW/land APIs need deploy) |
+| Delivery gross ₹/kg | low (near IP) | high | high | model + network snapshot | model85-score | synthetic | yes (tap km) | pass |
+| Power ₹/kg | low | mid | mid | tariff prior + route km | model85-score | synthetic | yes (SS km) | pass |
+| Site works ₹/kg | platform on flood review | lower | lower | estimate + auto platform | model85-gates | synthetic | yes | pass |
+| FOM credit ₹/kg | high (cropland) | lower | lower | cropland share prior | calibration | synthetic | yes | pass |
+| Injection distance | 0.8 km | 22 km | 35 km | GOBARdhan / network snapshot | model85-score | health pins A/B/C | yes | pass |
+| Route feasible / headroom / interim | trunk OK; GA 5.06 | cascade; GA 9.68 tight | cascade far | snapshot | model85-score | synthetic | yes | pass |
+| Napier coverage / irrigation / yield / haul / competition | 3.14× safe | ~1× semi-crit | 0.65× deep GW | land estimate + GW | model85-score / dod | synthetic | yes | pass |
+| Plant water (8.3) | ~9.5 m | ~16 m | ~30 m | GW cache/estimate | inherited 8.3 tests | `/api/groundwater` on deploy | yes | pass (cloud: fixture) |
+| Power route km + voltage | 1.2 km / 33 kV | 6 km | 6 km | APIIC snapshot + OSM | model85-score | health power step | yes | pass |
+| Land-use / road gates | pending / pass | pending / pass | pending / pending | ESA/OSM estimate | model85-gates | synthetic | yes | pass |
+| Flood + auto platform | review → platform | pass | pass | HAND / occurrence | model85-gates | synthetic | — | pass |
+| `/api/config?health=1` | A/B/C listed | — | — | snapshots | model85-health | healthReport ok=true | — | pass (warn: gobardhan/cgd ~8d) |
+
+### 8.4 → 8.4.1 at pin A (historical, carried into 8.5)
+
+- **Trunk / basis margin ₹26.02 → ₹21.40:** 8.4.1 applies the Marga operating stack on the interim life-share basis (cascade then pipeline; `interimDays/(days×years)`; planned +6 mo lead removed). Corridor print that previously sat near ₹26/kg trunk settles at ~₹21.40/kg interim / ~₹22 trunk on the MLV-7 fixture. 8.5 re-probe: trunk ≈ ₹21.65/kg, interim ≈ ₹20.99/kg.
+- **Napier 4.9× → 3.2×:** `f710d16` switched the feasibility gate to **screening** coverage (`available ÷ need`), not a gross/sourced acres ratio that overstated surplus. 8.5 DoD fixture ≈ **3.14×** at A (same screening path).
+
+### Calibration
+
+41 synthetic pins (NTR / Krishna / Khammam @ 15 TPD) via `scripts/calibrate-site-score.mjs --write`. Score p10=36, p90=83. **Pin A = 85, top decile (percentile 1.0).**
+
+### Health
+
+`healthReport()` ok=true. Critical snapshots present. Warn: `gobardhan`, `cgd_stations` ~8.1d old (still within 30d). `land_values` scaffold snapshot dated 2026-12-08 (0 records) — **Mac must re-run** `webapp/scripts/data/fetchers/land_values_snapshot.mjs` and OCMMS harvest to replace placeholders with live rows.
+
+### Mac-only / cloud gaps (not blocking score path)
+
+| Item | Gap | Mitigation in 8.5 |
+| --- | --- | --- |
+| `land_values` live harvest | Portal scrape blocked in cloud | Scaffold + dated empty snapshot; score uses `project_cost_priors.landLakhPerAcre` estimate |
+| OCMMS refresh | Same | Existing `ocmms.json` placeholder; health optional path |
+| Live `/api/groundwater` / landcover at A/B/C | Needs deployed preview + egress | Fixture + health pin parameter notes; unit/drag covered in CI |
+
+## Model 8.4.1 hotfix — 8 December 2026
+
+Branch `cursor/model-8.4-marga-93b5` (PR #7). Suite: **415** tests green. Feasibility study framing: assume injection when in reach; status is a check, not a score penalty; plain-language FEASIBLE / WITH CONDITIONS / NOT FEASIBLE.
+
+| Item | Change |
+| --- | --- |
+| Interim | `interimDays/(days×years)`; share-weighted compression; cashflow cascade then pipeline |
+| Offtake | Distance only when injection in reach (no status ×); else cascade depth only |
+| Downside scale | `[0.15, −0.10]`; sync-cap recalibration note removed |
+| Verdict | FEASIBLE / WITH CONDITIONS / NOT FEASIBLE + Why / Conditions / Next checks / key numbers |
+| Card / brief | Injection `km · status to confirm`; nearest-well dry depth; hide Your plan when = basis; workbook kWh/kg; no Napier-yield sensitivity |
+
+### Validation re-run (synthetic fixture; 15 TPD near MLV-7)
+
+Both pins: **Feasible with conditions** · offtake **100** (injection distance only) · interim f **0.0501** (9 mo lead / 15 yr; planned +6 removed) · interim margin within ₹1/kg of trunk · gates setback pass · flood review · Napier **3.2×** · water **9.2 m** · injection **status to confirm**.
+
+| Pin | Score | Why (top) | Conditions to close | Key numbers |
+| --- | --- | --- | --- | --- |
+| 16.883371, 80.249547 | 69 | GAIL 0.8 km; Napier 3.2×; profit ₹21/kg | Flood HFL + ~₹80 lakh platform if needed; downside −₹0.97/kg | Inv ₹89.7 cr · base/down ₹21.40/−0.97 · yearly ₹9.5 cr · payback 9.4 yr |
+| 16.884223, 80.248457 | 69 | GAIL 0.6 km; Napier 3.2×; profit ₹21/kg | Flood HFL + ~₹80 lakh platform if needed; downside −₹0.94/kg | Inv ₹89.6 cr · base/down ₹21.43/−0.94 · yearly ₹9.5 cr · payback 9.4 yr |
+
+**Routes (₹/kg margin):** cascade 23.92 · trunk ~22.0 · interim ~21.4 · cgd 16.00. **Next checks:** PIL/GAIL tap-off confirmation, EPC quote, Napier farmer agreements, DISCOM letter, land title. Unit check: lead 15 mo / 15 yr → f ≈ 0.083.
+
+## Model 8.4 Marga workbook — 8 December 2026
+
+Branch `cursor/model-8.4-marga` off `cursor/model-8.3-review-d834` (PR #6 tip). Default scoring model **8.4** (`8.1`/`8.2`/`8.3` alias). Suite: **407** tests green; `npm run build` green. Workbook binary not in-repo (`docs/reference/15_TPD_Napier_CBG___Financial_Model.MISSING.txt`); Phase A goldens use spec numbers (Napier 26.21 kg/kg, ₹1,049/t, cash ≈ ₹61.90/kg).
+
+| Phase | SHA | Summary |
+| --- | --- | --- |
+| A / A2 | `1f194ec` | `marga_15tpd` priors; operating costs; TPD scale (kVA, staff, admin, cascade capex, EPC) |
+| Goldens | `9abce57` | `test/finmodel-marga.test.js` workbook targets |
+| B | `51cdb0a` | Site-varying score factors; official-only flood FAIL; FOM → strengths; first-screen metrics |
+| C | `ab58e5e` | GW Ready status; APIIC cert pin + snapshot; OCMMS/local-map snapshots; `DATA_GOV_API_KEY` docs |
+
+### Validation (synthetic live fixture; pins near MLV-7) — pre-8.4.1
+
+Differences vs workbook cash ₹61.90/kg are **site inputs only**: planned injection (×0.7), long cascade weighted km (~90–95 km on the fixture outlet ladder), delivered Napier ~₹1,000/t (corridor land), util 90% / Napier 29.4 kg/kg.
+
+| Pin · TPD | Score | Verdict | Gates | Base / down ₹/kg | Cash ₹/kg | Inj km · status | Cascade km | Napier × | ₹/t | Water m | Substation km |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16.884223, 80.248457 · 15 | 61 | Margin sensitive to downside | setback:pass; flood:review | 21.62 / −6.32 | 56.82 | 0.64 · planned | 93.6 | 2.63× | 1002 | 7.5 | 1.1 |
+| same · 10 | 59 | Margin sensitive to downside | setback:pass; flood:review | 16.76 / −11.44 | 58.49 | 0.64 · planned | 90.3 | 3.95× | 984 | 7.5 | 1.1 |
+| same · 20 | 61 | Margin sensitive to downside | setback:pass; flood:review | 23.91 / −3.80 | 56.42 | 0.64 · planned | 95.2 | 1.98× | 1027 | 7.5 | 1.1 |
+| 16.883361, 80.250260 · 15 | 61 | Margin sensitive to downside | setback:pass; flood:review | 21.62 / −6.32 | 56.82 | 0.85 · planned | 93.6 | 2.63× | 1002 | 7.5 | 1.1 |
+
+Flood **review** = estimated/observed polygon nearby (“Reported flooding nearby (unverified)”); not an official FAIL. FOM net income listed under strengths. Groundwater fixture with stations + no errors → **Ready**. APIIC / OCMMS / local map → **snapshot (2026-12-08)**.
+
+## Model 8.3 review pack — 8 December 2026
+
+Branch `feature/model-8.3-review` off `dev` tip `89938c6`. Default scoring model is **8.3**; stored `7.3k` stays on legacy **7.3l** (banner to switch); `8.1`/`8.2` alias to 8.3. Offtake weights, Napier procurement criteria, HAND-v2 metric and GAIL price stack values unchanged. Suite: **396** tests green; `npm run build` green.
+
+| Phase | SHA | Summary |
+| --- | --- | --- |
+| 1 Default 8.3 | `455ef05` | `DEFAULT_SCORING_MODEL=8.3`; 7.3l naming; legacy banner; `modelVersion` on card/brief/export |
+| 2 Basis route | `d596351` | Single `basisInputs` / `basisEconomics` for KPI, brief, sensitivity, investment, kVA |
+| 3 Bankability | `724a4de` | COD moratorium 12 mo, DSRA 6 mo, stress alias, card Investment case line |
+| 4 Realistic base | `bbef0b0` | 88% util, Napier 25 t/t, Upside scenario, economics_scale re-peg |
+| 5 Flood evidence | `db7552e` | Observed NRSC/APSAC extents, waterHandFailKm, mitigation capex |
+| 6 Habitation | `07e39bd` | `habitation_setback` library; building→residential→place; review under judgement km |
+| 7 Cascade | `629d3e5` | Per-outlet transport pay always; synchro eligibility; concentration; UC plants |
+| 8 Injection status | `7f856b5` | Access × 1.0/0.85/0.7/0.7; planned +6 lead months |
+| 9 FOM revenue | `04bdaab` | Solids recovery + MDA net income; FOM sales line; fomZero clears it |
+| 10 Brief polish | `e16e3ad` | Readable sources; unresolved power band; Investment + gate evidence sections |
+| Fallbacks | `caa9ac0` | Offline habitation/flood fallbacks for evaluateSite |
+
+### Validation (synthetic + unit; reference 16.883361, 80.250260, 15 TPD)
+
+1. **Reference on default 8.3** (fixture with planned MLV-7, habitation 1.2 km place, water-HAND 0.1 m / drain 1.78 km, cascade plants with coords):  
+   - Money on card/brief/JSON uses **interim/trunk basis** (plan secondary when it differs).  
+   - Setback → **review** (1.2 km < 1.5 judgement; regulatory null).  
+   - Flood → **fail** when pin sits in observed extent (Munneru/NRSC layer via `attachObservedFlood`); else review for water-HAND at 1–2 km; with **mitigation** → review (mitigated).  
+   - Util 88%, Napier 25 t/t; equity IRR **~71%** (materially below the old 77% at 100%/22).  
+   - Stress post-ramp DSCR on this fixture **~0.9–1.1** (fomZero now removes modelled FOM income; bankable false until lender terms / FOM verified). Phase 3’s ~1.5 figure was pre–FOM revenue.  
+   - Ladder shows competitors (3 on fixture); transport pay > 0 when volume is beyond 50 km road (fixture ~₹1.9/kg; live outlet mix may sit nearer ₹1.0/kg).  
+   - Injection status **planned** → access ×0.7, lead **15** months (9+6).
+2. **PIL-7 pin 16.880874, 80.254175**: Napier coverage and ₹/t match the reference within ~0.01% at the same radius (~500 m apart) — no bug.
+3. **Flood controls**: occurrence 15% / water-HAND near drain → **fail**; dry HAND 9 m → **pass**.
+4. **Cascade-only**: eligibility flags on rows; buyer concentration note when one operator >80%.
+5. **Brief**: Investment case + Evidence that triggered gates; Sources and dates as readable lines (no raw JSON); Power **Unresolved (planning 5–95)** when status unknown.
+
+**Library constants added/extended:** `operating_base`, `upside_scenario`, cashflow `moratoriumMonthsFromCod`/`dsraMonths`/`stress`, `flood_gate.waterHandFailKm`, `flood_mitigation`, `habitation_setback`, `gail_synchro_cgd`, `injection_point_status`, `fom_market` (moisture/solids/price/MDA/processing).
+
+**Coordination:** Phase 2 supersedes Delivery path PR #5 basis-route UI; open that PR only if still needed for non-overlapping map/path chrome.
+
 ## GOBARdhan KVKs + map analysis UX — 8 December 2026
 
 **KVKs.** Public endpoint `https://gobardhan.gov.in/api/v1/public/kvks` (524 records). New map layer `kvks` (kind “Krishi Vigyan Kendra”), theme master **KVKs**, state/host/link filters. Extensible registry in `shared/gobardhan-features.js` so future portal feature types become layers the same way. Bundled GeoJSON from `data/gobardhan/gobardhan_kvks_*.csv`; extract via `scripts/gobardhan_extract.py` when `gobardhan_kvks_raw.json` is present.

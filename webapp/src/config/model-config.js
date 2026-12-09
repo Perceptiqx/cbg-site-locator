@@ -26,10 +26,17 @@ export const COMPETITION = {
   feedKeywords: cfg('competitor_feed_keywords'), genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
 };
 export const CASCADE_COMPETITION = cfg('cascade_competition');
+export const GAIL_SYNCHRO_CGD = cfg('gail_synchro_cgd');
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');
 export const REASONABLE_ENDEAVOURS_FACTOR = cfg('reasonable_endeavours_factor');
 export const FLOOD_GATE = cfg('flood_gate');
+export const FLOOD_MITIGATION = cfg('flood_mitigation');
+export const HABITATION_SETBACK = cfg('habitation_setback');
 export const ECONOMICS_SCALE = cfg('economics_scale');
+export const SITE_SCORE_WEIGHTS = cfg('site_score_weights');
+export const SITE_SCORE_SCALES = cfg('site_score_scales');
+export const LAND_USE_GATE = cfg('land_use_gate');
+export const ROAD_ACCESS_GATE = cfg('road_access_gate');
 export const NAPIER_MILL_PRICE = cfg('napier_mill_price');
 export const PROCUREMENT_SCALE = cfg('procurement_score_scale');
 export const NAPIER_BOOK = cfg('napier_book');
@@ -50,6 +57,9 @@ export const OFFTAKE_COSTING_81 = cfg('offtake_costing_81');
 export const DISPOSAL_INR_T = cfg('digestate_disposal_inr_per_t');
 export const DOWNSIDE = cfg('downside');
 export const CASHFLOW = cfg('cashflow');
+export const OPERATING_BASE = cfg('operating_base');
+export const UPSIDE_SCENARIO = cfg('upside_scenario');
+export const MARGA_15TPD = cfg('marga_15tpd');
 export const BANK_GUARANTEE = cfg('bank_guarantee');
 export const AVAILABLE_EQUITY = { ...GLOBALS.available_equity_share };
 export const APTG_GRID_BBOX = cfg('aptg_grid_bbox');
@@ -61,7 +71,8 @@ export const GRID_CELL_M = cfg('grid_cell_m');
 export const SNAPSHOT_STALE_DAYS = cfg('snapshot_stale_days');
 export const HANDBOOK_POLICY_2026 = cfg('handbook_policy_2026');
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
-export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}, yield ${signed(DOWNSIDE.yield)}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
+const loadPts = DOWNSIDE.loadFactorPts != null ? `, load factor ${signed(DOWNSIDE.loadFactorPts).replace('%',' pts')}` : (DOWNSIDE.yield != null ? `, yield ${signed(DOWNSIDE.yield)}` : '');
+export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}${loadPts}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}${DOWNSIDE.syncPriceFloor81 === false ? '; no sync-price downside floor' : ''}`;
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

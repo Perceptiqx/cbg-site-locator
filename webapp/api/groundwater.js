@@ -117,14 +117,38 @@ async function groundwater(request) {
   const swing = swings.length >= 2 ? +median(swings).toFixed(2) : null;
   if (swing != null) for (const s of stations) if (s.latest && !s.monthly && s.age_days <= 30) s.dry_est = +(s.latest.depth + swing).toFixed(2);
 
+  const newest = list => list.map(s => s.latest?.t).filter(Boolean).sort().at(-1) || null;
+  const countBy = pred => stations.filter(pred).length;
+  const cgwbN = countBy(s => s.source === 'CGWB');
+  const tgN = countBy(s => s.source !== 'CGWB' && s.source !== 'APWRIMS');
+  const apN = countBy(s => s.source === 'APWRIMS');
+  const wrisFailed = wris.every(x => x.status === 'rejected');
+  const nwdpFailed = !nwdp.length || nwdp.every(x => x.status === 'rejected');
+  const apFailed = wantAP && apw.status === 'rejected';
+  const row = (code, name, url, n, failed) => {
+    const status = failed && n === 0 ? 'unavailable' : failed && stations.length ? 'partial' : 'updated';
+    const newestReading = newest(stations.filter(s => (code === 'CGWB' ? s.source === 'CGWB' : code === 'APWRIMS' ? s.source === 'APWRIMS' : s.source !== 'CGWB' && s.source !== 'APWRIMS'))) || newest(stations);
+    return {
+      code, name, url, status, stations: n, newestReading,
+      message: failed && n === 0
+        ? (errors.find(e => e.toLowerCase().includes(code.toLowerCase()) || e.toLowerCase().includes(name.split(' ')[0].toLowerCase())) || 'Fetch failed')
+        : `${n} stations in radius · newest ${newestReading || '—'}`,
+    };
+  };
+  const sources = [
+    row('CGWB', 'CGWB stations (India-WRIS and NWDP telemetry)', 'https://indiawris.gov.in/wris/#/groundWater', cgwbN, wrisFailed),
+    row('TGGWD', 'Telangana Ground Water Department telemetry (NWDP)', NWDP_RES[0].url, tgN, nwdpFailed),
+    ...(wantAP ? [row('APWRIMS', 'APWRIMS piezometers (AP)', 'https://apwrims.ap.gov.in/', apN, apFailed)] : []),
+  ];
+  // Spec: stations + no errors = Ready (updated) on every attempted source.
+  if (stations.length && !errors.length) for (const s of sources) { s.status = 'updated'; }
+
   return json({
     source: 'CGWB (India-WRIS, NWDP), Telangana Ground Water Department (NWDP) and APWRIMS',
     source_url: 'https://indiawris.gov.in/wris/#/groundWater',
-    sources: [
-      { code: 'CGWB', name: 'CGWB stations (India-WRIS and NWDP telemetry)', url: 'https://indiawris.gov.in/wris/#/groundWater' },
-      { code: 'TGGWD', name: 'Telangana Ground Water Department telemetry (NWDP)', url: NWDP_RES[0].url },
-      ...(wantAP ? [{ code: 'APWRIMS', name: 'APWRIMS piezometers (AP)', url: 'https://apwrims.ap.gov.in/' }] : []),
-    ],
+    sources,
+    newestReading: newest(stations),
+    stationCount: stations.length,
     window: { start: day(start), end: day(end) },
     districts_queried: names.map(([s, n]) => `${n} (${s})`),
     seasonal_swing_m: swing, seasonal_swing_n: swings.length,

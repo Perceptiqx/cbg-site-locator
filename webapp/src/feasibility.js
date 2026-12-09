@@ -7,7 +7,7 @@ import {viewFor,applyAnalysisView} from './analysis-views.js';
 import { app, esc } from './app.js';
 import { normaliseInputs, needs, economics, supplyPlan, waterPlan, suggestMix, delivery } from './engine.js';
 import { siteScenario, setDraft, persistScenario, savedLiveSnapshots } from './site-state.js';
-import { getScoringModel, getRouteWeights, MODEL_81_VERSION } from './config/scoring-mode.js';
+import { getScoringModel, getRouteWeights, MODEL_85_VERSION } from './config/scoring-mode.js';
 import { extractSiteLiveSnapshots, hydrateLiveFromSnapshots } from './live/site-snapshots.js';
 import { evidenceHTML, supplyHTML, deliveryHTML, deliveryOverviewHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
 import { refreshUserSites } from './tools.js';
@@ -41,6 +41,9 @@ import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
+import { attachObservedFlood } from './observed-flood.js';
+import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
+import { HABITATION_SETBACK, FLOOD_MITIGATION } from './config/model-config.js';
 import { showFocus, setFocusView, resetFocus, LAND_STYLE, landAcres, depthColor } from './sitemap.js';
 import { researchHTML, runResearch, isRunning } from './fieldresearch.js';
 const PRESS_MUD_T_PER_T_CBG = 25; // feedstock_library.json: press mud
@@ -133,7 +136,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         <details class="full-detail" data-sec="full-detail">
           <summary><span class="sec-t">Full detail</span><span class="sec-s">Verdict, part scores, economics and checks</span></summary>
           <div class="sec-b">
-            ${verdictHTML(S, D)}
+            ${verdictHTML(S, D, A)}
             ${decisionSummaryHTML(A,{pending:!progress.snapshot().complete})}
             <div class="overview-label"><h3>What shapes this site</h3><span>Click a score for its calculation</span></div>
             ${tilesHTML(S)}
@@ -148,7 +151,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         ${sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))}
         ${opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : ''}
         ${sec('feed','Napier procurement and land',partBadge('feedstock'),feedHTML(N))}
-        ${sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I,model81:estimates.version===MODEL_81_VERSION}))}
+        ${sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I}))}
         ${sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))}
         ${sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())}
         ${sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)+landSourcesHTML(live.place||{}))}
@@ -163,8 +166,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="economics" role="tabpanel" aria-label="Costs and risk">
         <div class="view-heading"><h3>Costs & commercial risk</h3><p>Compare the base case, downside and capacity options.</p></div>
         ${commercialSummary(A)}
-        ${sec('pricestack','Gas price and delivery payments','<span class="sec-s">₹'+n2(A.economics.priceKg)+'/kg base</span>',priceStackHTML(A.economics))}
-        ${sec('breakdown','Delivered cost breakdown','<span class="sec-s">₹'+n2(A.economics.costKg)+'/kg</span>',costBreakdownHTML(A.economics))}
+        ${sec('pricestack','Gas price and delivery payments','<span class="sec-s">₹'+n2((A.basisEconomics||A.economics).priceKg)+'/kg base</span>',priceStackHTML(A.basisEconomics||A.economics))}
+        ${sec('breakdown','Delivered cost breakdown','<span class="sec-s">₹'+n2((A.basisEconomics||A.economics).costKg)+'/kg</span>',costBreakdownHTML(A.basisEconomics||A.economics)+(A.basisRoute&&A.inputs?.deliveryMode&&A.basisRoute!==A.inputs.deliveryMode?`<p class="hint plan-route-secondary">Your plan (${esc(A.inputs.deliveryMode)}): full cost ₹${n2(A.economics.costKg)} / margin ₹${n2(A.economics.marginKg)} per kg.</p>`:''))}
         ${sec('strategy','Cost & margin score by route',partBadge('economics'),strategyHTML(S))}
         ${sec('sensitivity','What moves the margin and score','',sensitivityHTML(A.sensitivity,S))}
         ${sec('workbench','Compare plant sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>')}
@@ -182,7 +185,9 @@ export function mountFeasibility(el, pt, opts = {}) {
         <p class="hint">${methodText}</p>
       </section>
 `;
-    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,strategy:S.strategy,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:A.economics,investment:investmentSummary(A.investment),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
+    const basisC=A.basisEconomics||A.economics;
+    const basisLoad=A.basisNeeds||A.needs;
+    const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:basisLoad.kwhDay??estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:basisLoad.kva??estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,strategy:S.strategy,basisRoute:A.basisRoute||null,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:basisC,planEconomics:A.economics,investment:investmentSummary(A.investment),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
     const liveSnapshots=extractSiteLiveSnapshots(live);
     setDraft(pt,I,snapshot,liveSnapshots);
     el._scenario={inputs:I,snapshot,liveSnapshots};
@@ -203,15 +208,16 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const m81 = getScoringModel() === '8.2';
-  const methodText = `Cost & margin 30% (${m81 ? 'phased interim path: cascade then pipeline injection; ACP base, sync-sensitive downside' : 'best of cascade, CGD and trunk'}), offtake and route access 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. ${m81 ? 'GA residual is contextual only under 8.1 (GAIL assumed to buy from any nearby CGD); spur laying, compression pay and offtake credit drive cost.' : 'GA residual capacity (own and adjacent GAs) caps GAIL offtake on the CGD and cascade routes only.'} Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
+  const methodText = `Model ${MODEL_85_VERSION}: Location cost 30% (phased interim path, Marga workbook operating costs), gas offtake 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual is context for the 8.5 capacity-headroom check; trunk injection is uncapped. Site-varying route distance, feasibility, capacity, interim cascade depth and Napier supply drive discrimination. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
-  function verdictHTML(S, D) {
+  function verdictHTML(S, D, A = {}) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
+    const V = A.investment, stress = V?.scenarios?.stress || V?.scenarios?.p90;
+    const invLine = V?.ok ? `<p class="investment-case-line"><button type="button" class="text-action" data-goto="investment">Investment case</button>: equity IRR ${V.scenarios.base.equityIrr == null ? '–' : (V.scenarios.base.equityIrr * 100).toFixed(1) + '%'}, project IRR ${V.scenarios.base.projectIrr == null ? '–' : (V.scenarios.base.projectIrr * 100).toFixed(1) + '%'}, stress min post-ramp DSCR ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}, <b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.bankable ? 'bankable' : 'not bankable')}</b>${V.reasons?.length ? ` (${esc(V.reasons[0])})` : ''}.</p>` : '';
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
-      <div class="v-body"><div class="v-k">Site score</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
-        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div></div>
+      <div class="v-body"><div class="v-k">Site score · Model ${esc(S.modelVersion || MODEL_85_VERSION)}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
+        <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div>${invLine}</div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
     ${S.caps.filter(c => c.cap >= S.raw).length ? `<div class="blockers caution">${S.caps.filter(c => c.cap >= S.raw).map(c => `<div>△ ${esc(c.text)} (not limiting the score at ${c.cap})</div>`).join('')}</div>` : ''}
@@ -233,12 +239,13 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function commercialSummary(A){
-    const C=A.economics,margin=C.marginKg,down=C.downsideMargin;
-    return '<article class="commercial-summary '+(margin<0?'at-risk':down<0?'sensitive':'positive')+'"><div><span>Commercial scenario</span><b>'+(margin<0?'Base case needs work':down<0?'Profitable base · downside at risk':'Positive modelled margin')+'</b></div><button data-goto="economics"><span>Base margin</span><strong>₹'+n2(margin)+'/kg</strong></button><button data-goto="economics"><span>Downside margin</span><strong>₹'+n2(down)+'/kg</strong></button><p>After modelled costs and annualised capital. These are planning scenarios, with quoted and assumed inputs shown in Evidence.</p></article>';
+    const plan=A.economics,C=A.basisEconomics||plan,margin=C.marginKg,down=C.downsideMargin;
+    const planDiffers=A.basisRoute&&A.inputs?.deliveryMode&&A.basisRoute!==A.inputs.deliveryMode;
+    return '<article class="commercial-summary '+(margin<0?'at-risk':down<0?'sensitive':'positive')+'"><div><span>Commercial scenario</span><b>'+(margin<0?'Base case needs work':down<0?'Profitable base · downside at risk':'Positive modelled margin')+'</b></div><button data-goto="economics"><span>Base margin</span><strong>₹'+n2(margin)+'/kg</strong></button><button data-goto="economics"><span>Downside margin</span><strong>₹'+n2(down)+'/kg</strong></button>'+(planDiffers?`<p class="hint">Your plan (${esc(A.inputs.deliveryMode)}): base ₹${n2(plan.marginKg)} / downside ₹${n2(plan.downsideMargin)} per kg.</p>`:'')+'<p>After modelled costs and annualised capital on the score-basis route. These are planning scenarios, with quoted and assumed inputs shown in Evidence.</p></article>';
   }
   function overviewMetrics(A){
-    const C=A.economics,N=A.needs,coverage=A.supply.coverage;
-    const cells=[['Full cost',`₹${n2(C.costKg)}`, '/kg CBG · planning estimate','economics'],['Margin after costs',`₹${n2(C.marginKg)}`,'/kg · after annualised capital','economics'],['Feedstock coverage',coverage==null?'Unquantified':`${n1(coverage)}×`,'after reserve · 1× meets recipe','feed'],['Plant water',`${n0(N.waterM3Day)}`,'m³/day · farm irrigation separate','water'],['Power connection',`${n0(N.kva)}`,'kVA estimated load · approval pending','power'],['Funding budget',`₹${n2(C.upfrontCr)}`,'crore · before subsidy release','economics']];
+    const plan=A.economics,C=A.basisEconomics||plan,N=A.needs,coverage=A.supply.coverage;
+    const cells=[['Full cost',`₹${n2(C.costKg)}`, '/kg CBG · score-basis route','economics'],['Margin after costs',`₹${n2(C.marginKg)}`,'/kg · after annualised capital','economics'],['Feedstock coverage',coverage==null?'Unquantified':`${n1(coverage)}×`,'after reserve · 1× meets recipe','feed'],['Plant water',`${n0(N.waterM3Day)}`,'m³/day · farm irrigation separate','water'],['Power connection',`${n0(N.kva)}`,'kVA estimated load · approval pending','power'],['Funding budget',`₹${n2(C.upfrontCr)}`,'crore · before subsidy release','economics']];
     return `<section class="site-metrics" aria-label="Site economics and utility needs">${cells.map(([label,value,note,go])=>`<button data-goto="${go}" class="metric-card"><span>${label}</span><b>${value}</b><small>${note}</small></button>`).join('')}</section>`;
   }
 
@@ -348,10 +355,15 @@ export function mountFeasibility(el, pt, opts = {}) {
   function setbackHTML() {
     const out = [];
     const sb = I.setbackKm;
+    const H = lastA?.scoreInputs?.habitation || lastA?.habitation;
+    if (H?.km != null) {
+      const label = H.basis === 'building' ? 'Building footprint' : H.basis === 'residential' ? 'Residential polygon' : 'Place node';
+      out.push(`<p>${badge(H.km >= sb ? true : null, H.km >= sb ? 'Outside judgement buffer' : 'Review — material')} Nearest habitation (${esc(label)}): <b>${esc(H.name || 'Habitation')}</b> at ${fmtKm(H.km)}; judgement setback ≥ ${sb} km${HABITATION_SETBACK.regulatoryKm != null ? `; regulatory ${HABITATION_SETBACK.regulatoryKm} km` : ' (no regulatory km entered)'}.</p>`);
+    }
     if (live.osm) {
       const v = live.osm.villages[0];
-      out.push(v ? `<p>${badge(null, v.d >= sb ? 'Centre outside buffer; verify edge' : 'Potential conflict')} Nearest settlement on OpenStreetMap: <b>${esc(v.name)}</b> (${esc(v.kind)}) at ${fmtKm(v.d)}; rule ≥ ${sb} km.</p>`
-        : `<p>${badge(null, 'Check')} No mapped village found within ${6} km on OpenStreetMap. Verify on the ground.</p>`);
+      out.push(v ? `<p class="hint">OSM place node: <b>${esc(v.name)}</b> (${esc(v.kind)}) at ${fmtKm(v.d)}.</p>`
+        : `<p class="hint">No mapped village found within ${6} km on OpenStreetMap. Verify on the ground.</p>`);
       const res = live.osm.residential[0];
       if (res) out.push(`<p class="hint">Nearest mapped residential area: ${fmtKm(res.d)}.</p>`);
     } else if (live.err.osm) out.push(`<p class="muted">OpenStreetMap busy (${esc(live.err.osm)}). <button class="link" data-retry-osm>Retry</button></p>`);
@@ -360,7 +372,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const bu = toAcres(live.land.near1500Builtup);
       out.push(`<p>${badge(bu < 10 ? true : bu < 40 ? null : false, bu < 10 ? 'Low' : bu < 40 ? 'Some' : 'High')} Built-up land within 1.5 km (satellite): <b>${n0(bu)} acres</b>.</p>`);
     }
-    out.push(`<p class="hint">Setback rule used: ${sb} km from a village (user setting). OSM village points are village centres; habitations can extend further, so confirm on the ground.</p>`);
+    out.push(`<p class="hint">Setback: judgement ${sb} km from habitation edge (library habitation_setback, user-judgement). Prefer building footprint, then residential polygon, then place node. Below judgement only → review (material); below regulatory km → critical fail.</p>`);
     return out.join('');
   }
 
@@ -394,7 +406,13 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (live.soil) out.push(`<p>Soil (SoilGrids modelled pH, 0–5 cm): <b>${esc(live.soil.texture)}</b>; clay ${Number.isFinite(live.soil.clay)?n0(live.soil.clay)+'%':'not fetched'}, sand ${Number.isFinite(live.soil.sand)?n0(live.soil.sand)+'%':'not fetched'}, pH ${Number.isFinite(live.soil.phh2o)?n1(live.soil.phh2o):'not covered'}.</p>`);
     else if (live.err.soil) out.push(`<p class="muted">Soil data not available here (${esc(live.err.soil)}).</p>`);
     else out.push(live.err.soil?`<p class="validation">Soil source unavailable: ${esc(live.err.soil)}. Unknown soil is not scored as fertile.</p>`:spin('Fetching spatial soil pH (ISRIC WCS)…'));
-    if (live.flood) { const g = floodGate(live.flood, I.evidence?.flood), F = live.flood; out.push(`<p>Flood screen: <b>${esc(g.screen)}</b>${g.status !== g.screen ? ` · field check <b>${esc(g.status)}</b> overrides` : ''}. Surface water at pin ${F.occurrencePct ?? '—'}% of 1984–2021 observations, max ${F.maxOccurrence500m ?? '—'}% within 500 m; height above nearest drainage ${F.hand ?? '—'} m (${esc(F.drainBasis || 'not computed')}, ${F.drainDistanceKm ?? '—'} km)${F.stale ? ' · last complete result' : ''}. <span class="hint">JRC Global Surface Water and Copernicus GLO-30 DEM; a screening proxy, not a flood-return-period study.</span></p>`); }
+    if (live.flood) {
+      const F = attachObservedFlood({ ...live.flood, floodMitigation: I.floodMitigation === true }, pt, OBSERVED_FLOODS);
+      const g = floodGate(F, I.evidence?.flood, undefined, { mitigation: I.floodMitigation === true, inputs: I });
+      const obs = F.observedFlood;
+      out.push(`<p>Flood screen: <b>${esc(g.screen)}</b>${g.status !== g.screen ? ` · field check <b>${esc(g.status)}</b> overrides` : ''}. Surface water at pin ${F.occurrencePct ?? '—'}% of 1984–2021 observations, max ${F.maxOccurrence500m ?? '—'}% within 500 m; height above nearest drainage ${F.hand ?? '—'} m (${esc(F.drainBasis || 'not computed')}, ${F.drainDistanceKm ?? '—'} km)${obs ? `; observed floods ${obs.hit ? 'HIT' : 'nearby'} ${(obs.events || []).join(', ') || 'none'} (${obs.nearestM ?? '—'} m)` : ''}${F.stale ? ' · last complete result' : ''}. <span class="hint">JRC Global Surface Water, Copernicus GLO-30 DEM and NRSC/APSAC observed extents; a screening proxy, not a flood-return-period study.</span></p>
+        <p class="flood-mitigation"><label><input type="checkbox" data-input="floodMitigation" ${I.floodMitigation ? 'checked' : ''}/> Raise platform ${FLOOD_MITIGATION.platformRaiseM} m (≈ ₹${n0((I.floodMitigationCapexCr > 0 ? I.floodMitigationCapexCr : FLOOD_MITIGATION.platformRaiseM * FLOOD_MITIGATION.plantFootprintAcres * FLOOD_MITIGATION.fillLakhPerAcreMetre / 100) * 100)} lakh)</label>${I.floodMitigation ? ` · adds ₹${n2(I.floodMitigationCapexCr)} Cr fill (planning; confirm HFL on site)${g.mitigated ? ' · gate <b>review (mitigated)</b>' : ''}` : ' · turns a flood fail/review into review (mitigated) and adds fill capex to plant capital'}.</p>`);
+    }
     else out.push(live.err.flood ? `<p class="validation">Flood screen unavailable: ${esc(live.err.flood)}. The flood gate stays pending, not passed.</p>` : spin('Screening flood exposure (JRC surface water, Copernicus DEM)…'));
     if (live.osm?.water?.length) out.push(`<p>Nearest mapped water: ${live.osm.water.slice(0, 3).map(w => `${esc(w.name)} (${esc(w.kind)}, ${fmtKm(w.d)})`).join(' · ')}</p>`);
     out.push(gwHTML());

@@ -19,7 +19,7 @@ test('route_portfolio constant carries metadata and equal default weights', () =
   for (const k of ['value', 'unit', 'source', 'status', 'asOf']) assert.ok(g[k] != null, k);
   assert.deepEqual(ROUTE_PORTFOLIO.weights, { trunk: 1, cgd: 1, cascade: 1 });
   assert.equal(GLOBALS.compression_pay_inr_per_kg.value.cascade, 8, 'cascade compression payment is unchanged');
-  assert.deepEqual(GLOBALS.gail_offtake.value.capByGaResidual81, [], '8.1 drops residual caps');
+  assert.deepEqual(GLOBALS.gail_offtake.value.capByGaResidual81, [], '8.5 has no residual route-credit caps');
 });
 
 test('route weights normalise; all-zero or invalid fall back to equal', () => {
@@ -31,49 +31,45 @@ test('route weights normalise; all-zero or invalid fall back to equal', () => {
   assert.equal(getRouteWeights(), null, 'no stored weights means the library default');
 });
 
-test('7.3k keeps the single GAIL route; 8.1 defaults to the phased interim path', () => {
-  const old = site(0.8, 30, 13.92), A = site(0.8, 30, 13.92, { scoringModel: '8.1' });
-  assert.equal(old.score.strategy.bestRoute, 'trunk');
-  assert.equal(old.score.strategy.portfolio, null);
-  assert.equal(old.score.score, site(0.8, 30, 13.92, { scoringModel: '7.3k' }).score.score);
+test('8.5 defaults to the phased interim path', () => {
+  const A = site(0.8, 30, 13.92, { scoringModel: '8.5' });
   assert.equal(A.score.strategy.bestRoute, 'interim');
   assert.equal(A.inputs.deliveryMode, 'interim');
   assert.ok(A.inputs.interimDays > 0, 'interim days filled from 6–12 month prior');
   assert.ok(byMode(A).interim, 'interim economics are on the route table');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.2');
+  assert.equal(A.score.version ?? A.score.modelVersion, '8.5');
 });
 
-test('custom routeWeights still open the what-if portfolio under 8.1', () => {
-  const T = site(0.8, 30, 13.92, { scoringModel: '8.1', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true }, routeWeights: { trunk: 1, cgd: 0, cascade: 0 } }), m = byMode(T);
+test('custom routeWeights still open the what-if portfolio under 8.5', () => {
+  const T = site(0.8, 30, 13.92, { scoringModel: '8.5', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true }, routeWeights: { trunk: 1, cgd: 0, cascade: 0 } }), m = byMode(T);
   assert.equal(T.score.strategy.bestRoute, 'portfolio');
   assert.ok(Math.abs(T.score.strategy.portfolio.baseMarginKg - m.trunk.marginKg) < 1e-9);
   assert.deepEqual(T.score.strategy.portfolio.members.map(x => x.mode), ['trunk']);
-  const C = site(0.8, 30, 13.92, { scoringModel: '8.1', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true }, routeWeights: { trunk: 0, cgd: 0, cascade: 1 } });
+  const C = site(0.8, 30, 13.92, { scoringModel: '8.5', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true }, routeWeights: { trunk: 0, cgd: 0, cascade: 1 } });
   assert.ok(Math.abs(C.score.strategy.portfolio.baseMarginKg - byMode(C).cascade.marginKg) < 1e-9);
 });
 
 test('infeasible forever-routes are left out of the what-if portfolio', () => {
-  const C = site(60, 60, 13.92, { scoringModel: '8.1', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true }, routeWeights: { trunk: 1, cgd: 1, cascade: 1 } });
+  const C = site(60, 60, 13.92, { scoringModel: '8.5', deliveryMode: 'cascade', manualOverrides: { deliveryMode: true }, routeWeights: { trunk: 1, cgd: 1, cascade: 1 } });
   assert.deepEqual(C.score.strategy.portfolio.members.map(x => x.mode), ['cascade']);
   assert.ok(Math.abs(C.score.strategy.portfolio.baseMarginKg - byMode(C).cascade.marginKg) < 1e-9);
 });
 
-test('8.1 offtake credit is uncapped by GA residual; 7.3k still caps CGD/cascade', () => {
-  const small81 = site(0.8, 30, 2, { scoringModel: '8.1' }), oldTrunk = site(0.8, 30, 2), oldCgd = site(40, 3, 2);
-  assert.equal(gailRoute(oldTrunk.scoreInputs, undefined).credit, 1, '7.3k trunk is uncapped');
-  assert.ok(gailRoute(oldCgd.scoreInputs, { routes: oldCgd.scoreInputs.routes }).credit < 1, '7.3k CGD is capped');
-  assert.equal(gailRoute(small81.scoreInputs, { routes: small81.scoreInputs.routes }).credit, 1, '8.1 phased path is uncapped');
-  assert.equal(small81.score.parts.offtake.factors.find(f => f.label === 'GAIL offtake quantity').value, 1);
+test('8.5 offtake route credit is uncapped by GA residual', () => {
+  const small = site(0.8, 30, 2, { scoringModel: '8.5' });
+  assert.equal(gailRoute(small.scoreInputs, { routes: small.scoreInputs.routes }).credit, 1);
+  assert.equal(small.score.parts.offtake.gail.credit, 1);
 });
 
-test('8.1 pipeline access uses the better of trunk and CGD by default', () => {
-  const f = A => A.score.parts.offtake.factors.find(x => x.label === 'Pipeline injection access').value;
-  const lone = site(0.8, 30, 13.92), mixed = site(0.8, 30, 13.92, { scoringModel: '8.1' });
-  assert.ok(Math.abs(f(mixed) - f(lone)) < 1e-9, 'closest injection, not an equal-weight mean');
+test('8.5 injection distance uses the closer reachable point', () => {
+  const A = site(0.8, 30, 13.92, { scoringModel: '8.5' });
+  const distance = A.score.parts.offtake.factors.find(x => x.label === 'Injection distance');
+  assert.equal(distance.value, 1);
+  assert.match(distance.basis, /0\.8 km/);
 });
 
 test('a confirmed delivery route still overrides the phased path', () => {
-  const A = site(0.8, 30, 13.92, { scoringModel: '8.1', deliveryMode: 'trunk', evidence: { offtake: true } });
+  const A = site(0.8, 30, 13.92, { scoringModel: '8.5', deliveryMode: 'trunk', evidence: { offtake: true } });
   assert.equal(A.score.strategy.bestRoute, 'trunk');
   assert.equal(A.score.strategy.portfolio, null);
 });
