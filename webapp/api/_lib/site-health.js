@@ -1,6 +1,6 @@
 /**
  * Model 8.5.2 source health for three reference pins.
- * GET /api/health — offline-capable: reports snapshot ages + optional live probes (?live=1).
+ * Served by GET /api/config?health=1 (and &live=1) — Hobby plan caps at 12 serverless functions.
  * Live probes run in parallel with an 8 s per-source timeout.
  * Fails (HTTP 503) when any critical source is older than cache (>7 days without snapshot).
  */
@@ -225,7 +225,7 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
   });
 }
 
-/** @deprecated Prefer api/health.js — kept for direct lib imports in tests. */
+/** Direct lib import for tests / Action; production serves via api/config.js ?health=1. */
 export default async function handler(req) {
   const url = new URL(req.url, 'http://localhost');
   const live = url.searchParams.get('live') === '1';

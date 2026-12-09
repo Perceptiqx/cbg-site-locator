@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '30 2 * * *' # 08:00 IST
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'webapp/api/**'
+      - 'webapp/test/vercel-hobby-budget.test.js'
+      - '.github/workflows/site-score-health.yml'
 
 jobs:
   health:
@@ -20,12 +25,30 @@ jobs:
           cache-dependency-path: webapp/package-lock.json
       - name: Install
         run: npm ci
-      - name: Unit tests (health + score)
-        run: npm test -- --test-name-pattern='health|8\\.5|assessmentField'
-      - name: Snapshot age gate (/api/health?live=1)
+      - name: Hobby ≤12 serverless route files
         run: |
           node --input-type=module <<'EOF'
-          // Daily Action uses the same live probes as GET /api/health?live=1
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const dir = 'api';
+          const routes = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
+          const max = 12;
+          if (routes.length > max) {
+            console.error(`Hobby cap: ${routes.length} route files in webapp/api/ (max ${max}): ${routes.sort().join(', ')}`);
+            process.exit(1);
+          }
+          if (routes.includes('health.js')) {
+            console.error('api/health.js must not exist — health is /api/config?health=1');
+            process.exit(1);
+          }
+          console.log(`OK: ${routes.length}/${max} serverless routes — ${routes.sort().join(', ')}`);
+          EOF
+      - name: Unit tests (health + score + hobby budget)
+        run: npm test -- --test-name-pattern='health|8\\.5|assessmentField|Hobby serverless'
+      - name: Snapshot age gate (/api/config?health=1&live=1)
+        run: |
+          node --input-type=module <<'EOF'
+          // Daily Action uses the same live probes as GET /api/config?health=1&live=1
           import { healthReport } from './api/_lib/site-health.js';
           const r = await healthReport({ live: true });
           console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, live: r.live, pins: r.pins.map(p => ({ id: p.id, probes: p.parameters })), sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));

@@ -203,9 +203,9 @@ test('browser gzipped grid loader decodes .json.gz tiles cleanly and falls back 
 
 test('api/refresh stays within Vercel function budget and returns normalized snapshots & manifestUpdates', async () => {
   const apiFiles = (await fs.readdir(new URL('../api', import.meta.url))).filter(f => f.endsWith('.js'));
-  // Model 8.5.2 adds api/health.js (dedicated 60 s live probes); budget 13.
-  assert.ok(apiFiles.length <= 13, `Expected <= 13 top-level Vercel API files, got ${apiFiles.length}: ${apiFiles.join(', ')}`);
-  assert.ok(apiFiles.includes('health.js'), 'api/health.js required for Model 8.5.2');
+  // Hobby plan hard-cap: ≤12 serverless route files in webapp/api/ (excluding _lib).
+  assert.ok(apiFiles.length <= 12, `Expected <= 12 top-level Vercel API files, got ${apiFiles.length}: ${apiFiles.join(', ')}`);
+  assert.ok(!apiFiles.includes('health.js'), 'health is served from api/config.js?health=1 (no dedicated route)');
 
   const prevFetch = globalThis.fetch;
   const raw = JSON.parse(await fs.readFile(new URL('../../data/gobardhan/gobardhan_locator_raw.json', import.meta.url), 'utf8'));

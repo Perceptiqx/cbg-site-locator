@@ -32,9 +32,6 @@
       ]
     },
     "api/config.js": {
-      "maxDuration": 10
-    },
-    "api/health.js": {
       "maxDuration": 60
     },
     "api/routes.js": {

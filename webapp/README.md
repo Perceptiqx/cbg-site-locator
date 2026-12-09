@@ -121,13 +121,16 @@ The full assessment now includes local per-site scenarios, evidence, delivery co
 
 Vercel functions in Web-standard form (`export async function GET/POST(request)`). `npm run dev` serves them too, through the small plugin in `vite.config.js`, and reads `.env.local`.
 
+**Hobby plan hard-cap: at most 12 route files** directly under `api/` (excluding `_lib/`). CI fails if a 13th is added. Health is not a separate function — use `/api/config?health=1` (and `&live=1` for parallel 8 s per-source probes; `api/config.js` has `maxDuration` 60).
+
 | Endpoint | What | Source |
 | --- | --- | --- |
+| `/api/config` | Research/industry key flags; `?health=1` snapshot ages; `?health=1&live=1` live probes | Local snapshots + bounded handler probes |
 | `/api/groundwater?lat&lon&r=50` | Well depths within r km (cleaned; latest, 30-day trend, dry/wet season, same date last year, monthly medians; `dry_est` for single-reading wells), the regional seasonal swing, and the mandal's CGWB category and stage of extraction | CGWB stations from the India-WRIS Ground Water Level API (last 240 days, often months old). Telangana GWD and CGWB 6-hourly telemetry from the National Water Data Portal CKAN datastore (`nwdp.nwic.gov.in`, updated daily; one request per resource with sampled midnight readings, because robots.txt asks for a 10 s crawl delay). AP piezometers from APWRIMS (`apwrims2.0.vassarlabs.com/iot/api/groundwater/lastknown/aggregated`, the public JSON the APWRIMS dashboard uses; latest reading only). Category from the NWIC ArcGIS `GWR2025_CGWB` layer 8 (fallback 2024); if that server is down, the Esri India Living Atlas district summary (a district where every unit is safe ⇒ the mandal is safe). Each source has a 40 s deadline. Runs in Mumbai (`bom1`): WRIS times out from servers outside India |
 | `/api/place?lat&lon` | Village, mandal, district | Nominatim |
 | `/api/research` (POST) | AI field research: crops, groundwater category, power, mills, land and lease rates, each with a link | Anthropic Messages API + web search. Needs `ANTHROPIC_API_KEY` and `RESEARCH_PASSCODE` (sent as `x-research-passcode`) |
 | `/api/landcover?lat&lon` | Land-cover hectares within 5/25/50 km (Esri 10 m, 2025) | Spare; the card uses ESA WorldCover in the browser |
-| `/api/osm?lat&lon[&parts=]` | Substations, lines, villages, roads, industries; races four Overpass mirrors | Spare; the card queries Overpass from the browser |
+| `/api/osm?lat&lon[&parts=]` | Substations, lines, villages, roads, industries; snapshot-first Geofabrik AP/TG extract, Overpass fallback | `public/data/snapshots/osm_infra_{ap,tg}.geojson.gz` |
 
 Set the secrets with `npx vercel env add ANTHROPIC_API_KEY production` (and `preview`). `ANTHROPIC_MODEL` is optional. Without a key the research button shows a clear error. `vercel.json` holds the per-function time limits and regions.
 

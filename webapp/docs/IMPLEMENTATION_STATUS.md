@@ -12,7 +12,7 @@ Branch `cursor/model-852-live-data-e4c0`. Suite: **467** tests green. Base `dev`
 | 2 | OSM power/water/roads never ✗ when extract exists; local probes &lt; 3 s from snapshot |
 | 3 | Soil 0 / no-data → null → regional estimate, soil factor 1.0; never pH 0 |
 | 4 | Flood HAND-v3 ignores OSM reservoir/basin and JRC seasonal (no outflow) beyond 500 m as drain |
-| 5 | Own `api/health.js` (`maxDuration` 60); parallel probes, 8 s/source; Action uses `/api/health?live=1` |
+| 5 | Health via `/api/config?health=1` (+ `&live=1`); `config` `maxDuration` 60; parallel 8 s/source; Hobby ≤12 routes (no `api/health.js`) |
 | 6 | Edge: 5 TPD ≤ 15 TPD on negative margin; no-outlets &lt; outlets (regional cascade); API error ≡ empty |
 | 7 | Amber card label `Land price: estimate (mandal prior)` until Mac IGRS |
 
