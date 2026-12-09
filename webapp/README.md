@@ -13,15 +13,19 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-## Deploy to Vercel
+## Deploy / hosting
+
+| Branch | Host | Notes |
+| --- | --- | --- |
+| `dev` | https://dev-atlas.perceptiqx.com | Auto-deploys on every push to `dev` (Vercel branch domain) |
+| `main` | https://atlas.perceptiqx.com | Production; auto-deploys on merge to `main` |
 
 ```bash
 npx vercel login     # once
-npx vercel           # preview URL
-npx vercel --prod    # production URL
+npx vercel           # ad-hoc preview URL
 ```
 
-Or push this folder to GitHub and import it at vercel.com/new, setting **Root Directory** to `webapp` if the whole research folder is the repo. `vercel.json` already sets the framework (Vite), the build command and the output directory.
+Root Directory is `webapp`. `vercel.json` sets the Vite framework, build command and output directory. Do not point daily health at production — use `https://dev-atlas.perceptiqx.com/api/config?health=1&live=1`.
 
 ## What it does
 

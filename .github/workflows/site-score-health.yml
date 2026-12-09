@@ -18,6 +18,7 @@ jobs:
         working-directory: webapp
     env:
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      PREVIEW_URL: https://dev-atlas.perceptiqx.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,15 +67,13 @@ jobs:
             process.exit(1);
           }
           if (r.warn.length) console.warn('Sources older than 7 days (still within maxDays):', r.warn);
-          // Optional deployed preview probe when PREVIEW_URL is configured.
-          const preview = process.env.PREVIEW_URL;
-          if (preview) {
-            try {
-              const res = await previewFetch(`${preview.replace(/\/$/, '')}/api/config?health=1`);
-              console.log('preview health', res.status);
-            } catch (e) {
-              console.warn('preview probe skipped:', e.message);
-            }
+          // Deployed host: https://dev-atlas.perceptiqx.com (branch domain for `dev`).
+          const preview = process.env.PREVIEW_URL || 'https://dev-atlas.perceptiqx.com';
+          try {
+            const res = await previewFetch(`${preview.replace(/\/$/, '')}/api/config?health=1&live=1`);
+            console.log('dev-atlas live health', res.status);
+          } catch (e) {
+            console.warn('dev-atlas probe skipped:', e.message);
           }
           process.exit(0);
           EOF

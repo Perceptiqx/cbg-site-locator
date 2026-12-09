@@ -20,6 +20,9 @@ export async function GET(req) {
     const report = await healthReport({ live });
     return json(report, { status: live || report.ok ? 200 : 503, cache: live ? 60 : 300 });
   }
+  const sha = (process.env.VERCEL_GIT_COMMIT_SHA
+    || process.env.GITHUB_SHA
+    || '').slice(0, 7) || 'local';
   return json({
     research: {
       openai: !!process.env.OPENAI_API_KEY,
@@ -39,6 +42,12 @@ export async function GET(req) {
       pins: ['A', 'B', 'C'],
       model: '8.6',
       liveBudgetMs: 40000,
+    },
+    version: {
+      app: '1.0.0',
+      model: '8.6',
+      commit: sha,
+      env: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
     },
     keysStored: 'server-environment-only',
   });

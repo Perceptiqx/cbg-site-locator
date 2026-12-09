@@ -1,6 +1,17 @@
 import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+function gitSha() {
+  try {
+    return (process.env.VERCEL_GIT_COMMIT_SHA
+      || execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()).slice(0, 7);
+  } catch {
+    return 'unknown';
+  }
+}
 
 // Serves the Vercel functions in api/*.js during `npm run dev` (module graph via ssrLoadModule)
 // and during `npm run preview` (plain Node import; the same Web-standard GET/POST handlers).
@@ -42,5 +53,14 @@ function vercelApi() {
 
 export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ''));
-  return { plugins: [vercelApi()], build: { chunkSizeWarningLimit: 1500 } };
+  const pkg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8'));
+  return {
+    plugins: [vercelApi()],
+    build: { chunkSizeWarningLimit: 1500 },
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version || '1.0.0'),
+      __GIT_SHA__: JSON.stringify(gitSha()),
+      __MODEL_LABEL__: JSON.stringify('8.6'),
+    },
+  };
 });

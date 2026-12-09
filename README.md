@@ -4,12 +4,16 @@ Working folder for gas-network and CBG siting research in Andhra Pradesh and Tel
 
 ## Web app
 
-`webapp/` is the interactive, Google-Maps-style version, ready for Vercel. See `webapp/README.md`.
+`webapp/` is the interactive, Google-Maps-style version. See `webapp/README.md`.
+
+| Branch | Host |
+| --- | --- |
+| `dev` | https://dev-atlas.perceptiqx.com (auto on push to `dev`) |
+| `main` | https://atlas.perceptiqx.com (production, auto on merge to `main`) |
 
 ```bash
-cd ~/Desktop/CBG-Gas-Research/webapp
+cd webapp
 npm install && npm run dev      # local
-npx vercel --prod               # deploy
 ```
 
 ## Folders
