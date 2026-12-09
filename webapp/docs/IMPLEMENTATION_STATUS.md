@@ -2,6 +2,42 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.6 — Overture, WRIS water, tiled snapshots, routing — 9 December 2026
+
+Branch `cursor/model-8.6-overture-wris-9e59` stacked on PR #11 (`cursor/model-852-live-data-e4c0`). Suite: **499** tests green. No masking: every value records source + step; missing widens range.
+
+| § | Change |
+| --- | --- |
+| 1 | `snapshots/tiles/{power,water,roads}/{x}_{y}.json.gz` + index; `api/_lib/tiles.js` async LRU; vercel includeFiles; monoliths deleted; cold A/Kondapalli ≪2 s |
+| 2 | Overture DuckDB extract → places/settlements/overture_roads; habitation ≥10 buildings/150 m; road class+surface; industry 250 m dedupe; weekly Action |
+| 3 | Power tiles + voltage inference (estimate + DISCOM); APIIC AP live; TG Mac scaffold; `gati_shakti {enabled:false,layers:[]}` |
+| 4 | WRIS/OSM water tiles: flood tanks, canal command, FOM context (WRIS preferred, OSM fallback) |
+| 5 | Routing ORS → OSRM → ×1.35; batch matrix; 30 d cache; show source. `ORS_API_KEY` bound via cursor-cloud (awaiting user value) |
+| 6 | Health batches of 4, 8 s, &lt;45 s; `VERCEL_AUTOMATION_BYPASS_SECRET` as `x-vercel-protection-bypass` |
+| 7 | Six-pin DoD table below |
+
+### Six-pin DoD (value / source / step / ms) — 9 Dec 2026 IST
+
+Local handlers with cache-bust intent (same code path as preview). Cold tile power &lt;20 ms at A and Kondapalli.
+
+| Pin | Lat, Lon | Power SS (w/ V) | Power step / ms | Water feats / canals / tanks | Water step / ms | Overture places/settle/roads | Ov step / ms | Routes engine / km | Routes step / ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A MLV-7 | 16.883371, 80.249547 | 21 (3) | snapshot / 10 | 60 / 8 / 0 · canalCommand | snapshot OSM / 1 | 510 / 2343 / 2364 | snapshot / 21 | OSRM / 6.86 | live / 636 |
+| Khammam | 17.30, 80.20 | 29 (6) | snapshot / 3 | 147 / 14 / 0 | snapshot OSM / 1 | 0 / 0 / 3 | missing / 0 | OSRM / 3.23 | live / 115 |
+| Tiruvuru | 17.05, 80.55 | 11 (4) | snapshot / 3 | 186 / 32 / 0 · canalCommand | snapshot OSM / 1 | 329 / 1244 / 1258 | snapshot / 10 | OSRM / 5.61 | live / 114 |
+| Suryapet | 17.14, 79.62 | 12 (5) | snapshot / 4 | 8 / 4 / 0 · canalCommand | snapshot OSM / 1 | 0 / 0 / 0 | missing / 0 | OSRM / 3.36 | live / 113 |
+| Kondapalli | 16.62, 80.52 | 23 (14) | snapshot / 5 | 247 / 36 / 77 · canalCommand | snapshot OSM / 3 | 0 / 0 / 0 | missing / 0 | OSRM / 12.88 | live / 113 |
+| Kolleru | 16.62, 81.20 | 11 (5) | snapshot / 3 | 56 / 16 / 1 · canalCommand | snapshot OSM / 0 | 0 / 0 / 0 | missing / 0 | OSRM / 4.02 | live / 114 |
+
+Pin summary: tiled OSM power/water never missing on corridor pins; cold power ≪2 s; canal command true at A/Tiruvuru/Suryapet/Kondapalli/Kolleru; Overture seed covers Madhira tile (A) with habitation clusters (weekly Action expands); routes live via OSRM while `ORS_API_KEY` awaits secure form; India-WRIS canal API timed out from this host → OSM water fallback (step still snapshot).
+
+### Blockers
+1. **ORS_API_KEY** — bound via cursor-cloud; user must add value in the secure form (falls back to OSRM / ×1.35 until then).
+2. **TG Mac power harvest** — run `node webapp/scripts/data/fetchers/tg_power_mac.mjs --in …` on Mac.
+3. **India-WRIS canals** — API unreachable here (timeout); OSM canals used for command/FOM priors.
+4. **Overture full corridor** — Madhira seed shipped; weekly Action / `--force` DuckDB extract expands remaining DoD pins.
+5. **Preview SSO** — use `VERCEL_AUTOMATION_BYPASS_SECRET` / `vercel curl` for deployed pin probes.
+
 ## Model 8.5.2 live-data fixes — 9 December 2026
 
 Branch `cursor/model-852-live-data-e4c0`. Suite: **468** tests green. Base `dev` @ `498006d`. Remote `cursor/delivery-path-basis-route-9abe` deleted (PR #5 superseded by #10).
