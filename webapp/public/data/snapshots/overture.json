@@ -19,18 +19,18 @@
   "note": "building count per 100 m cell; rounded coords; AP+TG only; no footprints"
  },
  "status": "partial",
- "processed": 20,
- "skipped": 19,
+ "processed": 30,
+ "skipped": 21,
  "layers": {
   "places": {
-   "count": 13317,
-   "tileCount": 220,
-   "bytes": 698445
+   "count": 17978,
+   "tileCount": 325,
+   "bytes": 957329
   },
   "habitation": {
-   "count": 1492016,
-   "tileCount": 243,
-   "bytes": 9868911,
+   "count": 2492010,
+   "tileCount": 373,
+   "bytes": 16507939,
    "cellM": 100
   }
  }
