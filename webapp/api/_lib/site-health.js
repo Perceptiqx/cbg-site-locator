@@ -1,13 +1,16 @@
 /**
- * Model 8.5.2 source health for three reference pins.
+ * Model 8.5.2 / 8.6 source health for three reference pins.
  * Served by GET /api/config?health=1 (and &live=1) — Hobby plan caps at 12 serverless functions.
- * Live probes run in parallel with an 8 s per-source timeout.
- * Fails (HTTP 503) when any critical source is older than cache (>7 days without snapshot).
+ * Live probe handlers live in site-health-probes.js so the config function does not
+ * bundle osm/landcover/groundwater tiles on every /api/config request.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { json } from './util.js';
+import { PROBE_TIMEOUT_MS, PROBE_BATCH_SIZE, LIVE_BUDGET_MS } from './site-health-constants.js';
+
+export { PROBE_TIMEOUT_MS, PROBE_BATCH_SIZE, LIVE_BUDGET_MS };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SNAP = path.resolve(__dirname, '../../public/data/snapshots');
@@ -70,10 +73,6 @@ function sourceHealth(row, now) {
   };
 }
 
-/** Model 8.6: 8 s per-source timeout; live probes in batches of 4; hard-stop 40 s. */
-export const PROBE_TIMEOUT_MS = 8000;
-export const PROBE_BATCH_SIZE = 4;
-export const LIVE_BUDGET_MS = 40000;
 const probeSpecs = pin => [
   { id: 'groundwater', method: 'GET', path: `/api/groundwater?lat=${pin.lat}&lon=${pin.lon}&r=20` },
   { id: 'landcover', method: 'GET', path: `/api/landcover?lat=${pin.lat}&lon=${pin.lon}` },
@@ -87,79 +86,6 @@ const probeSpecs = pin => [
   { id: 'apiic', method: 'GET', path: `/api/industries?kind=utilities&lat=${pin.lat}&lon=${pin.lon}&r=15` },
 ];
 
-const count = value => Array.isArray(value) ? value.length : 0;
-function valueSummary(id, body) {
-  if (!body || body.error) return body?.error || null;
-  if (id === 'groundwater') return { stations: body.stationCount ?? count(body.stations), category: body.category?.category ?? null, errors: count(body.errors) };
-  if (id === 'landcover') return { year: body.year ?? null, radii: count(body.radii), providerFailures: count(body.providerFailures), stale: !!body.stale };
-  if (id === 'roads') return { roadClasses: count(body.roads), partOk: body.parts?.roads?.ok ?? null, stale: !!body.parts?.roads?.stale };
-  if (id === 'routes') return {
-    roadKm: body.routes?.[0]?.roadKm ?? null,
-    access: body.routes?.[0]?.access ?? null,
-    routingEngine: body.routingEngine || body.routes?.[0]?.routingEngine || null,
-    source: body.source || null,
-    step: body.step || body.routes?.[0]?.step || null,
-  };
-  if (id === 'soil') return { ph: body.phh2o ?? null, stale: !!body.stale };
-  if (id === 'flood') return { ok: body.ok ?? false, occurrencePct: body.occurrencePct ?? null, hand: body.hand ?? null, partial: !!body.partial, stale: !!body.stale };
-  if (id === 'apiic') return {
-    substations: count(body.substations), lines: count(body.lines),
-    sourceSteps: [...new Set((body.sources || []).map(source => source.status))],
-  };
-  return null;
-}
-
-function probeStep(id, status, body) {
-  if (!(status >= 200 && status < 300) || body?.error) return 'error';
-  if (id === 'groundwater') return (body.stationCount ?? count(body.stations)) > 0 ? 'live' : 'estimate';
-  if (id === 'landcover') return Object.keys(body.byRadius || {}).length ? (body.stale ? 'estimate' : 'live') : 'estimate';
-  if (id === 'roads') return count(body.roads) && body.parts?.roads?.ok !== false ? 'live' : 'estimate';
-  if (id === 'routes') return Number.isFinite(body.routes?.[0]?.roadKm) ? 'live' : 'estimate';
-  if (id === 'soil') return Number.isFinite(body.phh2o) && body.phh2o > 0 && !body.stale ? 'live' : 'estimate';
-  if (id === 'flood') return body.ok && !body.stale ? 'live' : 'estimate';
-  if (id === 'apiic') return (body.sources || []).some(source => ['updated', 'cached', 'limited'].includes(source.status)) ? 'live' : 'estimate';
-  return 'estimate';
-}
-
-async function localProbe(spec, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
-  const routes = {
-    groundwater: () => import('../groundwater.js').then(module => module.GET),
-    landcover: () => import('../landcover.js').then(module => module.GET),
-    roads: () => import('../osm.js').then(module => module.GET),
-    routes: () => import('../routes.js').then(module => module.POST),
-    soil: () => import('../soil.js').then(module => module.GET),
-    flood: () => import('../landcover.js').then(module => module.GET),
-    apiic: () => import('../industries.js').then(module => module.GET),
-  };
-  const started = Date.now(), ctl = new AbortController();
-  const init = { method: spec.method, signal: ctl.signal, headers: {} };
-  if (spec.body) {
-    init.body = JSON.stringify(spec.body);
-    init.headers['content-type'] = 'application/json';
-  }
-  const request = new Request(`http://localhost${spec.path}`, init);
-  let timer;
-  try {
-    const response = await Promise.race([
-      routes[spec.id]().then(handler => handler(request)),
-      new Promise((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new Error(`probe timed out after ${timeoutMs} ms`)); }, timeoutMs); }),
-    ]);
-    let body = null;
-    try { body = await response.json(); } catch { body = { error: 'Non-JSON response' }; }
-    return {
-      httpStatus: response.status,
-      latencyMs: Date.now() - started,
-      value: valueSummary(spec.id, body),
-      step: probeStep(spec.id, response.status, body),
-      ...(body?.error ? { error: body.error } : {}),
-    };
-  } catch (error) {
-    return { httpStatus: error.name === 'AbortError' || /timed out/i.test(error.message) ? 504 : 0, latencyMs: Date.now() - started, value: null, step: 'error', error: error.message };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function markTimedOut(results, jobs, started) {
   for (const job of jobs) {
     const key = `${job.pin.id}:${job.spec.id}`;
@@ -172,7 +98,7 @@ function markTimedOut(results, jobs, started) {
   }
 }
 
-async function liveProbes(pins, probe = localProbe) {
+async function liveProbes(pins, probe) {
   const jobs = pins.flatMap(pin => probeSpecs(pin).map(spec => ({ pin, spec })));
   const results = new Map();
   const started = Date.now();
@@ -217,7 +143,6 @@ async function liveProbes(pins, probe = localProbe) {
     const winner = await Promise.race([batchWork.then(() => 'done'), budgetDeadline()]);
     if (winner === 'budget') {
       timedOut = true;
-      // Anything still missing in this or later batches → timed out
       markTimedOut(results, jobs.slice(i), started);
       break;
     }
@@ -236,7 +161,6 @@ export function previewHeaders(extra = {}) {
 
 export async function previewFetch(url, init = {}) {
   const headers = previewHeaders(init.headers || {});
-  // Cache-bust preview CDN
   const u = new URL(url);
   u.searchParams.set('_cb', String(Date.now()));
   return fetch(u, { ...init, headers });
@@ -277,11 +201,14 @@ function baseHealthReport({ now = Date.now() } = {}) {
  * bounded handler probes in batches of 4 (8 s each, hard-stop 40 s).
  * Live responses always HTTP 200 with completed probes + "timed out" for the rest.
  */
-export function healthReport({ now = Date.now(), live = false, probe = localProbe } = {}) {
+export function healthReport({ now = Date.now(), live = false, probe } = {}) {
   const report = baseHealthReport({ now });
   if (!live) return report;
   const t0 = Date.now();
-  return liveProbes(report.pins, probe).then(({ results, timedOut, elapsedMs: probedMs }) => {
+  const resolveProbe = probe
+    ? Promise.resolve(probe)
+    : import('./site-health-probes.js').then(m => m.localProbe);
+  return resolveProbe.then(localProbe => liveProbes(report.pins, localProbe).then(({ results, timedOut, elapsedMs: probedMs }) => {
     for (const pin of report.pins) {
       for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
         pin.parameters[id] = results.get(`${pin.id}:${id}`) || {
@@ -303,15 +230,14 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
       elapsedMs,
       timedOut: !!timedOut || rows.some(r => r.step === 'timed out'),
       concurrency: `batches-of-${PROBE_BATCH_SIZE}`,
-      ok: true, // live hard-stop still returns completed + timed out
+      ok: true,
       counts: Object.fromEntries(
         ['live', 'estimate', 'error', 'snapshot', 'timed out'].map(step => [step, rows.filter(row => row.step === step).length]),
       ),
     };
-    // Live health always reports transport ok even when some probes timed out.
     report.ok = true;
     return report;
-  });
+  }));
 }
 
 /** Direct lib import for tests / Action; production serves via api/config.js ?health=1. */
@@ -319,6 +245,5 @@ export default async function handler(req) {
   const url = new URL(req.url, 'http://localhost');
   const live = url.searchParams.get('live') === '1';
   const report = await healthReport({ live });
-  // Live hard-stop path is always 200; snapshot-only still 503 when critical sources fail.
   return json(report, { status: live || report.ok ? 200 : 503, cache: live ? 60 : 300 });
 }

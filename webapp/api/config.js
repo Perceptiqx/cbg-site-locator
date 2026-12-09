@@ -1,16 +1,19 @@
 import { json } from './_lib/util.js';
-import { healthReport } from './_lib/site-health.js';
 
 /**
  * GET /api/config — research/industry flags.
  * Model 8.5.2: health lives here (Hobby ≤12 functions).
  *   GET /api/config?health=1         — snapshot ages
  *   GET /api/config?health=1&live=1  — parallel per-source probes (8 s each)
+ *
+ * Health is dynamically imported so the default config response does not pull
+ * the live-probe API graph (osm/tiles/etc.) into this function's cold start.
  */
 export async function GET(req) {
   const url = new URL(req?.url || 'http://localhost/api/config', 'http://localhost');
   if (url.searchParams.get('health') === '1' || url.searchParams.get('health') === 'true') {
     const live = url.searchParams.get('live') === '1';
+    const { healthReport } = await import('./_lib/site-health.js');
     const report = await healthReport({ live });
     // Live probes hard-stop at 40 s and always return HTTP 200 with completed + "timed out".
     return json(report, { status: live || report.ok ? 200 : 503, cache: live ? 60 : 300 });
