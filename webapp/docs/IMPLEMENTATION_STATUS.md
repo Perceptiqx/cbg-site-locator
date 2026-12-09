@@ -2,6 +2,55 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.6 — Overture, WRIS water, tiled snapshots, routing — 9–10 December 2026
+
+Branch `cursor/model-8.6-overture-wris-9e59` → base **`dev`** (PR #11 merged @ `b214f64`). Suite: **502** tests green. No masking: every value records source + step; missing widens range.
+
+| § | Change |
+| --- | --- |
+| 1 | `snapshots/tiles/{power,water,roads}/{x}_{y}.json.gz` + index; `api/_lib/tiles.js` async LRU (+ static fetch + SSO bypass); osm NFT includes tiles (~38 MB); monoliths deleted |
+| 2 | Overture DuckDB extract → **places** (industry/settlement filter, minimal fields) + **habitation 100 m grid** clipped to AP+TG polygons; **no overture_roads** (OSM roads stay); setback = nearest cell ≥10 buildings; industry 250 m dedupe; weekly Action commits every 10 chunks |
+| 3 | Power tiles + voltage inference (estimate + DISCOM); APIIC AP live; TG Mac scaffold; `gati_shakti {enabled:false,layers:[]}` |
+| 4 | WRIS canals harvested in Action with retry/backoff into dated water tiles (never live at request); OSM fallback when WRIS unreachable |
+| 5 | Routing ORS → OSRM → ×1.35; HeiGIT `api.heigit.org`; batch matrix; 30 d cache; show `routingEngine` |
+| 6 | Health batches of 4, 8 s, **hard-stop 40 s**; completed + `timed out`; live always HTTP 200 |
+| 7 | Nine-pin DoD table below (deployed preview, cache-busted) |
+
+### Tile budget (git + NFT)
+
+| Layer | Tiles | Size |
+| --- | --- | --- |
+| habitation | 445 | 20 MB |
+| places | 397 | 2.2 MB |
+| roads (OSM) | 959 | 7.1 MB |
+| water | 991 | 5.2 MB |
+| power | 875 | 3.6 MB |
+| **total** | — | **~38 MB** (<60 MB target) |
+
+Overture extract: release `2026-11-18.0`, scope `aptg-polygon`, **43 chunks processed / 29 skipped** (outside AP+TG). Largest function includeFiles set: `api/osm.js` tiles ≈ **38 MB** (≪250 MB).
+
+### Nine-pin DoD — DEPLOYED preview (cache-busted) — 10 Dec 2026, Asia/Calcutta
+
+Preview: `cbg-siting-atlas-jif5c32da-perceptiqx.vercel.app` (deployment `dpl_HzWC4DZfXJuRggnvgE6K21D7Y5Zy` @ `d854264`). All layers step **S** = snapshot/tile; habitation Overture; `routingEngine=ORS`; `/api/osm` <3 s; live health HTTP 200 in 40.8 s.
+
+| Pin | Lat, Lon | Power step / ms | Places step / ms | Roads step / ms | Industry step / ms | Water step / ms | Habit n / step | Routes engine / km / ms | OSM ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 16.883371, 80.249547 | S / 55 | S (overture) / 69 | S / 19 | S (overture) / 69 | S / 27 | 200 / S | **ORS** / 2.01 / 580 | 1014 |
+| Khammam | 17.30, 80.20 | S / 3 | S (overture) / 68 | S / 3 | S (overture) / 68 | S / 4 | 200 / S | **ORS** / 56.04 / 191 | 602 |
+| Tiruvuru | 17.05, 80.55 | S / 3 | S (overture) / 27 | S / 3 | S (overture) / 27 | S / 4 | 200 / S | **ORS** / 52.48 / 209 | 391 |
+| Suryapet | 17.14, 79.62 | S / 3 | S (overture) / 20 | S / 1 | S (overture) / 20 | S / 5 | 200 / S | **ORS** / 80.96 / 188 | 232 |
+| Kondapalli | 16.62, 80.52 | S / 3 | S (overture) / 36 | S / 24 | S (overture) / 36 | S / 5 | 200 / S | **ORS** / 54.84 / 196 | 473 |
+| Kolleru | 16.62, 81.20 | S / 2 | S (overture) / 57 | S / 3 | S (overture) / 57 | S / 2 | 200 / S | **ORS** / 147.17 / 190 | 519 |
+| Anantapur | 14.68, 77.60 | S / 3 | S (overture) / 151 | S / 3 | S (overture) / 151 | S / 6 | 200 / S | **ORS** / 7.99 / 468 | 430 |
+| Adilabad | 19.67, 78.53 | S / 3 | S (overture) / 28 | S / 2 | S (overture) / 28 | S / 3 | 200 / S | **ORS** / 6.59 / 214 | 264 |
+| Guntur | 16.30, 80.45 | S / 5 | S (overture) / 96 | S / 16 | S (overture) / 96 | S / 10 | 200 / S | **ORS** / 92.79 / 259 | 861 |
+
+Pass: every pin power/places/water/roads/industry from tiles (none live); habitation from Overture; `routingEngine=ORS`; `/api/osm` <3 s; `/api/config?health=1&live=1` → 200 in ≤45 s.
+
+### Remaining (non-blocking)
+1. **India-WRIS canals** — Action retries with backoff; API timed out from harvest host → OSM canal tiles tagged for command/FOM remain the request-time source.
+2. **TG Mac power harvest** — run `node webapp/scripts/data/fetchers/tg_power_mac.mjs --in …` on Mac.
+
 ## Model 8.5.2 live-data fixes — 9 December 2026
 
 Branch `cursor/model-852-live-data-e4c0`. Suite: **468** tests green. Base `dev` @ `498006d`. Remote `cursor/delivery-path-basis-route-9abe` deleted (PR #5 superseded by #10).

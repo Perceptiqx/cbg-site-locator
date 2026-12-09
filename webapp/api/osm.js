@@ -1,9 +1,12 @@
 // Live OpenStreetMap context around a point: Geofabrik AP/TG snapshots first, Overpass fallback.
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry,water]
+// Model 8.6: places + industry prefer Overture tiles (Overpass only as fallback).
 import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
 import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
+import { inferVoltages, GATI_SHAKTI_PLACEHOLDER } from '../shared/voltage-inference.js';
+import { loadOvertureNear, mergeIndustryLeads } from './_lib/overture.js';
 
 const MIRRORS = [
   'https://ovp.dresel.systems/api-as/interpreter',
@@ -163,21 +166,51 @@ async function handle(request) {
   const skipSnap = forceOverpass || urlParams.get('overpass') === '1' || urlParams.get('source') === 'overpass';
   const states = statesForPoint(pt);
   const SNAP_PARTS = new Set(['power', 'water', 'roads']);
+  const OVERTURE_PARTS = new Set(['places', 'industry']);
+
+  // One shared Overture load for places + industry (cold target ≪2 s for corridor pins).
+  let overturePack = null;
+  const needOverture = !skipSnap && parts.some(([k]) => OVERTURE_PARTS.has(k));
+  if (needOverture) {
+    try {
+      overturePack = await loadOvertureNear(pt, { radiusKm: 12 });
+    } catch (e) {
+      overturePack = { step: 'missing', error: e.message, places: [], industryLeads: [], ms: 0 };
+    }
+  }
 
   const runPart=async([part,q],i)=>{
    const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
 
-   // Snapshot-first for power/water/roads — never mark ✗ when the extract exists.
+   // Snapshot-first for power/water/roads — tiled 0.25° extracts; never mark ✗ when tiles exist.
    if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
-     const snap = querySnapshot(pt, part, { states });
+     const snap = await querySnapshot(pt, part, { states });
      if (snap) {
        const value = {
-         data: { elements: [] }, mirror: 'snapshot', ms: 0, fromSnapshot: true,
+         data: { elements: [] }, mirror: 'snapshot', ms: snap.ms || 0, fromSnapshot: true,
          fetched: snap.asOf || new Date().toISOString(),
-         source: snap.source, sourceUrl: snap.sourceUrl,
+         source: snap.source, sourceUrl: snap.sourceUrl, step: 'snapshot',
          ...(part === 'power' ? { stationRadiusKm: 30, lineRadiusKm: 12, _snap: snap } : {}),
          ...(part === 'water' || part === 'roads' ? { _snap: snap } : {}),
+       };
+       partCache.set(key,{value,t:Date.now()});
+       if(partCache.size>150)partCache.delete(partCache.keys().next().value);
+       return {status:'fulfilled',value};
+     }
+   }
+
+   // Model 8.6: places + industry from Overture tiles; Overpass only when that part has no tile hits.
+   if (!skipSnap && OVERTURE_PARTS.has(part) && overturePack && overturePack.step !== 'missing') {
+     const hasPlaces = part === 'places' && (overturePack.places?.length > 0 || overturePack.habitation?.length > 0);
+     const hasIndustry = part === 'industry' && (overturePack.industryLeads?.length > 0);
+     if ((part === 'places' && hasPlaces) || (part === 'industry' && hasIndustry)) {
+       const value = {
+         data: { elements: [] }, mirror: 'overture', ms: overturePack.ms || 0, fromSnapshot: true, fromOverture: true,
+         fetched: new Date().toISOString(),
+         source: overturePack.source || 'Overture Maps', step: 'snapshot',
+         _overture: overturePack,
+         ...(part === 'industry' ? { radiusKm: 12 } : {}),
        };
        partCache.set(key,{value,t:Date.now()});
        if(partCache.size>150)partCache.delete(partCache.keys().next().value);
@@ -189,12 +222,21 @@ async function handle(request) {
    catch(e){
      // Prefer extract over Overpass failure (never ✗) — but not when Overpass was forced (?overpass=1 / tests).
      if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
-       const snap = querySnapshot(pt, part, { states });
+       const snap = await querySnapshot(pt, part, { states });
        if (snap) {
-         const value = { data: { elements: [] }, mirror: 'snapshot', ms: 0, fromSnapshot: true, fetched: snap.asOf || new Date().toISOString(), source: snap.source, _snap: snap, overpassError: e.message };
+         const value = { data: { elements: [] }, mirror: 'snapshot', ms: snap.ms || 0, fromSnapshot: true, fetched: snap.asOf || new Date().toISOString(), source: snap.source, step: 'snapshot', _snap: snap, overpassError: e.message };
          partCache.set(key,{value,t:Date.now()});
          return {status:'fulfilled',value};
        }
+     }
+     if (!skipSnap && OVERTURE_PARTS.has(part) && overturePack && overturePack.step !== 'missing') {
+       const value = {
+         data: { elements: [] }, mirror: 'overture', ms: overturePack.ms || 0, fromSnapshot: true, fromOverture: true,
+         fetched: new Date().toISOString(), source: overturePack.source || 'Overture Maps', step: 'snapshot',
+         _overture: overturePack, overpassError: e.message,
+       };
+       partCache.set(key,{value,t:Date.now()});
+       return {status:'fulfilled',value};
      }
      if(old&&Date.now()-old.t<864e5)return {status:'fulfilled',value:{...old.value,stale:true,error:e.message}};
      return {status:'rejected',reason:e};
@@ -210,14 +252,43 @@ async function handle(request) {
   let residential = { d: Infinity, at: null, name: null };
   const seen = new Set();
 
-  // Merge snapshot rows first.
+  // Merge snapshot / Overture rows first.
+  let overtureHabitation = [], overtureUsed = false;
   for (let i = 0; i < parts.length; i++) {
     const [part] = parts[i], r = results[i];
-    if (r.status !== 'fulfilled' || !r.value._snap) continue;
-    const s = r.value._snap;
-    if (part === 'power') { substations.push(...(s.substations || [])); lines.push(...(s.lines || [])); }
-    if (part === 'water') water.push(...(s.water || []));
-    if (part === 'roads') roads.push(...(s.roads || []));
+    if (r.status !== 'fulfilled') continue;
+    if (r.value._snap) {
+      const s = r.value._snap;
+      if (part === 'power') { substations.push(...(s.substations || [])); lines.push(...(s.lines || [])); }
+      if (part === 'water') water.push(...(s.water || []));
+      if (part === 'roads') roads.push(...(s.roads || []));
+    }
+    if (r.value._overture) {
+      overtureUsed = true;
+      const o = r.value._overture;
+      if (part === 'places') {
+        for (const p of o.places || []) {
+          places.push({
+            id: p.id || `overture:${p.at}`, name: p.name || '(unnamed)', place: p.place || 'place',
+            population: '', at: p.at, d: p.d, source: p.source || 'Overture places', step: 'snapshot',
+          });
+        }
+        if (o.habitationNearest && Number.isFinite(o.habitationNearest.km) && o.habitationNearest.km < residential.d) {
+          residential = { d: o.habitationNearest.km, at: null, name: o.habitationNearest.name || null, basis: o.habitationNearest.basis };
+        }
+        overtureHabitation = o.habitation || o.settlements || [];
+      }
+      if (part === 'industry') {
+        const leads = mergeIndustryLeads([], o.industryLeads || [], [], 250);
+        for (const lead of leads) {
+          industries.push({
+            id: lead.id, name: lead.name || '(unnamed works)', type: lead.type || 'Other industry',
+            product: '', operator: '', at: lead.at, d: lead.d,
+            source: lead.source || 'Overture places', step: 'snapshot',
+          });
+        }
+      }
+    }
   }
 
   for (const el of els) {
@@ -281,10 +352,11 @@ async function handle(request) {
       return true;
     });
   };
-  // Prefer voltage-tagged substations so null-voltage near-pins don't hide usable ones in top-N.
+  // Model 8.6: infer missing voltages (labelled estimate + DISCOM check); never silent.
+  const inferred = inferVoltages(dedupeById(substations), dedupeById(lines));
   const pickSubstations = (list, n = 12) => {
-    const deduped = dedupeById(list).sort(byD);
-    const withV = deduped.filter(s => Number.isFinite(s.voltage_kv) && s.voltage_kv > 0);
+    const deduped = list.sort(byD);
+    const withV = deduped.filter(s => Number.isFinite(s.voltage_kv) && s.voltage_kv > 0 && !s.voltage_inferred);
     const pick = [];
     for (const s of withV) { if (pick.length >= Math.min(8, n)) break; pick.push(s); }
     for (const s of deduped) {
@@ -296,22 +368,36 @@ async function handle(request) {
   const lineClasses = [
     ['220 kV and above', l => l.voltage_kv >= 220], ['132 kV', l => l.voltage_kv >= 100 && l.voltage_kv < 220],
     ['33 kV / 66 kV', l => l.voltage_kv >= 30 && l.voltage_kv < 100], ['11 kV', l => l.voltage_kv > 5 && l.voltage_kv < 30],
-    ['Voltage not tagged', l => l.voltage_kv == null],
+    ['Voltage not tagged / inferred', l => l.voltage_kv == null || l.voltage_inferred],
   ];
   const roadClasses = [['National / state highway', r => /motorway|trunk|primary/.test(r.class)], ['Secondary road', r => r.class === 'secondary'], ['Tertiary road', r => r.class === 'tertiary']];
   const fromSnap = Object.values(status).some(s => s.fromSnapshot);
   const allSnapPartsOk = ['power', 'water', 'roads'].every(p => !status[p] || status[p].ok);
+  const ssOut = pickSubstations(inferred.substations, 12);
+  const linesOut = inferred.lines.sort(byD).slice(0, 50);
+  const sourceBits = [];
+  if (Object.values(status).some(s => s.fromSnapshot && s.mirror !== 'overture')) sourceBits.push('Geofabrik AP/TG 0.25° tiles');
+  if (overtureUsed) sourceBits.push('Overture places/habitation');
+  if (!fromSnap) sourceBits.push('Overpass API');
 
   return json({
-    source: fromSnap
-      ? 'OpenStreetMap via Geofabrik AP/TG weekly extract (Overpass fallback)'
+    source: sourceBits.length
+      ? `OpenStreetMap / Overture via ${sourceBits.join(' + ')} (Overpass fallback)`
       : 'OpenStreetMap contributors via Overpass API',
+    step: fromSnap || overtureUsed ? 'snapshot' : 'live',
     parts: status, fetched: new Date().toISOString(),
-    substations: pickSubstations(substations, 12),
+    substations: ssOut,
     water: dedupeById(water).sort(byD).slice(0,20),
-    powerLines: dedupeById(lines).sort(byD).slice(0,50),
-    lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(lines, fn) })).filter(x => x.nearest),
+    powerLines: linesOut,
+    lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(linesOut, fn) })).filter(x => x.nearest),
+    voltageInference: {
+      inferredCount: ssOut.filter(s => s.voltage_inferred).length + linesOut.filter(l => l.voltage_inferred).length,
+      discomCheckRequired: ssOut.some(s => s.discomCheck) || linesOut.some(l => l.discomCheck),
+      note: 'Untagged voltages are labelled estimate from nearest tagged neighbour; confirm with DISCOM feasibility letter.',
+    },
+    gati_shakti: GATI_SHAKTI_PLACEHOLDER,
     places: places.sort(byD).slice(0, 10),
+    habitation: overtureHabitation.slice(0, 200),
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
     roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(dedupeById(roads), fn) })).filter(x => x.nearest),
     livestockCount: livestock.length, livestockTruncated: livestock.length > 150,

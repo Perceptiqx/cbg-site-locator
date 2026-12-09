@@ -44,40 +44,42 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE) {
   };
 }
 
-/** Nearest all-weather OSM highway distance (km). */
+/** Nearest all-weather OSM / Overture highway distance (km). */
 export function nearestAllWeatherKm(osm, classes = ROAD_ACCESS_GATE.classes) {
   const roads = osm?.roads || osm?.highways || [];
   const allowed = new Set(classes || []);
   const hits = roads.filter(r => fin(r.d) && (!allowed.size || allowed.has(r.class) || allowed.has(r.highway)));
-  if (!hits.length) return null;
-  return Math.min(...hits.map(r => r.d));
+  if (hits.length) return Math.min(...hits.map(r => r.d));
+  return null;
 }
 
 /** Road-access gate: no all-weather within maxKm → review; approach cost feeds Site works. */
 export function roadAccessGate(I, osm = null, G = ROAD_ACCESS_GATE) {
   const maxKm = G.allWeatherMaxKm ?? 2;
   const km = fin(I.roadAccessKm) ? I.roadAccessKm : nearestAllWeatherKm(osm, G.classes);
+  const source = 'Nearest OSM motorway–tertiary (snapshot tiles)';
+  const step = fin(km) ? 'snapshot' : 'missing';
   const field = I.evidence?.roadAccess;
   if (field === 'pass' || field === 'fail') {
     return { ok: field === 'pass', kind: 'roadAccess', status: field, km, text: `Road access: field check ${field}${fin(km) ? ` (${km.toFixed(1)} km)` : ''}.` };
   }
   if (!fin(km)) {
     return {
-      ok: null, kind: 'roadAccess', status: 'pending', km: null,
-      text: 'Road access pending (no OSM highway extract yet).',
+      ok: null, kind: 'roadAccess', status: 'pending', km: null, step: 'missing',
+      text: 'Road access pending (no OSM highway tile hit yet).',
     };
   }
   if (km > maxKm) {
     return {
-      ok: null, kind: 'roadAccess', status: 'review', km,
+      ok: null, kind: 'roadAccess', status: 'review', km, step,
       approachKm: km,
-      field: assessmentField({ value: km, unit: 'km', source: 'Nearest OSM motorway–tertiary', step: 'live' }),
+      field: assessmentField({ value: km, unit: 'km', source, step }),
       text: `No all-weather road within ${maxKm} km (nearest ${km.toFixed(1)} km): review access; approach spur cost enters Site works.`,
     };
   }
   return {
-    ok: true, kind: 'roadAccess', status: 'pass', km,
-    field: assessmentField({ value: km, unit: 'km', source: 'Nearest OSM motorway–tertiary', step: 'live' }),
+    ok: true, kind: 'roadAccess', status: 'pass', km, step,
+    field: assessmentField({ value: km, unit: 'km', source, step }),
     text: `All-weather road within ${maxKm} km (nearest ${km.toFixed(1)} km).`,
   };
 }

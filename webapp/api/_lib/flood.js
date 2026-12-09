@@ -3,6 +3,7 @@ import {json,fail,pointFrom,fetchJSON,km} from './util.js';
 import {withRequestBudget,upstream,requestSignal} from './upstream.js';
 import {FLOOD_GATE} from '../../src/config/model-config.js';
 import {impoundmentFeatures,flowingWaterways,pointInImpoundment} from './osm-infra.js';
+import {waterContextAt} from './wris-water.js';
 
 const STAC='https://planetarycomputer.microsoft.com/api/stac/v1/search',SAS='https://planetarycomputer.microsoft.com/api/sas/v1/token/jrc-gsw';
 const GSW_INFO='https://global-surface-water.appspot.com/',DEM_INFO='https://registry.opendata.aws/copernicus-dem/';
@@ -109,10 +110,11 @@ export async function floodAt(pt,{signal=requestSignal()}={}){
  ]);
  const occ=occR.status==='fulfilled'?occR.value.grid:null,dem=demR.status==='fulfilled'?demR.value:null;
  if(!occ&&!dem)throw Error('Surface water: '+occR.reason?.message+'; DEM: '+demR.reason?.message);
- // OSM snapshot reservoirs + flowing waterways for impoundment filter (sync, local files).
- let impounds=[],flowing=[];
- try{impounds=impoundmentFeatures(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
- try{flowing=flowingWaterways(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ // OSM/WRIS tiled water: flood tanks, canals, flowing (async).
+ let impounds=[],flowing=[],waterCtx=null;
+ try{impounds=await impoundmentFeatures(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ try{flowing=await flowingWaterways(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ try{waterCtx=await waterContextAt(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* optional */}
  const outflowRadiusKm=0.25; // ~250 m — seasonal cell needs a nearby river/canal/stream
  const opts=(impounds.length||flowing.length)?{
   isImpounded:c=>pointInImpoundment(c,impounds),
@@ -123,10 +125,19 @@ export async function floodAt(pt,{signal=requestSignal()}={}){
  const sources=[
   {id:'jrc_gsw',label:'JRC Global Surface Water occurrence 1984–2021 (30 m), Planetary Computer'+(occ?` tile ${occR.value.item}`:''),url:GSW_INFO,status:occ?'updated':'unavailable',error:occ?undefined:occR.reason?.message,clipped:occ?.clipped||undefined},
   {id:'copernicus_glo30',label:'Copernicus GLO-30 DEM (30 m DSM), AWS open data',url:DEM_INFO,status:dem?'updated':'unavailable',error:dem?undefined:demR.reason?.message,clipped:dem?.clipped||undefined},
-  {id:'osm_impoundments',label:`OSM reservoirs/basins ignored as drain beyond ${IMPOUND_IGNORE_M} m (${impounds.length} nearby)`,status:impounds.length||flowing.length?'snapshot':'unavailable'}
+  {id:'osm_impoundments',label:`OSM/WRIS reservoirs/basins ignored as drain beyond ${IMPOUND_IGNORE_M} m (${impounds.length} nearby)`,status:impounds.length||flowing.length?'snapshot':'unavailable'},
+  {id:'wris_water',label:`Water tiles (${waterCtx?.preferred||'missing'}): ${waterCtx?.floodTanks?.length||0} tanks, ${waterCtx?.canals?.length||0} canals`,status:waterCtx?.step==='snapshot'?'snapshot':'unavailable',url:'https://indiawris.gov.in/'}
  ];
  const ok=m.occurrencePct!=null&&m.hand!=null;
- return {...m,method:FLOOD_METHOD,sources,asOf:new Date().toISOString(),ok,partial:!ok||!!(occ?.clipped||dem?.clipped),impoundmentsNearby:impounds.length,flowingNearby:flowing.length};
+ return {
+  ...m,method:FLOOD_METHOD,sources,asOf:new Date().toISOString(),ok,
+  partial:!ok||!!(occ?.clipped||dem?.clipped),
+  impoundmentsNearby:impounds.length,flowingNearby:flowing.length,
+  floodTanks:waterCtx?.floodTanks?.slice(0,8)||[],
+  canalCommand:waterCtx?.canalCommand||null,
+  fomContext:waterCtx?.fomContext||null,
+  waterStep:waterCtx?.step||'missing',
+ };
 }
 
 export async function GET(request){

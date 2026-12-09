@@ -23,11 +23,14 @@ import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
 import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
+import { buildLabel } from './build-info.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
 
 async function boot() {
+  const buildEl = $('#app-build');
+  if (buildEl) buildEl.textContent = `Screening estimate · ${buildLabel()}`;
   const map = createMap('map');
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'bottom-right');

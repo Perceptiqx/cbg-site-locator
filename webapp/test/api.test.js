@@ -31,11 +31,18 @@ test('refresh reports upstream failure instead of inventing refreshed layers',as
  const fetch=globalThis.fetch;globalThis.fetch=async()=>{throw new Error('Source offline');};
  try{const r=await refreshSources();assert.equal(Object.keys(r.layers).length,0);assert.ok(r.sources.filter(s=>s.id==='gobardhan')[0].status==='failed');assert.ok(r.sources.some(s=>s.status==='manual-review'));}finally{globalThis.fetch=fetch;}
 });
-test('OSM returns 11 kV geometry; an unknown-voltage line stays unknown',async()=>{
+test('OSM returns 11 kV geometry; untagged line becomes labelled estimate (DISCOM check)',async()=>{
  const fetch=globalThis.fetch;
  osmTest.reset(); osmTest.setForceOverpass(true);
  globalThis.fetch=async()=>Response.json({elements:[{type:'way',id:1,tags:{power:'minor_line'},geometry:[{lat:17,lon:80},{lat:17.01,lon:80}]},{type:'way',id:2,tags:{power:'line',voltage:'11000'},geometry:[{lat:17,lon:80.001},{lat:17.01,lon:80.001}]}]});
- try{const r=await osm(new Request('https://atlas.test/api/osm?lat=17&lon=80&parts=power&overpass=1&refresh=1'));const j=await r.json();assert.equal(j.parts.power.ok,true);assert.equal(j.powerLines.find(l=>l.id==='way/1').voltage_kv,null);assert.equal(j.powerLines.find(l=>l.id==='way/2').voltage_kv,11);assert.ok(j.powerLines[0].geometry.length>1);}finally{globalThis.fetch=fetch;osmTest.reset();}
+ try{const r=await osm(new Request('https://atlas.test/api/osm?lat=17&lon=80&parts=power&overpass=1&refresh=1'));const j=await r.json();assert.equal(j.parts.power.ok,true);
+  const unk=j.powerLines.find(l=>l.id==='way/1'),tagged=j.powerLines.find(l=>l.id==='way/2');
+  assert.equal(tagged.voltage_kv,11);assert.equal(tagged.voltage_inferred,false);
+  // Model 8.6: infer from nearest tagged neighbour; never silent.
+  assert.equal(unk.voltage_kv,11);assert.equal(unk.voltage_inferred,true);assert.equal(unk.discomCheck,true);assert.equal(unk.voltage_step,'estimate');
+  assert.equal(j.gati_shakti.enabled,false);assert.deepEqual(j.gati_shakti.layers,[]);
+  assert.ok(j.powerLines[0].geometry.length>1);
+ }finally{globalThis.fetch=fetch;osmTest.reset();}
 });
 test('successful public refresh returns validated portal records and operator groups',async()=>{
  const fetch=globalThis.fetch,raw=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_locator_raw.json',import.meta.url)));
