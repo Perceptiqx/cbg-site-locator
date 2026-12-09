@@ -50,6 +50,10 @@ jobs:
           node --input-type=module <<'EOF'
           // Daily Action uses the same live probes as GET /api/config?health=1&live=1
           import { healthReport } from './api/_lib/site-health.js';
+          // Geotiff/undici can throw after AbortController; exit hard once we have the report.
+          process.on('unhandledRejection', (err) => {
+            console.warn('Ignoring post-probe rejection:', err?.message || err);
+          });
           const r = await healthReport({ live: true });
           console.log(JSON.stringify({ ok: r.ok, failing: r.failing, warn: r.warn, live: r.live, pins: r.pins.map(p => ({ id: p.id, probes: p.parameters })), sources: r.sources.map(s => ({ id: s.id, ageDays: s.ageDays, ok: s.ok, step: s.step })) }, null, 2));
           // Soft-warn on >7d; hard-fail only when critical snapshot missing or past maxDays.
@@ -58,4 +62,5 @@ jobs:
             process.exit(1);
           }
           if (r.warn.length) console.warn('Sources older than 7 days (still within maxDays):', r.warn);
+          process.exit(0);
           EOF
