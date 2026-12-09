@@ -98,11 +98,20 @@ function tilesPublicBase() {
   return '';
 }
 
+function fetchHeaders() {
+  const h = { accept: 'application/octet-stream, application/json, */*' };
+  // Preview/prod Deployment Protection: server-side fetch needs the automation bypass.
+  const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  if (bypass) h['x-vercel-protection-bypass'] = bypass;
+  return h;
+}
+
 async function fetchTileBuffer(layer, key) {
   const base = tilesPublicBase();
   if (!base) return null;
   const url = `${base}/data/snapshots/tiles/${layer}/${key}.json.gz`;
-  const res = await fetch(url, { cache: 'force-cache' });
+  const res = await fetch(url, { cache: 'force-cache', headers: fetchHeaders(), redirect: 'manual' });
+  if (res.status >= 300 && res.status < 400) return null; // SSO bounce — not a tile
   if (!res.ok) return null;
   return Buffer.from(await res.arrayBuffer());
 }
@@ -110,7 +119,10 @@ async function fetchTileBuffer(layer, key) {
 async function fetchIndexBuffer() {
   const base = tilesPublicBase();
   if (!base) return null;
-  const res = await fetch(`${base}/data/snapshots/tiles/index.json`, { cache: 'force-cache' });
+  const res = await fetch(`${base}/data/snapshots/tiles/index.json`, {
+    cache: 'force-cache', headers: fetchHeaders(), redirect: 'manual',
+  });
+  if (res.status >= 300 && res.status < 400) return null;
   if (!res.ok) return null;
   return await res.text();
 }
