@@ -281,11 +281,11 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
   const report = baseHealthReport({ now });
   if (!live) return report;
   const t0 = Date.now();
-  return liveProbes(report.pins, probe).then(({ results, timedOut, elapsedMs }) => {
+  return liveProbes(report.pins, probe).then(({ results, timedOut, elapsedMs: probedMs }) => {
     for (const pin of report.pins) {
       for (const id of ['groundwater', 'landcover', 'roads', 'routes', 'soil', 'flood', 'apiic']) {
         pin.parameters[id] = results.get(`${pin.id}:${id}`) || {
-          httpStatus: 200, latencyMs: elapsedMs, value: null, step: 'timed out', error: 'timed out',
+          httpStatus: 200, latencyMs: probedMs, value: null, step: 'timed out', error: 'timed out',
         };
       }
       pin.parameters.power = pin.parameters.apiic;
