@@ -9,7 +9,7 @@
   "functions": {
     "api/landcover.js": {
       "maxDuration": 60,
-      "includeFiles": "public/data/snapshots/tiles/**"
+      "includeFiles": "public/data/snapshots/tiles/{power,roads,water}/**"
     },
     "api/groundwater.js": {
       "maxDuration": 60,
@@ -19,7 +19,7 @@
     },
     "api/osm.js": {
       "maxDuration": 60,
-      "includeFiles": "public/data/snapshots/tiles/**"
+      "includeFiles": "public/data/snapshots/tiles/{power,roads,water}/**"
     },
     "api/place.js": {
       "maxDuration": 30
@@ -35,7 +35,7 @@
     },
     "api/config.js": {
       "maxDuration": 60,
-      "includeFiles": "public/data/snapshots/{tiles/**,gobardhan.json,apiic_utilities.json,ocmms.json,local_map_aptg.json,cgd_stations.json,land_values.json}"
+      "includeFiles": "public/data/snapshots/{tiles/{power,roads,water}/**,gobardhan.json,apiic_utilities.json,ocmms.json,local_map_aptg.json,cgd_stations.json,land_values.json}"
     },
     "api/routes.js": {
       "maxDuration": 20
@@ -45,7 +45,7 @@
       "regions": [
         "bom1"
       ],
-      "includeFiles": "public/data/snapshots/{tiles/**,apiic_utilities.json,ocmms.json}"
+      "includeFiles": "public/data/snapshots/{apiic_utilities.json,ocmms.json,tiles/{power,roads,water}/**}"
     }
   },
   "headers": [

@@ -1,20 +1,19 @@
 /**
- * Model 8.6 — load Overture tiled layers (places, habitation, overture_roads)
- * and merge industry leads with 250 m dedupe.
+ * Model 8.6 — load Overture tiled layers (places, habitation).
+ * Roads come from OSM snapshot tiles, not Overture.
  */
 import { km } from './util.js';
 import { loadTilesNear } from './tiles.js';
-import { dedupeIndustryLeads, habitationFromGrid, overtureRoadAccess } from '../../shared/overture-habitation.js';
+import { dedupeIndustryLeads, habitationFromGrid } from '../../shared/overture-habitation.js';
 
-const INDUSTRIAL_CAT = /industrial|factory|manufactur|warehouse|plant|mill|workshop|works|quarry|mine|power|fuel|chemical|food|dairy|sugar|oil/i;
+const INDUSTRIAL_CAT = /industrial|factory|manufactur|warehouse|plant|mill|workshop|works|quarry|mine|power|fuel|chemical|food|dairy|sugar|oil|poultry|cold.?stor|flour|rice/i;
 
 export async function loadOvertureNear(pt, { radiusKm = 12 } = {}) {
-  const [places, habitation, settlements, roads] = await Promise.all([
+  const [places, habitation, settlements] = await Promise.all([
     loadTilesNear('places', pt[0], pt[1], radiusKm),
     loadTilesNear('habitation', pt[0], pt[1], radiusKm),
     // Legacy Madhira seed settlements — used only if habitation tiles missing.
     loadTilesNear('settlements', pt[0], pt[1], radiusKm),
-    loadTilesNear('overture_roads', pt[0], pt[1], Math.max(radiusKm, 8)),
   ]);
 
   const placeRows = (places.features || []).map(f => {
@@ -38,28 +37,12 @@ export async function loadOvertureNear(pt, { radiusKm = 12 } = {}) {
       point: f.geometry?.type === 'Point' ? f.geometry : { type: 'Point', coordinates: f.geometry?.coordinates },
       lon: f.geometry?.coordinates?.[0],
       lat: f.geometry?.coordinates?.[1],
-      buildingCount: p.buildingCount,
+      buildingCount: p.buildingCount ?? p.n,
       cellM: p.cellM,
       step: p.step || 'snapshot',
       source: p.source || 'Overture 100 m habitation grid',
     };
   });
-
-  const roadRows = (roads.features || []).map(f => {
-    const p = f.properties || {};
-    const at = f.geometry?.type === 'Point' ? f.geometry.coordinates
-      : (f.geometry?.coordinates?.[0] || null);
-    if (!at || !Array.isArray(at) || !Number.isFinite(at[0])) return null;
-    const c = f.geometry?.type === 'LineString'
-      ? f.geometry.coordinates[Math.floor(f.geometry.coordinates.length / 2)]
-      : at;
-    const d = km(pt, c);
-    return {
-      id: p.id, class: p.class || p.highway, highway: p.highway || p.class,
-      surface: p.surface, at: c, d: +d.toFixed(2),
-      source: p.source || 'Overture roads', step: p.step || 'snapshot',
-    };
-  }).filter(Boolean).sort((a, b) => a.d - b.d);
 
   const industryLeads = placeRows
     .filter(p => INDUSTRIAL_CAT.test(`${p.category || ''} ${p.name || ''}`))
@@ -79,12 +62,12 @@ export async function loadOvertureNear(pt, { radiusKm = 12 } = {}) {
     places: placeRows,
     habitation: habitRows,
     settlements: habitRows, // alias for older callers
-    overture_roads: roadRows,
+    overture_roads: [], // removed — use OSM roads tiles
     industryLeads,
     habitationNearest: habitationFromGrid(pt, habitRows),
-    roadAccess: overtureRoadAccess(roadRows),
+    roadAccess: { km: null, step: 'missing', source: 'OSM road tiles' },
     step: habitPack.step === 'missing' && places.step === 'missing' ? 'missing' : 'snapshot',
-    ms: (places.ms || 0) + (habitPack.ms || 0) + (roads.ms || 0),
+    ms: (places.ms || 0) + (habitPack.ms || 0),
     source: places.source || habitPack.source || 'Overture Maps',
   };
 }

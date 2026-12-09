@@ -68,14 +68,14 @@ test('8.6 overtureRoadAccess uses class+surface; missing widens (null km)', () =
   assert.equal(miss.step, 'missing');
 });
 
-test('8.6 roadAccessGate records Overture source step', () => {
+test('8.6 roadAccessGate uses OSM road tiles (not Overture)', () => {
   const g = roadAccessGate({}, {
-    overture_roads: [{ d: 0.8, class: 'secondary', surface: 'paved', step: 'snapshot' }],
+    roads: [{ d: 0.8, class: 'secondary', highway: 'secondary', step: 'snapshot' }],
   });
   assert.equal(g.status, 'pass');
   assert.equal(g.km, 0.8);
   assert.equal(g.field.step, 'snapshot');
-  assert.match(g.field.source, /Overture/i);
+  assert.match(g.field.source, /OSM/i);
 });
 
 test('8.6 industry leads dedupe at 250 m prefers APIIC over Overture', () => {
@@ -99,10 +99,12 @@ test('8.6 mergeIndustryLeads gov + overture + osm', () => {
   assert.ok(out.some(x => /Gov|tgrac|apiic/i.test(`${x.name}${x.source}${x.sourceId}`)));
 });
 
-test('8.6 nearestAllWeatherKm falls back to Overture roads', () => {
-  const km = nearestAllWeatherKm({
+test('8.6 nearestAllWeatherKm uses OSM roads only', () => {
+  assert.equal(nearestAllWeatherKm({
     roads: [],
     overture_roads: [{ d: 1.5, class: 'primary', surface: 'paved' }],
-  });
-  assert.equal(km, 1.5);
+  }), null);
+  assert.equal(nearestAllWeatherKm({
+    roads: [{ d: 1.5, class: 'primary' }],
+  }), 1.5);
 });

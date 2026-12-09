@@ -68,7 +68,17 @@ function lruSet(key, value) {
 export async function loadTileIndex({ force = false } = {}) {
   if (!force && indexCache) return indexCache;
   try {
-    const text = await fs.readFile(path.join(TILES_ROOT, 'index.json'), 'utf8');
+    let text;
+    try {
+      text = await fs.readFile(path.join(TILES_ROOT, 'index.json'), 'utf8');
+    } catch (e) {
+      if (!(e && (e.code === 'ENOENT' || e.code === 'ENOTDIR'))) throw e;
+      text = await fetchIndexBuffer();
+      if (!text) {
+        indexCache = null;
+        return null;
+      }
+    }
     indexCache = JSON.parse(text);
     return indexCache;
   } catch {
@@ -81,7 +91,31 @@ export function tilePath(layer, key) {
   return path.join(TILES_ROOT, layer, `${key}.json.gz`);
 }
 
-/** Async gunzip + JSON parse one tile. Returns FeatureCollection or null. */
+/** Static CDN/base URL for tiles when not bundled into the function (Vercel). */
+function tilesPublicBase() {
+  if (process.env.TILES_PUBLIC_BASE) return process.env.TILES_PUBLIC_BASE.replace(/\/$/, '');
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return '';
+}
+
+async function fetchTileBuffer(layer, key) {
+  const base = tilesPublicBase();
+  if (!base) return null;
+  const url = `${base}/data/snapshots/tiles/${layer}/${key}.json.gz`;
+  const res = await fetch(url, { cache: 'force-cache' });
+  if (!res.ok) return null;
+  return Buffer.from(await res.arrayBuffer());
+}
+
+async function fetchIndexBuffer() {
+  const base = tilesPublicBase();
+  if (!base) return null;
+  const res = await fetch(`${base}/data/snapshots/tiles/index.json`, { cache: 'force-cache' });
+  if (!res.ok) return null;
+  return await res.text();
+}
+
+/** Async gunzip + JSON parse one tile. FS first, then static /data fetch (no fat includeFiles). */
 export async function loadTile(layer, key) {
   const cacheKey = `${layer}:${key}`;
   const hit = lruGet(cacheKey);
@@ -91,7 +125,17 @@ export async function loadTile(layer, key) {
   const job = (async () => {
     const p = tilePath(layer, key);
     try {
-      const buf = await fs.readFile(p);
+      let buf;
+      try {
+        buf = await fs.readFile(p);
+      } catch (e) {
+        if (!(e && (e.code === 'ENOENT' || e.code === 'ENOTDIR'))) throw e;
+        buf = await fetchTileBuffer(layer, key);
+        if (!buf) {
+          lruSet(cacheKey, null);
+          return null;
+        }
+      }
       const text = (await gunzip(buf)).toString('utf8');
       const j = JSON.parse(text);
       lruSet(cacheKey, j);

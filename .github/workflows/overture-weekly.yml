@@ -26,12 +26,17 @@ jobs:
           curl -fsSL -o /tmp/duckdb.zip https://github.com/duckdb/duckdb/releases/download/v1.1.3/duckdb_cli-linux-amd64.zip
           unzip -o /tmp/duckdb.zip -d /tmp
           echo "DUCKDB_PATH=/tmp/duckdb" >> "$GITHUB_ENV"
-      - name: Extract Overture full AP+TG (skip if release+bbox unchanged)
-        # Public S3 GeoParquet — no credentials. Habitation = 100 m building-count grid (no footprints).
+      - name: Extract Overture AP+TG polygon (places filtered + habitation grid)
+        # Public S3 GeoParquet — no credentials. No overture_roads (OSM roads stay).
+        # Commits every 10 chunks so progress survives timeout/restart.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144 --expose-gc
         run: |
-          DUCKDB_PATH=/tmp/duckdb node scripts/data/fetchers/overture_extract.mjs \
-            --bbox 76.5,12.5,85,20 \
-            --chunk 1
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          DUCKDB_PATH=/tmp/duckdb node --expose-gc scripts/data/fetchers/overture_extract.mjs \
+            --chunk 1 --commit --reuse-habit
+          git push || echo 'push deferred to final step'
       - name: Harvest India-WRIS canals into dated water tiles (retry/backoff)
         run: node scripts/data/fetchers/tile_wris_water.mjs
         continue-on-error: true
@@ -40,16 +45,15 @@ jobs:
           cd ..
           PATHS=(
             webapp/public/data/snapshots/overture.json
+            webapp/public/data/snapshots/overture_progress.json
             webapp/public/data/snapshots/wris_water.json
             webapp/public/data/snapshots/tiles/places
             webapp/public/data/snapshots/tiles/habitation
-            webapp/public/data/snapshots/tiles/overture_roads
             webapp/public/data/snapshots/tiles/water
             webapp/public/data/snapshots/tiles/index.json
           )
           if git diff --quiet -- "${PATHS[@]}" && git diff --cached --quiet -- "${PATHS[@]}"; then
-            # also detect untracked new habitation tiles
-            if [ -z "$(git ls-files --others --exclude-standard -- webapp/public/data/snapshots/tiles/habitation webapp/public/data/snapshots/tiles/places webapp/public/data/snapshots/tiles/overture_roads)" ]; then
+            if [ -z "$(git ls-files --others --exclude-standard -- webapp/public/data/snapshots/tiles/habitation webapp/public/data/snapshots/tiles/places)" ]; then
               echo 'No Overture/WRIS tile changes'
               exit 0
             fi
@@ -57,9 +61,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add "${PATHS[@]}"
-          # Drop legacy settlements cluster layer if habitation replaced it
-          if [ -d webapp/public/data/snapshots/tiles/settlements ]; then
-            git rm -r --ignore-unmatch webapp/public/data/snapshots/tiles/settlements || true
-          fi
+          git rm -r --ignore-unmatch webapp/public/data/snapshots/tiles/overture_roads webapp/public/data/snapshots/tiles/settlements || true
           git commit -m "data: weekly Overture AP+TG + WRIS water tiles" || echo 'Nothing to commit'
           git push || echo 'Nothing to push'
