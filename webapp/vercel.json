@@ -34,8 +34,7 @@
       ]
     },
     "api/config.js": {
-      "maxDuration": 60,
-      "includeFiles": "public/data/snapshots/tiles/**"
+      "maxDuration": 60
     },
     "api/routes.js": {
       "maxDuration": 20

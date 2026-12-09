@@ -1,28 +1,36 @@
 {
  "release": "2026-11-18.0",
- "asOf": "2026-12-09T10:01:23.680Z",
+ "asOf": "2026-12-09T11:24:55.847Z",
+ "snapshotDate": "2026-12-09",
  "source": "Overture Maps 2026-11-18.0",
  "sourceUrl": "https://docs.overturemaps.org/",
  "step": "snapshot",
- "status": "ok",
  "bbox": [
-  80.1,
-  16.75,
-  80.4,
-  17
+  79.4,
+  16.4,
+  81.4,
+  17.5
  ],
+ "habitation": {
+  "cellM": 100,
+  "minCountForSetback": 10,
+  "note": "building count per 100 m cell; no footprints; setback = nearest cell with ≥10 buildings"
+ },
+ "status": "ok",
  "layers": {
   "places": {
-   "count": 510,
-   "tileCount": 2
+   "count": 25331,
+   "tileCount": 45
   },
-  "settlements": {
-   "count": 2343,
-   "tileCount": 2
+  "habitation": {
+   "count": 312794,
+   "tileCount": 52,
+   "denseCells": 98568,
+   "cellM": 100
   },
   "overture_roads": {
-   "count": 2367,
-   "tileCount": 4
+   "count": 328315,
+   "tileCount": 54
   }
  }
 }
