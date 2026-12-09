@@ -27,7 +27,15 @@
   25,
   26,
   27,
-  28
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  37,
+  38,
+  39
  ],
  "placesChunks": [
   2,
@@ -39,7 +47,17 @@
   13,
   19,
   20,
-  21
+  21,
+  22,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  37,
+  38,
+  39
  ],
  "skippedChunks": [
   1,
@@ -52,9 +70,17 @@
   15,
   16,
   17,
-  18
+  18,
+  23,
+  24,
+  25,
+  26,
+  27,
+  34,
+  35,
+  36
  ],
- "habitationDoneThrough": 28,
+ "habitationDoneThrough": 39,
  "note": "habitation from prior rectangle run converted to AP+TG slim format; places re-extract",
  "release": "2026-11-18.0",
  "bbox": [
