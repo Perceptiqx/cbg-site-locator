@@ -1,0 +1,15 @@
+{
+ "asOf": "2026-12-09T10:11:33.637Z",
+ "snapshotDate": "2026-12-09",
+ "source": "OSM water tiles (India-WRIS unreachable; fallback)",
+ "sourceUrl": "https://indiawris.gov.in/",
+ "step": "snapshot",
+ "wrisStatus": "fallback:timeout",
+ "tiles": 991,
+ "featuresTagged": 40982,
+ "wrisFeaturesAdded": 0,
+ "notes": [
+  "flood_tank / canal_command / fom_water flags set on each feature",
+  "WRIS API unavailable from this host — OSM canals used for command/FOM priors"
+ ]
+}
