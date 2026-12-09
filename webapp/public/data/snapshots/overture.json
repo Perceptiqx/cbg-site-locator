@@ -18,20 +18,21 @@
   "minCountForSetback": 10,
   "note": "building count per 100 m cell; rounded coords; AP+TG only; no footprints"
  },
- "status": "partial",
- "processed": 40,
- "skipped": 23,
+ "status": "ok",
+ "processed": 43,
+ "skipped": 29,
  "layers": {
   "places": {
-   "count": 19867,
-   "tileCount": 390,
-   "bytes": 1070303
+   "count": 19919,
+   "tileCount": 397,
+   "bytes": 1074972
   },
   "habitation": {
-   "count": 2965200,
-   "tileCount": 442,
-   "bytes": 19702815,
+   "count": 2982762,
+   "tileCount": 445,
+   "bytes": 19823888,
    "cellM": 100
   }
- }
+ },
+ "totalOvertureBytes": 20898860
 }
