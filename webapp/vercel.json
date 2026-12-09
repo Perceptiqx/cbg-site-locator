@@ -34,7 +34,8 @@
       ]
     },
     "api/config.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "public/data/snapshots/{tiles/**,gobardhan.json,apiic_utilities.json,ocmms.json,local_map_aptg.json,cgd_stations.json,land_values.json}"
     },
     "api/routes.js": {
       "maxDuration": 20

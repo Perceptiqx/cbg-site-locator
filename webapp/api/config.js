@@ -10,8 +10,7 @@ import { json } from './_lib/util.js';
  * Web Response return is treated as Node (req,res) and ignored, which hung
  * this function until the 60s maxDuration.
  *
- * Live probes HTTP-fetch sibling routes so NFT never pulls geotiff/osm/tiles
- * into this bundle.
+ * Live probes dynamically import sibling handlers only when ?live=1.
  */
 export async function GET(req) {
   const url = new URL(req?.url || 'http://localhost/api/config', 'http://localhost');

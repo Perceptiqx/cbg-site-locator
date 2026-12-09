@@ -1,9 +1,8 @@
 /**
- * Live probe helpers for /api/config?health=1&live=1.
- *
- * Probes call sibling /api/* routes over HTTP (never import those handlers)
- * so NFT/esbuild cannot pull osm/landcover/groundwater/tiles into the config
- * function bundle — that was causing plain /api/config to hit the 60 s timeout.
+ * Live probe handlers for /api/config?health=1&live=1.
+ * Invokes sibling route handlers in-process (same pattern as before).
+ * Keep this module dynamically imported from site-health.js so plain config
+ * evaluate path stays light; do not default-export the config handler.
  */
 import { PROBE_TIMEOUT_MS } from './site-health-constants.js';
 
@@ -42,55 +41,28 @@ export function probeStep(id, status, body) {
   return 'estimate';
 }
 
-/** Absolute origin for sibling API probes (Vercel preview/prod or local). */
-export function probeOrigin() {
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  if (process.env.SITE_HEALTH_ORIGIN) return process.env.SITE_HEALTH_ORIGIN.replace(/\/$/, '');
-  return 'http://127.0.0.1:4173';
-}
-
-function probeHeaders(extra = {}) {
-  const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || '';
-  return {
-    ...extra,
-    ...(bypass ? {
-      'x-vercel-protection-bypass': bypass,
-      'x-vercel-set-bypass-cookie': 'true',
-    } : {}),
-  };
-}
-
-/**
- * HTTP probe against a sibling route. Used in production so config never
- * imports handler modules. Tests may still inject a custom `probe`.
- */
 export async function localProbe(spec, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
-  const started = Date.now();
-  const ctl = new AbortController();
-  const init = {
-    method: spec.method,
-    signal: ctl.signal,
-    headers: probeHeaders(spec.body ? { 'content-type': 'application/json' } : {}),
+  const routes = {
+    groundwater: () => import('../groundwater.js').then(module => module.GET),
+    landcover: () => import('../landcover.js').then(module => module.GET),
+    roads: () => import('../osm.js').then(module => module.GET),
+    routes: () => import('../routes.js').then(module => module.POST),
+    soil: () => import('../soil.js').then(module => module.GET),
+    flood: () => import('../landcover.js').then(module => module.GET),
+    apiic: () => import('../industries.js').then(module => module.GET),
   };
-  if (spec.body) init.body = JSON.stringify(spec.body);
-
-  const url = new URL(spec.path, `${probeOrigin()}/`);
-  url.searchParams.set('_cb', String(Date.now()));
-  // Query-param bypass works when header-only redirects loop on some preview hosts.
-  if (process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
-    url.searchParams.set('x-vercel-protection-bypass', process.env.VERCEL_AUTOMATION_BYPASS_SECRET);
+  const started = Date.now(), ctl = new AbortController();
+  const init = { method: spec.method, signal: ctl.signal, headers: {} };
+  if (spec.body) {
+    init.body = JSON.stringify(spec.body);
+    init.headers['content-type'] = 'application/json';
   }
-
+  const request = new Request(`http://localhost${spec.path}`, init);
   let timer;
   try {
     const response = await Promise.race([
-      fetch(url, init),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          ctl.abort();
-          reject(new Error(`probe timed out after ${timeoutMs} ms`));
-        }, timeoutMs);
-      }),
+      routes[spec.id]().then(handler => handler(request)),
+      new Promise((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new Error(`probe timed out after ${timeoutMs} ms`)); }, timeoutMs); }),
     ]);
     let body = null;
     try { body = await response.json(); } catch { body = { error: 'Non-JSON response' }; }
