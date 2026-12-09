@@ -23,8 +23,7 @@ const CRITICAL = [
   { id: 'apiic_utilities', file: 'apiic_utilities.json', maxDays: 30 },
   { id: 'ocmms', file: 'ocmms.json', maxDays: 30 },
   { id: 'local_map_aptg', file: 'local_map_aptg.json', maxDays: 30 },
-  { id: 'osm_infra_ap', file: 'osm_infra_ap.json', maxDays: 14 },
-  { id: 'osm_infra_tg', file: 'osm_infra_tg.json', maxDays: 14 },
+  { id: 'osm_tiles', file: 'tiles/index.json', maxDays: 14 },
   { id: 'cgd_stations', file: 'cgd_stations.json', maxDays: 30 },
   { id: 'land_values', file: 'land_values.json', maxDays: 90, optional: true },
 ];

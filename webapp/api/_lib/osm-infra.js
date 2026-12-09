@@ -1,29 +1,24 @@
 /**
- * Model 8.5.2 — weekly Geofabrik AP/TG OSM infra snapshots.
- * /api/osm serves power / water / roads from these files; Overpass is fallback only.
- * Snapshots ship as .geojson.gz (plain .geojson also accepted).
+ * Model 8.6 — OSM infra via 0.25° tiled snapshots (async).
+ * /api/osm serves power / water / roads from tiles; Overpass is fallback only.
+ * Monolithic osm_infra_{ap,tg}.geojson.gz removed once tiles live.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { km, kmToSegment } from './util.js';
+import {
+  TILES_ROOT, loadTileIndex, loadTilesNear, tilesForPoint, ensureTilesIndex,
+} from './tiles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SNAP = path.resolve(__dirname, '../../public/data/snapshots');
 
-export const OSM_INFRA_FILES = {
-  AP: 'osm_infra_ap.geojson.gz',
-  TG: 'osm_infra_tg.geojson.gz',
-};
-
-/** Approximate state membership for snapshot routing (border pins may hit both). */
+/** Approximate state membership for routing / industry (border pins may hit both). */
 export const STATE_BBOX = {
   TG: [77.15, 15.75, 81.85, 19.95],
   AP: [76.55, 12.55, 84.85, 19.25],
 };
-
-const cache = new Map();
 
 function inBox([lon, lat], [w, s, e, n]) {
   return lon >= w && lon <= e && lat >= s && lat <= n;
@@ -36,72 +31,42 @@ export function statesForPoint(pt) {
   return out.length ? out : ['AP', 'TG'];
 }
 
-function resolveSnapPath(file) {
-  const primary = path.join(SNAP, file);
-  if (fs.existsSync(primary)) return primary;
-  // Accept uncompressed sibling when developers write plain GeoJSON.
-  const plain = primary.replace(/\.gz$/, '');
-  if (plain !== primary && fs.existsSync(plain)) return plain;
-  const gz = primary.endsWith('.gz') ? primary : `${primary}.gz`;
-  if (fs.existsSync(gz)) return gz;
-  return null;
-}
-
-function readSnap(file) {
-  if (cache.has(file)) return cache.get(file);
-  const p = resolveSnapPath(file);
-  if (!p) {
-    cache.set(file, null);
-    return null;
-  }
-  try {
-    const buf = fs.readFileSync(p);
-    const text = p.endsWith('.gz') ? zlib.gunzipSync(buf).toString('utf8') : buf.toString('utf8');
-    const j = JSON.parse(text);
-    const features = Array.isArray(j.features) ? j.features : [];
-    const byLayer = { power: [], water: [], roads: [], waterway: [] };
-    for (const f of features) {
-      const layer = f.properties?.layer || f.properties?.kind_group;
-      if (layer === 'power') byLayer.power.push(f);
-      else if (layer === 'water' || layer === 'waterway') byLayer.water.push(f);
-      else if (layer === 'roads' || layer === 'highway') byLayer.roads.push(f);
-    }
-    const meta = {
-      asOf: j.asOf || j.properties?.asOf || j.snapshotDate || null,
-      source: j.source || j.properties?.source || 'OSM infra snapshot',
-      sourceUrl: j.sourceUrl || j.properties?.sourceUrl || '',
-      count: features.length,
-      byLayer,
-      features,
-    };
-    cache.set(file, meta);
-    return meta;
-  } catch {
-    cache.set(file, null);
-    return null;
-  }
-}
-
-/** True when a dated snapshot file exists and has at least one feature for the layer. */
+/** Sync presence check — index.json must exist and list the layer. */
 export function snapshotHasLayer(states, layer) {
-  for (const st of states) {
-    const snap = readSnap(OSM_INFRA_FILES[st]);
-    if (snap?.byLayer?.[layer]?.length) return true;
+  void states;
+  try {
+    const idxPath = path.join(TILES_ROOT, 'index.json');
+    if (!fs.existsSync(idxPath)) return false;
+    const idx = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
+    return (idx?.layers?.[layer]?.tileCount || idx?.layers?.[layer]?.tiles?.length || 0) > 0;
+  } catch {
+    return false;
   }
-  return false;
 }
 
 export function snapshotMeta(states) {
-  const rows = states.map(st => ({ state: st, ...(readSnap(OSM_INFRA_FILES[st]) || { count: 0 }) }));
-  return rows;
+  void states;
+  try {
+    const idx = JSON.parse(fs.readFileSync(path.join(TILES_ROOT, 'index.json'), 'utf8'));
+    return Object.entries(idx.layers || {}).map(([layer, row]) => ({
+      layer,
+      count: row.count || 0,
+      tileCount: row.tileCount || row.tiles?.length || 0,
+      asOf: idx.asOf,
+      source: idx.source,
+      sourceUrl: idx.sourceUrl,
+      step: 'snapshot',
+    }));
+  } catch {
+    return [];
+  }
 }
 
 const centreOf = (geom) => {
   if (!geom) return null;
   if (geom.type === 'Point') return geom.coordinates;
   if (geom.type === 'LineString' && geom.coordinates?.length) {
-    const i = Math.floor(geom.coordinates.length / 2);
-    return geom.coordinates[i];
+    return geom.coordinates[Math.floor(geom.coordinates.length / 2)];
   }
   if (geom.type === 'Polygon' && geom.coordinates?.[0]?.length) {
     const ring = geom.coordinates[0];
@@ -145,87 +110,73 @@ function geomCoords(geom) {
   return [];
 }
 
-/**
- * Query snapshot features near a pin for one part (power|water|roads).
- * Excludes power=plant from substations (kept only if explicitly requested).
- */
-export function querySnapshot(pt, part, { radiusKm, states = statesForPoint(pt) } = {}) {
+function packFromFeatures(pt, part, features, meta) {
   const radii = {
-    power: { station: radiusKm?.station ?? 30, line: radiusKm?.line ?? 12 },
-    water: radiusKm?.water ?? 12,
-    roads: radiusKm?.roads ?? 8,
+    power: { station: 30, line: 12 },
+    water: 12,
+    roads: 8,
   };
   const substations = [], lines = [], water = [], roads = [];
-  let asOf = null, source = null, sourceUrl = null, used = false;
 
-  for (const st of states) {
-    const snap = readSnap(OSM_INFRA_FILES[st]);
-    if (!snap?.byLayer?.[part]?.length) continue;
-    used = true;
-    asOf = asOf || snap.asOf;
-    source = source || snap.source;
-    sourceUrl = sourceUrl || snap.sourceUrl;
-    for (const f of snap.byLayer[part]) {
-      const p = f.properties || {}, geom = f.geometry;
-      if (part === 'power') {
-        const kind = p.kind || p.power;
-        if (kind === 'plant') continue; // Model 8.5.2: never nearest-substation from plants
-        if (kind === 'substation') {
-          const c = centreOf(geom); if (!c) continue;
-          const d = km(pt, c); if (d > radii.power.station) continue;
-          const voltage_kv = p.voltage_kv ?? kv(p.voltage);
-          const voltages_kv = Array.isArray(p.voltages_kv) ? p.voltages_kv
-            : String(p.voltage || '').split(/[;,]/).map(Number).filter(v => v > 0).map(v => v >= 1000 ? v / 1000 : v);
-          substations.push({
-            id: p.osm_id || p.id || `snap:${st}:${substations.length}`,
-            kind: 'substation', name: p.name || p.operator || 'Substation',
-            voltage_kv, voltages_kv, operator: p.operator || '', sub_type: p.substation || '',
-            at: c, d: +d.toFixed(2), source: 'snapshot', state: st,
-          });
-        } else if (/^(line|minor_line|cable)$/.test(kind || '')) {
-          const coords = geomCoords(geom);
-          const n = nearestOnCoords(pt, coords); if (!n.at || n.d > radii.power.line) continue;
-          const voltage_kv = p.voltage_kv ?? kv(p.voltage);
-          const voltages_kv = Array.isArray(p.voltages_kv) ? p.voltages_kv
-            : String(p.voltage || '').split(/[;,]/).map(Number).filter(v => v > 0).map(v => v >= 1000 ? v / 1000 : v);
-          lines.push({
-            id: p.osm_id || p.id || `snap:${st}:L${lines.length}`,
-            kind, voltage_kv, voltages_kv, voltage_inferred: false,
-            name: p.name || p.ref || '', operator: p.operator || '',
-            geometry: coords, at: n.at, d: +n.d.toFixed(2), source: 'snapshot', state: st,
-          });
-        }
-      } else if (part === 'water') {
-        const coords = geomCoords(geom);
-        const n = nearestOnCoords(pt, coords);
-        const c = n.at || centreOf(geom); if (!c) continue;
-        const d = n.at ? n.d : km(pt, c); if (d > radii.water) continue;
-        const kind = p.waterway || p.water || p.kind || 'water';
-        water.push({
-          name: p.name || kind || 'Water body',
-          kind,
-          water: p.water || null,
-          natural: p.natural || null,
-          impounded: !!(p.impounded || /^(reservoir|basin|pond|tank)$/i.test(p.water || '') || /^(reservoir|basin)$/i.test(kind)),
-          at: c, d: +d.toFixed(2),
-          geometry: coords.length > 1 ? coords : undefined,
-          source: 'snapshot', state: st,
+  for (const f of features) {
+    const p = f.properties || {}, geom = f.geometry;
+    if (part === 'power') {
+      const kind = p.kind || p.power;
+      if (kind === 'plant') continue;
+      if (kind === 'substation') {
+        const c = centreOf(geom); if (!c) continue;
+        const d = km(pt, c); if (d > radii.power.station) continue;
+        const voltage_kv = p.voltage_kv ?? kv(p.voltage);
+        const voltages_kv = Array.isArray(p.voltages_kv) ? p.voltages_kv
+          : String(p.voltage || '').split(/[;,]/).map(Number).filter(v => v > 0).map(v => v >= 1000 ? v / 1000 : v);
+        substations.push({
+          id: p.osm_id || p.id || `tile:ss:${substations.length}`,
+          kind: 'substation', name: p.name || p.operator || 'Substation',
+          voltage_kv, voltages_kv, operator: p.operator || '', sub_type: p.substation || '',
+          at: c, d: +d.toFixed(2), source: 'snapshot', step: 'snapshot',
         });
-      } else if (part === 'roads') {
-        const hw = p.highway || p.class || p.kind;
-        if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(hw || '')) continue;
+      } else if (/^(line|minor_line|cable)$/.test(kind || '')) {
         const coords = geomCoords(geom);
-        const n = nearestOnCoords(pt, coords); if (!n.at || n.d > radii.roads + 2.5) continue;
-        roads.push({
-          id: p.osm_id || p.id || `snap:${st}:R${roads.length}`,
-          class: hw, name: p.name || '', ref: p.ref || '',
-          at: n.at, d: +n.d.toFixed(2), source: 'snapshot', state: st,
+        const n = nearestOnCoords(pt, coords); if (!n.at || n.d > radii.power.line) continue;
+        const voltage_kv = p.voltage_kv ?? kv(p.voltage);
+        const voltages_kv = Array.isArray(p.voltages_kv) ? p.voltages_kv
+          : String(p.voltage || '').split(/[;,]/).map(Number).filter(v => v > 0).map(v => v >= 1000 ? v / 1000 : v);
+        lines.push({
+          id: p.osm_id || p.id || `tile:L${lines.length}`,
+          kind, voltage_kv, voltages_kv, voltage_inferred: false,
+          name: p.name || p.ref || '', operator: p.operator || '',
+          geometry: coords, at: n.at, d: +n.d.toFixed(2), source: 'snapshot', step: 'snapshot',
         });
       }
+    } else if (part === 'water') {
+      const coords = geomCoords(geom);
+      const n = nearestOnCoords(pt, coords);
+      const c = n.at || centreOf(geom); if (!c) continue;
+      const d = n.at ? n.d : km(pt, c); if (d > radii.water) continue;
+      const kind = p.waterway || p.water || p.kind || 'water';
+      water.push({
+        name: p.name || kind || 'Water body',
+        kind,
+        water: p.water || null,
+        natural: p.natural || null,
+        impounded: !!(p.impounded || /^(reservoir|basin|pond|tank)$/i.test(p.water || '') || /^(reservoir|basin)$/i.test(kind)),
+        at: c, d: +d.toFixed(2),
+        geometry: coords.length > 1 ? coords : undefined,
+        source: 'snapshot', step: 'snapshot',
+      });
+    } else if (part === 'roads') {
+      const hw = p.highway || p.class || p.kind;
+      if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(hw || '')) continue;
+      const coords = geomCoords(geom);
+      const n = nearestOnCoords(pt, coords); if (!n.at || n.d > radii.roads + 2.5) continue;
+      roads.push({
+        id: p.osm_id || p.id || `tile:R${roads.length}`,
+        class: hw, name: p.name || '', ref: p.ref || '',
+        at: n.at, d: +n.d.toFixed(2), source: 'snapshot', step: 'snapshot',
+      });
     }
   }
 
-  if (!used) return null;
   const byD = (a, b) => a.d - b.d;
   const dedupe = (list) => {
     const seen = new Set();
@@ -236,14 +187,17 @@ export function querySnapshot(pt, part, { radiusKm, states = statesForPoint(pt) 
       return true;
     });
   };
+
   return {
     ok: true,
-    source: source || 'OSM infra snapshot',
-    sourceUrl,
-    asOf,
+    source: meta.source || 'OSM infra tiled snapshot',
+    sourceUrl: meta.sourceUrl,
+    asOf: meta.asOf,
     mirror: 'snapshot',
-    ms: 0,
+    ms: meta.ms || 0,
     fromSnapshot: true,
+    step: 'snapshot',
+    tiles: meta.keys || [],
     substations: dedupe(substations).sort(byD),
     lines: dedupe(lines).sort(byD),
     water: water.sort(byD),
@@ -251,40 +205,50 @@ export function querySnapshot(pt, part, { radiusKm, states = statesForPoint(pt) 
   };
 }
 
-/** Reservoir / basin polygons for flood drain filtering. */
-export function impoundmentFeatures(pt, { radiusKm = 5, states = statesForPoint(pt) } = {}) {
+/**
+ * Async query of tiled snapshot features near a pin for one part (power|water|roads).
+ */
+export async function querySnapshot(pt, part, { radiusKm, states = statesForPoint(pt) } = {}) {
+  void states;
+  const radii = {
+    power: Math.max(radiusKm?.station ?? 30, radiusKm?.line ?? 12),
+    water: radiusKm?.water ?? 12,
+    roads: (radiusKm?.roads ?? 8) + 2.5,
+  };
+  const r = radii[part] ?? 12;
+  const pack = await loadTilesNear(part, pt[0], pt[1], r);
+  if (!pack.features.length) return null;
+  return packFromFeatures(pt, part, pack.features, pack);
+}
+
+/** Reservoir / basin polygons for flood drain filtering (async tiles). */
+export async function impoundmentFeatures(pt, { radiusKm = 5 } = {}) {
+  const pack = await loadTilesNear('water', pt[0], pt[1], radiusKm);
   const out = [];
-  for (const st of states) {
-    const snap = readSnap(OSM_INFRA_FILES[st]);
-    if (!snap?.byLayer?.water) continue;
-    for (const f of snap.byLayer.water) {
-      const p = f.properties || {};
-      const impounded = !!(p.impounded || /^(reservoir|basin|pond|tank)$/i.test(p.water || '')
-        || /^(reservoir|basin)$/i.test(p.waterway || p.kind || ''));
-      if (!impounded) continue;
-      const c = centreOf(f.geometry); if (!c) continue;
-      if (km(pt, c) > radiusKm) continue;
-      out.push({ ...f, at: c, d: km(pt, c) });
-    }
+  for (const f of pack.features) {
+    const p = f.properties || {};
+    const impounded = !!(p.impounded || /^(reservoir|basin|pond|tank)$/i.test(p.water || '')
+      || /^(reservoir|basin)$/i.test(p.waterway || p.kind || ''));
+    if (!impounded) continue;
+    const c = centreOf(f.geometry); if (!c) continue;
+    if (km(pt, c) > radiusKm) continue;
+    out.push({ ...f, at: c, d: km(pt, c), step: 'snapshot' });
   }
   return out;
 }
 
 /** Flowing waterways (river/canal/stream) for outflow checks. */
-export function flowingWaterways(pt, { radiusKm = 5, states = statesForPoint(pt) } = {}) {
+export async function flowingWaterways(pt, { radiusKm = 5 } = {}) {
+  const pack = await loadTilesNear('water', pt[0], pt[1], radiusKm);
   const out = [];
-  for (const st of states) {
-    const snap = readSnap(OSM_INFRA_FILES[st]);
-    if (!snap?.byLayer?.water) continue;
-    for (const f of snap.byLayer.water) {
-      const p = f.properties || {};
-      const kind = p.waterway || p.kind;
-      if (!/^(river|canal|stream)$/i.test(kind || '')) continue;
-      const coords = geomCoords(f.geometry);
-      const n = nearestOnCoords(pt, coords);
-      if (!n.at || n.d > radiusKm) continue;
-      out.push({ at: n.at, d: n.d, kind, name: p.name || kind });
-    }
+  for (const f of pack.features) {
+    const p = f.properties || {};
+    const kind = p.waterway || p.kind;
+    if (!/^(river|canal|stream)$/i.test(kind || '')) continue;
+    const coords = geomCoords(f.geometry);
+    const n = nearestOnCoords(pt, coords);
+    if (!n.at || n.d > radiusKm) continue;
+    out.push({ at: n.at, d: n.d, kind, name: p.name || kind, step: 'snapshot' });
   }
   return out.sort((a, b) => a.d - b.d);
 }
@@ -310,7 +274,12 @@ export function pointInImpoundment(cell, impoundments) {
 }
 
 export const _test = {
-  reset() { cache.clear(); },
-  readSnap,
+  async reset() {
+    const { _test: tilesTest } = await import('./tiles.js');
+    tilesTest.reset();
+  },
   kv,
+  tilesForPoint,
+  ensureTilesIndex,
+  SNAP,
 };

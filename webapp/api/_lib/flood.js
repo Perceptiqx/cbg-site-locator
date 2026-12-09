@@ -109,10 +109,10 @@ export async function floodAt(pt,{signal=requestSignal()}={}){
  ]);
  const occ=occR.status==='fulfilled'?occR.value.grid:null,dem=demR.status==='fulfilled'?demR.value:null;
  if(!occ&&!dem)throw Error('Surface water: '+occR.reason?.message+'; DEM: '+demR.reason?.message);
- // OSM snapshot reservoirs + flowing waterways for impoundment filter (sync, local files).
+ // OSM tiled snapshot reservoirs + flowing waterways for impoundment filter (async).
  let impounds=[],flowing=[];
- try{impounds=impoundmentFeatures(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
- try{flowing=flowingWaterways(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ try{impounds=await impoundmentFeatures(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ try{flowing=await flowingWaterways(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
  const outflowRadiusKm=0.25; // ~250 m — seasonal cell needs a nearby river/canal/stream
  const opts=(impounds.length||flowing.length)?{
   isImpounded:c=>pointInImpoundment(c,impounds),

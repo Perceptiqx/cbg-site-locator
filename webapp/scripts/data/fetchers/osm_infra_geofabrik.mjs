@@ -177,13 +177,33 @@ function tryPyosmium(pbf) {
   return r.status === 0;
 }
 
+function tileAndPruneMonolith() {
+  const tileScript = path.resolve(__dirname, 'tile_osm_infra.mjs');
+  const r = spawnSync(process.execPath, [tileScript], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('tile_osm_infra.mjs failed');
+  // Model 8.6: once tiles live, drop monolithic gz/json from the deploy tree.
+  for (const state of ['ap', 'tg']) {
+    for (const ext of ['.geojson.gz', '.geojson', '.json']) {
+      const p = path.join(OUT_DIR, `osm_infra_${state}${ext}`);
+      if (fs.existsSync(p) && !p.endsWith('osm_tiles.json')) {
+        // keep only osm_tiles.json sidecar — remove state monoliths
+        if (ext === '.json' && state) { /* osm_infra_ap.json */ }
+        try { fs.unlinkSync(p); console.log('Removed monolith', path.basename(p)); } catch { /* ignore */ }
+      }
+    }
+  }
+}
+
 export async function main() {
   const pbf = arg('pbf', process.env.GEOFABRIK_PBF || '');
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   if (pbf && fs.existsSync(pbf) && !hasFlag('overpass')) {
     console.log(`Extracting from PBF ${pbf}`);
-    if (tryPyosmium(pbf)) return;
+    if (tryPyosmium(pbf)) {
+      tileAndPruneMonolith();
+      return;
+    }
     console.warn('pyosmium extract failed; falling back to Overpass');
   }
 
@@ -191,6 +211,7 @@ export async function main() {
     const fc = await overpassState(state);
     writeState(state, fc);
   }
+  tileAndPruneMonolith();
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('osm_infra_geofabrik.mjs')) {

@@ -16,9 +16,9 @@ test('8.5.2 OSM infra snapshots exist for AP and TG with power/water/roads', () 
   assert.equal(snapshotHasLayer(['AP'], 'roads'), true);
 });
 
-test('8.5.2 Suryapet and Khammam each have ≥1 substation with voltage from snapshot', () => {
+test('8.5.2 Suryapet and Khammam each have ≥1 substation with voltage from snapshot', async () => {
   for (const [name, pt] of [['Suryapet', [79.62, 17.14]], ['Khammam', [80.20, 17.30]]]) {
-    const snap = querySnapshot(pt, 'power', { states: statesForPoint(pt) });
+    const snap = await querySnapshot(pt, 'power', { states: statesForPoint(pt) });
     assert.ok(snap, `${name} snapshot`);
     const withV = (snap.substations || []).filter(s => Number.isFinite(s.voltage_kv) && s.voltage_kv > 0 && s.kind === 'substation');
     assert.ok(withV.length >= 1, `${name} expected ≥1 substation with voltage, got ${withV.length}`);
@@ -76,7 +76,7 @@ test('8.5.2 card shows amber land price estimate until Mac IGRS', () => {
   assert.equal(A.inputs.landValueAssessment?.step, 'estimate');
 });
 
-test('8.5.2 osm-infra cache reset helper', () => {
-  osmTest.reset();
+test('8.5.2 osm-infra cache reset helper', async () => {
+  await osmTest.reset();
   assert.equal(typeof querySnapshot, 'function');
 });

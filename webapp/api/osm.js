@@ -168,14 +168,14 @@ async function handle(request) {
    const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
 
-   // Snapshot-first for power/water/roads — never mark ✗ when the extract exists.
+   // Snapshot-first for power/water/roads — tiled 0.25° extracts; never mark ✗ when tiles exist.
    if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
-     const snap = querySnapshot(pt, part, { states });
+     const snap = await querySnapshot(pt, part, { states });
      if (snap) {
        const value = {
-         data: { elements: [] }, mirror: 'snapshot', ms: 0, fromSnapshot: true,
+         data: { elements: [] }, mirror: 'snapshot', ms: snap.ms || 0, fromSnapshot: true,
          fetched: snap.asOf || new Date().toISOString(),
-         source: snap.source, sourceUrl: snap.sourceUrl,
+         source: snap.source, sourceUrl: snap.sourceUrl, step: 'snapshot',
          ...(part === 'power' ? { stationRadiusKm: 30, lineRadiusKm: 12, _snap: snap } : {}),
          ...(part === 'water' || part === 'roads' ? { _snap: snap } : {}),
        };
@@ -189,9 +189,9 @@ async function handle(request) {
    catch(e){
      // Prefer extract over Overpass failure (never ✗) — but not when Overpass was forced (?overpass=1 / tests).
      if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
-       const snap = querySnapshot(pt, part, { states });
+       const snap = await querySnapshot(pt, part, { states });
        if (snap) {
-         const value = { data: { elements: [] }, mirror: 'snapshot', ms: 0, fromSnapshot: true, fetched: snap.asOf || new Date().toISOString(), source: snap.source, _snap: snap, overpassError: e.message };
+         const value = { data: { elements: [] }, mirror: 'snapshot', ms: snap.ms || 0, fromSnapshot: true, fetched: snap.asOf || new Date().toISOString(), source: snap.source, step: 'snapshot', _snap: snap, overpassError: e.message };
          partCache.set(key,{value,t:Date.now()});
          return {status:'fulfilled',value};
        }
@@ -304,8 +304,9 @@ async function handle(request) {
 
   return json({
     source: fromSnap
-      ? 'OpenStreetMap via Geofabrik AP/TG weekly extract (Overpass fallback)'
+      ? 'OpenStreetMap via Geofabrik AP/TG 0.25° tiled extract (Overpass fallback)'
       : 'OpenStreetMap contributors via Overpass API',
+    step: fromSnap ? 'snapshot' : 'live',
     parts: status, fetched: new Date().toISOString(),
     substations: pickSubstations(substations, 12),
     water: dedupeById(water).sort(byD).slice(0,20),
