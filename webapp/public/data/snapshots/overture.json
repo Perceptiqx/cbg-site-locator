@@ -1,0 +1,28 @@
+{
+ "release": "2026-11-18.0",
+ "asOf": "2026-12-09T10:01:23.680Z",
+ "source": "Overture Maps 2026-11-18.0",
+ "sourceUrl": "https://docs.overturemaps.org/",
+ "step": "snapshot",
+ "status": "ok",
+ "bbox": [
+  80.1,
+  16.75,
+  80.4,
+  17
+ ],
+ "layers": {
+  "places": {
+   "count": 510,
+   "tileCount": 2
+  },
+  "settlements": {
+   "count": 2343,
+   "tileCount": 2
+  },
+  "overture_roads": {
+   "count": 2367,
+   "tileCount": 4
+  }
+ }
+}

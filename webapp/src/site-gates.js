@@ -4,6 +4,7 @@
 import { LAND_USE_GATE, ROAD_ACCESS_GATE, FLOOD_MITIGATION } from './config/model-config.js';
 import { coverAt } from './land-intelligence.js';
 import { assessmentField } from './assessment-field.js';
+import { overtureRoadAccess } from '../shared/overture-habitation.js';
 
 const fin = v => Number.isFinite(v);
 
@@ -44,40 +45,47 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE) {
   };
 }
 
-/** Nearest all-weather OSM highway distance (km). */
+/** Nearest all-weather OSM / Overture highway distance (km). */
 export function nearestAllWeatherKm(osm, classes = ROAD_ACCESS_GATE.classes) {
   const roads = osm?.roads || osm?.highways || [];
   const allowed = new Set(classes || []);
   const hits = roads.filter(r => fin(r.d) && (!allowed.size || allowed.has(r.class) || allowed.has(r.highway)));
-  if (!hits.length) return null;
-  return Math.min(...hits.map(r => r.d));
+  if (hits.length) return Math.min(...hits.map(r => r.d));
+  // Model 8.6: Overture class+surface fallback
+  const ov = overtureRoadAccess(osm?.overture_roads || osm?.overtureRoads || [], classes);
+  return fin(ov.km) ? ov.km : null;
 }
 
 /** Road-access gate: no all-weather within maxKm → review; approach cost feeds Site works. */
 export function roadAccessGate(I, osm = null, G = ROAD_ACCESS_GATE) {
   const maxKm = G.allWeatherMaxKm ?? 2;
-  const km = fin(I.roadAccessKm) ? I.roadAccessKm : nearestAllWeatherKm(osm, G.classes);
+  const ov = overtureRoadAccess(osm?.overture_roads || osm?.overtureRoads || [], G.classes);
+  const km = fin(I.roadAccessKm) ? I.roadAccessKm : (fin(ov.km) ? ov.km : nearestAllWeatherKm(osm, G.classes));
+  const source = fin(ov.km) && !(fin(I.roadAccessKm)) && !(osm?.roads || []).some(r => fin(r.d))
+    ? `Overture ${ov.class || 'road'} (${ov.surface || 'surface'})`
+    : 'Nearest OSM/Overture motorway–tertiary';
+  const step = fin(ov.km) ? (ov.step || 'snapshot') : (fin(km) ? 'snapshot' : 'missing');
   const field = I.evidence?.roadAccess;
   if (field === 'pass' || field === 'fail') {
     return { ok: field === 'pass', kind: 'roadAccess', status: field, km, text: `Road access: field check ${field}${fin(km) ? ` (${km.toFixed(1)} km)` : ''}.` };
   }
   if (!fin(km)) {
     return {
-      ok: null, kind: 'roadAccess', status: 'pending', km: null,
-      text: 'Road access pending (no OSM highway extract yet).',
+      ok: null, kind: 'roadAccess', status: 'pending', km: null, step: 'missing',
+      text: 'Road access pending (no OSM/Overture highway extract yet).',
     };
   }
   if (km > maxKm) {
     return {
-      ok: null, kind: 'roadAccess', status: 'review', km,
+      ok: null, kind: 'roadAccess', status: 'review', km, step,
       approachKm: km,
-      field: assessmentField({ value: km, unit: 'km', source: 'Nearest OSM motorway–tertiary', step: 'live' }),
+      field: assessmentField({ value: km, unit: 'km', source, step }),
       text: `No all-weather road within ${maxKm} km (nearest ${km.toFixed(1)} km): review access; approach spur cost enters Site works.`,
     };
   }
   return {
-    ok: true, kind: 'roadAccess', status: 'pass', km,
-    field: assessmentField({ value: km, unit: 'km', source: 'Nearest OSM motorway–tertiary', step: 'live' }),
+    ok: true, kind: 'roadAccess', status: 'pass', km, step,
+    field: assessmentField({ value: km, unit: 'km', source, step }),
     text: `All-weather road within ${maxKm} km (nearest ${km.toFixed(1)} km).`,
   };
 }

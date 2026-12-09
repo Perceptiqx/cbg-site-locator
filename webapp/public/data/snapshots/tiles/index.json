@@ -2848,7 +2848,35 @@
    ],
    "count": 145059,
    "tileCount": 959
+  },
+  "places": {
+   "tiles": [
+    "320_67",
+    "321_67"
+   ],
+   "count": 510,
+   "tileCount": 2
+  },
+  "settlements": {
+   "tiles": [
+    "320_67",
+    "321_67"
+   ],
+   "count": 2343,
+   "tileCount": 2
+  },
+  "overture_roads": {
+   "tiles": [
+    "320_67",
+    "320_68",
+    "321_67",
+    "321_68"
+   ],
+   "count": 2367,
+   "tileCount": 4
   }
  },
- "builtAt": "2026-12-09T09:39:31.093Z"
+ "builtAt": "2026-12-09T09:39:31.093Z",
+ "overtureRelease": "2026-11-18.0",
+ "overtureAsOf": "2026-12-09T10:01:23.680Z"
 }
