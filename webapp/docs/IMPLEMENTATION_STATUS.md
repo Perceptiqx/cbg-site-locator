@@ -2,40 +2,54 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
-## Model 8.6 — Overture, WRIS water, tiled snapshots, routing — 9 December 2026
+## Model 8.6 — Overture, WRIS water, tiled snapshots, routing — 9–10 December 2026
 
-Branch `cursor/model-8.6-overture-wris-9e59` → base **`dev`** (PR #11 merged). Suite: **501** tests green. No masking: every value records source + step; missing widens range.
+Branch `cursor/model-8.6-overture-wris-9e59` → base **`dev`** (PR #11 merged @ `b214f64`). Suite: **502** tests green. No masking: every value records source + step; missing widens range.
 
 | § | Change |
 | --- | --- |
-| 1 | `snapshots/tiles/{power,water,roads}/{x}_{y}.json.gz` + index; `api/_lib/tiles.js` async LRU; vercel includeFiles; monoliths deleted; cold A/Kondapalli ≪2 s |
-| 2 | Overture DuckDB extract → places / **habitation 100 m grid** / overture_roads (no footprints); setback = nearest cell ≥10 buildings; industry 250 m dedupe; weekly Action (AP+TG bbox) |
+| 1 | `snapshots/tiles/{power,water,roads}/{x}_{y}.json.gz` + index; `api/_lib/tiles.js` async LRU (+ static fetch + SSO bypass); osm NFT includes tiles (~38 MB); monoliths deleted |
+| 2 | Overture DuckDB extract → **places** (industry/settlement filter, minimal fields) + **habitation 100 m grid** clipped to AP+TG polygons; **no overture_roads** (OSM roads stay); setback = nearest cell ≥10 buildings; industry 250 m dedupe; weekly Action commits every 10 chunks |
 | 3 | Power tiles + voltage inference (estimate + DISCOM); APIIC AP live; TG Mac scaffold; `gati_shakti {enabled:false,layers:[]}` |
 | 4 | WRIS canals harvested in Action with retry/backoff into dated water tiles (never live at request); OSM fallback when WRIS unreachable |
-| 5 | Routing ORS → OSRM → ×1.35; batch matrix; 30 d cache; show `routingEngine` |
+| 5 | Routing ORS → OSRM → ×1.35; HeiGIT `api.heigit.org`; batch matrix; 30 d cache; show `routingEngine` |
 | 6 | Health batches of 4, 8 s, **hard-stop 40 s**; completed + `timed out`; live always HTTP 200 |
-| 7 | Six-pin DoD table below (deployed preview, cache-busted) |
+| 7 | Nine-pin DoD table below (deployed preview, cache-busted) |
 
-### Six-pin DoD — DEPLOYED preview (cache-busted) — 9 Dec 2026, Asia/Calcutta
+### Tile budget (git + NFT)
 
-Preview: `cbg-siting-atlas-git-cursor-model-86-overture-7c63f6-perceptiqx.vercel.app` (deployment `dpl_7RpHzSwaCKrtN4PRBTee5HoF8Dhf` @ `d070cc8`). Bypass: project automation secret. Corridor Overture habitation tiles committed after this probe (re-probe after next deploy for habit coverage on all six).
+| Layer | Tiles | Size |
+| --- | --- | --- |
+| habitation | 445 | 20 MB |
+| places | 397 | 2.2 MB |
+| roads (OSM) | 959 | 7.1 MB |
+| water | 991 | 5.2 MB |
+| power | 875 | 3.6 MB |
+| **total** | — | **~38 MB** (<60 MB target) |
 
-| Pin | Lat, Lon | Power SS (w/ V) | Power step / ms | Water feats / canals / tanks | Water step / ms | Places / habit / industry | Places mirror / ms | Routes engine / km | Routes step / ms |
+Overture extract: release `2026-11-18.0`, scope `aptg-polygon`, **43 chunks processed / 29 skipped** (outside AP+TG). Largest function includeFiles set: `api/osm.js` tiles ≈ **38 MB** (≪250 MB).
+
+### Nine-pin DoD — DEPLOYED preview (cache-busted) — 10 Dec 2026, Asia/Calcutta
+
+Preview: `cbg-siting-atlas-jif5c32da-perceptiqx.vercel.app` (deployment `dpl_HzWC4DZfXJuRggnvgE6K21D7Y5Zy` @ `d854264`). All layers step **S** = snapshot/tile; habitation Overture; `routingEngine=ORS`; `/api/osm` <3 s; live health HTTP 200 in 40.8 s.
+
+| Pin | Lat, Lon | Power step / ms | Places step / ms | Roads step / ms | Industry step / ms | Water step / ms | Habit n / step | Routes engine / km / ms | OSM ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A MLV-7 | 16.883371, 80.249547 | 12 (6) | snapshot / 7 | 14 / 10 / 0 · canalCommand | snapshot / 4 | 10 / 200 / 30 | overture / 76 | **OSRM** / 4.15 | live / 566 |
-| Khammam | 17.30, 80.20 | 12 (10) | snapshot / 17 | 20 / 17 / 0 | snapshot / 4 | 10 / 0 / 7 | Overpass / 2111 | **OSRM** / 1.82 | live / 212 |
-| Tiruvuru | 17.05, 80.55 | 11 (4) | snapshot / 3 | 20 / 15 / 0 | snapshot / 4 | 10 / 200 / 13 | overture / 0 | **OSRM** / 3.20 | live / 159 |
-| Suryapet | 17.14, 79.62 | 12 (5) | snapshot / 4 | 6 / 4 / 0 · canalCommand | snapshot / 2 | 10 / 0 / 10 | Overpass / 804 | **OSRM** / 2.16 | live / 159 |
-| Kondapalli | 16.62, 80.52 | 12 (11) | snapshot / 2 | 20 / 8 / 12 · canalCommand | snapshot / 2 | 10 / 0 / 60 | Overpass / 812 | **OSRM** / 13.70 | live / 185 |
-| Kolleru | 16.62, 81.20 | 12 (6) | snapshot / 3 | 20 / 12 / 1 | snapshot / 2 | 10 / 0 / 19 | Overpass / 836 | **OSRM** / 2.34 | live / 178 |
+| A | 16.883371, 80.249547 | S / 55 | S (overture) / 69 | S / 19 | S (overture) / 69 | S / 27 | 200 / S | **ORS** / 2.01 / 580 | 1014 |
+| Khammam | 17.30, 80.20 | S / 3 | S (overture) / 68 | S / 3 | S (overture) / 68 | S / 4 | 200 / S | **ORS** / 56.04 / 191 | 602 |
+| Tiruvuru | 17.05, 80.55 | S / 3 | S (overture) / 27 | S / 3 | S (overture) / 27 | S / 4 | 200 / S | **ORS** / 52.48 / 209 | 391 |
+| Suryapet | 17.14, 79.62 | S / 3 | S (overture) / 20 | S / 1 | S (overture) / 20 | S / 5 | 200 / S | **ORS** / 80.96 / 188 | 232 |
+| Kondapalli | 16.62, 80.52 | S / 3 | S (overture) / 36 | S / 24 | S (overture) / 36 | S / 5 | 200 / S | **ORS** / 54.84 / 196 | 473 |
+| Kolleru | 16.62, 81.20 | S / 2 | S (overture) / 57 | S / 3 | S (overture) / 57 | S / 2 | 200 / S | **ORS** / 147.17 / 190 | 519 |
+| Anantapur | 14.68, 77.60 | S / 3 | S (overture) / 151 | S / 3 | S (overture) / 151 | S / 6 | 200 / S | **ORS** / 7.99 / 468 | 430 |
+| Adilabad | 19.67, 78.53 | S / 3 | S (overture) / 28 | S / 2 | S (overture) / 28 | S / 3 | 200 / S | **ORS** / 6.59 / 214 | 264 |
+| Guntur | 16.30, 80.45 | S / 5 | S (overture) / 96 | S / 16 | S (overture) / 96 | S / 10 | 200 / S | **ORS** / 92.79 / 259 | 861 |
 
-Pin summary: power/water/roads tiles OK (snapshot ≪2 s). Places+industry from Overture when tiles present (A, Tiruvuru ≪2 s cold); Overpass fallback elsewhere until corridor habitation/places tiles redeploy. `routingEngine` = **OSRM** on preview — `ORS_API_KEY` is in Cursor personal secrets but **not** in the Vercel project env (needs dashboard add + redeploy). Health `?live=1` hard-stop 40 s + HTTP 200 shipped. `/api/config` 60 s hang root cause: `export default GET` was treated as Node `(req,res)` so the Web `Response` was ignored — fixed with named `GET` only (`dd52207` / preview `dpl_7pk9tnCiYfsXh44j4Pfa81beaVxJ`: plain config ~700 ms, `?health=1` ~200 ms, `?live=1` HTTP 200 + hard-stop). Corridor extract: 45 place / 52 habitation / 54 road tiles (312 794 cells, 98 568 dense ≥10); weekly Action defaults to full AP+TG.
+Pass: every pin power/places/water/roads/industry from tiles (none live); habitation from Overture; `routingEngine=ORS`; `/api/osm` <3 s; `/api/config?health=1&live=1` → 200 in ≤45 s.
 
-### Blockers
-1. **ORS_API_KEY on Vercel** — add Preview (+ Production) env in Vercel project `cbg-siting-atlas` (value already in Cursor personal secrets); redeploy; confirm `routingEngine=ORS`.
-2. **Full AP+TG Overture** — corridor bbox committed; weekly Action / local `--bbox 76.5,12.5,85,20 --force` expands remainder (workflow lives on this branch until merged to default).
-3. **India-WRIS canals** — Action retries with backoff; API still timed out from this host → OSM canal tiles remain the request-time source.
-4. **TG Mac power harvest** — run `node webapp/scripts/data/fetchers/tg_power_mac.mjs --in …` on Mac.
+### Remaining (non-blocking)
+1. **India-WRIS canals** — Action retries with backoff; API timed out from harvest host → OSM canal tiles tagged for command/FOM remain the request-time source.
+2. **TG Mac power harvest** — run `node webapp/scripts/data/fetchers/tg_power_mac.mjs --in …` on Mac.
 
 ## Model 8.5.2 live-data fixes — 9 December 2026
 
