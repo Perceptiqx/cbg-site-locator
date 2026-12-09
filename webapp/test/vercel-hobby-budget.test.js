@@ -41,3 +41,13 @@ test('/api/config NFT graph stays free of geotiff/osm/landcover/tiles', async ()
   assert.deepEqual(heavy, [], `config bundle pulled heavy modules: ${heavy.join(', ')}`);
   assert.ok(result.outputFiles[0].contents.length < 200_000, 'config bundle unexpectedly large');
 });
+
+test('/api/config uses named GET only (no default Web Response export)', () => {
+  const src = fs.readFileSync(path.join(API_DIR, 'config.js'), 'utf8');
+  assert.match(src, /export\s+async\s+function\s+GET\b/);
+  assert.doesNotMatch(
+    src,
+    /^export\s+default\b/m,
+    'default export returning Response is ignored as Node (req,res) and times out',
+  );
+});
