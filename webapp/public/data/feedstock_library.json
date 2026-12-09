@@ -956,6 +956,18 @@
       "asOf": "2026-11-30",
       "source": "CBG Atlas 0.25 degree spatial grid tile specification (Model 8.1 B1)"
     },
+    "gati_shakti": {
+      "value": {
+        "enabled": false,
+        "layers": []
+      },
+      "unit": "PM Gati Shakti National Master Plan layer toggle",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-09",
+      "source": "Model 8.6 placeholder — https://pmgatishakti.gov.in/ ; enabled:false, layers:[] until connected"
+    },
+
     "ga_station_absorption_band": {
       "value": {
         "minKgDay": 300,

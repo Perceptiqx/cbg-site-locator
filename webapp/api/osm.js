@@ -4,6 +4,7 @@ import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
 import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
+import { inferVoltages, GATI_SHAKTI_PLACEHOLDER } from '../shared/voltage-inference.js';
 
 const MIRRORS = [
   'https://ovp.dresel.systems/api-as/interpreter',
@@ -281,10 +282,11 @@ async function handle(request) {
       return true;
     });
   };
-  // Prefer voltage-tagged substations so null-voltage near-pins don't hide usable ones in top-N.
+  // Model 8.6: infer missing voltages (labelled estimate + DISCOM check); never silent.
+  const inferred = inferVoltages(dedupeById(substations), dedupeById(lines));
   const pickSubstations = (list, n = 12) => {
-    const deduped = dedupeById(list).sort(byD);
-    const withV = deduped.filter(s => Number.isFinite(s.voltage_kv) && s.voltage_kv > 0);
+    const deduped = list.sort(byD);
+    const withV = deduped.filter(s => Number.isFinite(s.voltage_kv) && s.voltage_kv > 0 && !s.voltage_inferred);
     const pick = [];
     for (const s of withV) { if (pick.length >= Math.min(8, n)) break; pick.push(s); }
     for (const s of deduped) {
@@ -296,11 +298,13 @@ async function handle(request) {
   const lineClasses = [
     ['220 kV and above', l => l.voltage_kv >= 220], ['132 kV', l => l.voltage_kv >= 100 && l.voltage_kv < 220],
     ['33 kV / 66 kV', l => l.voltage_kv >= 30 && l.voltage_kv < 100], ['11 kV', l => l.voltage_kv > 5 && l.voltage_kv < 30],
-    ['Voltage not tagged', l => l.voltage_kv == null],
+    ['Voltage not tagged / inferred', l => l.voltage_kv == null || l.voltage_inferred],
   ];
   const roadClasses = [['National / state highway', r => /motorway|trunk|primary/.test(r.class)], ['Secondary road', r => r.class === 'secondary'], ['Tertiary road', r => r.class === 'tertiary']];
   const fromSnap = Object.values(status).some(s => s.fromSnapshot);
   const allSnapPartsOk = ['power', 'water', 'roads'].every(p => !status[p] || status[p].ok);
+  const ssOut = pickSubstations(inferred.substations, 12);
+  const linesOut = inferred.lines.sort(byD).slice(0, 50);
 
   return json({
     source: fromSnap
@@ -308,10 +312,16 @@ async function handle(request) {
       : 'OpenStreetMap contributors via Overpass API',
     step: fromSnap ? 'snapshot' : 'live',
     parts: status, fetched: new Date().toISOString(),
-    substations: pickSubstations(substations, 12),
+    substations: ssOut,
     water: dedupeById(water).sort(byD).slice(0,20),
-    powerLines: dedupeById(lines).sort(byD).slice(0,50),
-    lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(lines, fn) })).filter(x => x.nearest),
+    powerLines: linesOut,
+    lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(linesOut, fn) })).filter(x => x.nearest),
+    voltageInference: {
+      inferredCount: ssOut.filter(s => s.voltage_inferred).length + linesOut.filter(l => l.voltage_inferred).length,
+      discomCheckRequired: ssOut.some(s => s.discomCheck) || linesOut.some(l => l.discomCheck),
+      note: 'Untagged voltages are labelled estimate from nearest tagged neighbour; confirm with DISCOM feasibility letter.',
+    },
+    gati_shakti: GATI_SHAKTI_PLACEHOLDER,
     places: places.sort(byD).slice(0, 10),
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
     roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(dedupeById(roads), fn) })).filter(x => x.nearest),
