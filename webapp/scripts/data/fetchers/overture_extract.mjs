@@ -49,61 +49,68 @@ function chunkBbox([w, s, e, n], step = 1) {
   return boxes;
 }
 
-function duckCopy(sqlBody, label) {
-  const tmp = path.join(os.tmpdir(), `ov-${label}-${process.pid}-${Date.now()}.json`);
+/** One DuckDB process per chunk — install extensions once, three COPYs. */
+function duckExtractChunk(release, [w, s, e, n]) {
+  const placeGlob = `s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*`;
+  const bldgGlob = `s3://overturemaps-us-west-2/release/${release}/theme=buildings/type=building/*`;
+  const roadGlob = `s3://overturemaps-us-west-2/release/${release}/theme=transportation/type=segment/*`;
+  const cell = HABITATION_CELL_DEG;
+  const stamp = `${process.pid}-${Date.now()}`;
+  const placesTmp = path.join(os.tmpdir(), `ov-places-${stamp}.json`);
+  const habitTmp = path.join(os.tmpdir(), `ov-habit-${stamp}.json`);
+  const roadsTmp = path.join(os.tmpdir(), `ov-roads-${stamp}.json`);
   const sql = `
 INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
 SET s3_region='us-west-2';
-COPY (${sqlBody}) TO '${tmp.replace(/\\/g, '/')}' (FORMAT JSON, ARRAY true);
+SET threads TO 4;
+COPY (
+  SELECT id, names.primary AS name, coalesce(basic_category, taxonomy.primary) AS category,
+         ST_X(geometry) AS lon, ST_Y(geometry) AS lat
+  FROM read_parquet('${placeGlob}', hive_partitioning=1)
+  WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
+    AND names.primary IS NOT NULL
+) TO '${placesTmp.replace(/\\/g, '/')}' (FORMAT JSON, ARRAY true);
+COPY (
+  WITH pts AS (
+    SELECT ST_X(ST_Centroid(geometry)) AS lon, ST_Y(ST_Centroid(geometry)) AS lat
+    FROM read_parquet('${bldgGlob}', hive_partitioning=1)
+    WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
+  ),
+  cells AS (
+    SELECT floor(lon / ${cell})::INT AS ix, floor(lat / ${cell})::INT AS iy,
+           count(*)::INT AS buildingCount
+    FROM pts GROUP BY 1,2
+  )
+  SELECT (ix + 0.5) * ${cell} AS lon, (iy + 0.5) * ${cell} AS lat, buildingCount
+  FROM cells WHERE buildingCount >= 1
+) TO '${habitTmp.replace(/\\/g, '/')}' (FORMAT JSON, ARRAY true);
+COPY (
+  SELECT id, class, subclass,
+         ST_X(ST_Centroid(geometry)) AS lon, ST_Y(ST_Centroid(geometry)) AS lat
+  FROM read_parquet('${roadGlob}', hive_partitioning=1)
+  WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
+    AND subtype = 'road'
+    AND class IN ('motorway','trunk','primary','secondary','tertiary','residential','unclassified')
+) TO '${roadsTmp.replace(/\\/g, '/')}' (FORMAT JSON, ARRAY true);
 `;
   const r = spawnSync(duckdbBin(), [], { input: sql, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  if (r.status !== 0) {
-    try { fs.unlinkSync(tmp); } catch { /* */ }
-    throw new Error(`duckdb ${label}: ${(r.stderr || r.stdout || '').slice(0, 800)}`);
-  }
-  try {
-    const text = fs.readFileSync(tmp, 'utf8').trim();
-    return text ? JSON.parse(text) : [];
-  } finally {
-    try { fs.unlinkSync(tmp); } catch { /* */ }
-  }
-}
-
-function writeLayerTiles(layer, rows, meta, mapFeature) {
-  const byTile = new Map();
-  for (const row of rows) {
-    const f = mapFeature(row);
-    if (!f) continue;
-    const lon = f.properties._lon, lat = f.properties._lat;
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-    const key = tileXY(lon, lat).join('_');
-    if (!byTile.has(key)) byTile.set(key, []);
-    const { _lon, _lat, ...props } = f.properties;
-    byTile.get(key).push({ type: 'Feature', geometry: f.geometry, properties: props });
-  }
-  const dir = path.join(OUT, layer);
-  fs.mkdirSync(dir, { recursive: true });
-  // Remove stale tiles for this layer when doing a full refresh so old Madhira-only seeds do not linger.
-  if (hasFlag('force') || hasFlag('replace-layer')) {
-    for (const f of fs.readdirSync(dir)) {
-      if (f.endsWith('.json.gz')) fs.unlinkSync(path.join(dir, f));
+  const readJson = (p) => {
+    try {
+      const text = fs.readFileSync(p, 'utf8').trim();
+      return text ? JSON.parse(text) : [];
+    } finally {
+      try { fs.unlinkSync(p); } catch { /* */ }
     }
+  };
+  if (r.status !== 0) {
+    for (const p of [placesTmp, habitTmp, roadsTmp]) try { fs.unlinkSync(p); } catch { /* */ }
+    throw new Error(`duckdb chunk: ${(r.stderr || r.stdout || '').slice(0, 800)}`);
   }
-  const tileIds = [];
-  let count = 0;
-  for (const [key, features] of byTile) {
-    fs.writeFileSync(path.join(dir, `${key}.json.gz`), zlib.gzipSync(JSON.stringify({
-      type: 'FeatureCollection', tile: key, layer,
-      asOf: meta.asOf, source: meta.source, sourceUrl: meta.sourceUrl,
-      release: meta.release, step: 'snapshot',
-      cellM: layer === 'habitation' ? HABITATION_CELL_M : undefined,
-      features,
-    })));
-    tileIds.push(key);
-    count += features.length;
-  }
-  tileIds.sort();
-  return { tiles: tileIds, count, tileCount: tileIds.length };
+  return {
+    places: readJson(placesTmp),
+    habitation: readJson(habitTmp),
+    roads: readJson(roadsTmp),
+  };
 }
 
 function upsertIndex(layerRows, meta) {
@@ -130,47 +137,8 @@ function upsertIndex(layerRows, meta) {
   return index;
 }
 
-function extractChunk(release, [w, s, e, n]) {
-  const placeGlob = `s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*`;
-  const bldgGlob = `s3://overturemaps-us-west-2/release/${release}/theme=buildings/type=building/*`;
-  const roadGlob = `s3://overturemaps-us-west-2/release/${release}/theme=transportation/type=segment/*`;
-  const cell = HABITATION_CELL_DEG;
-
-  const places = duckCopy(`
-    SELECT id, names.primary AS name, coalesce(basic_category, taxonomy.primary) AS category,
-           ST_X(geometry) AS lon, ST_Y(geometry) AS lat
-    FROM read_parquet('${placeGlob}', hive_partitioning=1)
-    WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
-      AND names.primary IS NOT NULL
-  `, 'places');
-
-  // Habitation grid only — aggregate centroids to 100 m cells; never emit footprints.
-  const habitation = duckCopy(`
-    WITH pts AS (
-      SELECT ST_X(ST_Centroid(geometry)) AS lon, ST_Y(ST_Centroid(geometry)) AS lat
-      FROM read_parquet('${bldgGlob}', hive_partitioning=1)
-      WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
-    ),
-    cells AS (
-      SELECT floor(lon / ${cell})::INT AS ix, floor(lat / ${cell})::INT AS iy,
-             count(*)::INT AS buildingCount
-      FROM pts GROUP BY 1,2
-    )
-    SELECT (ix + 0.5) * ${cell} AS lon, (iy + 0.5) * ${cell} AS lat, buildingCount
-    FROM cells
-    WHERE buildingCount >= 1
-  `, 'habitation');
-
-  const roads = duckCopy(`
-    SELECT id, class, subclass,
-           ST_X(ST_Centroid(geometry)) AS lon, ST_Y(ST_Centroid(geometry)) AS lat
-    FROM read_parquet('${roadGlob}', hive_partitioning=1)
-    WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n}
-      AND subtype = 'road'
-      AND class IN ('motorway','trunk','primary','secondary','tertiary','residential','unclassified')
-  `, 'roads');
-
-  return { places, habitation, roads };
+function extractChunk(release, box) {
+  return duckExtractChunk(release, box);
 }
 
 export async function main() {
@@ -283,8 +251,11 @@ export async function main() {
   function flushLayer(layer) {
     const dir = path.join(OUT, layer);
     fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(dir)) {
-      if (f.endsWith('.json.gz')) fs.unlinkSync(path.join(dir, f));
+    const replaceAll = hasFlag('replace-layer') || (hasFlag('force') && bbox.join(',') === APTG_BBOX.join(','));
+    if (replaceAll) {
+      for (const f of fs.readdirSync(dir)) {
+        if (f.endsWith('.json.gz')) fs.unlinkSync(path.join(dir, f));
+      }
     }
     const byTile = layerAccum[layer];
     const tileIds = [];
@@ -299,6 +270,14 @@ export async function main() {
       })));
       tileIds.push(key);
       count += features.length;
+    }
+    // Merge mode: keep existing tile ids in the index count.
+    if (!replaceAll && fs.existsSync(dir)) {
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.endsWith('.json.gz')) continue;
+        const key = f.replace(/\.json\.gz$/, '');
+        if (!tileIds.includes(key)) tileIds.push(key);
+      }
     }
     tileIds.sort();
     return { tiles: tileIds, count, tileCount: tileIds.length };

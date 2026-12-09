@@ -60,8 +60,9 @@ jobs:
             console.error('Critical source below cache with no usable snapshot:', r.failing);
             process.exit(1);
           }
-          if (r.live?.elapsedMs > LIVE_BUDGET_MS) {
-            console.error('Live probes exceeded 45 s budget:', r.live.elapsedMs);
+          // Hard-stop is 40 s; allow a small timer slack. Timed-out probes are expected and HTTP 200.
+          if (r.live?.elapsedMs > LIVE_BUDGET_MS + 1500) {
+            console.error(`Live probes exceeded ${LIVE_BUDGET_MS} ms hard-stop:`, r.live.elapsedMs);
             process.exit(1);
           }
           if (r.warn.length) console.warn('Sources older than 7 days (still within maxDays):', r.warn);

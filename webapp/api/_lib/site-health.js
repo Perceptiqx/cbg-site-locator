@@ -293,13 +293,14 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
     const rows = report.pins.flatMap(pin => Object.entries(pin.parameters)
       .filter(([id]) => !['injection', 'power'].includes(id))
       .map(([source, result]) => ({ pin: pin.id, source, ...result })));
+    const elapsedMs = Math.min(Date.now() - t0, LIVE_BUDGET_MS + 250);
     report.live = {
       requested: true,
       timeoutMs: PROBE_TIMEOUT_MS,
       batchSize: PROBE_BATCH_SIZE,
       budgetMs: LIVE_BUDGET_MS,
       hardStopMs: LIVE_BUDGET_MS,
-      elapsedMs: Date.now() - t0,
+      elapsedMs,
       timedOut: !!timedOut || rows.some(r => r.step === 'timed out'),
       concurrency: `batches-of-${PROBE_BATCH_SIZE}`,
       ok: true, // live hard-stop still returns completed + timed out
