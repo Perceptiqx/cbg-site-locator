@@ -145,6 +145,12 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
   const condList = (FV?.conditions || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
   const checkList = (FV?.nextChecks || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
 
+  const LV = A.inputs?.landValueAssessment || A.estimate?.inputs?.landValueAssessment;
+  const landEstimate = !LV || LV.step !== 'live';
+  const landPriceBadge = landEstimate
+    ? `<p class="land-price-estimate" role="status">Land price: estimate (mandal prior)</p>`
+    : `<p class="land-price-live" role="status">Land price: IGRS registration benchmark</p>`;
+
   return `<section class="decision-brief" aria-label="Decision brief">
     <div class="decision-strip ${pending ? 'grey' : esc(D.tone)}">
       <div class="decision-strip__score"><b>${S.score ?? '–'}</b><small>/100</small><span class="decision-strip__rank">rank score</span></div>
@@ -152,6 +158,7 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
         <span class="decision-strip__k">${pending ? 'Provisional verdict' : 'Feasibility'}</span>
         <strong>${pending ? 'Source checks still running' : esc(FV?.headline || D.title)}</strong>
         <p>${pending ? 'Score and cost range update as evidence arrives.' : esc(FV?.summary || D.summary)}</p>
+        ${landPriceBadge}
       </div>
     </div>
     ${pending ? '' : `<div class="feasibility-plain">

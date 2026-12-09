@@ -2,6 +2,37 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.5.2 live-data fixes — 9 December 2026
+
+Branch `cursor/model-852-live-data-e4c0`. Suite: **468** tests green. Base `dev` @ `498006d`. Remote `cursor/delivery-path-basis-route-9abe` deleted (PR #5 superseded by #10).
+
+**Preview (Hobby fix):** Ready — https://cbg-siting-atlas-git-cursor-model-852-f23e0e-techcitta-projects.vercel.app (deployment `7NeVuRZoGu2AVPswXgQWDkhgs29g`, 12 serverless routes). Health is `/api/config?health=1[&live=1]` (no `api/health.js`).
+
+| § | Change |
+| --- | --- |
+| 1 | Weekly Geofabrik AP+TG → `snapshots/osm_infra_{ap,tg}.geojson.gz` (+ meta `.json`); `/api/osm` snapshot-first, Overpass fallback; `power=plant` excluded from nearest substation |
+| 2 | OSM power/water/roads never ✗ when extract exists; local probes &lt; 3 s from snapshot |
+| 3 | Soil 0 / no-data → null → regional estimate, soil factor 1.0; never pH 0 |
+| 4 | Flood HAND-v3 ignores OSM reservoir/basin and JRC seasonal (no outflow) beyond 500 m as drain |
+| 5 | Health via `/api/config?health=1` (+ `&live=1`); `config` `maxDuration` 60; parallel 8 s/source; Hobby ≤12 routes (no `api/health.js`) |
+| 6 | Edge: 5 TPD ≤ 15 TPD on negative margin; no-outlets &lt; outlets (regional cascade); API error ≡ empty |
+| 7 | Amber card label `Land price: estimate (mandal prior)` until Mac IGRS |
+
+### Six-pin per-source probe — 9 Dec 2026 IST
+
+**Source of values:** local Node handlers in this cloud agent (same code as preview). **Not** re-fetched from the deployed preview URL — that host returns Vercel Authentication SSO `302` to anonymous HTTP (`vercel curl` / MCP auth declined). Preview itself is **Ready** after the Hobby-cap fix.
+
+| Pin | Lat, Lon | OSM P/W/R | OSM ms | SS w/ V | Soil pH | Flood gate | HAND / occ | Drain | Impound skip | Land | GW | Routes | APIIC |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A MLV-7 | 16.883371, 80.249547 | ✓/✓/✓ snap | 984 | 3 (220 kV @ 12.4 km) | 6.7 live | **pass** | 10.7 / 0% | dem | 27 | estimate | error 8s | error 8s | live |
+| Khammam | 17.30, 80.20 | ✓/✓/✓ snap | 143 | 6 (400 kV @ 8.0 km) | 6.7 live | **pass** | 12.5 / 0% | water | 0 | estimate | error 8s | error 8s | live |
+| Tiruvuru | 17.05, 80.55 | ✓/✓/✓ snap | 163 | 4 (220 kV @ 16.6 km) | 6.7 live | **review** (DEM-only HAND 3.9 m; tank not drain) | 3.9 / 0% | dem | 153 | estimate | error 8s | error 8s | live |
+| Suryapet | 17.14, 79.62 | ✓/✓/✓ snap | 131 | 5 (132 kV @ 3.0 km) | null → estimate | **review** (max500 11%) | 12.7 / 0% | dem | 915 | estimate | error 8s | error 8s | live |
+| Kondapalli | 16.62, 80.52 | ✓/✓/✓ snap | 245 | 9 (220 kV @ 3.3 km) | 6.1 live | **pass** | 179.9 / 0% | dem | 0 | estimate | error 8s | error 8s | live |
+| Kolleru | 16.62, 81.20 | ✓/✓/✓ snap | 129 | 5 (220 kV @ 9.4 km) | null → estimate | **fail** | 0.5 / 28% | water | 4074 | estimate | error 8s | error 8s | live |
+
+Pin summary: Suryapet + Khammam each ≥1 voltage-tagged substation from extract; OSM parts never ✗; Tiruvuru no longer drains on the ~2 km tank (DEM-only review); Kolleru still fails on wetland occurrence; soil nulls estimate (never pH 0); land still mandal-prior estimate (amber).
+
 ## Model 8.5.1 hardening — 9 December 2026
 
 Branch `cursor/model-8.5-pin-score-fa90` (PR #10). Suite: **460** tests green. Hardening before merge to `dev`.

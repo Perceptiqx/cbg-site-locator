@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {POST,parseJSON,validateResult} from '../api/research.js';
 import {GET as config} from '../api/config.js';
 import {refreshSources,POST as refresh} from '../api/refresh.js';
-import {GET as osm} from '../api/osm.js';
+import {GET as osm, _test as osmTest} from '../api/osm.js';
 const request=(body,headers={})=>new Request('https://atlas.test/api/research',{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
 test('research configuration exposes booleans only; missing keys fail clearly',async()=>{
  const saved={...process.env};delete process.env.OPENAI_API_KEY;delete process.env.ANTHROPIC_API_KEY;
@@ -33,8 +33,9 @@ test('refresh reports upstream failure instead of inventing refreshed layers',as
 });
 test('OSM returns 11 kV geometry; an unknown-voltage line stays unknown',async()=>{
  const fetch=globalThis.fetch;
+ osmTest.reset(); osmTest.setForceOverpass(true);
  globalThis.fetch=async()=>Response.json({elements:[{type:'way',id:1,tags:{power:'minor_line'},geometry:[{lat:17,lon:80},{lat:17.01,lon:80}]},{type:'way',id:2,tags:{power:'line',voltage:'11000'},geometry:[{lat:17,lon:80.001},{lat:17.01,lon:80.001}]}]});
- try{const r=await osm(new Request('https://atlas.test/api/osm?lat=17&lon=80&parts=power'));const j=await r.json();assert.equal(j.parts.power.ok,true);assert.equal(j.powerLines.find(l=>l.id==='way/1').voltage_kv,null);assert.equal(j.powerLines.find(l=>l.id==='way/2').voltage_kv,11);assert.ok(j.powerLines[0].geometry.length>1);}finally{globalThis.fetch=fetch;}
+ try{const r=await osm(new Request('https://atlas.test/api/osm?lat=17&lon=80&parts=power&overpass=1&refresh=1'));const j=await r.json();assert.equal(j.parts.power.ok,true);assert.equal(j.powerLines.find(l=>l.id==='way/1').voltage_kv,null);assert.equal(j.powerLines.find(l=>l.id==='way/2').voltage_kv,11);assert.ok(j.powerLines[0].geometry.length>1);}finally{globalThis.fetch=fetch;osmTest.reset();}
 });
 test('successful public refresh returns validated portal records and operator groups',async()=>{
  const fetch=globalThis.fetch,raw=JSON.parse(fs.readFileSync(new URL('../../data/gobardhan/gobardhan_locator_raw.json',import.meta.url)));

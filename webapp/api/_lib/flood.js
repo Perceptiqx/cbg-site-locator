@@ -2,13 +2,16 @@ import {fromUrl} from 'geotiff';
 import {json,fail,pointFrom,fetchJSON,km} from './util.js';
 import {withRequestBudget,upstream,requestSignal} from './upstream.js';
 import {FLOOD_GATE} from '../../src/config/model-config.js';
+import {impoundmentFeatures,flowingWaterways,pointInImpoundment} from './osm-infra.js';
 
 const STAC='https://planetarycomputer.microsoft.com/api/stac/v1/search',SAS='https://planetarycomputer.microsoft.com/api/sas/v1/token/jrc-gsw';
 const GSW_INFO='https://global-surface-water.appspot.com/',DEM_INFO='https://registry.opendata.aws/copernicus-dem/';
 const TTL=30*864e5,PARTIAL_TTL=15*6e4,cache=new Map(),inflight=new Map();let token=null;const tiles=new Map();
 
 /** HAND method version — included in the server cache key so old 30-day results are not reused. */
-export const FLOOD_METHOD='hand-v2';
+export const FLOOD_METHOD='hand-v3';
+/** Impounded tanks/reservoirs beyond this distance are ignored as drainage targets. */
+export const IMPOUND_IGNORE_M=500;
 
 export const demTileUrl=([lon,lat])=>{const la=Math.floor(lat),lo=Math.floor(lon),id=`Copernicus_DSM_COG_10_${la<0?'S':'N'}${String(Math.abs(la)).padStart(2,'0')}_00_${lo<0?'W':'E'}${String(Math.abs(lo)).padStart(3,'0')}_00_DEM`;return `https://copernicus-dem-30m.s3.amazonaws.com/${id}/${id}.tif`;};
 const boxAround=([lon,lat],rKm)=>{const dy=rKm/111.32,dx=rKm/(111.32*Math.cos(lat*Math.PI/180));return [lon-dx,lat-dy,lon+dx,lat+dy];};
@@ -39,22 +42,33 @@ function pinElevMedian(dem,pt){
 
 export function floodCacheKey(pt,method=FLOOD_METHOD){return pt.map(x=>x.toFixed(4)).join(',')+':'+method;}
 
-// Screening metrics from an occurrence grid (0-100 %) and a DEM grid (m). Either grid may be null.
-export function floodMetrics(pt,occ,dem,G=FLOOD_GATE){
- const out={occurrencePct:null,maxOccurrence500m:null,hand:null,pinElevM:null,drainDistanceKm:null,drainBasis:null,drainSource:null};
+/**
+ * Model 8.5.2: ignore impounded tanks/reservoirs (OSM water=reservoir/basin, or JRC
+ * seasonal water with no outflow waterway) as drain beyond IMPOUND_IGNORE_M (500 m).
+ * opts.isImpounded(cell) / opts.hasOutflow(cell) come from the OSM infra snapshot.
+ */
+export function floodMetrics(pt,occ,dem,G=FLOOD_GATE,opts={}){
+ const out={occurrencePct:null,maxOccurrence500m:null,hand:null,pinElevM:null,drainDistanceKm:null,drainBasis:null,drainSource:null,drainSkippedImpound:0};
  if(occ){out.occurrencePct=at(occ,pt);let m=null;for(const [c,v] of cells(occ))if(km(pt,c)*1000<=G.bufferM&&(m==null||v>m))m=v;out.maxOccurrence500m=m;}
  if(!dem)return out;
  const pin=pinElevMedian(dem,pt);
  if(pin==null)return out;
  out.pinElevM=+pin.toFixed(1);
  const minDistKm=(G.drainMinDistM??150)/1000;
- let water=null;const demVals=[];
+ const ignoreKm=(opts.impoundIgnoreM??IMPOUND_IGNORE_M)/1000;
+ const isImpounded=typeof opts.isImpounded==='function'?opts.isImpounded:()=>false;
+ const hasOutflow=typeof opts.hasOutflow==='function'?opts.hasOutflow:()=>true;
+ let water=null;const demVals=[];let skipped=0;
  for(const [c,v] of cells(dem)){
   const d=km(pt,c);if(d>G.drainRadiusKm||d<minDistKm)continue;
-  demVals.push({v,d});
+  demVals.push({v,d,c});
   const o=occ?at(occ,c):null;
-  if(o!=null&&o>=G.drainOccurrencePct&&(!water||v<water.v))water={v,d};
+  if(o==null||o<G.drainOccurrencePct)continue;
+  // Beyond 500 m: skip OSM reservoirs/basins and seasonal water with no outflow waterway.
+  if(d>ignoreKm&&(isImpounded(c)||!hasOutflow(c))){skipped+=1;continue;}
+  if(!water||v<water.v)water={v,d,c};
  }
+ out.drainSkippedImpound=skipped;
  let drain=null,source=null;
  if(water){drain=water;source='water';}
  else if(demVals.length){
@@ -68,9 +82,10 @@ export function floodMetrics(pt,occ,dem,G=FLOOD_GATE){
  out.hand=Math.max(0,+(pin-drain.v).toFixed(1));
  out.drainDistanceKm=+drain.d.toFixed(2);
  out.drainSource=source;
- out.drainBasis=source==='water'
-  ?`lowest mapped-water cell (occurrence ≥ ${G.drainOccurrencePct}%) within ${G.drainRadiusKm} km`
-  :`${G.drainDemPercentile??5}th-percentile DEM elevation within ${G.drainRadiusKm} km beyond ${G.drainMinDistM??150} m (no mapped water)`;
+ const skipNote = skipped ? ` (ignored ${skipped} impounded/seasonal cells beyond ${IMPOUND_IGNORE_M} m)` : '';
+ out.drainBasis = source === 'water'
+  ? `lowest mapped-water cell (occurrence ≥ ${G.drainOccurrencePct}%) within ${G.drainRadiusKm} km${skipNote}`
+  : `${G.drainDemPercentile ?? 5}th-percentile DEM elevation within ${G.drainRadiusKm} km beyond ${G.drainMinDistM ?? 150} m (no mapped water)${skipped ? `; ${skipped} impounded cells ignored` : ''}`;
  return out;
 }
 
@@ -94,13 +109,24 @@ export async function floodAt(pt,{signal=requestSignal()}={}){
  ]);
  const occ=occR.status==='fulfilled'?occR.value.grid:null,dem=demR.status==='fulfilled'?demR.value:null;
  if(!occ&&!dem)throw Error('Surface water: '+occR.reason?.message+'; DEM: '+demR.reason?.message);
- const m=floodMetrics(pt,occ,dem);
+ // OSM snapshot reservoirs + flowing waterways for impoundment filter (sync, local files).
+ let impounds=[],flowing=[];
+ try{impounds=impoundmentFeatures(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ try{flowing=flowingWaterways(pt,{radiusKm:FLOOD_GATE.drainRadiusKm+1});}catch{/* snapshot optional */}
+ const outflowRadiusKm=0.25; // ~250 m — seasonal cell needs a nearby river/canal/stream
+ const opts=(impounds.length||flowing.length)?{
+  isImpounded:c=>pointInImpoundment(c,impounds),
+  // Seasonal JRC water without a nearby outflow waterway counts as impounded beyond 500 m.
+  hasOutflow:c=>flowing.some(w=>km(c,w.at)<=outflowRadiusKm),
+ }:{};
+ const m=floodMetrics(pt,occ,dem,FLOOD_GATE,opts);
  const sources=[
   {id:'jrc_gsw',label:'JRC Global Surface Water occurrence 1984–2021 (30 m), Planetary Computer'+(occ?` tile ${occR.value.item}`:''),url:GSW_INFO,status:occ?'updated':'unavailable',error:occ?undefined:occR.reason?.message,clipped:occ?.clipped||undefined},
-  {id:'copernicus_glo30',label:'Copernicus GLO-30 DEM (30 m DSM), AWS open data',url:DEM_INFO,status:dem?'updated':'unavailable',error:dem?undefined:demR.reason?.message,clipped:dem?.clipped||undefined}
+  {id:'copernicus_glo30',label:'Copernicus GLO-30 DEM (30 m DSM), AWS open data',url:DEM_INFO,status:dem?'updated':'unavailable',error:dem?undefined:demR.reason?.message,clipped:dem?.clipped||undefined},
+  {id:'osm_impoundments',label:`OSM reservoirs/basins ignored as drain beyond ${IMPOUND_IGNORE_M} m (${impounds.length} nearby)`,status:impounds.length||flowing.length?'snapshot':'unavailable'}
  ];
  const ok=m.occurrencePct!=null&&m.hand!=null;
- return {...m,method:FLOOD_METHOD,sources,asOf:new Date().toISOString(),ok,partial:!ok||!!(occ?.clipped||dem?.clipped)};
+ return {...m,method:FLOOD_METHOD,sources,asOf:new Date().toISOString(),ok,partial:!ok||!!(occ?.clipped||dem?.clipped),impoundmentsNearby:impounds.length,flowingNearby:flowing.length};
 }
 
 export async function GET(request){

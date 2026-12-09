@@ -11,7 +11,7 @@ import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 import { scaleByPercentiles, assessmentField, locationCostScale, tpdScaleBand } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
-import { REGIONAL_NAPIER_COVERAGE, decisiveMissing, cantDecideVerdict } from './missing-data.js';
+import { REGIONAL_NAPIER_COVERAGE, regionalCascadeKm, decisiveMissing, cantDecideVerdict } from './missing-data.js';
 export { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 export const SITE_WEIGHTS = {
@@ -231,7 +231,12 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   const trunkStatus = normaliseInjectionStatus(featureStatus(A.tapoff) ?? I.injectionPointStatusTrunk);
   const cgdStatus = normaliseInjectionStatus(featureStatus(A.cgs) ?? I.injectionPointStatusCgd);
   const plan = I.estimates?.inputs?.cascadePlan, stations = (A.cng50 ?? 0) + (fin(A.mother?.d) && A.mother.d <= 50 ? 1 : 0);
-  const depth = plan && fin(plan.weightedKm) ? (1 - clamp((plan.shortfallPct || 0) / 100)) * lin(plan.weightedKm, 15, 80) : clamp(stations / 6);
+  // Model 8.5.2: no outlets → regional cascade km (never optimistic station-count 100).
+  const regional = (!plan || !fin(plan.weightedKm)) ? regionalCascadeKm(A) : null;
+  const cascadeKm = plan && fin(plan.weightedKm) ? plan.weightedKm : (fin(regional?.value) ? regional.value : null);
+  const depth = fin(cascadeKm)
+    ? (1 - clamp((plan?.shortfallPct || 0) / 100)) * lin(cascadeKm, 15, 80)
+    : clamp(stations / 6);
   // Model 8.5: injection distance, route feasible, capacity headroom, interim cascade depth.
   // Assume GAIL injection when in reach; tap-off status is a check only (never a score penalty).
   const cfg = offtakeCfg(I);
@@ -249,18 +254,21 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
     const casScale = Sc.cascadeWeightedKm || { good: 15, bad: 80 };
     const injDist = injFeasible && fin(injKm)
       ? lin(injKm, injScale.good, injScale.bad)
-      : (plan && fin(plan.weightedKm) ? lin(plan.weightedKm, casScale.good, casScale.bad) : depth);
+      : (fin(cascadeKm) ? lin(cascadeKm, casScale.good, casScale.bad) : depth);
     const injBasis = injFeasible
       ? `Nearest listed injection ${fin(injKm) ? injKm.toFixed(1) + ' km' : 'not found'} (status ${injStatus} — confirm with PIL/GAIL; not scored). ${injScale.good} km → 100, ${injScale.bad} km → 0.`
       : (plan && fin(plan.weightedKm)
         ? `No injection in reach: cascade weighted ${plan.weightedKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0).`
-        : `No injection in reach: ${stations} CNG/mother stations within 50 km.`);
+        : fin(cascadeKm)
+          ? `No injection and no outlets: regional cascade ${cascadeKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0); not ₹0 delivery.`
+          : `No injection in reach: ${stations} CNG/mother stations within 50 km.`);
     // Route feasible: trunk standalone >10 TPD = 1; ≤10 needs cluster; CGD in reach = 1; cascade-only still feasible.
     let routeFeasible = 0.5, routeKnown = false, routeBasis = 'Route feasibility unresolved.';
     if (trunkOk) { routeFeasible = 1; routeKnown = true; routeBasis = TF.text; }
     else if (cgdInReach) { routeFeasible = 1; routeKnown = true; routeBasis = `CGD city gate in reach at ${cgs.toFixed(1)} km.`; }
     else if (trunkInReach && !TF.ok) { routeFeasible = 0; routeKnown = true; routeBasis = TF.text; }
     else if (plan && fin(plan.weightedKm)) { routeFeasible = 1; routeKnown = true; routeBasis = 'Cascade outlets reachable; injection not in reach.'; }
+    else if (fin(cascadeKm)) { routeFeasible = 0.55; routeKnown = true; routeBasis = 'Regional cascade estimate only — no mapped outlets; confirm buyer acceptance.'; }
     // Capacity headroom: GA residual ÷ (this TPD + competing); ≥1.5×=100, ≤1.0×=0. Trunk uncapped → 100.
     const ga = gaCapacity(I);
     const competing = (A.tapCluster?.tpd || 0);
@@ -279,16 +287,16 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
         headBasis = `GA residual ${ga.residualTpd.toFixed(2)} TPD ÷ (plant ${I.tpd} + competing ${competing}) = ${ratio.toFixed(2)}×. ${headScale.good}× → 100, ${headScale.bad}× → 0.`;
       }
     }
-    const interimKm = plan && fin(plan.weightedKm) ? plan.weightedKm : null;
+    const interimKm = fin(cascadeKm) ? cascadeKm : null;
     const interimVal = fin(interimKm) ? lin(interimKm, casScale.good, casScale.bad) : depth;
     const interimBasis = fin(interimKm)
-      ? `Interim cascade volume-weighted ${interimKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0).`
+      ? `${plan && fin(plan.weightedKm) ? 'Interim cascade' : 'Regional cascade estimate'} volume-weighted ${interimKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0).`
       : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.`;
   return [
-    { label: 'Injection distance', weight: W.injectionDistance, value: injDist, basis: injBasis },
+    { label: 'Injection distance', weight: W.injectionDistance, value: injDist, basis: injBasis, ...(regional && !plan ? { step: 'estimate' } : {}) },
     { label: 'Route feasible', weight: W.routeFeasible, value: routeFeasible, known: routeKnown, basis: routeBasis },
     { label: 'Capacity headroom', weight: W.capacityHeadroom, value: headroom, known: headKnown, basis: headBasis },
-    { label: 'Interim cascade depth', weight: W.interimCascade, value: interimVal, basis: interimBasis },
+    { label: 'Interim cascade depth', weight: W.interimCascade, value: interimVal, basis: interimBasis, ...(regional && !plan ? { step: 'estimate' } : {}) },
   ];
 }
 
@@ -315,10 +323,11 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const irrKnown = canal || (G.category && G.category !== 'unknown') || fin(P.criteria?.irrigation);
   // Yield: 150 × water × soil (0.8–1.1) × 1.05 if canal; score 90→0, 160→100.
   const waterF = fin(P.averageWater) ? P.averageWater : (fin(G.stress) ? G.stress : 0.85);
-  const soilF = fin(I.soilFactor) ? clamp(I.soilFactor, 0.8, 1.1)
-    : (fin(X.weather && I.estimates?.records?.napierYield) ? 1 : 1);
-  const ph = I.soilPh ?? X.inputs?.soilPh;
-  const soilFromPh = fin(ph) ? clamp(0.8 + (Math.min(7.5, Math.max(5.5, ph)) - 5.5) / 2 * 0.3, 0.8, 1.1) : soilF;
+  // Model 8.5.2: missing / pH 0 → soil factor 1.0 (regional estimate), never score as acidic.
+  const rawPh = I.soilPh ?? X.inputs?.soilPh ?? I.estimates?.inputs?.soilPh;
+  const ph = fin(rawPh) && rawPh > 0 && rawPh <= 14 ? rawPh : null;
+  const soilF = fin(I.soilFactor) && I.soilFactor > 0 ? clamp(I.soilFactor, 0.8, 1.1) : 1;
+  const soilFromPh = ph != null ? clamp(0.8 + (Math.min(7.5, Math.max(5.5, ph)) - 5.5) / 2 * 0.3, 0.8, 1.1) : soilF;
   const yieldT = fin(P.yieldT) ? P.yieldT : 150 * waterF * soilFromPh * (canal ? 1.05 : 1);
   const yieldScore = lin(yieldT, yieldScale.good, yieldScale.bad);
   const haulKm = fin(P.averageRoadKm) ? P.averageRoadKm : null;

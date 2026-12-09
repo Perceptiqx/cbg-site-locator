@@ -32,7 +32,7 @@
       ]
     },
     "api/config.js": {
-      "maxDuration": 10
+      "maxDuration": 60
     },
     "api/routes.js": {
       "maxDuration": 20

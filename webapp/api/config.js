@@ -1,13 +1,18 @@
 import { json } from './_lib/util.js';
 import { healthReport } from './_lib/site-health.js';
 
-/** GET /api/config — research/industry flags. GET /api/config?health=1 — Model 8.5 source health. */
+/**
+ * GET /api/config — research/industry flags.
+ * Model 8.5.2: health lives here (Hobby ≤12 functions).
+ *   GET /api/config?health=1         — snapshot ages
+ *   GET /api/config?health=1&live=1  — parallel per-source probes (8 s each)
+ */
 export async function GET(req) {
   const url = new URL(req?.url || 'http://localhost/api/config', 'http://localhost');
   if (url.searchParams.get('health') === '1' || url.searchParams.get('health') === 'true') {
     const live = url.searchParams.get('live') === '1';
     const report = await healthReport({ live });
-    return json(report, { status: report.ok ? 200 : 503, cache: 300 });
+    return json(report, { status: report.ok ? 200 : 503, cache: live ? 60 : 300 });
   }
   return json({
     research: {
@@ -22,7 +27,12 @@ export async function GET(req) {
       fssai: !!process.env.FSSAI_INDUSTRY_FEED_URL,
       disclosures: !!process.env.INDUSTRY_DISCLOSURES_FEED_URL,
     },
-    health: { path: '/api/config?health=1', livePath: '/api/config?health=1&live=1', pins: ['A', 'B', 'C'], model: '8.5' },
+    health: {
+      path: '/api/config?health=1',
+      livePath: '/api/config?health=1&live=1',
+      pins: ['A', 'B', 'C'],
+      model: '8.5',
+    },
     keysStored: 'server-environment-only',
   });
 }

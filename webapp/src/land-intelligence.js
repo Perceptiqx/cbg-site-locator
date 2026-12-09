@@ -23,7 +23,8 @@ export function coverAt(at,land){
 export function assessLand(at,live,origin,mode='water',record=null){
  const water=waterAt(at,live.gw),cover=coverAt(at,live.land),soilDistance=km(at,origin);
  const pg=live.soil?.phGrid,px=pg?Math.floor((at[0]-pg.w)/pg.res):-1,py=pg?Math.floor((pg.n-at[1])/(pg.resY||pg.res)):-1;
- const ph=pg?(px>=0&&py>=0&&px<pg.W&&py<pg.H?pg.data[py*pg.W+px]:null):soilDistance<=.25&&finite(live.soil?.phh2o)?live.soil.phh2o:null;
+ const rawPh=pg?(px>=0&&py>=0&&px<pg.W&&py<pg.H?pg.data[py*pg.W+px]:null):soilDistance<=.25&&finite(live.soil?.phh2o)?live.soil.phh2o:null;
+ const ph=finite(rawPh)&&rawPh>0&&rawPh<=14?rawPh:null;
  const soil=ph==null?'unknown':ph>=6&&ph<=7.5?'favourable':ph>=5&&ph<=8.5?'caution':'constraint';
  const excluded=[10,50,70,80,90,95,100].includes(cover);
  const agricultural=cover===40;

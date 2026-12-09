@@ -29,7 +29,9 @@ export function procurementPlan(raw,live={},base={}) {
    const groundwater=G.n?clip(1-Math.max(0,G.summer-5)/55):.35;
    const canal=(live.osm?.water||[]).filter(w=>w.kind==='canal'&&Array.isArray(w.c||w.at)).map(w=>km(at,w.c||w.at)).sort((a,b)=>a-b)[0];
    const canalLead=canal!=null&&canal<3?.05:0; // Not command area, capacity or entitlement.
-   const climate=clip(1-peakMm/400,.25,.9),soil=live.soil?.phh2o!=null?(live.soil.phh2o>=5.5&&live.soil.phh2o<=8?.85:.5):.55;
+   // Model 8.5.2: pH 0 / no-data → null → soil factor 1.0 (never treat missing as acidic .5).
+   const ph=Number.isFinite(live.soil?.phh2o)&&live.soil.phh2o>0&&live.soil.phh2o<=14?live.soil.phh2o:null;
+   const climate=clip(1-peakMm/400,.25,.9),soil=ph!=null?(ph>=5.5&&ph<=8?.85:.5):1.0;
    const water=clip(.55*groundwater+.2*proximity+.15*climate+.1*soil+canalLead,.1,.9);
    const usable=annular/4*switchFactor*(.25+.65*water);
    const yieldT=I.napierYield*(I.manualOverrides?.napierYield?1:(.65+.35*water));

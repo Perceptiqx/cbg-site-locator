@@ -123,11 +123,11 @@ test('score: fail becomes a critical constraint, review a material one, and the 
 });
 
 test('cache key changes with the method version', () => {
-  assert.equal(FLOOD_METHOD, 'hand-v2');
-  assert.equal(floodCacheKey(pt), '80.0000,17.0000:hand-v2');
-  assert.notEqual(floodCacheKey(pt, 'hand-v1'), floodCacheKey(pt, 'hand-v2'));
-  assert.equal(_test.method, 'hand-v2');
-  assert.match(_test.cacheKey(pt), /hand-v2/);
+  assert.equal(FLOOD_METHOD, 'hand-v3');
+  assert.equal(floodCacheKey(pt), '80.0000,17.0000:hand-v3');
+  assert.notEqual(floodCacheKey(pt, 'hand-v2'), floodCacheKey(pt, 'hand-v3'));
+  assert.equal(_test.method, 'hand-v3');
+  assert.match(_test.cacheKey(pt), /hand-v3/);
 });
 
 test('endpoint failure keeps the rest of the analysis working', async () => {

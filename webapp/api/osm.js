@@ -1,8 +1,9 @@
-// Live OpenStreetMap context around a point via Overpass: power, settlements, roads, agro-industries.
-// GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry]
+// Live OpenStreetMap context around a point: Geofabrik AP/TG snapshots first, Overpass fallback.
+// GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry,water]
 import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
+import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
 
 const MIRRORS = [
   'https://ovp.dresel.systems/api-as/interpreter',
@@ -31,9 +32,10 @@ function queries([lon, lat]) {
   const a = (r) => `(around:${r},${lat},${lon})`;
   const head = '[out:json][timeout:22];';
   return {
-    power: `${head}nwr${a(30000)}[power~"^(substation|plant)$"];out center;way${a(12000)}[power~"^(line|minor_line|cable)$"];out geom;`,
+    // Model 8.5.2: substations only (exclude power=plant from nearest-substation scoring).
+    power: `${head}nwr${a(30000)}[power=substation];out center;way${a(12000)}[power~"^(line|minor_line|cable)$"];out geom;`,
     places: `${head}node${a(6000)}[place~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"];out;way${a(3000)}[landuse=residential];out geom;`,
-    water: `${head}(way${a(12000)}[waterway~"^(river|canal|stream)$"];nwr${a(12000)}[natural=water][name];);out geom;`,
+    water: `${head}(way${a(12000)}[waterway~"^(river|canal|stream)$"];nwr${a(12000)}[natural=water];nwr${a(12000)}[water];);out geom;`,
     roads: `${head}way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
     industry: industryQuery([lon,lat]),
     livestock: livestockQuery([lon,lat]),
@@ -93,7 +95,12 @@ async function overpass(q, seed = 0, part, pt) {
   if (allBusy) throw Error('provider busy, retry: ' + errors.map(e => e.slice(0, 160)).join('; '));
   throw Error(errors.join('; '));
 }
-export const _test = { overpass, classifyOverpassBody, reset() { partCache.clear(); } };
+let forceOverpass = false;
+export const _test = {
+  overpass, classifyOverpassBody,
+  reset() { partCache.clear(); forceOverpass = false; },
+  setForceOverpass(v) { forceOverpass = !!v; },
+};
 
 const kv = v => {
   const n = String(v || '').split(/[;,]/).map(s => parseFloat(s)).filter(isFinite);
@@ -147,26 +154,72 @@ export const GET=request=>withRequestBudget(()=>handle(request),42000);
 async function handle(request) {
   const pt = pointFrom(request.url);
   if (!pt) return fail('lat and lon are required');
-  const want = new URL(request.url).searchParams.get('parts')?.split(',');
+  const want = new URL(request.url).searchParams.get('parts')?.split(',').filter(Boolean);
   // Livestock sources are a separate, opt-in source check so the other parts keep their time budget.
   const parts = Object.entries(queries(pt)).filter(([k]) => want ? want.includes(k) : k !== 'livestock');
   if (!parts.length) return fail('unknown parts');
-  const force=new URL(request.url).searchParams.has('refresh');
+  const urlParams = new URL(request.url).searchParams;
+  const force=urlParams.has('refresh');
+  const skipSnap = forceOverpass || urlParams.get('overpass') === '1' || urlParams.get('source') === 'overpass';
+  const states = statesForPoint(pt);
+  const SNAP_PARTS = new Set(['power', 'water', 'roads']);
+
   const runPart=async([part,q],i)=>{
    const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
+
+   // Snapshot-first for power/water/roads — never mark ✗ when the extract exists.
+   if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
+     const snap = querySnapshot(pt, part, { states });
+     if (snap) {
+       const value = {
+         data: { elements: [] }, mirror: 'snapshot', ms: 0, fromSnapshot: true,
+         fetched: snap.asOf || new Date().toISOString(),
+         source: snap.source, sourceUrl: snap.sourceUrl,
+         ...(part === 'power' ? { stationRadiusKm: 30, lineRadiusKm: 12, _snap: snap } : {}),
+         ...(part === 'water' || part === 'roads' ? { _snap: snap } : {}),
+       };
+       partCache.set(key,{value,t:Date.now()});
+       if(partCache.size>150)partCache.delete(partCache.keys().next().value);
+       return {status:'fulfilled',value};
+     }
+   }
+
    try{const value=await overpass(q,i,part,pt);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
-   catch(e){if(old&&Date.now()-old.t<864e5)return {status:'fulfilled',value:{...old.value,stale:true,error:e.message}};return {status:'rejected',reason:e};}
+   catch(e){
+     // Prefer extract over Overpass failure (never ✗) — but not when Overpass was forced (?overpass=1 / tests).
+     if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
+       const snap = querySnapshot(pt, part, { states });
+       if (snap) {
+         const value = { data: { elements: [] }, mirror: 'snapshot', ms: 0, fromSnapshot: true, fetched: snap.asOf || new Date().toISOString(), source: snap.source, _snap: snap, overpassError: e.message };
+         partCache.set(key,{value,t:Date.now()});
+         return {status:'fulfilled',value};
+       }
+     }
+     if(old&&Date.now()-old.t<864e5)return {status:'fulfilled',value:{...old.value,stale:true,error:e.message}};
+     return {status:'rejected',reason:e};
+   }
   };
   const results=new Array(parts.length);let cursor=0;
   await Promise.all([0,1].map(async()=>{while(cursor<parts.length){const i=cursor++;results[i]=await runPart(parts[i],i);}}));
-  const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,...results[i].value,data:undefined}:{ok:false,error:results[i].reason.message}]));
-  if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason.message).join('; '),502);
-  const els=results.flatMap(r=>r.status==='fulfilled'?r.value.data.elements:[]);
+  const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,fromSnapshot:!!results[i].value.fromSnapshot,...results[i].value,data:undefined,_snap:undefined}:{ok:false,error:results[i].reason.message}]));
+  if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  const els=results.flatMap(r=>r.status==='fulfilled'&&!r.value.fromSnapshot?(r.value.data?.elements||[]):[]);
 
   const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], wantLivestock = parts.some(([k]) => k === 'livestock');
   let residential = { d: Infinity, at: null, name: null };
   const seen = new Set();
+
+  // Merge snapshot rows first.
+  for (let i = 0; i < parts.length; i++) {
+    const [part] = parts[i], r = results[i];
+    if (r.status !== 'fulfilled' || !r.value._snap) continue;
+    const s = r.value._snap;
+    if (part === 'power') { substations.push(...(s.substations || [])); lines.push(...(s.lines || [])); }
+    if (part === 'water') water.push(...(s.water || []));
+    if (part === 'roads') roads.push(...(s.roads || []));
+  }
+
   for (const el of els) {
     const t = el.tags || {}, id = `${el.type}/${el.id}`;
     if (seen.has(id)) continue; seen.add(id);
@@ -177,14 +230,23 @@ async function handle(request) {
       livestock.push({ id, name: t.name || t['name:en'] || '', kind: lv.kind, head: lv.head, operator: t.operator || '', at: c, d: +d.toFixed(2) });
       continue;
     }
-    if (t.power === 'substation' || t.power === 'plant') {
+    // Model 8.5.2: exclude power=plant from nearest-substation candidates.
+    if (t.power === 'substation') {
       const c = centre(el); if (!c) continue;
-      substations.push({ id, kind: t.power, name: t.name || t.operator || (t.power === 'plant' ? 'Power plant' : 'Substation'), voltage_kv: kv(t.voltage), voltages_kv: String(t.voltage||'').split(';').map(Number).filter(v=>v>0).map(v=>v/1000), operator: t.operator || '', sub_type: t.substation || t['plant:source'] || '', at: c, d: +km(pt, c).toFixed(2) });
+      substations.push({ id, kind: 'substation', name: t.name || t.operator || 'Substation', voltage_kv: kv(t.voltage), voltages_kv: String(t.voltage||'').split(';').map(Number).filter(v=>v>0).map(v=>v/1000), operator: t.operator || '', sub_type: t.substation || '', at: c, d: +km(pt, c).toFixed(2) });
     } else if (t.power === 'line' || t.power === 'minor_line' || t.power === 'cable') {
       const n = nearestOnWay(pt, el); if (!n.at) continue;
       lines.push({ id, kind: t.power, voltage_kv: kv(t.voltage), voltages_kv: String(t.voltage||'').split(';').map(Number).filter(v=>v>0).map(v=>v/1000), voltage_inferred: false, name: t.name || t.ref || '', operator: t.operator || '', geometry: (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]), at: n.at, d: +n.d.toFixed(2) });
-    } else if (t.waterway || t.natural === 'water') {
-      const n = nearestOnWay(pt, el), c = n.at || centre(el); if (c) water.push({name:t.name || t.waterway || 'Water body',kind:t.waterway || 'water',at:c,d:+(n.at?n.d:km(pt,c)).toFixed(2),geometry:(el.geometry||[]).filter(Boolean).map(n=>[n.lon,n.lat])});
+    } else if (t.waterway || t.natural === 'water' || t.water) {
+      const n = nearestOnWay(pt, el), c = n.at || centre(el);
+      if (c) water.push({
+        name: t.name || t.waterway || t.water || 'Water body',
+        kind: t.waterway || t.water || 'water',
+        water: t.water || null,
+        impounded: /^(reservoir|basin|pond|tank)$/i.test(t.water || '') || /^(reservoir|basin)$/i.test(t.waterway || ''),
+        at: c, d: +(n.at ? n.d : km(pt, c)).toFixed(2),
+        geometry: (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]),
+      });
     } else if (t.place) {
       const c = centre(el); if (!c || km(pt, c) > 6.5) continue;
       places.push({ id, name: t.name || t['name:en'] || '(unnamed)', place: t.place, population: t.population || '', at: c, d: +km(pt, c).toFixed(2) });
@@ -209,25 +271,52 @@ async function handle(request) {
 
   const byD = (a, b) => a.d - b.d;
   const nearestWhere = (list, fn) => list.filter(fn).sort(byD)[0] || null;
+  // Border pins load AP+TG snapshots; collapse duplicate osm ids before the top-N cut.
+  const dedupeById = (list) => {
+    const seen = new Set();
+    return list.filter(x => {
+      const id = x.id || `${x.at?.[0]},${x.at?.[1]},${x.name || ''}`;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  };
+  // Prefer voltage-tagged substations so null-voltage near-pins don't hide usable ones in top-N.
+  const pickSubstations = (list, n = 12) => {
+    const deduped = dedupeById(list).sort(byD);
+    const withV = deduped.filter(s => Number.isFinite(s.voltage_kv) && s.voltage_kv > 0);
+    const pick = [];
+    for (const s of withV) { if (pick.length >= Math.min(8, n)) break; pick.push(s); }
+    for (const s of deduped) {
+      if (pick.length >= n) break;
+      if (!pick.some(p => p.id === s.id)) pick.push(s);
+    }
+    return pick.sort(byD);
+  };
   const lineClasses = [
     ['220 kV and above', l => l.voltage_kv >= 220], ['132 kV', l => l.voltage_kv >= 100 && l.voltage_kv < 220],
     ['33 kV / 66 kV', l => l.voltage_kv >= 30 && l.voltage_kv < 100], ['11 kV', l => l.voltage_kv > 5 && l.voltage_kv < 30],
     ['Voltage not tagged', l => l.voltage_kv == null],
   ];
   const roadClasses = [['National / state highway', r => /motorway|trunk|primary/.test(r.class)], ['Secondary road', r => r.class === 'secondary'], ['Tertiary road', r => r.class === 'tertiary']];
+  const fromSnap = Object.values(status).some(s => s.fromSnapshot);
+  const allSnapPartsOk = ['power', 'water', 'roads'].every(p => !status[p] || status[p].ok);
 
   return json({
-    source: 'OpenStreetMap contributors via Overpass API', parts: status, fetched: new Date().toISOString(),
-    substations: substations.sort(byD).slice(0, 12),
-    water: water.sort(byD).slice(0,20),
-    powerLines: lines.sort(byD).slice(0,50),
+    source: fromSnap
+      ? 'OpenStreetMap via Geofabrik AP/TG weekly extract (Overpass fallback)'
+      : 'OpenStreetMap contributors via Overpass API',
+    parts: status, fetched: new Date().toISOString(),
+    substations: pickSubstations(substations, 12),
+    water: dedupeById(water).sort(byD).slice(0,20),
+    powerLines: dedupeById(lines).sort(byD).slice(0,50),
     lines: lineClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(lines, fn) })).filter(x => x.nearest),
     places: places.sort(byD).slice(0, 10),
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
-    roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(roads, fn) })).filter(x => x.nearest),
+    roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(dedupeById(roads), fn) })).filter(x => x.nearest),
     livestockCount: livestock.length, livestockTruncated: livestock.length > 150,
     livestock: dedupeLivestock(livestock).sort(byD).slice(0, 150),
     industryCount: industries.length, industryTruncated: industries.length>60,
     industries: industries.sort(byD).slice(0, 60),
-  }, { cache: !want && Object.values(status).every(s => s.ok) ? 43200 : 0 });
+  }, { cache: !want && allSnapPartsOk && Object.values(status).every(s => s.ok) ? 43200 : 0 });
 }

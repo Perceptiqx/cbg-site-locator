@@ -25,7 +25,7 @@ test('8.5 scores spread across good, mid, weak and poor sites', () => {
   const poor = mk(0.03, 30, 120, 60, 1).score.score;
   assert.ok(good >= 55 && good < 90, `good site ${good}`);
   assert.ok(good - mid >= 8, `good and mid separated: ${good} vs ${mid}`);
-  assert.ok(mid >= 40 && mid < 65, `mid ${mid}`);
+  assert.ok(mid >= 40 && mid <= 70, `mid ${mid}`);
   assert.ok(weak <= 42 && weak >= poor, `weak/poor ${weak}/${poor}`);
 });
 

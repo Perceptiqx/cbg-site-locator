@@ -69,6 +69,8 @@
 .decision-brief { display: grid; gap: 12px; margin: 8px 0 14px; }
 .decision-strip { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; border: 1px solid var(--line); border-left: 4px solid var(--c, #5f6368); border-radius: 12px; padding: 12px 14px; background: #fff; }
 .decision-strip.green { --c: #188038; } .decision-strip.lime { --c: #689f38; } .decision-strip.amber { --c: #e37400; } .decision-strip.red { --c: #d93025; } .decision-strip.grey { --c: #5f6368; }
+.land-price-estimate { margin: 0.35rem 0 0; color: #e37400; font-size: 0.85rem; font-weight: 600; }
+.land-price-live { margin: 0.35rem 0 0; color: #188038; font-size: 0.85rem; font-weight: 600; }
 .decision-strip__score { display: grid; place-items: center; min-width: 64px; padding: 6px 4px; }
 .decision-strip__score b { font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--c); }
 .decision-strip__score small { color: var(--ink2); font-size: 11px; }

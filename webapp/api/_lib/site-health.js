@@ -1,6 +1,7 @@
 /**
- * Model 8.5 source health for three reference pins.
- * GET /api/health — offline-capable: reports snapshot ages + optional live probes (?live=1).
+ * Model 8.5.2 source health for three reference pins.
+ * Served by GET /api/config?health=1 (and &live=1) — Hobby plan caps at 12 serverless functions.
+ * Live probes run in parallel with an 8 s per-source timeout.
  * Fails (HTTP 503) when any critical source is older than cache (>7 days without snapshot).
  */
 import fs from 'node:fs';
@@ -22,6 +23,8 @@ const CRITICAL = [
   { id: 'apiic_utilities', file: 'apiic_utilities.json', maxDays: 30 },
   { id: 'ocmms', file: 'ocmms.json', maxDays: 30 },
   { id: 'local_map_aptg', file: 'local_map_aptg.json', maxDays: 30 },
+  { id: 'osm_infra_ap', file: 'osm_infra_ap.json', maxDays: 14 },
+  { id: 'osm_infra_tg', file: 'osm_infra_tg.json', maxDays: 14 },
   { id: 'cgd_stations', file: 'cgd_stations.json', maxDays: 30 },
   { id: 'land_values', file: 'land_values.json', maxDays: 90, optional: true },
 ];
@@ -34,7 +37,10 @@ function readSnap(file, now = Date.now()) {
     const asOf = j.asOf || j.fetchedAt || j.checked_at || j.date || null;
     const t = Date.parse(asOf || '');
     const ageDays = Number.isFinite(t) ? (now - t) / 864e5 : null;
-    return { present: true, ageDays, asOf, path: file, records: Array.isArray(j.records) ? j.records.length : (j.features?.length ?? j.count ?? null) };
+    const records = Array.isArray(j.records) ? j.records.length
+      : Array.isArray(j.features) ? j.features.length
+        : (j.count ?? null);
+    return { present: true, ageDays, asOf, path: file, records };
   } catch (e) {
     return { present: true, ageDays: null, asOf: null, path: file, error: e.message };
   }
@@ -65,7 +71,8 @@ function sourceHealth(row, now) {
   };
 }
 
-const PROBE_TIMEOUT_MS = 4000;
+/** Model 8.5.2: 8 s per-source timeout; probes run fully in parallel. */
+export const PROBE_TIMEOUT_MS = 8000;
 const probeSpecs = pin => [
   { id: 'groundwater', method: 'GET', path: `/api/groundwater?lat=${pin.lat}&lon=${pin.lon}&r=20` },
   { id: 'landcover', method: 'GET', path: `/api/landcover?lat=${pin.lat}&lon=${pin.lon}` },
@@ -101,7 +108,7 @@ function probeStep(id, status, body) {
   if (id === 'landcover') return Object.keys(body.byRadius || {}).length ? (body.stale ? 'estimate' : 'live') : 'estimate';
   if (id === 'roads') return count(body.roads) && body.parts?.roads?.ok !== false ? 'live' : 'estimate';
   if (id === 'routes') return Number.isFinite(body.routes?.[0]?.roadKm) ? 'live' : 'estimate';
-  if (id === 'soil') return Number.isFinite(body.phh2o) && !body.stale ? 'live' : 'estimate';
+  if (id === 'soil') return Number.isFinite(body.phh2o) && body.phh2o > 0 && !body.stale ? 'live' : 'estimate';
   if (id === 'flood') return body.ok && !body.stale ? 'live' : 'estimate';
   if (id === 'apiic') return (body.sources || []).some(source => ['updated', 'cached', 'limited'].includes(source.status)) ? 'live' : 'estimate';
   return 'estimate';
@@ -148,16 +155,13 @@ async function localProbe(spec, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
 
 async function liveProbes(pins, probe = localProbe) {
   const jobs = pins.flatMap(pin => probeSpecs(pin).map(spec => ({ pin, spec })));
-  const results = new Map(), workers = Math.min(2, jobs.length);
-  let cursor = 0;
-  await Promise.all(Array.from({ length: workers }, async () => {
-    while (cursor < jobs.length) {
-      const job = jobs[cursor++];
-      let result;
-      try { result = await probe(job.spec, { pin: job.pin, timeoutMs: PROBE_TIMEOUT_MS }); }
-      catch (error) { result = { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: error.message }; }
-      results.set(`${job.pin.id}:${job.spec.id}`, result);
-    }
+  const results = new Map();
+  // Parallel across all pin×source jobs (bounded only by per-probe 8 s timeout).
+  await Promise.all(jobs.map(async job => {
+    let result;
+    try { result = await probe(job.spec, { pin: job.pin, timeoutMs: PROBE_TIMEOUT_MS }); }
+    catch (error) { result = { httpStatus: 0, latencyMs: 0, value: null, step: 'error', error: error.message }; }
+    results.set(`${job.pin.id}:${job.spec.id}`, result);
   }));
   return results;
 }
@@ -213,7 +217,7 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
     report.live = {
       requested: true,
       timeoutMs: PROBE_TIMEOUT_MS,
-      concurrency: 2,
+      concurrency: 'parallel',
       ok: rows.some(row => row.step === 'live'),
       counts: Object.fromEntries(['live', 'estimate', 'error'].map(step => [step, rows.filter(row => row.step === step).length])),
     };
@@ -221,9 +225,10 @@ export function healthReport({ now = Date.now(), live = false, probe = localProb
   });
 }
 
+/** Direct lib import for tests / Action; production serves via api/config.js ?health=1. */
 export default async function handler(req) {
   const url = new URL(req.url, 'http://localhost');
   const live = url.searchParams.get('live') === '1';
   const report = await healthReport({ live });
-  return json(report, { status: report.ok ? 200 : 503, cache: 300 });
+  return json(report, { status: report.ok ? 200 : 503, cache: live ? 60 : 300 });
 }

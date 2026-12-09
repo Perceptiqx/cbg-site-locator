@@ -10,7 +10,7 @@ test('REF_PINS A/B/C coordinates match the DoD pins', () => {
   assert.ok(REF_PINS.C.lat < 17);
 });
 
-test('/api/health report covers three pins and critical snapshots', () => {
+test('/api/config?health=1 report covers three pins and critical snapshots', () => {
   const r = healthReport();
   assert.equal(r.pins.length, 3);
   assert.ok(r.sources.some(s => s.id === 'gobardhan'));
@@ -20,7 +20,7 @@ test('/api/health report covers three pins and critical snapshots', () => {
   assert.equal(r.model, '8.5');
 });
 
-test('/api/health live mode records status, latency, value and step for every pin/source', async () => {
+test('/api/config?health=1&live=1 records status, latency, value and step for every pin/source', async () => {
   const r = await healthReport({
     live: true,
     probe: async spec => ({
