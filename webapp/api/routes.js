@@ -40,7 +40,8 @@ async function orsMatrix(origin, destinations, apiKey) {
     metrics: ['distance', 'duration'],
     units: 'km',
   };
-  const response = await fetchT('https://api.openrouteservice.org/v2/matrix/driving-car', {
+  // HeiGIT unified host (api.openrouteservice.org returns 410 HTML since late 2026).
+  const response = await fetchT('https://api.heigit.org/openrouteservice/v2/matrix/driving-car', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -114,7 +115,7 @@ async function resolveRoutes(origin, destinations) {
         return {
           routes,
           source: 'OpenRouteService driving-car matrix',
-          source_url: 'https://openrouteservice.org/',
+          source_url: 'https://api.heigit.org/openrouteservice/',
           step: 'live',
           routingEngine: 'ORS',
           checked_at: new Date().toISOString(),
