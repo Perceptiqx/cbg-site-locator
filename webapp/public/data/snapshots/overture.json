@@ -1,36 +1,37 @@
 {
  "release": "2026-11-18.0",
- "asOf": "2026-12-09T11:24:55.847Z",
+ "asOf": "2026-12-09T19:47:30.319Z",
  "snapshotDate": "2026-12-09",
  "source": "Overture Maps 2026-11-18.0",
  "sourceUrl": "https://docs.overturemaps.org/",
  "step": "snapshot",
+ "scope": "aptg-polygon",
  "bbox": [
-  79.4,
-  16.4,
-  81.4,
-  17.5
+  76.75,
+  12.5,
+  85,
+  20
  ],
+ "placeFilter": "rice|oil|sugar|flour|mill|dair|poultry|food.?process|food_and_beverage|factory|warehouse|cold.?stor|industrial|manufactur|plant|works|workshop|storage|grain|feed|settlement|village|town|city|hamlet|locality|neighbourhood|neighborhood|populated",
  "habitation": {
   "cellM": 100,
   "minCountForSetback": 10,
-  "note": "building count per 100 m cell; no footprints; setback = nearest cell with ≥10 buildings"
+  "note": "building count per 100 m cell; rounded coords; AP+TG only; no footprints"
  },
- "status": "ok",
+ "status": "partial",
+ "processed": 10,
+ "skipped": 11,
  "layers": {
   "places": {
-   "count": 25331,
-   "tileCount": 45
+   "count": 1871,
+   "tileCount": 108,
+   "bytes": 126301
   },
   "habitation": {
-   "count": 312794,
-   "tileCount": 52,
-   "denseCells": 98568,
+   "count": 641341,
+   "tileCount": 136,
+   "bytes": 4354888,
    "cellM": 100
-  },
-  "overture_roads": {
-   "count": 328315,
-   "tileCount": 54
   }
  }
 }
