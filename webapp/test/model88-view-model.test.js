@@ -189,8 +189,15 @@ test('Pin A: all five screens fit a 1280px workspace and a 400px map dock', { sk
             const target = link.closest('label') || link, box = target.getBoundingClientRect();
             if (box.width && box.height && (box.width < 43.9 || box.height < 43.9)) failures.push(tab + ': short target ' + link.outerHTML.slice(0,100));
           }
-          const scroll = root.querySelector('.m88-wide')?.parentElement;
-          if (width === 400 && scroll && scroll.clientWidth >= scroll.scrollWidth) failures.push(tab + ': table not scrollable');
+          // Wide tables sit in .m88-scroll; To-do swaps to cards under 720px containers.
+          const scroll = root.querySelector('.m88-wide, .m88-build')?.parentElement;
+          if (width === 400 && scroll) {
+            const tableHidden = getComputedStyle(scroll).display === 'none';
+            const cards = root.querySelector('.m88-todo-cards');
+            const cardsShown = cards && getComputedStyle(cards).display !== 'none' && cards.children.length > 0;
+            if (tableHidden && cardsShown) continue;
+            if (scroll.clientWidth >= scroll.scrollWidth) failures.push(tab + ': table not scrollable');
+          }
         }
         document.body.textContent = 'LAYOUT_RESULT:' + JSON.stringify(failures);
       </script>`);
