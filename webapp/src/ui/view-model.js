@@ -4,9 +4,9 @@
  * No HTML / layout here — mockups are the source of truth for copy and structure.
  */
 import { SITE_WEIGHTS } from '../sitescore.js';
-import { CASHFLOW, PRICE_SCHEMES, UPSIDE_SCENARIO } from '../config/model-config.js';
+import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
 import { SCENARIOS } from '../cashflow.js';
-import { crf } from '../engine.js';
+import { crf, economics } from '../engine.js';
 import { moneyBand, scoreBand } from './score-band.js';
 
 const fin = v => Number.isFinite(v);
@@ -35,17 +35,23 @@ export function priceToProfitRows(C, I = {}) {
     id, label, valueKg, note, kind: id === 'gasPrice' ? 'price' : valueKg < 0 ? 'cost' : 'credit',
   });
   const price = C.priceStack || {}, truck = (C.basisRoute || I.deliveryMode) === 'cascade';
+  // For a user-weighted route mix the engine exposes blended delivery (including
+  // its spur recovery), power and plant capital, NOT a blended cash breakdown.
+  const blend = C.basisRoute === 'portfolio', costs = C.costs || {};
+  const electricity = blend ? costs.power : sum(cash.powerEnergy, cash.powerDemand);
+  const delivery = blend ? costs.delivery : cash.delivery;
+  const cap = blend ? sum(costs.capital, capital.waterWorks) : sum(...Object.values(capital));
   const rows = [
     row('gasPrice', 'Gas price you receive', C.priceKg, `${rs(C.grossPriceKg, 0)} before ${fmt(price.salesAllowancePct)}% quality and ${fmt(price.creditLossPct)}% bad-debt allowance`),
     row('feedstock', I.napierShare < 100 ? 'Feedstock, bought and hauled' : 'Napier grass, bought and hauled', -sum(cash.feedstock),
       I.napierShare < 100 ? 'Across the selected feeds' : `${fmt(I.napierRatio, 1)} t grass per t gas · ${rs(C.procurement?.deliveredPerT, 0)}/t at the gate`),
-    row('electricity', 'Electricity', -sum(cash.powerEnergy, cash.powerDemand), `Units ${rs(cash.powerEnergy)} + connection charge ${rs(cash.powerDemand)}`),
+    row('electricity', 'Electricity', -sum(electricity), `Units ${rs(blend ? electricity - cash.powerDemand : cash.powerEnergy)} + connection charge ${rs(cash.powerDemand)}`),
     row('staff', 'Staff, repairs, chemicals, insurance', -sum(cash.labour, cash.maintenance, cash.other), partsNote(cash.labour, cash.maintenance, cash.other)),
     row('waterFinance', 'Water, bad debts, stock financing', -sum(cash.water, cash.creditAllowance, financing.procurementWorkingCapital), partsNote(cash.water, cash.creditAllowance, financing.procurementWorkingCapital)),
-    row('delivery', truck ? 'Truck delivery, net' : 'Pipeline delivery, net', -sum(cash.delivery), `After GAIL delivery payments of ${rs(C.deliveryCreditKg)} per kg`),
-    row('capital', 'Paying back the plant', -sum(...Object.values(capital)), `${rs(C.upfrontCr, 1)} cr less ${rs(C.aidCr, 1)} cr grant, over ${fmt(I.years)} years at ${fmt(I.interestPct, 1)}%`),
-    row('fomSales', 'Fertiliser (FOM) sales', -sum(cash.fomSales, cash.digestateDisposal), 'After processing and disposal costs'),
-    row('stateCredit', 'AP state incentive', sum(C.stateCreditKg), C.stateCreditKg ? `Over ${fmt(C.capitalAid?.stateYears)} years · to be confirmed` : 'Not counted here'),
+    row('delivery', blend ? 'Delivery across routes, net' : truck ? 'Truck delivery, net' : 'Pipeline delivery, net', -sum(delivery), blend ? 'Including pipe works and GAIL delivery payments' : `After GAIL delivery payments of ${rs(C.deliveryCreditKg)} per kg`),
+    row('capital', 'Paying back the plant', -sum(cap), blend ? 'Plant, power and water works; pipe works are counted in delivery' : `${rs(C.upfrontCr, 1)} cr less ${rs(C.aidCr, 1)} cr grant, over ${fmt(I.years)} years at ${fmt(I.interestPct, 1)}%`),
+    row('fomSales', 'Fertiliser (FOM) sales', -sum(cash.fomSales, cash.digestateDisposal), I.manualOverrides?.manureNetLakhYr ? 'After processing and disposal costs' : `${fmt(MARGA_15TPD.fom.kgPerKgCbg, 1)} kg per kg gas, ${fmt(MARGA_15TPD.fom.soldShare * 100)}% sold`),
+    row('stateCredit', 'AP state incentive', sum(C.stateCreditKg), C.stateCreditKg ? `${fmt(STATE_INCENTIVE.AP?.fciShare * 100)}% of plant cost over ${fmt(C.capitalAid?.stateYears)} years · to be confirmed` : 'Not counted here'),
   ];
   // Round successive balances, not each item independently: visible rupees also add up.
   let sumKg = 0, paisa = 0;
@@ -269,7 +275,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   };
   const mode = A?.basisRoute === 'portfolio' ? I.deliveryMode : (A?.basisRoute || I.deliveryMode);
   const sizes = workbenchRows ?? A?.workbenchRows;
-  const yearlyProfitCr = fin(C.annualProfit) ? C.annualProfit / 1e7 : K.yearlyProfitCr ?? (fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : null);
+  const yearlyProfitCr = fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : K.yearlyProfitCr ?? null;
   return {
     shell: {
       placeName: place?.village || place?.name || place?.mandal || place?.display_name || null,
@@ -322,7 +328,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       grantDelay: C.aidSchedule?.at(-1)?.monthFromCod, base, loanCover, grassPrice: P.deliveredPerT,
       escalation: CASHFLOW.escalation, fixedUntil: CASHFLOW.acpFixedUntil, afterFixedPct: CASHFLOW.priceEscalationAfterAcpPct,
       scenarios: Object.entries(scenarioNames).filter(([id]) => V.scenarios?.[id]).map(([id, label]) => ({ id, label, run: V.scenarios[id] })),
-      sizes: sizes?.filter(r => r.mode === mode).sort((a, b) => a.tpd - b.tpd) ?? null,
+      sizes: sizes?.filter(r => r.mode === mode).sort((a, b) => a.tpd - b.tpd).map(r => ({
+        ...r, badYearMarginKg: r.badYearMarginKg ?? (r.inputs && economics(r.inputs, { computeBreakEven: false }).downside?.badYear?.marginKg),
+      })) ?? null,
       movers: (A?.sensitivity?.rows || []).map(r => MOVERS[r.path] || r.label),
       band: mBand,
       priceToProfit: p2p,
