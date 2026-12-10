@@ -6,6 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { evaluateSite } from '../src/assessment.js';
+import { economics } from '../src/engine.js';
+import { moneyWhatIf } from '../src/ui/what-if.js';
+import { sharedSitePoint, siteLink } from '../src/panel-navigation.js';
 import {
   shellTopBarHTML, tabsHTML, decisionHTML, moneyHTML, siteHTML, todoHTML, workingsHTML,
 } from '../src/ui/screens.js';
@@ -131,6 +134,33 @@ test('five screens keep copy plain, bind real engine output, escape source text 
   const w = workingsHTML(vm, A, bags);
   assert.match(w, /7 of 11 sources checked, 2 sources with gaps/);
   for (const k of ['assumptions', 'monitoring', 'confirmations', 'ai', 'sources']) assert.ok(w.includes(bags[k]));
+});
+
+test('Money shocks reprice the current route or portfolio without changing the saved inputs', () => {
+  for (const routeWeights of [null, {trunk:1,cgd:1,cascade:1}]) {
+    const A=evaluateSite({tpd:15,routeWeights},pinALive(),pinAAnalysis()), I=A.basisInputs, C=A.basisEconomics;
+    const original=structuredClone(A.inputs);
+    const base=moneyWhatIf(A).result;
+    assert.ok(Math.abs(base.marginKg-C.marginKg)<0.00001);
+    for (const shocks of [{price:-10}, {grass:20}, {power:10}, {inc:false}, {out:75}])
+      assert.ok(moneyWhatIf(A,shocks).result.marginKg < base.marginKg, JSON.stringify(shocks));
+    if (!routeWeights) {
+      const expected=economics({...I,tariff:I.tariff*1.1,demandChargeKvaMonth:I.demandChargeKvaMonth*1.1});
+      assert.equal(moneyWhatIf(A,{power:10}).result.marginKg,expected.marginKg);
+    }
+    const bad=moneyWhatIf(A,{badYear:true});
+    assert.equal(bad.result.marginKg,C.downside.badYear.marginKg);
+    assert.equal(bad.out,C.downside.badYear.outputAbsUtil*100);
+    assert.ok(Math.abs(bad.result.yearlyProfitCr-bad.result.marginKg*I.tpd*1000*I.days*bad.out/100/1e7)<1e-8);
+    assert.deepEqual(A.inputs,original);
+  }
+});
+
+test('shared pin links round-trip coordinates without browser-local details or map state',()=>{
+  const pt=[80.249547,16.883371], url=siteLink(pt,'https://atlas.test/atlas/?token=private#v=map');
+  assert.deepEqual(sharedSitePoint(url),pt);
+  assert.doesNotMatch(url,/private|token|#v=/);
+  for(const s of ['','?site=,','?site=abc,80','?site=95,80','?site=10,999'])assert.equal(sharedSitePoint('https://atlas.test/'+s),null);
 });
 
 // Optional real-browser layout check; neither the app nor Node CI needs a browser dependency.

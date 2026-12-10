@@ -4,6 +4,8 @@ import './style.css';
 import './product.css';
 import './clean-workspace.css';
 import './analysis-workspace.css';
+import './ui/model88.css';
+import {sharedSitePoint} from './panel-navigation.js';
 import {initProduct} from './product.js';
 import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
@@ -76,6 +78,11 @@ async function boot() {
   const ready = () => $('#loading').classList.add('done');
   onOverlaysReady(ready);
   setDataReady();
+  const sharedPoint = sharedSitePoint(location.href);
+  if (sharedPoint) {
+    map.jumpTo({center: sharedPoint, zoom: 12});
+    showPoint(sharedPoint);
+  }
   if (map.getSource('ov-states')) ready();
   setTimeout(ready, 8000); // never leave the splash up if the base map is slow
 

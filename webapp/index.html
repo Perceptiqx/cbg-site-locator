@@ -49,7 +49,13 @@
 
   <aside id="panel" aria-label="Details">
     <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-minimize" title="Minimize for map workspace" aria-label="Minimize analysis">—</button><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
-    <nav class="panel-nav" role="tablist" aria-label="Analysis sections"><button role="tab" data-panel-jump="overview" aria-selected="true">Summary</button><button role="tab" data-panel-jump="feed">Supply</button><button role="tab" data-panel-jump="power">Utilities</button><button role="tab" data-panel-jump="economics">Costs</button><button role="tab" data-panel-jump="score">Evidence</button></nav>
+    <nav class="panel-nav" role="tablist" aria-label="Analysis sections">
+      <button role="tab" data-panel-jump="overview" aria-selected="true">Decision</button>
+      <button role="tab" data-panel-jump="economics">Money</button>
+      <button role="tab" data-panel-jump="feed">Site checks</button>
+      <button role="tab" data-panel-jump="score">To-do</button>
+      <button role="tab" data-panel-jump="workings">Workings</button>
+    </nav>
     <div class="grab"></div>
     <div id="panel-body" tabindex="0" aria-label="Scrollable site analysis"></div><footer class="panel-footer"><button id="panel-top">Back to top</button><span id="app-build">Screening estimate · verify before investing</span></footer>
   </aside>

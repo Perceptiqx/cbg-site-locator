@@ -35,7 +35,7 @@ const safePoint = p => Array.isArray(p) && p.length === 2 && p.every(fin);
 
 export function shellTopBarHTML(vm, opts = {}) {
   const { shell: s } = vm, pt = opts.pt || s.coords, valid = safePoint(pt);
-  const place = s.placeName ? `${s.placeName} site` : 'Pinned site';
+  const place = opts.title || (s.placeName ? `${s.placeName} site` : 'Pinned site');
   const district = s.district && (/\bdistrict$/i.test(s.district) ? s.district : `${s.district} district`);
   const geo = [district, s.state].filter(Boolean).join(', ');
   const area = s.gasAreaName ? `${s.gasAreaName} gas area` : s.gasArea ? `Gas area ${s.gasArea}` : '';
@@ -46,7 +46,7 @@ export function shellTopBarHTML(vm, opts = {}) {
     <div class="m88-actions"><label class="m88-size">Plant size <input type="number" min="1" max="100" step="1" data-k="tpd" aria-label="Plant size in tonnes of gas per day" value="${esc(s.tpd)}"> tonnes gas / day</label>
     ${mapLink('Directions', gdir, 'directions')}${mapLink('Street View', gstreet, 'street-view')}
     ${button('Copy link', 'data-m88-action="copy-link"')}${button('Export report', 'data-m88-action="export-report" data-export-report')}
-    ${button('Save to shortlist', 'data-m88-action="save"', true)}</div></header>`;
+    ${button(opts.saved ? 'Save changes' : 'Save to shortlist', 'data-m88-action="save"', true)}${opts.actionsHTML || ''}</div></header>`;
 }
 
 export function tabsHTML(active = 'decision', openTodoCount = 0) {
@@ -124,7 +124,7 @@ function priceToProfitHTML(vm) {
 
 // The parent supplies engine results. Changing a control never runs a second profit formula here.
 // state: {price,grass,power,out,inc, result:{marginKg,yearlyProfitCr,priceKg,grassPrice}}
-function whatIfHTML(vm, state) {
+export function whatIfHTML(vm, state) {
   const m = vm.money, values = { price: 0, grass: 0, power: 0, out: m.output, inc: m.incentiveOn, ...state };
   const changed = values.price !== 0 || values.grass !== 0 || values.power !== 0 || values.out !== m.output || values.inc !== m.incentiveOn;
   const result = state.result || (Object.hasOwn(state, 'marginKg') ? state : !changed ? m : {});
@@ -135,7 +135,7 @@ function whatIfHTML(vm, state) {
     + `<div class="m88-whatif-grid"><div class="m88-sliders">
     ${slider('price', 'Gas price', -20, 10, 1, fin(result.priceKg) ? ` · ${rs(result.priceKg)}/kg` : '')}
     ${slider('grass', 'Napier grass cost', -20, 40, 5, fin(result.grassPrice) ? ` · ${rs(result.grassPrice, 0)}/t` : '')}
-    ${slider('power', 'Electricity cost', -10, 30, 5)}${slider('out', 'Plant output (share of capacity)', 60, 100, 5)}
+    ${slider('power', 'Electricity cost', -10, 30, 5)}${slider('out', 'Plant output (share of capacity)', Math.min(60, m.output), 100, 1)}
     <label class="m88-check"><input type="checkbox" data-m88-whatif="inc" ${values.inc && m.isAP ? 'checked' : ''} ${m.isAP ? '' : 'disabled'}>Count the AP state incentive (${m.isAP ? 'not yet confirmed' : 'not applicable here'})</label></div>
     <div class="m88-result" data-feature="money-what-if-result" aria-live="polite" style="${theme(band)}"><div class="m88-lbl">Profit per kg</div><strong class="m88-num">${rs(result.marginKg)}</strong><b>${cr(result.yearlyProfitCr)} a year</b><p>${band.word === '—' ? '' : band.word + '. '}${verbs[band.id]}</p></div></div>
     ${hint(`Biggest movers, in order: ${m.movers.join(' · ') || 'not yet compared'}.`)}`);
@@ -174,7 +174,7 @@ const ASSUMPTIONS = [
   ['loanYears', 'Loan years', 1, 1, 30], ['labourLakhYr', 'Staff, ₹ lakh a year', 0, 1],
   ['tariff', 'Power tariff, ₹ per unit', 0, 0.01], ['grantsCr', 'Approved grant, ₹ cr (if you have the letter)', 0, 0.1],
 ];
-export function moneyHTML(vm, A, whatIfState = {}) {
+export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
   const m = vm.money, I = vm.workings.inputs || {};
   const lines = [
     [`Plant (EPC${vm.shell.tpd > 0 && fin(m.epcCr) ? `, ${rs(m.epcCr / vm.shell.tpd)} cr per tonne/day` : ''})`, cr(m.epcCr)],
@@ -184,7 +184,7 @@ export function moneyHTML(vm, A, whatIfState = {}) {
   ];
   return screen('Money', `${priceToProfitHTML(vm)}${whatIfHTML(vm, whatIfState || {})}${bankHTML(vm)}
     <div class="m88-pair">${section('money-funding', heading('Money in and out, once') + table(['Item', 'Amount'], lines.map(([l, v]) => tr(l, [v])).join('')))}
-    ${section('money-plant-size', heading('Which plant size?') + `<div data-m88-sizes>${sizesHTML(vm)}</div>`)}</div>
+    ${section('money-plant-size', heading('Which plant size?') + `<div data-m88-sizes>${sizesHTML(vm)}</div>` + (detailBags.workbench || ''))}</div>
     <details class="m88-card m88-disclosure" data-feature="money-assumptions"><summary>Change an assumption (EPC quote, interest, loan years, staff, power tariff…)</summary>
     <div class="m88-input-grid">${ASSUMPTIONS.map(([key, label, min, step, max]) => `<label>${label}<input type="number" min="${min}" ${max ? `max="${max}"` : ''} step="${step}" data-k="${key}" value="${esc(key === 'grantsCr' && !I.manualOverrides?.grantsCr && !I[key] ? '' : I[key])}"${key === 'grantsCr' ? ` placeholder="${esc(cr(m.grantCr))}"` : ''}></label>`).join('')}</div>
     <a class="m88-text-link" ${tabLink('workings')}>All inputs, ranges and sources live in Show workings.</a></details>`);
@@ -227,7 +227,7 @@ export function todoHTML(vm, A) {
   const { todo: t, money: m, shell: s } = vm;
   const rows = t.items.map(x => `<tr><td><label class="m88-check m88-tick"><input type="checkbox" aria-label="${esc(x.what)} done" data-m88-todo="${esc(x.id)}" data-evidence-key="${esc(x.evidenceKey)}"${x.done ? ' checked' : ''}></label></td>
     <th scope="row">${esc(x.what)}</th><td>${typeChip(x.type)}</td><td>${esc(x.reason)}</td><td>${esc(x.ask)}</td>
-    <td><label class="m88-btn m88-upload">${esc(x.proof)}<input type="file" data-m88-proof="${esc(x.id)}" aria-label="${esc(`${x.proof}: ${x.what}`)}"></label>${x.proofName ? hint(x.proofName) : ''}</td></tr>`).join('');
+    <td><label class="m88-btn m88-upload">${esc(x.proof)}<input type="file" data-m88-proof="${esc(x.id)}" aria-label="${esc(`${x.proof}: ${x.what}`)}"></label>${x.proofName ? button(x.proofName, `data-m88-download-proof="${esc(x.id)}" title="Download the local proof file"`) : ''}</td></tr>`).join('');
   const legend = `<div class="m88-type-key"><span>${typeChip('MONEY')} changes profit</span><span>${typeChip('SITE')} could stop this plot</span><span>${typeChip('PAPER')} approval</span></div>`;
   const V = m.investment;
   const bank = !V?.ok ? 'There is not enough information to check loan repayments yet.'
