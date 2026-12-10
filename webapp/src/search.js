@@ -21,7 +21,9 @@ function render(){
 }
 function cancel(){clearTimeout(timer);ctl?.abort();epoch++;busy=false;pending=null;pendingQuery='';}
 function choose(r){if(!r)return;cancel();$('#results').classList.remove('show');$('#q').setAttribute('aria-expanded','false');$('#q').value=r.label||r.f.properties.name;
- if(r.type==='coord'||r.type==='place'){app.map.flyTo({center:r.pt,zoom:14});showPoint(r.pt,r.label);return;}showFeature(r.id,r.f,{fly:true});
+ // Coordinates open the pin with no title (shell shows place or "Pinned site · lat, lon" once).
+ if(r.type==='coord'){app.map.flyTo({center:r.pt,zoom:14});showPoint(r.pt,null);return;}
+ if(r.type==='place'){app.map.flyTo({center:r.pt,zoom:14});showPoint(r.pt,r.label);return;}showFeature(r.id,r.f,{fly:true});
 }
 async function fetchPlaces(q){
  if(pendingQuery===q&&pending)return pending;

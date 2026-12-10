@@ -33,7 +33,7 @@ function pinA() {
     ga: { code: '5.06', residual_tpd: 27, name: 'Krishna District (EAAA)' }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   return { A, vm, live };
 }
@@ -52,7 +52,7 @@ function kadiri() {
     tapoff: { d: 120 }, cgs: { d: 350 }, cng: { d: 80 }, cng50: 0,
     ga: { code: '4.xx', residual_tpd: 5 }, cascadeOutlets: [],
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 80 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 80 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   return { A, vm };
 }

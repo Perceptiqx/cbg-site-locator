@@ -267,12 +267,17 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     ...(I.napierShare > 0 && P.coverage >= 1 ? [`Local grass supply covers ${fmt(P.coverage, 1)}× the plant’s needs within ${fmt(I.radius)} km.`] : []),
     ...(bad.marginKg > 0 ? [`Still profitable in a bad year: ${rs(bad.marginKg, 1)}/kg left after all costs.`] : []),
   ];
-  const pending = progress?.complete === false;
+  // Source gaps / timeouts must not flip the verdict: keep the score band while sources
+  // are still open (queued, loading, or timed-out unavailable). Only settled evidence can
+  // move the headline to "Not enough evidence".
+  const openSourceTasks = (progress?.tasks || []).filter(t => ['queued', 'loading', 'unavailable'].includes(t.state));
+  const sourcesLoading = openSourceTasks.length || (progress?.complete === false
+    ? Math.max(0, (progress.total || 0) - (progress.settled || 0)) : 0);
+  const sourcesIncomplete = sourcesLoading > 0 || progress?.complete === false;
   const fails = D.feasibility?.outcome === 'NOT FEASIBLE';
-  const cannotDecide = !D.feasibility || D.feasibility.outcome === "CAN'T DECIDE YET";
+  const cannotDecide = !sourcesIncomplete && (!D.feasibility || D.feasibility.outcome === "CAN'T DECIDE YET");
   const hasConditions = D.feasibility?.outcome === 'FEASIBLE WITH CONDITIONS';
-  const headline = pending ? 'Checking this site. The score can still change.'
-    : fails ? 'Don’t commit to this spot.' : cannotDecide ? 'Not enough evidence to decide yet.'
+  const headline = fails ? 'Don’t commit to this spot.' : cannotDecide ? 'Not enough evidence to decide yet.'
     : hasConditions ? `${band.id === 'strong' || band.id === 'good' ? 'Good place to build.' : 'This site could work.'} ${site.open ? `Close ${site.open} site check${site.open === 1 ? '' : 's'}${V.bankable === false ? ' and firm up lender cover' : ''}` : V.bankable === false ? 'Firm up lender cover' : 'Confirm the open items'} before you commit.`
     : 'Good place to build. Confirm the terms before you commit.';
   const scenarioNames = {
@@ -296,6 +301,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       plantSizeLabel: 'tonnes gas / day',
       openTodoCount: openTodos,
       sourceProgress: progress || null,
+      sourcesLoading,
     },
     decision: {
       score,
@@ -303,7 +309,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       gateFail: fails,
       headline,
       outcome: D.feasibility?.outcome || D.investigate || null,
-      reason: pending ? 'The checks below update as local sources arrive.' : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
+      reason: fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
         : cannotDecide ? 'Check the missing site information before making a decision.'
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
       planningRange: S.range || null,

@@ -6,7 +6,17 @@
  */
 import { esc, gdir, gstreet } from '../app.js';
 import { SOURCES } from '../estimation.js';
+import { parseLatLon } from '../lib/geo.js';
 import { moneyBand, scoreBand } from './score-band.js';
+
+/** True when a title is only coordinates (or "Pinned site · lat, lon") — never show those twice. */
+function titleLooksLikeCoords(t) {
+  if (!t) return false;
+  const s = String(t).trim();
+  if (/^pinned site$/i.test(s)) return true;
+  const stripped = s.replace(/^pinned site\s*[·•\-–—]\s*/i, '');
+  return !!(parseLatLon(stripped) || parseLatLon(s));
+}
 
 const fin = Number.isFinite;
 const num = (x, d = 0) => fin(x) ? x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
@@ -35,8 +45,10 @@ const safePoint = p => Array.isArray(p) && p.length === 2 && p.every(fin);
 
 export function shellTopBarHTML(vm, opts = {}) {
   const { shell: s } = vm, pt = opts.pt || s.coords, valid = safePoint(pt);
-  // Title is reverse-geocoded place once, then coordinates — never "Pinned site · lat, lon" twice.
-  const place = opts.title || s.placeName || 'Pinned site';
+  // Place name if reverse-geocode (or a real saved name) resolves; else "Pinned site · lat, lon" once.
+  const named = s.placeName || (opts.title && !titleLooksLikeCoords(opts.title) ? opts.title : null);
+  const coords = valid ? `${num(pt[1], 4)}, ${num(pt[0], 4)}` : '';
+  const placeLine = named ? (coords ? `${esc(named)} · ${coords}` : esc(named)) : (coords ? `Pinned site · ${coords}` : 'Pinned site');
   const district = s.district && (/\bdistrict$/i.test(s.district) ? s.district : `${s.district} district`);
   const geo = [district, s.state].filter(Boolean).join(', ');
   const area = s.gasAreaName ? `${s.gasAreaName} gas area` : s.gasArea ? `Gas area ${s.gasArea}` : '';
@@ -44,7 +56,7 @@ export function shellTopBarHTML(vm, opts = {}) {
   const exportItems = opts.exportMenuHTML || `<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
     <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>`;
   return `<header class="m88-card m88-topbar" data-feature="shell-top-bar">
-    <div class="m88-topbar-id"><div class="m88-place">${esc(place)}${valid ? ` · ${num(pt[1], 4)}, ${num(pt[0], 4)}` : ''}</div>
+    <div class="m88-topbar-id"><div class="m88-place">${placeLine}</div>
     ${hint([geo, area, 'drag the pin to compare nearby spots'].filter(Boolean).join(' · '))}</div>
     <div class="m88-actions"><label class="m88-size">Plant size <input type="number" min="1" max="100" step="1" data-k="tpd" aria-label="Plant size in tonnes of gas per day" value="${esc(s.tpd)}"> tonnes gas / day</label>
     ${mapLink('Directions', gdir, 'directions')}${mapLink('Street View', gstreet, 'street-view')}
@@ -91,11 +103,15 @@ export function decisionHTML(vm, A) {
   const legend = [[100, '80–100', 'no action needed'], [70, '60–79', 'minor gaps'], [50, '40–59', 'check before committing'], [0, '0–39', 'could stop the project']];
   const planning = d.planningRange ? `Score could move between ${num(d.planningRange[0])} and ${num(d.planningRange[1])} as quotes come in` : 'Score range not available yet';
   const progress = s.sourceProgress;
+  const loading = s.sourcesLoading || 0;
   const ring = `<div class="m88-ring" data-feature="decision-score-ring" style="${theme(b)};--m88-score:${fail ? 100 : (b.score ?? 0)}%"><div><strong class="m88-num">${num(d.score)}</strong><small>out of 100</small></div></div>`;
   const statusChip = fail ? chip('NOT FEASIBLE', scoreBand(0)) : chip(`${b.label} site`, b);
   const closeChip = chip(n ? `${many(n, 'thing')} to close` : 'Nothing open', scoreBand(n ? 50 : 100));
+  const underScore = loading
+    ? `${many(loading, 'source')} still loading`
+    : [planning, progress?.settled ? `checked against ${many(progress.settled, 'data source')}` : ''].filter(Boolean).join(' · ');
   const hero = `<div class="m88-hero-row">${section('decision-verdict', `${ring}<div class="m88-hero-copy"><div class="m88-actions">${statusChip}${closeChip}</div>
-    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${hint([planning, progress?.settled ? `checked against ${many(progress.settled, 'data source')}` : ''].filter(Boolean).join(' · '))}</div>`, 'm88-hero')}
+    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${underScore ? hint(underScore) : ''}</div>`, 'm88-hero')}
     ${section('decision-colours', `<div class="m88-lbl">How to read the colours</div><div class="m88-legend-lines">${legend.map(([v, range, meaning]) => {
       const b = scoreBand(v);
       return `<div style="${theme(b)}"><i></i><b>${range}</b><span>${b.label} — ${meaning}</span></div>`;
@@ -298,7 +314,7 @@ export function workingsHTML(vm, A, detailBags = {}) {
     ? `<ul class="m88-factor-list">${factors.map(f => {
       const plain = f.basis || f.label || 'Factor';
       const scale = [fin(f.score100) ? `score ${num(f.score100)}` : null, fin(f.weight) ? `weight ${num(f.weight)}%` : null].filter(Boolean).join(' · ');
-      return `<li>${esc(plain)}${scale ? ` <span class="m88-scale">${esc(scale)}</span>` : ''}</li>`;
+      return `<li><span class="m88-factor-plain">${esc(plain)}</span>${scale ? `<span class="m88-scale">${esc(scale)}</span>` : ''}</li>`;
     }).join('')}</ul>`
     : '—';
   const build = w.scoreBuild.map(r => tr(r.label, [unit(r.weightPct, '%'), rated(num(r.score100), scoreBand(r.score100)), num(r.adds, 1),
