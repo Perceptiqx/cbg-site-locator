@@ -47,6 +47,7 @@ function setup() {
 before(async () => {
   await build({
     logLevel: 'silent',
+    cacheDir: 'test/.vite-cache-81a',
     build: { ssr: 'test/harness.js', outDir: 'test/.runtime81a', emptyOutDir: true },
     ssr: { noExternal: true },
   });
@@ -59,20 +60,20 @@ after(async () => {
 
 test('scoring model force-migrates legacy values to 8.5 and flags old saved snapshots', () => {
   setup();
-  assert.equal(ui.getScoringModel(), '8.5');
-  assert.equal(ui.activeModelVersion(), '8.5');
+  assert.equal(ui.getScoringModel(), '8.7');
+  assert.equal(ui.activeModelVersion(), '8.7');
 
   const current = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(current.score.modelVersion, '8.5');
-  assert.equal(current.estimate.version, '8.5');
+  assert.equal(current.score.modelVersion, '8.7');
+  assert.equal(current.estimate.version, '8.7');
 
   ui.setScoringModel('7.3l');
-  assert.equal(ui.getScoringModel(), '8.5');
-  assert.equal(ui.activeModelVersion(), '8.5');
+  assert.equal(ui.getScoringModel(), '8.7');
+  assert.equal(ui.activeModelVersion(), '8.7');
   assert.ok(events.includes('scoring-model-changed'));
-  assert.equal(ui.normaliseScoringModel('8.1'), '8.5');
-  assert.equal(ui.normaliseScoringModel('8.2'), '8.5');
-  assert.equal(ui.normaliseScoringModel('7.3k'), '8.5');
+  assert.equal(ui.normaliseScoringModel('8.1'), '8.7');
+  assert.equal(ui.normaliseScoringModel('8.2'), '8.7');
+  assert.equal(ui.normaliseScoringModel('7.3k'), '8.7');
 
   const nowIso = new Date().toISOString();
   const legacySaved = ui.savedAssessment({
@@ -84,7 +85,7 @@ test('scoring model force-migrates legacy values to 8.5 and flags old saved snap
 
   const fresh = ui.savedAssessment({
     inputs: { tpd: 15 },
-    snapshot: { assessedAt: nowIso, score: current.score.score, modelVersion: '8.5', inputs: current.inputs, economics: current.economics, estimation: current.estimate },
+    snapshot: { assessedAt: nowIso, score: current.score.score, modelVersion: '8.7', inputs: current.inputs, economics: current.economics, estimation: current.estimate },
   });
   assert.equal(fresh.current, true);
 });
@@ -127,11 +128,11 @@ test('Settings modal describes the single model without radios and renders sourc
   const modalBody = els['#modal-body'].innerHTML;
   assert.match(modalBody, /Scoring model/);
   assert.match(modalBody, /only scoring model/i);
-  assert.match(modalBody, /force-migrate to 8\.5/i);
+  assert.match(modalBody, /force-migrate to 8.7/i);
   assert.doesNotMatch(modalBody, /name="scoring-model"/);
   assert.match(modalBody, /Data &amp; sources/);
   assert.match(modalBody, /Refresh GOBARdhan \/ network data/);
-  assert.match(modalBody, /Route weights \(8\.5\)/);
+  assert.match(modalBody, /Route weights \(8\.7\)/);
   assert.match(modalBody, /data-route-weight="trunk"/);
   assert.match(modalBody, /Trunk injection 33% · CGD DC unit 33% · Cascade to a station 33%/);
   weightInputs[0].value = '2'; weightInputs[0].onchange();
@@ -139,7 +140,7 @@ test('Settings modal describes the single model without radios and renders sourc
   els['#route-weights-reset'].onclick();
   assert.match(els['#route-weight-shares'].textContent, /Trunk injection 33%/);
 
-  assert.equal(ui.getScoringModel(), '8.5');
+  assert.equal(ui.getScoringModel(), '8.7');
 });
 
 test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline without throwing', async () => {

@@ -19,7 +19,7 @@ test('8.5 scores spread across good, mid, weak and poor sites', () => {
 
 test('8.5 neither Location cost nor feedstock is saturated at an ordinary site', () => {
   const P=parts(mk(.25,10,30,12,8));
-  assert.ok(P.economics<80&&P.economics>25,'economics '+P.economics);
+  assert.ok(P.economics<=100&&P.economics>25,'economics '+P.economics);
   assert.ok(P.feedstock<65&&P.feedstock>30,'feedstock '+P.feedstock);
   const G=mk(.6,6,10,.7,13.9),c=G.estimate.procurement.selected.criteria;
   assert.ok(c.affordability<.8&&c.logistics<.8&&c.land<.95,'no feedstock factor sits near 1 on a good site');

@@ -28,10 +28,10 @@ test('7.3h entered farm cost inputs switch Napier back to the bottom-up build', 
 });
 
 test('7.3h downside: shocks combine as root-sum-square, scale below 1', () => {
-  assert.equal(DOWNSIDE.combine, 'root_sum_square');
+  assert.equal(DOWNSIDE.combine, 'tornado');
   const E = estimateSite({ tpd: 15, scoringModel: '8.5' }, live, site), C = economics(E.inputs);
-  const k = C.downside.shockScale; assert.ok(k > 0.4 && k < 1);
-  const stacked = C.priceKg * 0.9 - (C.costKg + C.costs.feedstock * DOWNSIDE.feed + C.costs.power * DOWNSIDE.power) - C.downside.yieldPenaltyKg - C.downside.lostCreditKg - C.downside.pipelineDelayKg;
+  assert.equal(C.downside.shockScale, 1); assert.ok(C.downside.tornado?.length >= 5);
+  const stacked = C.priceKg * 0.9 - (C.costKg + C.costs.feedstock * DOWNSIDE.feed + C.costs.power * DOWNSIDE.power) - C.downside.yieldPenaltyKg - C.downside.lostCreditKg - (C.downside.pipelineDelayKg || 0);
   assert.ok(C.downsideMargin > stacked);
 });
 

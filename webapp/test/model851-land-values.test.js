@@ -18,17 +18,10 @@ test('mandal median is adjusted by road distance instead of a flat project-cost 
   assert.notEqual(landLakhPerAcre([80.25, 16.91], { district: 'NTR', mandal: 'Penuganchiprolu', roadKm: 5 }), 30);
 });
 
-test('site works derives land capex from the matched land rate when explicit capex is absent', () => {
-  const works = siteWorksInrPerKg({
-    tpd: 15,
-    days: 330,
-    utilisationPct: 90,
-    analysis: { pt: [80.25, 16.91] },
-    estimates: { inputs: { plantLandAcres: 9, landCapexCr: 0, waterCapexLakh: 0, years: 15, interestPct: 10 } },
-  }, { roadAccessKm: 0.4 });
-  assert.ok(works.landCr > 0);
-  assert.ok(works.landRate > 0);
-  assert.ok(works.inrPerKg > 0);
+test('site works excludes land value under Model 8.7', () => {
+  const w = siteWorksInrPerKg({ tpd: 15, plantCapexCr: 79.5, days: 330, utilisationPct: 90, interestPct: 10, years: 15, estimates: { inputs: {} } }, { roadAccessKm: 1 });
+  assert.equal(w.landCr, 0);
+  assert.equal(w.landRate, 0);
 });
 
 test('Mac IGRS parser normalises agricultural rows and aggregates a mandal median', () => {

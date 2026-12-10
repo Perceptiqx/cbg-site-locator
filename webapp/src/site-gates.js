@@ -7,17 +7,28 @@ import { assessmentField } from './assessment-field.js';
 
 const fin = v => Number.isFinite(v);
 
-/** Land-use gate at the plant pin. Water/forest/wetland = fail; built-up = review. */
-export function landUseGate(I, land = null, G = LAND_USE_GATE) {
+/** Land-use gate at the plant pin. Water/forest/wetland = fail; built-up / near habitation = review (never pass). */
+export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null) {
   const pt = I.analysis?.pt || I.pt;
   const cls = fin(I.pinLandClass) ? I.pinLandClass
     : (pt && land ? coverAt(pt, land) : null);
   const label = G.labels?.[String(cls)] || (cls == null ? 'unknown' : `class ${cls}`);
   const field = I.evidence?.landUse;
+  const habKm = fin(habitation?.km) ? habitation.km : (fin(I.habitationKm) ? I.habitationKm : null);
+  const habBasis = habitation?.basis || I.habitationBasis || null;
+  const nearHabitation = fin(habKm) && habKm < 0.5;
+  const residential = habBasis === 'residential' || cls === 50;
   if (field === 'pass' || field === 'fail') {
+    // Model 8.7: habitation <0.5 km or residential never stays "pass".
+    if (field === 'pass' && (nearHabitation || residential)) {
+      return { ok: null, kind: 'landUse', status: 'review', classCode: cls, habitationKm: habKm,
+        text: nearHabitation
+          ? `Habitation ${habKm.toFixed(2)} km (<0.5 km): land use review (never pass).`
+          : `Residential land use at pin: review (never pass).` };
+    }
     return { ok: field === 'pass', kind: 'landUse', status: field, classCode: cls, text: `Land use at pin: field check ${field} (${label}).` };
   }
-  if (cls == null) {
+  if (cls == null && !nearHabitation && !residential) {
     return {
       ok: null, kind: 'landUse', status: 'pending', classCode: null,
       text: 'Land use at pin pending (no land-cover sample yet).',
@@ -30,11 +41,14 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE) {
       text: `Land use at pin fails: ${label}. Relocate the plant footprint off water / forest / wetland.`,
     };
   }
-  if ((G.reviewClasses || []).includes(cls)) {
+  if ((G.reviewClasses || []).includes(cls) || nearHabitation || residential) {
+    const reason = nearHabitation ? `habitation ${habKm.toFixed(2)} km (<0.5 km)`
+      : residential && cls !== 50 ? 'residential land use'
+        : `built-up (${label})`;
     return {
-      ok: null, kind: 'landUse', status: 'review', classCode: cls,
+      ok: null, kind: 'landUse', status: 'review', classCode: cls, habitationKm: habKm,
       field: assessmentField({ value: cls, unit: 'land-cover class', source: `Pin sample ${label}`, step: land?.source ? 'live' : 'estimate', url: land?.source_url || '' }),
-      text: `Land use at pin is built-up (${label}): review title, setback and conversion before committing.`,
+      text: `Land use at pin is ${reason}: review title, setback and conversion before committing (never pass).`,
     };
   }
   return {
@@ -53,20 +67,30 @@ export function nearestAllWeatherKm(osm, classes = ROAD_ACCESS_GATE.classes) {
   return null;
 }
 
-/** Road-access gate: no all-weather within maxKm → review; approach cost feeds Site works. */
+/** Road-access gate: pending only if the roads tile is genuinely missing. */
 export function roadAccessGate(I, osm = null, G = ROAD_ACCESS_GATE) {
   const maxKm = G.allWeatherMaxKm ?? 2;
   const km = fin(I.roadAccessKm) ? I.roadAccessKm : nearestAllWeatherKm(osm, G.classes);
   const source = 'Nearest OSM motorway–tertiary (snapshot tiles)';
-  const step = fin(km) ? 'snapshot' : 'missing';
+  const tileMissing = osm?.parts?.roads?.ok === false || osm?.roadsTileMissing === true
+    || I.roadsTileMissing === true || (osm?.err && /road/i.test(String(osm.err)));
+  const tilePresent = Array.isArray(osm?.roads) || osm?.parts?.roads?.ok === true || I.roadsTilePresent === true;
+  const step = fin(km) ? 'snapshot' : (tileMissing ? 'missing' : (tilePresent ? 'snapshot' : 'missing'));
   const field = I.evidence?.roadAccess;
   if (field === 'pass' || field === 'fail') {
     return { ok: field === 'pass', kind: 'roadAccess', status: field, km, text: `Road access: field check ${field}${fin(km) ? ` (${km.toFixed(1)} km)` : ''}.` };
   }
   if (!fin(km)) {
+    if (tileMissing || !tilePresent) {
+      return {
+        ok: null, kind: 'roadAccess', status: 'pending', km: null, step: 'missing',
+        text: 'Road access pending (roads tile genuinely missing).',
+      };
+    }
+    // Tile present but no all-weather class nearby → review, not pending.
     return {
-      ok: null, kind: 'roadAccess', status: 'pending', km: null, step: 'missing',
-      text: 'Road access pending (no OSM highway tile hit yet).',
+      ok: null, kind: 'roadAccess', status: 'review', km: null, step: 'snapshot',
+      text: `Roads tile present but no all-weather highway (motorway–tertiary) within search: review access.`,
     };
   }
   if (km > maxKm) {

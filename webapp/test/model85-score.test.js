@@ -27,12 +27,12 @@ const nearAnalysis = (tap = 0.8) => ({
 });
 
 test('8.5 model version aliases and part names', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.5');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.5');
-  assert.equal(MODEL_85_VERSION, '8.5');
-  assert.equal(DEFAULT_SCORING_MODEL, '8.5');
-  assert.equal(normaliseScoringModel('8.4'), '8.5');
-  assert.equal(activeModelVersion('8.1'), '8.5');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.7');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.7');
+  assert.equal(MODEL_85_VERSION, '8.7');
+  assert.equal(DEFAULT_SCORING_MODEL, '8.7');
+  assert.equal(normaliseScoringModel('8.4'), '8.7');
+  assert.equal(activeModelVersion('8.1'), '8.7');
   assert.equal(PART_NAMES.economics, 'Location cost');
   assert.equal(SITE_SCORE_WEIGHTS.economics, 30);
 });
@@ -51,7 +51,7 @@ test('8.5 Location cost: five ₹/kg factors, no margin factors', () => {
   assert.ok(labels.some(l => /FOM/i.test(l)));
 });
 
-test('8.5 offtake: four factors; status does not change distance score', () => {
+test('8.5 offtake: three factors; status does not change distance score', () => {
   for (const status of ['planned', 'commissioned', 'under construction', 'unknown']) {
     const factors = offtakeFactors({
       scoringModel: '8.5', tpd: 15,
@@ -62,8 +62,9 @@ test('8.5 offtake: four factors; status does not change distance score', () => {
         ga: { code: '5.06', residual_tpd: 27.83 },
       },
       estimates: { inputs: { cascadePlan: { outletsUsed: 4, weightedKm: 40, shortfallPct: 0 } } },
-    }, { best: { mode: 'interim' } });
-    assert.equal(factors.length, 4, status);
+    }, { best: { mode: 'trunk' } });
+    assert.equal(factors.length, 3, status);
+    assert.deepEqual(factors.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
     const inj = factors.find(f => f.label === 'Injection distance');
     assert.ok(inj.value >= 0.99, `${status} inj ${inj.value}`);
   }
@@ -75,7 +76,7 @@ test('8.5 offtake: no injection → distance uses cascade weighted km', () => {
     analysis: { tapoff: { d: 60 }, cgs: { d: 80 }, tapCluster: { plants: 0, tpd: 0 }, ga: { residual_tpd: 5 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 8, weightedKm: 25, shortfallPct: 0 } } },
   }, { best: { mode: 'cascade' } });
-  assert.equal(factors.length, 4);
+  assert.equal(factors.length, 3);
   const inj = factors.find(f => f.label === 'Injection distance');
   assert.match(inj.basis, /cascade/i);
   assert.ok(inj.value > 0.7, `cascade 25 km score ${inj.value}`);
@@ -106,7 +107,7 @@ test('8.5 pin A near MLV-7 scores and stays FEASIBLE WITH CONDITIONS or better',
   assert.ok(Number.isFinite(A.score.score), 'score finite');
   assert.ok(A.score.score >= 40 && A.score.score <= 95, `score ${A.score.score}`);
   assert.ok(['FEASIBLE', 'FEASIBLE WITH CONDITIONS'].includes(A.decision.feasibility.outcome), A.decision.feasibility.outcome);
-  assert.equal(A.score.modelVersion, '8.5');
+  assert.equal(A.score.modelVersion, '8.7');
 });
 
 test('8.5 TPD change recalculates location cost', () => {

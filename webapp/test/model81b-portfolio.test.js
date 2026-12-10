@@ -31,13 +31,14 @@ test('route weights normalise; all-zero or invalid fall back to equal', () => {
   assert.equal(getRouteWeights(), null, 'no stored weights means the library default');
 });
 
-test('8.5 defaults to the phased interim path', () => {
-  const A = site(0.8, 30, 13.92, { scoringModel: '8.5' });
-  assert.equal(A.score.strategy.bestRoute, 'interim');
-  assert.equal(A.inputs.deliveryMode, 'interim');
-  assert.ok(A.inputs.interimDays > 0, 'interim days filled from 6–12 month prior');
-  assert.ok(byMode(A).interim, 'interim economics are on the route table');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.5');
+test('8.7 defaults to trunk from COD when tap is nearby', () => {
+  const A = site(0.8, 30, 13.92, { scoringModel: '8.7' });
+  assert.equal(A.score.strategy.bestRoute, 'trunk');
+  assert.equal(A.inputs.deliveryMode, 'trunk');
+  assert.equal(A.inputs.interimDays, 0);
+  assert.ok(byMode(A).trunk, 'trunk economics are on the route table');
+  assert.ok(!byMode(A).interim, 'interim route removed');
+  assert.equal(A.score.version ?? A.score.modelVersion, '8.7');
 });
 
 test('custom routeWeights still open the what-if portfolio under 8.5', () => {

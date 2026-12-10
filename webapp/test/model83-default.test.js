@@ -32,8 +32,7 @@ const analysis = {
   cascadePlants: [
     { id: 'p1', lon: 80.25026, lat: 16.883361, tpd: 10, status: 'Under Construction', name: 'UC plant' },
     { id: 'p2', lon: 80.27, lat: 16.90, tpd: 10, status: 'Planned', name: 'Planned plant' },
-    { id: 'p3', lon: 80.28, lat: 16.87, tpd: 10, status: 'Under Construction', name: 'UC plant 2' },
-  ],
+    { id: 'p3', lon: 80.28, lat: 16.87, tpd: 10, status: 'Under Construction', name: 'UC plant 2' }],
 };
 
 function freshStore() {
@@ -48,32 +47,32 @@ function freshStore() {
   store.del('legacyModelBannerDismissed');
 }
 
-test('fresh store defaults to the single Model 8.5 path', () => {
+test('fresh store defaults to the single Model 8.7 path', () => {
   freshStore();
-  assert.equal(DEFAULT_SCORING_MODEL, '8.5');
-  assert.equal(MODEL_85_VERSION, '8.5');
-  assert.equal(getScoringModel(), '8.5');
-  assert.equal(activeModelVersion(), '8.5');
-  assert.deepEqual(Object.keys(SCORING_MODELS), ['8.5']);
-  assert.equal(normaliseScoringModel('7.3k'), '8.5');
-  assert.equal(normaliseScoringModel('8.1'), '8.5');
-  assert.equal(normaliseScoringModel('8.2'), '8.5');
+  assert.equal(DEFAULT_SCORING_MODEL, '8.7');
+  assert.equal(MODEL_85_VERSION, '8.7');
+  assert.equal(getScoringModel(), '8.7');
+  assert.equal(activeModelVersion(), '8.7');
+  assert.ok(Object.keys(SCORING_MODELS).includes('8.7'));
+  assert.equal(normaliseScoringModel('7.3k'), '8.7');
+  assert.equal(normaliseScoringModel('8.1'), '8.7');
+  assert.equal(normaliseScoringModel('8.2'), '8.7');
 
   const A = evaluateSite({ tpd: 15 }, live, analysis);
-  assert.equal(A.score.modelVersion, '8.5');
-  assert.equal(A.estimate.version, '8.5');
-  // 8.2 features: competition, radius ladder and interim/trunk path are live on default.
-  assert.ok((A.inputs.cascadePlan?.competitorsConsidered ?? 0) >= 1, 'competition active on default 8.3');
+  assert.equal(A.score.modelVersion, '8.7');
+  assert.equal(A.estimate.version, '8.7');
+  // Competition, radius ladder and trunk-from-COD path are live on default.
+  assert.ok((A.inputs.cascadePlan?.competitorsConsidered ?? 0) >= 1, 'competition active on default 8.7');
   assert.ok(Array.isArray(A.inputs.cascadePlan?.ladder) && A.inputs.cascadePlan.ladder.length > 0, 'radius ladder active');
-  assert.equal(A.inputs.deliveryMode, 'interim');
+  assert.equal(A.inputs.deliveryMode, 'trunk');
   assert.ok(A.score.strategy?.routes?.some(r => r.mode === 'trunk') || A.score.strategy?.bestRoute);
 });
 
-test('stored and requested legacy model values force-migrate to 8.5', () => {
+test('stored and requested legacy model values force-migrate to 8.7', () => {
   freshStore();
   store.set('scoringModel', '7.3k');
-  assert.equal(getScoringModel(), '8.5');
-  assert.equal(store.get('scoringModel'), '8.5');
+  assert.equal(getScoringModel(), '8.7');
+  assert.equal(store.get('scoringModel'), '8.7');
   assert.equal(activeModelVersion(), MODEL_85_VERSION);
 
   const migrated = evaluateSite({ tpd: 15, scoringModel: '7.3l' }, live, analysis);
@@ -81,5 +80,5 @@ test('stored and requested legacy model values force-migrate to 8.5', () => {
   assert.ok((migrated.inputs.cascadePlan?.competitorsConsidered ?? 0) >= 1);
 
   setScoringModel('8.3');
-  assert.equal(getScoringModel(), '8.5');
+  assert.equal(getScoringModel(), '8.7');
 });

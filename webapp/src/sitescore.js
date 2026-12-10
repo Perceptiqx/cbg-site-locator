@@ -4,7 +4,7 @@
 //   C. critical constraints and commercial viability.
 // GA residual enters only through the GAIL offtake credit on CGD and cascade routes (gailRoute).
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
-import { FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, FLOOD_MITIGATION, SITE_SCORE_WEIGHTS, SITE_SCORE_SCALES } from './config/model-config.js';
+import { FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, FLOOD_MITIGATION, SITE_SCORE_WEIGHTS, SITE_SCORE_SCALES, LAND_USE_GATE } from './config/model-config.js';
 import { MODEL_85_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { setbackGate } from './habitation.js';
 import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
@@ -25,7 +25,7 @@ export const SITE_WEIGHTS = {
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Location cost', offtake: 'Gas offtake', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline', portfolio: 'Route portfolio' };
-export const SCORE_MODEL_VERSION = 'screening-8.5';
+export const SCORE_MODEL_VERSION = 'screening-8.7';
 export { MODEL_85_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
@@ -70,20 +70,16 @@ export function strategicRoute(I) {
   const top = routes.filter(r => r.mode !== 'interim').reduce((b, r) => !b || r.marginKg > b.marginKg ? r : b, null);
   const interim = routes.find(r => r.mode === 'interim' && r.marginKg > 0);
   const customWeights = !!(I.routeWeights && Object.values(I.routeWeights).some(v => +v > 0));
-  // Default: cascade to any nearby CGD until injection, then steady pipeline (user 3 Dec 2026).
-  if (interim && I.deliveryMode === 'interim' && !customWeights) {
-    return { best: interim, routes, highestMargin: top, basis: 'Model 8.5 phased path: cascade to nearby CGD until pipeline injection (about 6–12 months after COD), then steady injection with no haul. Spur laying, compression pay and offtake credit drive cost; lay duration is not scored as a risk' };
-  }
-  // What-if portfolio when the user set custom forever-route weights.
+  // Model 8.7: no interim phase — forever routes only.
+  void interim;
   if (portfolioOn(I) && customWeights) {
     const P = routePortfolio(I, { routes: routes.filter(r => r.mode !== 'interim') }, offtakeCfg(I));
     if (P) return { best: P.route, routes, highestMargin: top, portfolio: P, basis: portfolioBasis(P) };
   }
-  const forever = { routes: routes.filter(r => r.mode !== 'interim') };
-  const g = forever.routes.length ? gailRoute(I, forever, offtakeCfg(I)) : null, pick = g && routes.find(r => r.mode === g.mode);
-  if (pick) return { best: pick, routes, highestMargin: top, basis: `GAIL route preference (trunk, then CGD, then cascade): ${ROUTE_NAMES[pick.mode] || pick.mode}${g.qualified ? '' : ', none qualifies so the last in the order'}` };
-  if (interim) return { best: interim, routes, highestMargin: top, basis: 'Model 8.5 phased path (interim)' };
-  if (top) return { best: top, routes, highestMargin: top, basis: 'highest base margin of the three routes' };
+  const forever = { routes: routes.filter(r => r.mode !== 'interim' && !(fin(r.distanceKm) && r.distanceKm > 150)) };
+  const g = forever.routes.length ? gailRoute(I, forever, offtakeCfg(I)) : null, pick = g && forever.routes.find(r => r.mode === g.mode);
+  if (pick) return { best: pick, routes: forever.routes, highestMargin: top, basis: `GAIL route preference (trunk, then CGD, then cascade): ${ROUTE_NAMES[pick.mode] || pick.mode}${g.qualified ? '' : ', none qualifies so the last in the order'}` };
+  if (top) return { best: top, routes: forever.routes, highestMargin: top, basis: 'highest base margin of the three routes' };
   const C = I.economics;
   if (C && fin(C.marginKg)) return { best: { mode: I.deliveryMode || 'cascade', marginKg: C.marginKg, downsideMargin: C.downsideMargin, costKg: C.costKg, deliveryKg: I.deliveryCostKg, feedKg: C.costs?.feedstock, powerKg: C.costs?.power, capitalKg: C.costs?.capital, leadMonths: I.pipelineLeadMonths }, routes: [], basis: 'selected route only' };
   return { best: null, routes: [], basis: 'economics unavailable' };
@@ -126,7 +122,7 @@ export function economicsFactors(I, R = strategicRoute(I)) {
     row('Delivered feedstock ₹/kg', W.feedstock, feed, 'feedstockInrPerKg', x => `${route}: delivered feedstock ${rs(x)}/kg CBG.`),
     row('Delivery ₹/kg (gross)', W.delivery, gross, 'deliveryGrossInrPerKg', x => `${route} gross delivery ${rs(x)}/kg${dist} before GAIL payments.`),
     row('Power ₹/kg', W.power, power, 'powerInrPerKg', x => `Energy and demand ${rs(x)}/kg at this route's compression.`),
-    row('Site works ₹/kg', W.siteWorks, works.inrPerKg, 'siteWorksInrPerKg', x => `Land, approach, water works and flood platform annualised ${rs(x)}/kg.`),
+    row('Site works ₹/kg', W.siteWorks, works.inrPerKg, 'siteWorksInrPerKg', x => `Approach, water works and flood platform annualised ${rs(x)}/kg (land excluded).`),
     row('FOM credit ₹/kg', W.fomCredit, fom, 'fomCreditInrPerKg', x => `Net FOM income ${rs(x)}/kg (higher is better).`),
   ];
   factors._fields = fields;
@@ -207,11 +203,6 @@ export function gailRoute(I, R = strategicRoute(I), G = offtakeCfg(I)) {
   if (portfolioOn(I) && I.routeWeights) { const P = routePortfolio(I, R, G); if (P) return P.gail; }
   const A = I.analysis || {}, dist = { trunk: A.tapoff?.d, cgd: A.cgs?.d }, byMode = Object.fromEntries((R.routes || []).map(r => [r.mode, r]));
   const usable = mode => routeUsable(I, R, G, mode);
-  // Phased interim path: only when the plan/score basis is interim — not merely because an interim row exists.
-  if (I.deliveryMode === 'interim') {
-    const inj = G.routePreference.find(m => m !== 'cascade' && usable(m)) || (usable('cascade') ? 'cascade' : G.routePreference.at(-1));
-    return { mode: 'interim', credit: G.credit[inj] ?? 1, ga: null, distanceKm: dist[inj] ?? dist.trunk ?? dist.cgd ?? null, leadMonths: byMode.interim?.leadMonths ?? I.pipelineLeadMonths ?? null, qualified: true };
-  }
   const mode = G.routePreference.find(usable) || G.routePreference[G.routePreference.length - 1];
   const ga = G.capByGaResidual.includes(mode) ? gaCapacity(I) : null;
   const credit = !ga ? G.credit[mode] : ga.residualTpd == null ? null : G.credit[mode] * clamp(ga.residualTpd / ga.requestTpd);
@@ -237,13 +228,14 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   const depth = fin(cascadeKm)
     ? (1 - clamp((plan?.shortfallPct || 0) / 100)) * lin(cascadeKm, 15, 80)
     : clamp(stations / 6);
-  // Model 8.5: injection distance, route feasible, capacity headroom, interim cascade depth.
-  // Assume GAIL injection when in reach; tap-off status is a check only (never a score penalty).
+  // Model 8.7: injection distance, route feasible, capacity headroom (interim cascade deleted).
+  // Tap-off status/capacity are not scored. Reach uses road km when present.
   const cfg = offtakeCfg(I);
-  const W = SITE_SCORE_WEIGHTS.offtake_factors || { injectionDistance: 60, routeFeasible: 15, capacityHeadroom: 15, interimCascade: 10 };
+  const W = SITE_SCORE_WEIGHTS.offtake_factors || { injectionDistance: 65, routeFeasible: 20, capacityHeadroom: 15 };
   const Sc = SITE_SCORE_SCALES;
-  const reachTrunk = cfg.reachKm?.trunk ?? 25, reachCgd = cfg.reachKm?.cgd ?? 40;
-  const trunkInReach = fin(tap) && tap <= reachTrunk;
+  const reachTrunk = cfg.reachKm?.trunk ?? 20, reachCgd = cfg.reachKm?.cgd ?? 40;
+  const tapRoad = fin(I.tapRoadKm) ? I.tapRoadKm : (fin(tap) ? tap * 1.35 : null);
+  const trunkInReach = fin(tapRoad) && tapRoad <= reachTrunk;
   const cgdInReach = fin(cgs) && cgs <= reachCgd;
   const TF = trunkFeasibility(I, cfg);
   const trunkOk = trunkInReach && TF.ok;
@@ -287,16 +279,11 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
         headBasis = `GA residual ${ga.residualTpd.toFixed(2)} TPD ÷ (plant ${I.tpd} + competing ${competing}) = ${ratio.toFixed(2)}×. ${headScale.good}× → 100, ${headScale.bad}× → 0.`;
       }
     }
-    const interimKm = fin(cascadeKm) ? cascadeKm : null;
-    const interimVal = fin(interimKm) ? lin(interimKm, casScale.good, casScale.bad) : depth;
-    const interimBasis = fin(interimKm)
-      ? `${plan && fin(plan.weightedKm) ? 'Interim cascade' : 'Regional cascade estimate'} volume-weighted ${interimKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0).`
-      : `${stations} operational CNG/mother stations within 50 km; 6 or more scores 100.`;
+  void depth; void trunkStatus; void cgdStatus;
   return [
-    { label: 'Injection distance', weight: W.injectionDistance, value: injDist, basis: injBasis, ...(regional && !plan ? { step: 'estimate' } : {}) },
-    { label: 'Route feasible', weight: W.routeFeasible, value: routeFeasible, known: routeKnown, basis: routeBasis },
-    { label: 'Capacity headroom', weight: W.capacityHeadroom, value: headroom, known: headKnown, basis: headBasis },
-    { label: 'Interim cascade depth', weight: W.interimCascade, value: interimVal, basis: interimBasis, ...(regional && !plan ? { step: 'estimate' } : {}) },
+    { label: 'Injection distance', weight: W.injectionDistance ?? 65, value: injDist, basis: injBasis, ...(regional && !plan ? { step: 'estimate' } : {}) },
+    { label: 'Route feasible', weight: W.routeFeasible ?? 20, value: routeFeasible, known: routeKnown, basis: routeBasis },
+    { label: 'Capacity headroom', weight: W.capacityHeadroom ?? 15, value: headroom, known: headKnown, basis: headBasis },
   ];
 }
 
@@ -334,9 +321,8 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const regionalHaul = { value: 18, low: 12, high: 28 };
   const haulScore = lin(fin(haulKm) ? haulKm : regionalHaul.value, haulScale.good, haulScale.bad);
   const compPct = fin(I.competingByFeed?.napier) ? I.competingByFeed.napier / 100
-    : (fin(I.competingSupplyPct) ? I.competingSupplyPct / 100 : (fin(P.competitionShare) ? P.competitionShare : null));
-  const regionalCompetition = { value: 0.1, low: 0.03, high: 0.25 };
-  const compScore = lin(fin(compPct) ? compPct : regionalCompetition.value, compScale.good, compScale.bad);
+    : (fin(I.competingSupplyPct) ? I.competingSupplyPct / 100 : null);
+  const compScore = fin(compPct) ? lin(compPct, compScale.good, compScale.bad) : 0.5;
   const rows = [];
   if (napierW) {
     rows.push(
@@ -349,8 +335,8 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         ? { label: 'Average haul road km', weight: W.haulKm, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km cost-weighted farm-to-plant (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
         : { label: 'Average haul road km', weight: W.haulKm, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km); no routed farm haul available.` },
       fin(compPct)
-        ? { label: 'Competition share', weight: W.competition, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% overlapping registered-plant demand (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
-        : { label: 'Competition share', weight: W.competition, value: compScore, low: lin(regionalCompetition.high, compScale.good, compScale.bad), high: lin(regionalCompetition.low, compScale.good, compScale.bad), known: true, step: 'estimate', basis: `${Math.round(regionalCompetition.value * 100)}% mild regional competition prior (${Math.round(regionalCompetition.low * 100)}–${Math.round(regionalCompetition.high * 100)}%); mapped overlap unavailable.` },
+        ? { label: 'Competition share', weight: W.competition, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% competingSupplyPct overlapping registered-plant demand (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
+        : { label: 'Competition share', weight: W.competition, value: 0.5, known: false, basis: 'competingSupplyPct not set — unresolved 0.5 midpoint (no regional prior).' },
     );
   }
   // Re-weight other feeds into remaining share so Napier factors keep their relative weights.
@@ -457,7 +443,7 @@ export function siteScore(I) {
   if (platform.auto || (platform.floodMitigation && floodG.status !== 'pass')) {
     I._autoFloodPlatform = platform;
   }
-  gates.push(landUseGate(I, I.land || I.estimates?.land || null));
+  gates.push(landUseGate(I, I.land || I.estimates?.land || null, LAND_USE_GATE, I.habitation || { km: I.habitationKm, basis: I.habitationBasis }));
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
@@ -607,32 +593,49 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const tap = A.tapoff?.d, cgs = A.cgs?.d;
   const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
 
+  const stressDscr = extra.stressMinDscr ?? I.investment?.minDscrPostRampStress ?? I.investment?.minDscrP90 ?? null;
+  const stressDscrFail = fin(stressDscr) && stressDscr < 1.0;
+
   let outcome = 'FEASIBLE WITH CONDITIONS', tone = 'amber';
   if (gateFail || (fin(C?.marginKg) && C.marginKg <= 0) || (coverageKnown && coverage != null && coverage < 1)) {
     outcome = 'NOT FEASIBLE'; tone = 'red';
   } else if (missing.length) {
     const undecided = cantDecideVerdict(missing);
     outcome = undecided.outcome; tone = undecided.tone;
-  } else if (!gateReview && baseOk && downOk && (coverage == null || coverage >= 1.5) && !powerFar) {
+  } else if (!gateReview && !stressDscrFail && baseOk && downOk && (coverage == null || coverage >= 1.5) && !powerFar) {
     outcome = 'FEASIBLE'; tone = 'green';
   }
 
+  // Why = positives only; GAIL >20 km is never a strength. Negatives → Watch-outs.
   const why = [];
-  if (fin(injKm)) why.push(`GAIL injection point ${injKm.toFixed(1)} km away`);
+  const watchOuts = [];
+  if (fin(injKm) && injKm <= 20) why.push(`GAIL injection point ${injKm.toFixed(1)} km away`);
+  else if (fin(injKm) && injKm > 20) watchOuts.push(`GAIL injection point ${injKm.toFixed(1)} km away (>20 km — cascade or longer spur)`);
   else if (fin(A.cng?.d)) why.push(`Nearest CNG outlet ${A.cng.d.toFixed(1)} km away (cascade)`);
-  if (coverage != null) why.push(`Napier land for ${coverage.toFixed(1)}× your need within ${P?.radius ?? 25} km`);
-  if (fin(C?.marginKg)) why.push(`Profit ₹${C.marginKg.toFixed(0)}/kg after all costs`);
+  if (coverage != null && coverage >= 1) why.push(`Napier land for ${coverage.toFixed(1)}× your need within ${P?.radius ?? 25} km`);
+  else if (coverage != null) watchOuts.push(`Napier coverage only ${coverage.toFixed(1)}× within ${P?.radius ?? 25} km`);
+  if (fin(C?.marginKg) && C.marginKg > 0) why.push(`Profit ₹${C.marginKg.toFixed(0)}/kg after all costs`);
+  else if (fin(C?.marginKg)) watchOuts.push(`Base margin ₹${C.marginKg.toFixed(0)}/kg is not positive`);
   if (fin(C?.upfrontCr)) why.push(`Plant investment about ₹${C.upfrontCr.toFixed(0)} crore`);
-  if (why.length < 3 && fin(powerKm)) why.push(`Power connection about ${powerKm.toFixed(1)} km`);
+  if (why.length < 3 && fin(powerKm) && powerKm <= 10) why.push(`Power connection about ${powerKm.toFixed(1)} km`);
+  if (fin(powerKm) && powerKm > 10) watchOuts.push(`Nearest mapped substation/line is ${powerKm.toFixed(1)} km`);
   while (why.length > 3) why.pop();
 
   const conditions = [];
-  if (outcome === 'FEASIBLE WITH CONDITIONS') {
+  if (stressDscrFail) {
+    conditions.push(`Stress DSCR ${stressDscr.toFixed(2)} < 1.0 — Feasible with conditions until lender cover improves.`);
+    watchOuts.push(`Stress DSCR ${stressDscr.toFixed(2)} below 1.0`);
+  }
+  if (outcome === 'FEASIBLE WITH CONDITIONS' || stressDscrFail) {
+    if (stressDscrFail && outcome !== 'NOT FEASIBLE' && outcome !== 'CAN\'T DECIDE YET') {
+      outcome = 'FEASIBLE WITH CONDITIONS'; tone = 'amber';
+    }
     for (const g of gates.filter(g => g.status === 'review' || g.ok == null)) {
       if (g.kind === 'flood') {
         const mit = FLOOD_MITIGATION, lakh = Math.round((mit.platformRaiseM * mit.plantFootprintAcres * mit.fillLakhPerAcreMetre));
         conditions.push(`Flood: get the highest flood level from the local revenue office; if the plot is under ${mit.platformRaiseM} m above it, budget about ₹${lakh} lakh to raise the platform.`);
       } else if (g.kind === 'setback') conditions.push('Village setback: confirm the nearest habitation boundary on the ground and keep the plant beyond 1.5 km.');
+      else if (g.kind === 'landUse') conditions.push((g.text || 'Land use at pin needs review.'));
       else conditions.push((g.text || 'Confirm the open site check.').replace(/\bHAND\b/gi, 'height above drainage').replace(/\bRSS\b/g, 'combined stress'));
     }
     if (fin(C?.downsideMargin) && C.downsideMargin <= 0) conditions.push(`Downside profit is negative (₹${C.downsideMargin.toFixed(2)}/kg). Lock gas price, Napier contracts and power tariff before committing.`);
@@ -649,13 +652,12 @@ export function feasibilityVerdict(S, I, extra = {}) {
   ];
 
   const annualKg = C?.annualKg;
-  // Payback = investment ÷ yearly cash BEFORE capital recovery; also show after capital recovery.
+  // Model 8.7: cash payback only (remove "payback after capital").
   const yearlyCashCr = fin(C?.annualCash) ? C.annualCash / 1e7
     : (fin(C?.cashOperatingKg) && fin(C?.priceKg) && fin(annualKg)
       ? (C.priceKg - C.cashOperatingKg - (C.financingKg || 0)) * annualKg / 1e7 : null);
   const yearlyProfitCr = fin(C?.marginKg) && fin(annualKg) ? C.marginKg * annualKg / 1e7 : null;
   const paybackCash = fin(C?.upfrontCr) && yearlyCashCr > 0 ? C.upfrontCr / yearlyCashCr : null;
-  const paybackAfterCapital = fin(C?.upfrontCr) && yearlyProfitCr > 0 ? C.upfrontCr / yearlyProfitCr : null;
   const waterM = (() => {
     const gw = I.gw; if (!gw) return I.estimates?.groundwater?.summer ?? I.estimates?.groundwater?.depth;
     return dryDepth(gw);
@@ -667,11 +669,11 @@ export function feasibilityVerdict(S, I, extra = {}) {
     yearlyCashCr,
     yearlyProfitCr,
     paybackYears: paybackCash,
-    paybackAfterCapitalYears: paybackAfterCapital,
     injectionKm: injKm ?? null,
     napierCoverage: coverage,
     waterDepthM: fin(waterM) ? waterM : null,
     substationKm: fin(powerKm) ? powerKm : null,
+    stressDscr: stressDscr,
   };
 
   const undecided = outcome === 'CAN\'T DECIDE YET' ? cantDecideVerdict(missing) : null;
@@ -682,9 +684,11 @@ export function feasibilityVerdict(S, I, extra = {}) {
     ? 'On the modelled injection case, profit stays positive in the base and downside, feedstock coverage is solid, and no hard site gate fails.'
     : outcome === 'NOT FEASIBLE'
       ? 'A hard gate fails, base profit is not positive, or Napier coverage is below 1× — do not proceed on current evidence.'
-      : 'The site can work if the open conditions below are closed. Score is for ranking sites only.');
+      : stressDscrFail
+        ? `Feasible with conditions: stress DSCR ${stressDscr.toFixed(2)} is below 1.0.`
+        : 'The site can work if the open conditions below are closed. Score is for ranking sites only.');
 
-  return { outcome, headline, tone, why, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary, missing };
+  return { outcome, headline, tone, why, watchOuts, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary, missing, stressDscrFail };
 }
 
 export function decide(S, I, extra = {}) {

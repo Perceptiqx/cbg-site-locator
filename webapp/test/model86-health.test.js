@@ -42,7 +42,7 @@ test('8.6 live probes run in batches and stay under 40 s with fast probe', async
   assert.equal(r.live.batchSize, 4);
   assert.equal(r.live.hardStopMs, 40000);
   assert.equal(r.ok, true);
-  assert.equal(r.model, '8.6');
+  assert.equal(r.model, '8.7');
 });
 
 test('8.6 live hard-stop marks remaining probes timed out and keeps ok', async () => {

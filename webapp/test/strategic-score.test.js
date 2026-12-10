@@ -20,30 +20,35 @@ test('weights keep offtake equal to feedstock and add to 100; manual mode keeps 
 // Physical route costs only: compression/transport payments (7.3a) are set to zero here and tested in model73a.test.js.
 const noPay = { tpd: 15, scoringModel: '8.5', deliveryCreditKg: 0, manualOverrides: { deliveryCreditKg: true } };
 
-test('a site 1.5 km from the tap-off outscores the same site 10 km and 25 km away', () => {
-  const near = evaluateSite(noPay, live, site(1.5)), mid = evaluateSite(noPay, live, site(10.3)), far = evaluateSite(noPay, live, site(25, 45));
+test('a site 1.5 km from the tap-off outscores the same site 10 km and 15 km away (trunk range)', () => {
+  // Model 8.7: stay within ≤20 km so all three score on trunk; beyond 20 km flips to cascade and is not comparable.
+  const near = evaluateSite(noPay, live, site(1.5)), mid = evaluateSite(noPay, live, site(10.3)), far = evaluateSite(noPay, live, site(15));
   assert.equal(near.score.parts.feedstock.v, far.score.parts.feedstock.v, 'feedstock is identical');
+  assert.equal(near.inputs.deliveryMode, 'trunk');
+  assert.equal(mid.inputs.deliveryMode, 'trunk');
+  assert.equal(far.inputs.deliveryMode, 'trunk');
   assert.ok(near.score.score > mid.score.score && mid.score.score > far.score.score);
   assert.ok(near.score.score - far.score.score >= 8, `near ${near.score.score} vs far ${far.score.score}`);
   assert.ok(near.score.parts.economics.v > mid.score.parts.economics.v);
   assert.ok(near.score.parts.offtake.v > mid.score.parts.offtake.v);
 });
 
-test('8.5 uses the phased interim route while retaining the three forever routes', () => {
+test('8.7 uses trunk from COD when tap is nearby; forever routes remain', () => {
   const A = evaluateSite({ ...noPay, deliveryMode: 'cascade' }, live, site(1.5));
   const T = A.score.strategy, routes = routeEconomics(A.inputs);
-  assert.equal(T.routes.length, 4);
-  assert.equal(T.bestRoute, 'interim');
-  assert.equal(T.selectedRoute, 'interim');
+  assert.equal(T.routes.length, 3);
+  assert.deepEqual(T.routes.map(r => r.mode).sort(), ['cascade', 'cgd', 'trunk']);
+  assert.equal(T.bestRoute, 'trunk');
+  assert.equal(T.selectedRoute, 'trunk');
   const trunk = routes.find(r => r.mode === 'trunk'), cascade = routes.find(r => r.mode === 'cascade');
   assert.ok(trunk.deliveryKg < cascade.deliveryKg, 'a 1.5 km spur is cheaper than trucking 15 TPD');
 });
 
 test('phased score basis resolves to the trunk delivery path in the summary', () => {
   const A = evaluateSite({ ...noPay, deliveryMode: 'cascade' }, live, site(1.5));
-  assert.equal(A.score.strategy.bestRoute, 'interim');
+  assert.equal(A.score.strategy.bestRoute, 'trunk');
   assert.equal(A.basisRoute, A.score.strategy.bestRoute);
-  assert.equal(A.basisRoute, 'interim');
+  assert.equal(A.basisRoute, 'trunk');
   assert.ok(Math.abs(A.basisEconomics.marginKg - A.score.strategy.routes.find(r => r.mode === A.basisRoute).marginKg) < 0.05);
   assert.equal(A.basisEconomics.marginKg, A.economics.marginKg);
   assert.equal(deliveryPathMode(A), 'trunk');
@@ -54,7 +59,7 @@ test('phased score basis resolves to the trunk delivery path in the summary', ()
   assert.doesNotMatch(html, /Delivery path<\/span><b>Interim/i);
   assert.match(html, new RegExp(A.basisEconomics.marginKg.toFixed(2).replace('.', '\\.')));
   assert.doesNotMatch(html, /Your plan:/i);
-  assert.match(A.decision.verify.find(v => v.k === 'economics').text, /Interim cascade then pipeline/);
+  assert.ok(A.decision.verify.find(v => v.k === 'economics'));
 });
 
 test('Delivery path shows Trunk pipeline when bestRoute is trunk (0.8 km tap-off), not Cascade', () => {
@@ -69,11 +74,11 @@ test('Delivery path shows Trunk pipeline when bestRoute is trunk (0.8 km tap-off
   assert.doesNotMatch(html, /Delivery path<\/span><b>Cascade<\/b>/);
 });
 
-test('Model 8.5 interim score basis shows Trunk pipeline when injection target is trunk', () => {
+test('Model 8.7 trunk score basis when injection target is trunk', () => {
   const near = { pt: [80.249986, 16.883174], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: 0.8 }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 } };
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, near);
-  assert.equal(A.inputs.deliveryMode, 'interim');
-  assert.equal(A.score.strategy.bestRoute, 'interim');
+  assert.equal(A.inputs.deliveryMode, 'trunk');
+  assert.equal(A.score.strategy.bestRoute, 'trunk');
   assert.equal(A.inputs.pipelineTarget, 'trunk');
   assert.equal(deliveryPathMode(A), 'trunk');
   assert.equal(deliveryPathLabel(A), 'Trunk pipeline');
@@ -81,7 +86,6 @@ test('Model 8.5 interim score basis shows Trunk pipeline when injection target i
   assert.match(html, /Delivery path<\/span><b>Trunk pipeline<\/b>/);
   assert.doesNotMatch(html, /Delivery path<\/span><b>Cascade<\/b>/);
   assert.doesNotMatch(html, /Delivery path<\/span><b>Interim/i);
-  // Model 8.4.1: hide Your plan when it equals the score-basis route (both interim).
   assert.doesNotMatch(html, /Your plan:/i);
 });
 
@@ -148,18 +152,18 @@ test('8.5 offtake rewards shorter injection or cascade distance', () => {
   const far = val({ tapoff: { d: 30, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } });
   assert.equal(near['Injection distance'], 1);
   assert.ok(far['Injection distance'] < near['Injection distance']);
-  const thin = val({ tapoff: { d: 1 } }, { outletsUsed: 3, weightedKm: 60, shortfallPct: 70 });
-  assert.ok(thin['Interim cascade depth'] < near['Interim cascade depth']);
+  const thin = val({ tapoff: { d: 60 }, cgs: { d: 80 } }, { outletsUsed: 3, weightedKm: 60, shortfallPct: 70 });
+  assert.ok(thin['Injection distance'] < near['Injection distance']);
 });
 
-test('Model 8.5 offtake has four factors; injection at 1 km scores 100 on distance', () => {
+test('Model 8.5 offtake has three factors; injection at 1 km scores 100 on distance', () => {
   const f = offtakeFactors({
     scoringModel: '8.5', tpd: 15,
     analysis: { tapoff: { d: 1, f: { properties: { status: 'commissioned' } } }, cgs: { d: 50 }, tapCluster: { plants: 1, tpd: 12 }, ga: { residual_tpd: 27 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 15, weightedKm: 20, shortfallPct: 0 } } },
-  }, { best: { mode: 'interim' } });
-  assert.deepEqual(f.map(x => x.label), ['Injection distance', 'Route feasible', 'Capacity headroom', 'Interim cascade depth']);
-  assert.equal(f[0].weight, 60);
+  }, { best: { mode: 'trunk' } });
+  assert.deepEqual(f.map(x => x.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
+  assert.equal(f[0].weight, 65);
   assert.equal(f[0].value, 1);
 });
 

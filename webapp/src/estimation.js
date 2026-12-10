@@ -18,7 +18,7 @@ import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
 import {regionalCascadeKm} from './missing-data.js';
 import {landValueAssessment} from './land-values.js';
-export const ESTIMATION_VERSION = 'screening-8.5';
+export const ESTIMATION_VERSION = 'screening-8.7';
 export {MODEL_85_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD with the Marga scale on Napier EPC. */
 export function plantCapexPrior(I) {
@@ -144,10 +144,10 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   }
   {
     const util=OPERATING_BASE.steadyUtilisationPct, [ulo,uhi]=OPERATING_BASE.rangePct||[70,90];
-    put('utilisationPct',util,ulo,uhi,'percent','Model 8.5 operating_base: plant load 0.70/0.85/0.90; per-kg economics use 0.90');
-    const ratio=NAPIER_BOOK.ratioTPerTCbg ?? napierKgPerKgCbg(), rLo=NAPIER_BOOK.ratioLow ?? 24.5, rHi=NAPIER_BOOK.ratioHigh ?? 35;
-    put('napierRatio',ratio,rLo,rHi,'t/t CBG','Model 8.5 Napier kg/kg from Workings (TS/VS/methane yield/recovery/CH₄/density + 5% silage); separate 12% loss removed');
-    put('loss',0,0,5,'percent','Model 8.5: silage loss is inside napierRatio; no extra storage loss (avoids double-count)');
+    put('utilisationPct',util,ulo,uhi,'percent','Model 8.7 operating_base: plant load 0.70/0.85/0.90; per-kg economics use 0.90');
+    const ratio=napierKgPerKgCbg();
+    put('napierRatio',ratio,ratio,ratio,'t/t CBG','Model 8.7 fixed NAPIER_T_PER_T_CBG = 28.6 (38 kg CBG/t digester, 8% silage). Methane/silage UI removed');
+    put('loss',0,0,0,'percent','Model 8.7: silage loss is inside the fixed 28.6 ratio; no separate loss input');
   }
   put('waterPerTpd',10,6,15,'m3/day/TPD','Project makeup-water benchmark; EPC recycle balance unconfirmed');
   put('loadFactor',.7,.6,.8,'fraction','Planning daily load factor (average ÷ peak); EPC duty cycle unconfirmed');
@@ -181,10 +181,11 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     const perKvah=tariff.energy+(tariff.todAdjust||0),annualKwh=load.kwhDay*I.days,customer=tariff.customerChargeMonth&&annualKwh>0?tariff.customerChargeMonth*12/annualKwh:0;
     const effective=perKvah/(tariff.unit==='kVAh'?I.powerFactor:1)+customer;
     put('tariff',effective,effective*.97,effective+.3,'INR/kWh',`${tariff.state} ${tariff.category} ${tariff.kv} kV: ₹${tariff.energy}/${tariff.unit}${tariff.todAdjust?` + ₹${tariff.todAdjust.toFixed(2)} flat-24-hour time-of-day average`:''}${tariff.unit==='kVAh'?` ÷ ${I.powerFactor} power factor`:''}${customer?` + customer charge ₹${tariff.customerChargeMonth}/month`:''}. ${tariff.order}; ${tariff.effective}. ${tariff.excluded} High bound adds ₹0.30/kWh fuel adjustment`,tariff.url,'Medium');
-    put('demandChargeKvaMonth',tariff.demand,tariff.demand,tariff.demand*1.1,'INR/kVA/month',`${tariff.state} ${tariff.category} demand charge on billing demand (higher of recorded maximum and 80% of contracted demand). ${tariff.order}`,tariff.url,'Medium');
+    const floorPct=Math.round((tariff.billingDemandFloorShare??0.8)*100);
+    put('demandChargeKvaMonth',tariff.demand,tariff.demand,tariff.demand*1.1,'INR/kVA/month',`${tariff.state} ${tariff.category} demand charge on billing demand (higher of recorded maximum and ${floorPct}% of contracted demand). ${tariff.order}${tariff.energyStatus==='unverified'?' Energy schedule marked unverified.':''}`,tariff.url,tariff.energyStatus==='unverified'?'Low':'Medium');
   } else {
-    put('tariff',7,5.5,10,'INR/kWh',tariff?.partial?`Planning blended energy rate. ${tariff.state} ${tariff.category} current energy rates not verified in the official text. ${tariff.reference}`:plantState?`Planning blended energy rate; ${plantState} HT schedule not verified in this model`:'Planning blended energy rate; plant state unresolved');
-    if(tariff?.partial)put('demandChargeKvaMonth',tariff.demand,tariff.demand,tariff.demand*1.1,'INR/kVA/month',`${tariff.state} ${tariff.category} demand charge confirmed in ${tariff.order}`,tariff.url,'Medium');
+    put('tariff',7,5.5,10,'INR/kWh',tariff?.partial?`Planning blended energy rate. ${tariff.state} ${tariff.category}: energy unverified. ${tariff.reference||''}`:plantState?`Planning blended energy rate; ${plantState} HT schedule not verified in this model`:'Planning blended energy rate; plant state unresolved');
+    if(tariff?.demand!=null)put('demandChargeKvaMonth',tariff.demand,tariff.demand,tariff.demand*1.1,'INR/kVA/month',`${tariff.state} ${tariff.category} demand charge. ${tariff.order||''}`,tariff.url,'Medium');
     else put('demandChargeKvaMonth',450,250,700,'INR/kVA/month','HT demand-charge planning allowance; DISCOM tariff unconfirmed');
   }
   for(const e of acceptedAIEstimates(hit,Date.now(),live.place||{})) {
@@ -200,42 +201,33 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('waterStorageM3',N.waterM3Day*2,N.waterM3Day,N.waterM3Day*3,'m3','Two days of plant makeup demand');
   put('waterCapexLakh',bores*(I.boreDepthM*.012+2)+I.waterStorageM3*.018,bores*2,bores*10+I.waterStorageM3*.04,'lakh INR','Depth × drilling allowance + pumps + storage; untested planning scenario');
   const dist=x=>Number.isFinite(x?.d)?x.d:null;
-  // Default commercial path: cascade to any nearby CGD until injection, then pipeline (no haul).
-  // Prefer the nearer of trunk tap-off (within reach) and CGS; trunk wins ties. User override of deliveryMode is kept.
-  const reach=GAIL_OFFTAKE.reachKm||{}, tapKm=dist(analysis.tapoff), cgsKm=dist(analysis.cgs);
-  const trunkOk=Number.isFinite(tapKm)&&tapKm<=(reach.trunk??25), cgdOk=Number.isFinite(cgsKm)&&cgsKm<=(reach.cgd??40);
+  // Model 8.7: if PIL tap-off within 20 km road → pipeline injection from COD (full capacity). Cascade only when >20 km.
+  const reach=GAIL_OFFTAKE.reachKm||{}, tapStraight=dist(analysis.tapoff), cgsKm=dist(analysis.cgs);
+  const tapRoadRoute=live.routes?.routes?.find(r=>/tap|trunk|ipsv|gail/i.test(r.id||'')||/tap|trunk/i.test(r.label||''));
+  const tapRoad=Number.isFinite(tapRoadRoute?.roadKm)?tapRoadRoute.roadKm
+    :(Number.isFinite(tapStraight)?tapStraight*(PIPELINE.routeFactor?.base??1.35):null);
+  const trunkOk=Number.isFinite(tapRoad)&&tapRoad<=(reach.trunk??20);
+  const cgdOk=Number.isFinite(cgsKm)&&cgsKm<=(reach.cgd??40);
   if(!overrides.pipelineTarget){
-    if(trunkOk&&(!cgdOk||tapKm<=cgsKm))I.pipelineTarget='trunk';
+    if(trunkOk)I.pipelineTarget='trunk';
     else if(cgdOk)I.pipelineTarget='cgd';
   }
-  // Auto-pick interim only from the cascade default; an explicit trunk/cgd/interim choice (or UI override) is kept.
-  if(!overrides.deliveryMode&&(raw.deliveryMode==null||raw.deliveryMode==='cascade')){
-    I.deliveryMode=(trunkOk||cgdOk)?'interim':'cascade';
+  if(!overrides.deliveryMode&&(raw.deliveryMode==null||raw.deliveryMode==='cascade'||raw.deliveryMode==='interim')){
+    I.deliveryMode=trunkOk?'trunk':(cgdOk?'cgd':'cascade');
   }
+  I.interimDays=0;
   const pipelineTarget=I.deliveryMode==='cgd'?'cgd':I.deliveryMode==='trunk'?'trunk':I.pipelineTarget;
   const pipelineLead=pipelineTarget==='cgd'?analysis.cgs:analysis.tapoff;
   I.injectionPointStatusTrunk=normaliseInjectionStatus(featureStatus(analysis.tapoff));
   I.injectionPointStatusCgd=normaliseInjectionStatus(featureStatus(analysis.cgs));
   I.injectionPointStatus=normaliseInjectionStatus(featureStatus(pipelineLead));
-  if(!overrides.interimDays){
-    const mo=INTERIM_INJECTION_81.months, days=Math.round(I.days*(mo/12));
-    const lo=INTERIM_INJECTION_81.lowMonths, hi=INTERIM_INJECTION_81.highMonths;
-    put('interimDays',days,Math.round(I.days*(lo/12)),Math.round(I.days*(hi/12)),'days',`Model 8.5: cascade for about ${mo} months (${lo}–${hi}) after COD, then pipeline injection; Marga workbook / user decision 3 Dec 2026`);
-  }
-  // After deliveryMode / interimDays are known, cost compression per life-share (no double count).
+  I.tapRoadKm=tapRoad;
+  // Compression kWh after deliveryMode is known (no interim blend).
   if(!overrides.kwhPerKg&&MARGA_15TPD?.power){
     const P=MARGA_15TPD.power;
-    let kwh, basis;
-    if(I.deliveryMode==='interim'){
-      const days=Math.max(1,I.days||330), years=Math.max(1,I.years||15);
-      const f=Math.max(0,(I.interimDays||0)/(days*years));
-      kwh=P.processKwhPerKg+f*P.cascadeCompressionKwhPerKg+(1-f)*P.pipelineCompressionKwhPerKg;
-      basis=`Model 8.5 interim: ${P.processKwhPerKg} process + ${f.toFixed(3)}×${P.cascadeCompressionKwhPerKg} cascade + ${(1-f).toFixed(3)}×${P.pipelineCompressionKwhPerKg} pipeline compression; billed ÷ PF × ₹${P.tariffInrPerKvah}/kVAh`;
-    } else {
-      const mode=I.deliveryMode==='cascade'?'cascade':'pipeline';
-      kwh=P.processKwhPerKg+(mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg);
-      basis=`Model 8.5: ${P.processKwhPerKg} process + ${mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg} final compression kWh/kg (workbook); billed ÷ PF × ₹${P.tariffInrPerKvah}/kVAh`;
-    }
+    const mode=I.deliveryMode==='cascade'?'cascade':'pipeline';
+    const kwh=P.processKwhPerKg+(mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg);
+    const basis=`Model 8.7: ${P.processKwhPerKg} process + ${mode==='cascade'?P.cascadeCompressionKwhPerKg:P.pipelineCompressionKwhPerKg} final compression kWh/kg; billed ÷ PF ${I.powerFactor} × tariff ₹/kVAh`;
     put('kwhPerKg',kwh,P.processKwhPerKg+P.pipelineCompressionKwhPerKg,P.processKwhPerKg+P.cascadeCompressionKwhPerKg,'kWh/kg',basis);
   }
   const gasRoute=live.routes?.routes?.find(r=>r.id==='gas-cng');
@@ -289,35 +281,29 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('injectionSkidLakh',PO.skidLakh,PO.skidLow,PO.skidHigh,'lakh INR',pipelineTarget==='trunk'?`Tap-off / hot-tap and valve works, metering, GC, moisture/H₂S, odorisation: Marga Excel prior ₹${OFFTAKE_COSTING_81.injectionSkidCr} Cr`:`CGD tie-in, metering, gas-quality analysers and odorisation: Marga Excel prior ₹${OFFTAKE_COSTING_81.injectionSkidCr} Cr`);
   const injOm=OFFTAKE_COSTING_81.injectionOmInrPerKg;
   put('pipelineAnnualLakh',(I.pipelineKm*I.pipelineRateLakhKm+I.injectionSkidLakh)*.02+injOm*dayKg*I.days/1e5,3,40,'lakh INR/year',`2% of planning pipeline capital plus ₹${injOm}/kg injection O&M / network fee placeholder (Marga Excel)`);
-  {
-    const baseMo=INTERIM_INJECTION_81.months;
-    const lo=INTERIM_INJECTION_81.lowMonths;
-    const hi=INTERIM_INJECTION_81.highMonths;
-    put('pipelineLeadMonths',baseMo,lo,hi,'months',`Model 8.5: pipeline injection assumed ${lo}–${hi} months after COD (user decision 3 Dec 2026); cascade covers the interim. Lay duration is not scored as a risk`);
-  }
+  // Model 8.7: one lead-time band removed; injection from COD when tap ≤20 km road.
+  put('pipelineLeadMonths',0,0,0,'months',trunkOk
+    ? `Model 8.7: PIL tap-off ${Number.isFinite(tapRoad)?tapRoad.toFixed(1)+' km road':''} ≤ ${reach.trunk??20} km — pipeline injection from COD (full capacity); no interim cascade`
+    : 'Model 8.7: tap-off beyond 20 km road — cascade basis; no pipeline lead scored');
   const capex=plantCapexPrior(I);
-  put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD gas-share-weighted library value (${capex.basis}); range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
+  put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD (Model 8.7 EPC 5.3 cr/TPD linear; machinery inside EPC). ${capex.basis}; range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
   {
     const M=FLOOD_MITIGATION, mitCr=(M.platformRaiseM*M.plantFootprintAcres*M.fillLakhPerAcreMetre)/100;
     put('floodMitigationCapexCr',mitCr,mitCr*0.5,mitCr*2,'crore INR',`Flood platform raise ${M.platformRaiseM} m × ${M.plantFootprintAcres} acres × ₹${M.fillLakhPerAcreMetre} lakh/acre-m (library flood_mitigation); applied only when flood mitigation is selected`);
   }
-  put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as approved machinery, used only for central assistance; replace with the EPC machinery schedule`);
+  put('machineryCapexCr',I.plantCapexCr*MACHINERY_SHARE.value,I.plantCapexCr*MACHINERY_SHARE.low,I.plantCapexCr*MACHINERY_SHARE.high,'crore INR',`${MACHINERY_SHARE.value*100}% of plant EPC as aggregation/manure machinery share for central assistance (machinery is inside EPC); replace with the EPC machinery schedule`);
   {const PC=PROJECT_COST,R=PROJECT_COST_RANGE;
-   put('plantLandAcres',I.tpd*PC.landAcresPerTpd,I.tpd*PC.landAcresPerTpd*R.low,I.tpd*PC.landAcresPerTpd*R.high,'acres',`${PC.landAcresPerTpd} acres per TPD (library project_cost_priors)`);
-   const roadKm=Math.min(...(live.osm?.roads||[]).map(row=>row?.nearest?.d??row?.d).filter(Number.isFinite));
-   const LV=landValueAssessment(analysis.pt,{
-    mandal:live.place?.mandal||live.place?.subdistrict,
-    district:live.place?.district,
-    roadKm:Number.isFinite(roadKm)?roadKm:null,
-   });
-   put('landLakhPerAcre',LV.value,LV.value*R.low,LV.value*R.high,'lakh INR/acre',`${LV.match}: ₹${LV.base} lakh/acre × ${LV.factor.toFixed(2)} road-distance factor${Number.isFinite(roadKm)?` at ${round(roadKm)} km`:''}. ${LV.source}; ${LV.step==='live'?'IGRS registration benchmark, not a sale valuation':'interim planning estimate pending Mac IGRS harvest'}`,LV.source);
-   I.landValueAssessment=LV;
-   if(records.landLakhPerAcre)Object.assign(records.landLakhPerAcre,{step:LV.step||'estimate',estimated:LV.step!=='live',label:LV.step==='live'?'IGRS live':'estimate (mandal prior)'});
-   const land=I.plantLandAcres*I.landLakhPerAcre*(1+PC.landDevelopmentPct/100)/100;
-   put('landCapexCr',land,land*R.low,land*R.high,'crore INR',`${round(I.plantLandAcres)} acres x Rs ${I.landLakhPerAcre} lakh/acre plus ${PC.landDevelopmentPct}% registration and development`);
-   const base=I.plantCapexCr+I.landCapexCr,misc=I.plantCapexCr*PC.preopMiscPctEpc/100,fee=(base+misc)*I.debtSharePct/100*PC.loanProcessingPctDebt/100,pre=misc+fee;
+   put('plantLandAcres',I.tpd*PC.landAcresPerTpd,I.tpd*PC.landAcresPerTpd*R.low,I.tpd*PC.landAcresPerTpd*R.high,'acres',`${PC.landAcresPerTpd} acres per TPD (land-use checks only; value excluded from capex)`);
+   // Model 8.7: land value removed everywhere from costs (manual override ignored).
+   delete overrides.landLakhPerAcre; delete overrides.landCapexCr;
+   put('landLakhPerAcre',0,0,0,'lakh INR/acre','Model 8.7: land value removed from capex, Site works, banner and score');
+   I.landValueAssessment={value:0,base:0,factor:1,match:'excluded',step:'excluded',source:'Model 8.7: land value removed'};
+   if(records.landLakhPerAcre)Object.assign(records.landLakhPerAcre,{step:'excluded',estimated:false,label:'excluded (Model 8.7)'});
+   put('landCapexCr',0,0,0,'crore INR','Model 8.7: land cost excluded from project capital');
+   I.landCapexCr=0; I.landLakhPerAcre=0;
+   const base=I.plantCapexCr,misc=I.plantCapexCr*PC.preopMiscPctEpc/100,fee=(base+misc)*I.debtSharePct/100*PC.loanProcessingPctDebt/100,pre=misc+fee;
    put('preopCr',pre,pre*R.low,pre*R.high,'crore INR',`Pre-operative, engineering, commissioning and contingency ${PC.preopMiscPctEpc}% of EPC plus loan processing ${PC.loanProcessingPctDebt}% of debt; interest during construction is added to capital recovery`);}
-  {const base=I.plantCapexCr+I.landCapexCr;put('availableEquityCr',base*AVAILABLE_EQUITY.value,base*AVAILABLE_EQUITY.low,base*AVAILABLE_EQUITY.high,'crore INR',`Planning prior: ${Math.round(AVAILABLE_EQUITY.value*100)}% of plant capital plus land. Replace with actual promoter equity`);}
+  {const base=I.plantCapexCr;put('availableEquityCr',base*AVAILABLE_EQUITY.value,base*AVAILABLE_EQUITY.low,base*AVAILABLE_EQUITY.high,'crore INR',`Planning prior: ${Math.round(AVAILABLE_EQUITY.value*100)}% of plant EPC (land excluded). Replace with actual promoter equity`);}
   put('workingCapitalCr',I.tpd*.15,I.tpd*.08,I.tpd*.3,'crore INR','Working-capital planning allowance');
   {
     const S=tpdScale(I.tpd), L=S.labourLakhYr;
@@ -326,7 +312,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     put('maintenanceLakhYr',M,M*OPEX_RANGE.low,M*OPEX_RANGE.high,'lakh INR/year',`Model 8.5: repairs ${OPEX.maintenancePctCapex}% of EPC/civil capital per year`);
     const chemKg=OPEX.chemicalsInrPerKg ?? MARGA_15TPD.opex.chemicalsInrPerKg;
     const chemLakh=I.tpd*1000*I.utilisationPct/100*I.days*chemKg/1e5;
-    const projectExLand=I.plantCapexCr+(I.preopCr||0)+(I.deliveryMode==='cascade'||I.deliveryMode==='interim'?S.cascadeCapexCr:0);
+    const projectExLand=I.plantCapexCr+(I.preopCr||0)+(I.deliveryMode==='cascade'?S.cascadeCapexCr:0);
     const ins=projectExLand*0.0035*100; // 0.35% of ₹ Cr → lakh
     const adminLakh=S.adminCrYr*100;
     const O=chemLakh+ins+adminLakh;
@@ -411,7 +397,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=modelVersion;I.planningEstimate=true;
   return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
-    power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.energy!=null,tariff:tariff||null,plantState,
+    power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.verified===true&&tariff?.energy!=null,tariff:tariff||null,plantState,
     water,
     livestock:lvx?{...lvx,fetched:live.livestock.fetched,truncated:live.livestock.truncated,partial:Object.values(live.livestock.parts||{}).some(p=>!p.ok||p.limited)}:null,
     coverage:{land:live.land?.byRadius?'live':'estimate',livestock:!!lvx,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},

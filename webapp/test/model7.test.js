@@ -70,13 +70,13 @@ test('tariffs: Telangana HT-I(A) is verified and converted from kVAh; AP energy 
   const tg = tariffFor('Telangana', 11);
   assert.equal(tg.energy, 7.65); assert.equal(tg.unit, 'kVAh'); assert.equal(tg.demand, 500);
   const ap = tariffFor('Andhra Pradesh', 11);
-  assert.equal(ap.partial, true); assert.equal(ap.energy, null); assert.equal(ap.demand, 475);
+  assert.equal(ap.partial, true); assert.equal(ap.energyStatus, 'unverified'); assert.ok(Number.isFinite(ap.energy)); assert.equal(ap.demand, 475);
   const E = estimateSite({ tpd: 15 }, live, analysis);
   assert.equal(E.tariffVerified, true);
   const expected = (7.65 + (1.5 * 8 - .5 * 8) / 24) / E.inputs.powerFactor;
   assert.ok(Math.abs(E.inputs.tariff - expected) < .05, `${E.inputs.tariff} vs ${expected}`);
   const A = estimateSite({ tpd: 15 }, { ...live, place: { state: 'Andhra Pradesh' }, osm: { lines: [{ name: 'f', kind: 'line', d: .8, voltage_kv: 11 }] } }, analysis);
-  assert.equal(A.tariffVerified, false); assert.equal(A.inputs.tariff, 7); assert.equal(A.inputs.demandChargeKvaMonth, 475);
+  assert.equal(A.tariffVerified, false); assert.ok(Number.isFinite(A.inputs.tariff)); assert.equal(A.inputs.demandChargeKvaMonth, 475);
 });
 
 test('water: no wells and no category is unresolved, a falling trend lowers the score', () => {

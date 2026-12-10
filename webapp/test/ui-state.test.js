@@ -12,7 +12,7 @@ function setup(){
  for(const id of ['plants','ipsv','cng','mother','cgs','sites']){ui.app.raw[id]={type:'FeatureCollection',features:[]};ui.app.cfg[id]={render:'circle'};}
  globalThis.fetch=async()=>{throw new Error('Fixture offline');};
 }
-before(async()=>{await build({logLevel:'silent',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
+before(async()=>{await build({logLevel:'silent',cacheDir:'test/.vite-cache-ui',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
 test('site panel renders automatic estimates and does not force a saved site',()=>{
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};

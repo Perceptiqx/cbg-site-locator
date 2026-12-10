@@ -1,0 +1,65 @@
+{
+  "model": "8.7",
+  "asOf": "2026-12-10",
+  "grid": {
+    "bbox": [
+      76.5,
+      12.5,
+      85,
+      20
+    ],
+    "stepDeg": 0.1,
+    "pinsAttempted": 6201,
+    "pinsUsed": 6201
+  },
+  "tpd": 15,
+  "locationCost": {
+    "feedstockInrPerKg": {
+      "p10": 30.225,
+      "p90": 30.225,
+      "n": 6201
+    },
+    "deliveryGrossInrPerKg": {
+      "p10": 3.411,
+      "p90": 8.24,
+      "n": 6201
+    },
+    "powerInrPerKg": {
+      "p10": 12.514,
+      "p90": 16.485,
+      "n": 6201
+    },
+    "siteWorksInrPerKg": {
+      "p10": 0.046,
+      "p90": 0.046,
+      "n": 6201
+    },
+    "fomCreditInrPerKg": {
+      "p10": 3.12,
+      "p90": 3.12
+    }
+  },
+  "note": "Fixture-based 0.1\u00b0 AP+TG grid calibration for Location-cost p10/p90. Re-run with --write after engine changes.",
+  "locationCostMinSpanApplied": {
+    "feedstockInrPerKg": {
+      "p10": 30.225,
+      "p90": 36.225
+    },
+    "deliveryGrossInrPerKg": {
+      "p10": 3.411,
+      "p90": 9.411
+    },
+    "powerInrPerKg": {
+      "p10": 12.514,
+      "p90": 16.514
+    },
+    "siteWorksInrPerKg": {
+      "p10": 0.046,
+      "p90": 2.046
+    },
+    "fomCreditInrPerKg": {
+      "p10": 3.12,
+      "p90": 0.12
+    }
+  }
+}

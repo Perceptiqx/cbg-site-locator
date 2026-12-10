@@ -222,12 +222,9 @@ export function deliveryCredit(route, oneWayRoadKm, cfg = DELIVERY_PAY, transpor
 export const PIPELINE = {
   // Pipelines follow the shortest justifiable route (DPI asks for justification otherwise).
   routeFactor: { base: 1.15, low: 1.1, high: 1.3 },
-  // Steel spur ₹1 cr/km is the GOBARdhan / Marga Excel costing norm; skid ₹2.5 cr matches the Excel injection skid prior.
-  cgd: { rateLakhKm: [100, 60, 200], skidLakh: [250, 150, 350], leadMonths: [9, 6, 12], label: 'nearest city gate (network lead only)' },
-  // Trunk adds a hot tap (≈ ₹12 lakh service, GeM 2024) on top of the ₹2.5 Cr Excel skid prior.
-  // Display lead stays longer than CGD for operator/cluster works; Model 8.1 overwrites pipelineLeadMonths
-  // with the 6–12 month post-COD injection window from interim_injection_81.
-  trunk: { rateLakhKm: [100, 60, 200], skidLakh: [262, 160, 400], leadMonths: [18, 12, 30], label: 'nearest listed trunk tap-off' },
+  // Model 8.7: single lead-time band (dual CGD/trunk variants deleted). Injection from COD when tap ≤20 km road.
+  cgd: { rateLakhKm: [100, 60, 200], skidLakh: [250, 150, 350], leadMonths: [0, 0, 0], label: 'nearest city gate (network lead only)' },
+  trunk: { rateLakhKm: [100, 60, 200], skidLakh: [262, 160, 400], leadMonths: [0, 0, 0], label: 'nearest listed trunk tap-off' },
 };
 /** Planning pipeline option for one target from the straight-line distance to its lead. */
 /** Handbook CGD connectivity financial assistance (H8/4.1.5, 4.1.8): 50% of the connectivity cost, capped at the steel norm

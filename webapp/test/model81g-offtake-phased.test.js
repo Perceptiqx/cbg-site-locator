@@ -36,17 +36,13 @@ test('8.5 detour shrink pulls a short routed trip toward 1.35', () => {
   assert.equal(detourFactor(null, 9.6, { shrink: true }), 1.35);
 });
 
-test('8.5 defaults to interim when a tap-off is nearby; status is informational', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis(), null, {});
-  assert.equal(A.inputs.deliveryMode, 'interim');
-  assert.equal(A.score.strategy.bestRoute, 'interim');
-  assert.equal(A.score.parts.offtake.gail.credit, 1);
-  const access = A.score.parts.offtake.factors.find(f => f.label === 'Injection distance');
-  assert.match(access.basis, /confirm with PIL\/GAIL/i);
-  // Model 8.4.1: status is not a score penalty — 0.8 km scores ~100.
-  assert.ok(access.value > 0.99, `planned access ${access.value}`);
-  assert.equal(A.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
-  assert.equal(A.score.parts.offtake.factors.length, 4);
+test('8.7 defaults to trunk when a tap-off is nearby; status is informational', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, analysis(0.8, 'planned'), null, {});
+  assert.equal(A.inputs.deliveryMode, 'trunk');
+  assert.equal(A.inputs.interimDays, 0);
+  const F = A.score.parts.offtake.factors;
+  assert.equal(F.length, 3);
+  assert.deepEqual(F.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
 });
 
 test('8.5 is cascade-only when no injection point is within reach', () => {

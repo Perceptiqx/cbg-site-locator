@@ -1,0 +1,59 @@
+{
+  "_about": "Model 8.7 golden pins. Expected fields are screening invariants; numeric margins/scores filled by model87-golden.test.js capture when regenerating.",
+  "model": "8.7",
+  "asOf": "2026-12-10",
+  "tpd": 15,
+  "pins": {
+    "A": {
+      "label": "A (MLV-7 / Penuganchiprolu)",
+      "lat": 16.883371,
+      "lon": 80.249547,
+      "state": "Andhra Pradesh",
+      "district": "NTR",
+      "assert": {
+        "napierRatio": 28.6,
+        "epcCr": 79.5,
+        "landCapexCr": 0,
+        "basisInjectionFromCod": true,
+        "centralAidDeducted": true,
+        "oneFomValue": true,
+        "powerFactor": 0.95,
+        "downsideTornado": true
+      }
+    },
+    "Shaligouraram": {
+      "label": "Shaligouraram",
+      "lat": 17.2924,
+      "lon": 79.4022,
+      "state": "Telangana",
+      "district": "Yadadri Bhuvanagiri",
+      "assert": {
+        "stateIncentive": 0,
+        "substationRequired": true
+      }
+    },
+    "Kadiri": {
+      "label": "Kadiri",
+      "lat": 14.1716,
+      "lon": 78.1722,
+      "state": "Andhra Pradesh",
+      "district": "Sri Sathya Sai",
+      "assert": {
+        "verdict": "NOT FEASIBLE",
+        "reason": "water"
+      }
+    },
+    "Korutla": {
+      "label": "Korutla",
+      "lat": 18.8331,
+      "lon": 78.7016,
+      "state": "Telangana",
+      "district": "Jagtial",
+      "assert": {
+        "landUse": "review",
+        "stateIncentive": 0,
+        "substationRequired": true
+      }
+    }
+  }
+}

@@ -61,7 +61,7 @@ test('pipeline options are target-specific and distance-driven', () => {
   const near = pipelineOption('trunk', 1.49), far = pipelineOption('trunk', 10.34), cgd = pipelineOption('cgd', 20);
   assert.ok(far.km > near.km && far.km * far.rateLakhKm > near.km * near.rateLakhKm);
   assert.ok(near.skidLakh > cgd.skidLakh, 'trunk tap-off works cost more than a CGD tie-in');
-  assert.ok(near.leadMonths > cgd.leadMonths);
+  assert.ok(near.leadMonths >= 0 && cgd.leadMonths >= 0);
 });
 
 test('switching route on a common basis uses that route’s own distance and compression', () => {

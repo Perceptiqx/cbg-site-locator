@@ -1,7 +1,7 @@
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors, dryDepth } from './sitescore.js';
-import { PRICE_SCHEMES, DOWNSIDE_TEXT, CASHFLOW, BANK_GUARANTEE } from './config/model-config.js';
+import { PRICE_SCHEMES, DOWNSIDE_TEXT, CASHFLOW, BANK_GUARANTEE, OPERATING_BASE } from './config/model-config.js';
 const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -69,13 +69,11 @@ function keyNumbersHTML(K) {
   const cell = (label, value) => `<div class="key-num"><span>${esc(label)}</span><b>${value}</b></div>`;
   const money = (v, d = 0) => fin(v) ? `₹${n(Math.abs(v), d)}${v < 0 ? ' loss' : ''}` : '–';
   const payCash = fin(K.paybackYears) ? `${n(K.paybackYears, 1)} yr` : '–';
-  const payCap = fin(K.paybackAfterCapitalYears) ? `${n(K.paybackAfterCapitalYears, 1)} yr` : '–';
   return `<div class="key-numbers" aria-label="Key numbers">
     ${cell('Investment', fin(K.investmentCr) ? `₹${n(K.investmentCr, 1)} cr` : '–')}
     ${cell('Profit / kg', `${money(K.profitBase, 0)} / ${money(K.profitDown, 0)}`)}
     ${cell('Yearly cash', fin(K.yearlyCashCr) ? `₹${n(K.yearlyCashCr, 1)} cr` : (fin(K.yearlyProfitCr) ? `₹${n(K.yearlyProfitCr, 1)} cr` : '–'))}
     ${cell('Payback (cash)', payCash)}
-    ${cell('Payback (after capital)', payCap)}
     ${cell('Injection', fin(K.injectionKm) ? `${n(K.injectionKm, 1)} km` : '–')}
     ${cell('Napier', fin(K.napierCoverage) ? `${n(K.napierCoverage, 1)}×` : '–')}
     ${cell('Water depth', fin(K.waterDepthM) ? `${n(K.waterDepthM, 1)} m` : '–')}
@@ -142,14 +140,9 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
   }).join('');
 
   const whyList = (FV?.why || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
+  const watchList = (FV?.watchOuts || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
   const condList = (FV?.conditions || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
   const checkList = (FV?.nextChecks || []).slice(0, 5).map(t => `<li>${esc(t)}</li>`).join('');
-
-  const LV = A.inputs?.landValueAssessment || A.estimate?.inputs?.landValueAssessment;
-  const landEstimate = !LV || LV.step !== 'live';
-  const landPriceBadge = landEstimate
-    ? `<p class="land-price-estimate" role="status">Land price: estimate (mandal prior)</p>`
-    : `<p class="land-price-live" role="status">Land price: IGRS registration benchmark</p>`;
 
   return `<section class="decision-brief" aria-label="Decision brief">
     <div class="decision-strip ${pending ? 'grey' : esc(D.tone)}">
@@ -158,11 +151,11 @@ export function decisionBriefHTML(A, { pending = false } = {}) {
         <span class="decision-strip__k">${pending ? 'Provisional verdict' : 'Feasibility'}</span>
         <strong>${pending ? 'Source checks still running' : esc(FV?.headline || D.title)}</strong>
         <p>${pending ? 'Score and cost range update as evidence arrives.' : esc(FV?.summary || D.summary)}</p>
-        ${landPriceBadge}
       </div>
     </div>
     ${pending ? '' : `<div class="feasibility-plain">
       ${whyList ? `<article><h4>Why</h4><ul>${whyList}</ul></article>` : ''}
+      ${watchList ? `<article><h4>Watch-outs</h4><ul>${watchList}</ul></article>` : ''}
       ${condList ? `<article><h4>Conditions to close</h4><ul>${condList}</ul></article>` : ''}
       ${checkList ? `<article><h4>Next checks</h4><ul>${checkList}</ul></article>` : ''}
       ${keyNumbersHTML(FV?.keyNumbers)}
@@ -274,11 +267,11 @@ export function investmentHTML(V) {
   const mora = CASHFLOW.moratoriumMonthsFromCod ?? CASHFLOW.moratoriumMonths;
   const stressKeys = CASHFLOW.stress || CASHFLOW.p90 || [];
   const rows = Object.entries(V.scenarios).filter(([k]) => k !== 'p90');
-  return `<div class="tbl-wrap"><table class="fields investment-case"><thead><tr><th>Scenario</th><th>Project IRR</th><th>Equity IRR</th><th>Equity NPV @${V.discountRatePct}%</th><th>Min / post-ramp / avg DSCR</th><th>Peak equity</th><th>Payback from build start</th></tr></thead>
-    <tbody>${rows.map(([k, r]) => `<tr class="${k === 'stress' ? 'emph' : k === 'upside' ? 'upside-row' : ''}"><th>${esc(r.label || k)}</th>${r.ok ? `<td>${pc(r.projectIrr)}</td><td>${pc(r.equityIrr)}</td><td class="${r.equityNpvCr < 0 ? 'neg' : ''}">${cr(r.equityNpvCr)}</td><td class="${(r.minDscrPostRamp ?? r.minDscr) != null && (r.minDscrPostRamp ?? r.minDscr) < V.minDscrRequired ? 'neg' : ''}">${r2(r.minDscr)} / ${r2(r.minDscrPostRamp)} / ${r2(r.avgDscr)}</td><td>${cr(r.peakEquityCr)}</td><td>${r.paybackYears == null ? 'beyond term' : r.paybackYears.toFixed(1) + ' yr'}</td>` : `<td colspan="6">${esc(r.reason)}</td>`}</tr>`).join('')}</tbody></table></div>
+  return `<div class="tbl-wrap"><table class="fields investment-case"><thead><tr><th>Scenario</th><th>Project IRR (pre-tax screening)</th><th>Equity IRR (pre-tax)</th><th>Equity IRR (post-tax ${V.scenarios.base?.corporateTaxPct ?? 25.17}%)</th><th>Equity NPV @${V.discountRatePct}%</th><th>Min / post-ramp / avg DSCR</th><th>Peak equity</th><th>Payback from build start</th></tr></thead>
+    <tbody>${rows.map(([k, r]) => `<tr class="${k === 'stress' ? 'emph' : k === 'upside' ? 'upside-row' : ''}"><th>${esc(r.label || k)}</th>${r.ok ? `<td>${pc(r.projectIrr)}</td><td>${pc(r.equityIrr)}</td><td>${pc(r.equityIrrPostTax)}</td><td class="${r.equityNpvCr < 0 ? 'neg' : ''}">${cr(r.equityNpvCr)}</td><td class="${(r.minDscrPostRamp ?? r.minDscr) != null && (r.minDscrPostRamp ?? r.minDscr) < V.minDscrRequired ? 'neg' : ''}">${r2(r.minDscr)} / ${r2(r.minDscrPostRamp)} / ${r2(r.avgDscr)}</td><td>${cr(r.peakEquityCr)}</td><td>${r.paybackYears == null ? 'beyond term' : r.paybackYears.toFixed(1) + ' yr'}</td>` : `<td colspan="7">${esc(r.reason)}</td>`}</tr>`).join('')}</tbody></table></div>
     <p><b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.decision)}</b>${V.reasons.length ? `: ${esc(V.reasons.join('; '))}` : ''}. Test: stress min post-ramp DSCR ≥ ${V.minDscrRequired} and year-1 shortfall covered by DSRA${V.equityEntered ? ` and base peak equity ≤ your available equity ${cr(V.availableEquityCr)}` : `. Promoter equity not entered, so it is not tested: the base case needs ${cr(V.equityRequiredCr)} of equity`}.</p>
     <p>Base break-even at equity NPV 0: feedstock ${B.feedPriceInrT == null ? 'not found' : `₹${Math.round(B.feedPriceInrT).toLocaleString('en-IN')}/t delivered (now ₹${Math.round(B.avgFeedPriceInrT).toLocaleString('en-IN')}/t)`}; utilisation ${B.utilisationPct == null ? 'not found in 5–100%' : B.utilisationPct.toFixed(0) + '%'}.</p>
-    <p class="hint">Monthly, pre-tax, ${CASHFLOW.constructionMonths}-month build drawn ${CASHFLOW.drawByQuarter.map(x => x * 100).join('/')}% by quarter with capitalised construction interest. Ramp ${CASHFLOW.rampByQuarter.map(x => x * 100).join('/')}% by quarter, then planned utilisation. Receivables at buyer payment days; feed inventory and payables at buffer and farmer days. Central assistance by tranche with the final tranche scaled to first-year PLF; unreceived aid bridged at interest + ${CASHFLOW.bridgeSpreadPct}%; early tranches under a bank guarantee (${BANK_GUARANTEE.feePctYr}%/yr, ${BANK_GUARANTEE.cashMarginShare * 100}% cash margin, unverified). Debt: ${mora}-month moratorium from COD (interest serviced; principal after), equal principal; DSRA ${CASHFLOW.dsraMonths || 0} months funded at COD. Stress = ${stressKeys.map(k => esc(V.scenarios[k]?.label || k)).join(' + ')}.</p>`;
+    <p class="hint">Monthly, pre-tax screening IRR plus post-tax equity IRR (${CASHFLOW.corporateTaxPct || 25.17}%). ${CASHFLOW.constructionMonths}-month build drawn ${CASHFLOW.drawByQuarter.map(x => x * 100).join('/')}% by quarter with capitalised construction interest. Output ramp year-1 ${(OPERATING_BASE?.year1 ?? 70)}% / year-2 ${(OPERATING_BASE?.year2 ?? 85)}%, then planned utilisation; opex escalates ${(CASHFLOW.opexEscalationPctYr ?? 5)}%/yr. Receivables at buyer payment days; feed inventory and payables at buffer and farmer days. Central assistance deducted from capital and received at COD+12 (bridge interest shown); unreceived aid bridged at interest + ${CASHFLOW.bridgeSpreadPct}%; bank guarantee (${BANK_GUARANTEE.feePctYr}%/yr, ${BANK_GUARANTEE.cashMarginShare * 100}% cash margin, unverified). Debt: ${mora}-month moratorium from COD (interest serviced; principal after), equal principal; DSRA ${CASHFLOW.dsraMonths || 0} months funded at COD. Stress = ${stressKeys.map(k => esc(V.scenarios[k]?.label || k)).join(' + ')}.</p>`;
 }
 
 export function priceStackHTML(C) {
@@ -447,7 +440,7 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
     row(`**${title}**`, `**${n(items.reduce((s, [, v]) => s + v, 0), 2)}**`);
     for (const [id, v] of items) row(COST_LABELS[g][id] || id, n(v, 2));
   }
-  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Gas price (base, full)', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row(`Downside margin (${DOWNSIDE_TEXT})`, n(C.downsideMargin, 2)); if (C.stateCreditKg > 0) row(`State capital incentive (${C.capitalAid.state}), annualised`, n(C.stateCreditKg, 2)); if (C.deliveryCreditKg > 0) row('Compression/transport payment in delivery (unverified under ACP)', n(C.deliveryCreditKg, 2)); row('Central assistance received, ₹ crore (financing only)', n(C.aidCr, 2));
+  row('**Full delivered cost**', `**${n(C.costKg, 2)}**`); row('Gas price (base, after 3% sales + 1% credit)', n(C.priceKg, 2)); row('Base margin', n(C.marginKg, 2)); row(`Downside margin (${DOWNSIDE_TEXT})`, n(C.downsideMargin, 2)); if (C.stateCreditKg > 0) row(`State capital incentive (${C.capitalAid?.stateLabel || C.capitalAid?.state || 'AP'}), annualised`, n(C.stateCreditKg, 2)); if (C.deliveryCreditKg > 0) row('Compression/transport payment in delivery (unverified under ACP)', n(C.deliveryCreditKg, 2)); row('Central assistance deducted from capital, ₹ crore', n(C.aidCr, 2)); if (fin(C.bridgeInterestCr)) row('Bridge-loan interest on COD+12 aid, ₹ crore', n(C.bridgeInterestCr, 2));
   if (planDiffers && plan) {
     lines.push('', '### Your plan', '', `| Your plan (${I.deliveryMode}) | Full cost ${n(plan.costKg, 2)} | Base ${n(plan.marginKg, 2)} | Downside ${n(plan.downsideMargin, 2)} |`);
   }

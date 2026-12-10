@@ -1,7 +1,8 @@
 // Utility rules and connection-cost allowances used by the power model.
-// verified:true only where the figure was read from the cited official document (checked 29 Nov 2026).
-// Unverified rules are never applied automatically; offered voltages are compared instead.
-export const RULES_CHECKED = '2026-11-29';
+// Model 8.7: HT tariffs live in public/data/state_tariffs.json (do not invent rates).
+import TARIFFS from '../../public/data/state_tariffs.json' with { type: 'json' };
+
+export const RULES_CHECKED = '2026-12-10';
 
 // Common-feeder supply voltage by contracted demand. `alternatives` are permitted under stated conditions
 // and are compared, never chosen silently.
@@ -27,32 +28,44 @@ export const SUPPLY_VOLTAGE_RULES = {
   },
 };
 
-// HT industrial tariff. energy is ₹ per billing unit (kVAh here); demand ₹/kVA/month on billing demand
-// (higher of recorded maximum demand and 80% of contracted demand). todAdjust is the flat-24-hour average
-// of the time-of-day surcharges and rebates, ₹/kVAh.
-export const HT_TARIFFS = {
-  Telangana: {
-    verified: true, category: 'HT-I(A) Industry (General)',
-    order: 'TGERC Retail Supply Tariff Order FY2026-27, O.P. Nos. 79 & 80 of 2025, dated 30.03.2026, clauses 4.16.3–4.16.5 and 4.29',
-    effective: '2026-04-01 to 2027-03-31',
-    url: 'https://tgsouthernpower.org/resources/PDF/Tariffs/68tarifffile.pdf',
-    byKv: {
-      11: { energy: 7.65, unit: 'kVAh', demand: 500, todAdjust: (1.5 * 8 - 0.5 * 8) / 24, customerChargeMonth: 2000 },
-      33: { energy: 7.15, unit: 'kVAh', demand: 500, todAdjust: (1.5 * 8 - 0.5 * 8) / 24, customerChargeMonth: 3500 },
-    },
-    excluded: 'FSA/FCA (up to ₹0.30/kWh without prior approval, Regulation 2 of 2023) and electricity duty are excluded. Duty is 6 paise/unit under the 1939 Act, read from a non-government copy.',
-  },
-  'Andhra Pradesh': {
-    verified: false, category: 'HT-III(A) Industry (General)',
-    order: 'APERC Retail Supply Tariff Order FY2026-27, dated 25.03.2026',
-    effective: '2026-04-01 to 2027-03-31',
-    url: 'https://aperc.gov.in/page/Tariff_Orders',
-    demandVerified: 475,
-    reference: 'FY2025-26 order (20.02.2025) energy, ₹/kVAh: 11 kV peak 7.80/7.30, normal 6.30, off-peak 5.55; 33 kV peak 7.35/6.85, normal 5.85, off-peak 5.10. The FY2026-27 official text confirms ₹475/kVA/month demand and the time-of-day hours; current energy rates are confirmed only by a secondary summary, so they are not applied.',
-    byKv: {},
-    excluded: 'FPPCA (uncapped from 01.04.2026) and electricity duty (₹1.00/kWh, G.O.Ms.No.7 of 08.04.2022; ICE Policy reimbursement possible) are excluded.',
-  },
-};
+function buildHtTariffs(doc = TARIFFS) {
+  const out = {};
+  for (const [state, row] of Object.entries(doc.states || {})) {
+    const byKv = {};
+    for (const [kv, t] of Object.entries(row.byKv || {})) {
+      byKv[+kv] = {
+        energy: t.energy,
+        unit: t.unit || 'kVAh',
+        demand: t.demand,
+        todAdjust: t.todAdjust || 0,
+        customerChargeMonth: t.customerChargeMonth ?? null,
+        energyStatus: t.energyStatus || (row.verified ? 'verified' : 'unverified'),
+        energyNote: t.energyNote || null,
+      };
+    }
+    out[state] = {
+      verified: row.verified === true && Object.values(byKv).every(t => t.energyStatus !== 'unverified'),
+      category: row.category,
+      order: row.order,
+      effective: row.effective,
+      url: row.url,
+      byKv,
+      demandVerified: row.demandVerified ?? (row.verified === true),
+      billingDemandFloorShare: row.billingDemandFloorShare ?? 0.8,
+      reference: row.reference || null,
+      status: row.status || (row.verified ? 'verified' : 'unverified'),
+      excluded: row.excluded || '',
+    };
+  }
+  return out;
+}
+
+/** HT industrial tariff. energy is ₹ per billing unit (kVAh); demand ₹/kVA/month. */
+export const HT_TARIFFS = buildHtTariffs();
+export const STATE_TARIFFS = TARIFFS;
+export const POWER_FACTOR_DEFAULT = TARIFFS.powerFactorDefault ?? 0.95;
+export const CONTRACTED_KVA_PER_TPD = TARIFFS.contractedKvaPerTpd ?? 130;
+export const CONTRACTED_KVA_CAP_11KV = TARIFFS.contractedKvaCap11kv ?? 1500;
 
 // Development charges (non-refundable, ₹/kVA of contracted demand) and initial security deposit (refundable).
 export const DEVELOPMENT_CHARGES = {
@@ -81,4 +94,10 @@ export function requiredVoltage(state, kva) {
   if (!band) return null;
   const alternatives = band.altMaxKva && kva > band.altMaxKva ? [] : band.alternatives || [];
   return { kv: band.kv, alternatives, altAsset: band.altAsset || null, note: band.note || '', maxKva: band.maxKva, rule };
+}
+
+/** Contract demand (kVA): min(130 × TPD, 1,500) on 11 kV; uncapped figure used to decide 33 kV switch. */
+export function contractedKva(tpd, { perTpd = CONTRACTED_KVA_PER_TPD, cap11 = CONTRACTED_KVA_CAP_11KV } = {}) {
+  const raw = Math.max(0, (+tpd || 0) * perTpd);
+  return { raw, kva: Math.min(raw, cap11), above11kvCap: raw > cap11, kv: raw > cap11 ? 33 : 11 };
 }
