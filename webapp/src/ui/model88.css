@@ -45,6 +45,9 @@
 .m88-btn.m88-primary { border-color: var(--m88-primary); background: var(--m88-primary); color: #fff; padding-inline: 16px; }
 .m88-btn.m88-primary:hover { background: #12402C; }
 .m88-btn:disabled { cursor: default; opacity: .6; }
+.m88-site-actions { flex: 1 1 100%; }
+.m88-site-actions > summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--m88-primary); }
+.m88-detail-body { min-width: 0; overflow-x: auto; }
 .m88-tabs { gap: 6px; }
 .m88-tab { gap: 6px; border: 0; padding: 12px 18px; border-radius: 10px; background: transparent; color: var(--m88-body); font-size: 15px; font-weight: 600; }
 .m88-tab[data-m88-tab="workings"] { margin-inline-start: auto; font-weight: 500; color: var(--m88-muted); }

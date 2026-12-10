@@ -144,7 +144,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         +sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))
         +sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())
         +sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)),
-      water: sec('water','Water at the plant and farms',partBadge('water'),waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+waterHTML(N)),
+      water: sec('water','Water at the plant and farms',partBadge('water'),waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+`<div data-wells-strip>${wellsStrip()}</div>`+waterHTML(N)),
       power: sec('power','Power supply and connection',partBadge('power'),loadTableHTML(estimates.load)+'<p class="hint">Energy budget ₹'+n2(N.powerCostCr)+' cr/year plus ₹'+n2(N.powerDemandCostCr)+' cr/year demand charges at '+(estimates.tariffVerified?'the verified tariff order':'planning rates (official tariff not verified here)')+'.</p>'+powerHTML()+automaticSection(powerCostsHTML(I),'Connection budgets use eligible voltage-tagged assets or an explicit scenario; no feeder capacity is invented.')),
       plot: sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))
         +sec('checks','Habitation and site access',SI.villageKm!=null?badge(null,SI.villageKm>=I.setbackKm?'Verify edge':'Potential conflict'):'',setbackHTML()),
@@ -202,7 +202,6 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   const col = v => (v >= 0.7 ? '#188038' : v >= 0.5 ? '#7cb342' : v >= 0.35 ? '#f9ab00' : '#e8710a');
   const TONE = { green: '#188038', lime: '#689f38', amber: '#e37400', red: '#d93025', grey: '#5f6368' };
-  const methodText = `Model ${MODEL_85_VERSION}: Location cost 30% (phased interim path, Marga workbook operating costs), gas offtake 25%, feedstock 25%, plant water 12%, power 8%. Automatic estimates include planning ranges and source coverage. GA residual is context for the 8.5 capacity-headroom check; trunk injection is uncapped. Site-varying route distance, feasibility, capacity, interim cascade depth and Napier supply drive discrimination. Verification readiness is separate from attractiveness. Bounded, current, cited AI engineering estimates can update assumptions; approvals are never auto-confirmed.`;
 
   function verdictHTML(S, D, A = {}) {
     const p=progress.snapshot(),pending=!p.complete;const c = TONE[pending?'grey':D.tone];
@@ -258,14 +257,12 @@ export function mountFeasibility(el, pt, opts = {}) {
     const cover = estimates?.procurement.selected.coverage;
     const custom = !RADII.includes(r);
     return `<div class="mapctl">
-      <div class="mc-h"><b>Catchment radius</b><span class="seg">${RADII.map(x => `<button class="${x === r ? 'on' : ''}" data-rad="${x}">${x} km</button>`).join('')}<label class="rad-custom">Custom <input type="number" data-rad-custom min="5" max="75" step="1" value="${r}" aria-label="Custom catchment radius km"></label></span></div>
       <div class="mc-land mc-land--facts">
         <span class="lg fact"><i style="background:${LAND_STYLE.farm.hex}"></i>Farmland <b>${la ? n0(la.farm) : '…'}</b> ac</span>
         <span class="lg fact"><i style="background:${LAND_STYLE.open.hex}"></i>Grass, scrub, fallow <b>${la ? n0(la.open) : '…'}</b> ac</span>
       </div>
       ${la ? `<p class="hint">Within ${r} km${la.source === 'interpolated' ? ' (interpolated between fetched rings)' : ''}${custom ? ' · custom radius' : ''}: Napier needs <b>${n0(N.acres)} acres</b>, ${la.farm > 0 ? n1(N.acres / la.farm * 100) + '% of the farmland' : 'farmland acres unavailable'}. ${cover != null ? `Water/competition-adjusted supply after reserve covers procurement need ${n1(cover)}×; ownership and farmer availability remain unconfirmed.` : ''}</p>` : ''}
       <p class="hint">Map overlays (land shade, wells, power, livestock, industries) are controlled from <b>Map layers</b> in the header — not here. Minimize the left panel to explore the radius full-screen; clicking nearby plants or wells keeps this site pinned.</p>
-      ${wellsStrip()}
     </div>`;
   }
 
@@ -330,7 +327,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
       lastPts = f;
-      if (changed) { const box = el.querySelector('.mapctl'); if (box) box.outerHTML = mapCtlHTML(needs(I)); }
+      if (changed) { const box = el.querySelector('[data-wells-strip]'); if (box) box.innerHTML = wellsStrip(); }
     });
     setFocusView({ land: view.land, groups: [...view.groups] });
   }
@@ -634,7 +631,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-industry-refresh')) {loadIndustries(true);loadUtilities(true);}
     else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
     else if (b.hasAttribute('data-retry-osm')) { delete live.err.osm; render(); loadOsm(true); }
-    else if (b.hasAttribute('data-ai')) { open.add('ai'); runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal); }
+    else if (b.hasAttribute('data-ai')) {
+      open.add('ai');
+      runResearch(pt, I.tpd, live.place, context(), (e = '') => { aiErr = e; if (isActive()) render(); },signal);
+      if(action==='research')jumpToAnalysis('ai');
+    }
   };
 
   function switchView(next){
