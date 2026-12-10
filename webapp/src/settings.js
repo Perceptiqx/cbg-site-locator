@@ -127,10 +127,10 @@ const routeShareText = () => { const s = normaliseRouteWeights(routeWeightValues
 export function showSettings() {
   modal(`<h2>Settings and data</h2><p>Saved sites and their scenarios stay in this browser. Nothing is pre-saved or uploaded as a site record.</p>
     <h3>Scoring model</h3>
-    <p class="hint">Model <b>8.7</b> is the only scoring model. Stored preferences <code>7.3k</code>–<code>8.6</code> force-migrate to 8.7. Saved assessment snapshots keep their own <code>modelVersion</code> label and show "Older model — reassess" when it differs.</p>
-    <p class="hint">Active: ${esc(SCORING_MODELS['8.7'].label)} (${esc(SCORING_MODELS['8.7'].version)}).</p>
-    <h4>Route weights (8.7)</h4>
-    <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. Model 8.7 keeps portfolio what-if weights for offtake credit; Location cost scores ₹/kg factors only.</p>
+    <p class="hint">Model <b>8.7.1</b> is the only scoring model. Stored preferences <code>7.3k</code>–<code>8.7</code> force-migrate to 8.7.1. Saved assessment snapshots keep their own <code>modelVersion</code> label and show "Older model — reassess" when it differs.</p>
+    <p class="hint">Active: ${esc(SCORING_MODELS['8.7.1'].label)} (${esc(SCORING_MODELS['8.7.1'].version)}).</p>
+    <h4>Route weights (8.7.1)</h4>
+    <p class="hint">GAIL or the CGD entity decides whether a plant is served by trunk injection, a CGD DC unit or cascade to a station, and no probability is published. Model 8.7.1 keeps portfolio what-if weights for offtake credit; Location cost scores ₹/kg factors only.</p>
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>
     <h3>Data &amp; sources</h3><p class="hint">Live site work uses a two-job queue. Precomputed snapshots and 0.25° grid tiles never block pin evaluation; missing snapshots fall back to library defaults (status <b>estimated</b>). <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>

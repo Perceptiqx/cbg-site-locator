@@ -27,12 +27,12 @@ const nearAnalysis = (tap = 0.8) => ({
 });
 
 test('8.5 model version aliases and part names', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.7');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.7');
-  assert.equal(MODEL_85_VERSION, '8.7');
-  assert.equal(DEFAULT_SCORING_MODEL, '8.7');
-  assert.equal(normaliseScoringModel('8.4'), '8.7');
-  assert.equal(activeModelVersion('8.1'), '8.7');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.7.1');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.7.1');
+  assert.equal(MODEL_85_VERSION, '8.7.1');
+  assert.equal(DEFAULT_SCORING_MODEL, '8.7.1');
+  assert.equal(normaliseScoringModel('8.4'), '8.7.1');
+  assert.equal(activeModelVersion('8.1'), '8.7.1');
   assert.equal(PART_NAMES.economics, 'Location cost');
   assert.equal(SITE_SCORE_WEIGHTS.economics, 30);
 });
@@ -107,7 +107,7 @@ test('8.5 pin A near MLV-7 scores and stays FEASIBLE WITH CONDITIONS or better',
   assert.ok(Number.isFinite(A.score.score), 'score finite');
   assert.ok(A.score.score >= 40 && A.score.score <= 95, `score ${A.score.score}`);
   assert.ok(['FEASIBLE', 'FEASIBLE WITH CONDITIONS'].includes(A.decision.feasibility.outcome), A.decision.feasibility.outcome);
-  assert.equal(A.score.modelVersion, '8.7');
+  assert.equal(A.score.modelVersion, '8.7.1');
 });
 
 test('8.5 TPD change recalculates location cost', () => {

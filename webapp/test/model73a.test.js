@@ -16,7 +16,7 @@ const ring = [4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34].map((d, 
 const site = (tap, extra = {}) => ({ pt: [80.243, 16.887], score: 70, cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: tap }, cascadeOutlets: ring, cng50: 15, tapCluster: { radiusKm: 25, plants: 1, tpd: 10 }, ...extra });
 
 test('versions are a 7.3 phase and weights are unchanged', () => {
-  assert.match(SCORE_MODEL_VERSION, /^screening-(7\.3[a-z]|8\.\d)$/);
+  assert.match(SCORE_MODEL_VERSION, /^screening-(7\.3[a-z]|8\.\d(?:\.\d+)?)$/);
   assert.equal(ESTIMATION_VERSION, SCORE_MODEL_VERSION);
   assert.deepEqual(SITE_WEIGHTS, { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 });
 });

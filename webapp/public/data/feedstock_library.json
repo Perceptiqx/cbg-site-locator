@@ -468,14 +468,26 @@
           0.85
         ],
         "opexEscalationPctYr": 5,
+        "escalation": {
+          "labour": 5,
+          "admin": 5,
+          "napier": 3,
+          "power": 3,
+          "chemicals": 3,
+          "repairs": 3,
+          "water": 3
+        },
+        "priceEscalationAfterAcpPct": 3,
+        "acpFixedUntil": "2036-03-31",
+        "codAssumed": "2028-04-01",
         "corporateTaxPct": 25.17,
         "labelIrr": "pre-tax screening"
       },
       "unit": "months / shares / % per year / ratio",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-12-10",
-      "source": "Model 8.7: year-1 output 70%, year-2 85%, then 90%; 5%/yr opex escalation; post-tax IRR at 25.17%; pre-tax screening IRR labelled."
+      "asOf": "2026-12-11",
+      "source": "Model 8.7.1: line opex escalation (labour/admin 5%; Napier/power/chemicals/repairs/water 3%); gas price flat ACP to 2036-03-31 then +3%/yr (COD Apr 2028); post-tax IRR at 25.17%; pre-tax screening IRR labelled."
     },
     "bank_guarantee": {
       "value": {

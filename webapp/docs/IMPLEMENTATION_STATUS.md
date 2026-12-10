@@ -2,6 +2,20 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.7.1 — cash flow only — 11 December 2026
+
+Branch `cursor/model-8.7.1-cashflow-3d97` → base **`dev`** (after #14 / Model 8.7). Spec: Project store `docs/model-8.7.1-spec.md`. Scoring / estimation unchanged from 8.7 except version labels.
+
+| § | Change |
+| --- | --- |
+| 1 | Line opex escalation via `cashflow.escalation{}`: labour/admin 5%/yr; Napier, power, chemicals, repairs, water 3%/yr (replaces flat 5% on all opex) |
+| 2 | Gas price flat ACP to **2036-03-31** (COD Apr 2028), then **+3%/yr** (`priceEscalationAfterAcpPct`, `acpFixedUntil`, `codAssumed`) |
+| 3 | No IRR root / solver floor (≈ −70%) → **"Negative (equity not recovered)"** via `formatIrr()` |
+| 4 | Investment case shows **Year-3 CFADS ₹x cr vs debt service ₹y cr** |
+| 5 | Golden IRR / post-tax IRR / min DSCR retargeted; PR body carries 8.7 → 8.7.1 table |
+
+**Goldens:** same four pins; suite `webapp/test/model87-golden.test.js` + `model871-cashflow.test.js` + `golden.json`.
+
 ## Model 8.7 — owner decisions + logic/data/display — 10 December 2026
 
 Branch `fix/model-8.7` → base **`dev`** @ `6c02a57` (model 8.6). Spec: Project store `docs/model-8.7-spec.md`. Do not invent data; unknown → **unverified**, keep prior default.

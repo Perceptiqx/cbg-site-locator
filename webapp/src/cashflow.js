@@ -1,12 +1,15 @@
 // Monthly project and equity cash flow (screening). Pre-tax IRR labelled; post-tax at corporateTaxPct.
 import { normaliseInputs, economics, delivery, supplyPlan, digestateBalance, capitalAid } from './engine.js';
-import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T, UPSIDE_SCENARIO, OPERATING_BASE } from './config/model-config.js';
+import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T, UPSIDE_SCENARIO, OPERATING_BASE, OPEX } from './config/model-config.js';
 import { fomNetInrPerKg } from './marga-finmodel.js';
 
 const CF = CASHFLOW;
 const UPSIDE = UPSIDE_SCENARIO || { utilisationPct: 100, napierRatio: 28.6 };
 const BAD = DOWNSIDE.badYear || { price: -0.05, feed: 0.15, outputAbsUtil: 0.8 };
 const BAD_UTIL = BAD.outputAbsUtil ?? (BAD.output != null ? 1 + BAD.output : 0.8);
+/** Monthly solver floor −9.99%/mo → ≈ −71.7%/yr; never publish that as an IRR. */
+const IRR_FLOOR_ANNUAL = (1 - 0.0999) ** 12 - 1;
+const IRR_FLOOR_EPS = 0.02;
 
 export const SCENARIOS = {
   base: { label: 'Base' },
@@ -39,11 +42,48 @@ export function irr(flows) {
       const mid = (lo + hi) / 2;
       if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid;
     }
-    return (1 + (lo + hi) / 2) ** 12 - 1;
+    const annual = (1 + (lo + hi) / 2) ** 12 - 1;
+    // Reject solver-floor artifacts (≈ −70%); treat as no recoverable equity IRR.
+    if (annual <= IRR_FLOOR_ANNUAL + IRR_FLOOR_EPS) return null;
+    return annual;
   }
   return null;
 }
+
+/** Display label for equity/project IRR; never blank and never the −70% floor. */
+export function formatIrr(x) {
+  if (x == null || !Number.isFinite(x) || x <= IRR_FLOOR_ANNUAL + IRR_FLOOR_EPS) {
+    return 'Negative (equity not recovered)';
+  }
+  return `${(x * 100).toFixed(1)}%`;
+}
+
 const npvAt = (flows, annualPct) => flows.reduce((s, v, i) => s + v / (1 + annualPct / 100) ** (i / 12), 0);
+
+const ESC = CF.escalation || {};
+const escAt = (pct, opYear) => Math.pow(1 + (pct ?? 0) / 100, Math.max(0, opYear - 1));
+
+/** Calendar year/month for ops month k (k=1 = COD month). COD defaults to Apr 2028. */
+function opsCalendar(k) {
+  const cod = CF.codAssumed || '2028-04-01';
+  const [cy, cm] = cod.split('-').map(Number);
+  const total = (cy * 12 + (cm - 1)) + (k - 1);
+  return { year: Math.floor(total / 12), month: (total % 12) + 1 };
+}
+
+/** Flat ACP through acpFixedUntil, then +priceEscalationAfterAcpPct per year from the next month. */
+function gasPriceKg(baseKg, k) {
+  const until = CF.acpFixedUntil || '2036-03-31';
+  const [uy, um] = until.split('-').map(Number);
+  const { year, month } = opsCalendar(k);
+  if (year < uy || (year === uy && month <= um)) return baseKg;
+  const escPct = (CF.priceEscalationAfterAcpPct ?? 3) / 100;
+  // First escalated year starts the month after acpFixedUntil (Apr 2036 when until is 31 Mar 2036).
+  const escStart = uy * 12 + um; // month index of first escalated month
+  const cur = year * 12 + (month - 1);
+  const years = Math.floor((cur - escStart) / 12) + 1;
+  return baseKg * Math.pow(1 + escPct, Math.max(1, years));
+}
 
 // Everything that does not change inside a scenario: economics, per-kg costs and aid terms.
 function prepare(raw, sc) {
@@ -74,13 +114,21 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const steady = knobs.steadyUtil ?? (absUtil != null ? absUtil : u);
   const feedMult = (1 + (sc.feed || 0)) * (knobs.feedMult ?? 1), powerMult = 1 + (sc.power || 0);
   // Model 8.7: base already includes sales 3% + credit 1%; downside applies bad-year shocks on that net.
-  const priceKg = C.priceKg * (1 + (sc.price || 0));
-  const opexEsc = (CF.opexEscalationPctYr || 0) / 100;
+  const priceKg0 = C.priceKg * (1 + (sc.price || 0));
   const taxPct = (CF.corporateTaxPct || 0) / 100;
-  const fixedMonth0 = ((cash.powerDemand || 0) * powerMult + (cash.labour || 0) + (cash.maintenance || 0) + (cash.other || 0)) * C.annualKg / 12;
+  // Model 8.7.1: line-item monthly bases (₹/mo at nameplate annual kg); escalated per cashflow.escalation{}.
+  const labourMonth0 = (cash.labour || 0) * C.annualKg / 12;
+  const repairsMonth0 = (cash.maintenance || 0) * C.annualKg / 12;
+  const powerDemandMonth0 = (cash.powerDemand || 0) * powerMult * C.annualKg / 12;
+  const otherMonth0 = (cash.other || 0) * C.annualKg / 12;
+  const chemKg = OPEX?.chemicalsInrPerKg ?? 1.8;
+  const chemMonth0 = Math.min(otherMonth0, chemKg * C.annualKg / 12);
+  const adminInsMonth0 = Math.max(0, otherMonth0 - chemMonth0);
+  const powerEnergyKg = (cash.powerEnergy || 0) * powerMult;
+  const waterKg = cash.water || 0;
+  const creditKg = (cash.creditAllowance || 0) + (sc.noDeliveryPay ? (C.downside?.lostCreditKg || 0) : 0);
   const blendedDelKg = cash.delivery || 0;
   const deliveryKgFor = () => blendedDelKg;
-  const outputKgCostBase = (cash.powerEnergy || 0) * powerMult + (cash.water || 0) + (cash.creditAllowance || 0) + (sc.noDeliveryPay ? (C.downside?.lostCreditKg || 0) : 0);
   const feedFullMonth = (cash.feedstock || 0) * C.annualKg / u / 12;
   const disposalFullMonth = sc.fomZero
     ? (P.potentialFomT || P.digestateT) * DISPOSAL_INR_T / 12
@@ -146,10 +194,21 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
     if (m >= M) {
       const k = m - M + 1, util = ramp(k), kg = fullKg / 12 * util * y;
       const opYear = Math.ceil(k / 12);
-      const esc = Math.pow(1 + opexEsc, Math.max(0, opYear - 1));
-      const fixedMonth = fixedMonth0 * esc;
+      const eLab = escAt(ESC.labour ?? 5, opYear);
+      const eAdmin = escAt(ESC.admin ?? 5, opYear);
+      const eNapier = escAt(ESC.napier ?? 3, opYear);
+      const ePower = escAt(ESC.power ?? 3, opYear);
+      const eChem = escAt(ESC.chemicals ?? 3, opYear);
+      const eRep = escAt(ESC.repairs ?? 3, opYear);
+      const eWater = escAt(ESC.water ?? 3, opYear);
+      const fixedMonth = labourMonth0 * eLab + repairsMonth0 * eRep + powerDemandMonth0 * ePower
+        + chemMonth0 * eChem + adminInsMonth0 * eAdmin;
+      const priceKg = gasPriceKg(priceKg0, k);
       const revenue = kg * priceKg + manureFullMonth * util;
-      const opex = fixedMonth + kg * (outputKgCostBase * esc + deliveryKgFor(k)) + (feedFullMonth * feedMult + disposalFullMonth) * util * esc;
+      const opex = fixedMonth
+        + kg * (powerEnergyKg * ePower + waterKg * eWater + creditKg + deliveryKgFor(k))
+        + feedFullMonth * feedMult * util * eNapier
+        + disposalFullMonth * util * eChem;
       const state = k <= stateMonths ? stateMonth : 0;
       const feedMonth = feedFullMonth * feedMult * util;
       const nRec = revenue * I.buyerPaymentDays / 30, nInv = feedMonth * I.seasonalBufferDays / 30, nPay = feedMonth * I.farmerPaymentDays / 30;
@@ -198,6 +257,7 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const minIdx = dscrs.length ? dscrs.indexOf(Math.min(...dscrs)) : -1;
   const minPostIdx = postRampDscrs.length ? postRampDscrs.indexOf(Math.min(...postRampDscrs)) : -1;
   const year1 = years[0], y1Shortfall = year1 && year1.service > year1.cfads ? year1.service - year1.cfads : 0;
+  const year3 = years[2];
   return {
     ok: true, label: sc.label, months: T, project, equity, equityPostTax, years,
     projectIrr: irr(project), equityIrr: irr(equity), equityIrrPostTax: irr(equityPostTax),
@@ -209,6 +269,8 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
     minDscrPostRampYear: minPostIdx >= 0 ? postRampRows[minPostIdx].year : null,
     avgDscr: dscrs.length ? dscrs.reduce((a, b) => a + b, 0) / dscrs.length : null,
     dsraCr: dsraFunded / 1e7, dsraRemainingCr: dsra / 1e7, year1ShortfallCr: y1Shortfall / 1e7,
+    year3CfadsCr: year3 ? year3.cfads / 1e7 : null,
+    year3DebtServiceCr: year3 ? year3.service / 1e7 : null,
     peakEquityCr: peak / 1e7, paybackYears: payback, firstYearPlf: y1, aidReceivedCr: receipts.reduce((a, b) => a + b, 0) / 1e7,
     moratoriumMonthsFromCod: moratorium, depMonth, outputAbsUtil: absUtil,
   };

@@ -38,7 +38,7 @@ test('8.7 defaults to trunk from COD when tap is nearby', () => {
   assert.equal(A.inputs.interimDays, 0);
   assert.ok(byMode(A).trunk, 'trunk economics are on the route table');
   assert.ok(!byMode(A).interim, 'interim route removed');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.7');
+  assert.equal(A.score.version ?? A.score.modelVersion, '8.7.1');
 });
 
 test('custom routeWeights still open the what-if portfolio under 8.5', () => {

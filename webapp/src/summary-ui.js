@@ -2,6 +2,7 @@
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors, dryDepth } from './sitescore.js';
 import { PRICE_SCHEMES, DOWNSIDE_TEXT, CASHFLOW, BANK_GUARANTEE, OPERATING_BASE } from './config/model-config.js';
+import { formatIrr } from './cashflow.js';
 const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -262,16 +263,22 @@ export function strategyHTML(S) {
 
 export function investmentHTML(V) {
   if (!V?.ok) return `<p class="hint">Investment case not available: ${esc(V?.reason || 'economics incomplete')}.</p>`;
-  const pc = x => x == null ? '–' : `${(x * 100).toFixed(1)}%`, cr = x => x == null ? '–' : `${x < 0 ? '−' : ''}₹${Math.abs(x).toFixed(1)} Cr`, r2 = x => x == null ? '–' : x.toFixed(2);
+  const pc = formatIrr, cr = x => x == null ? '–' : `${x < 0 ? '−' : ''}₹${Math.abs(x).toFixed(1)} Cr`, r2 = x => x == null ? '–' : x.toFixed(2);
   const B = V.breakEven;
+  const baseRun = V.scenarios.base;
   const mora = CASHFLOW.moratoriumMonthsFromCod ?? CASHFLOW.moratoriumMonths;
   const stressKeys = CASHFLOW.stress || CASHFLOW.p90 || [];
+  const E = CASHFLOW.escalation || {};
   const rows = Object.entries(V.scenarios).filter(([k]) => k !== 'p90');
+  const y3 = baseRun?.year3CfadsCr != null
+    ? `Year-3 CFADS ₹${baseRun.year3CfadsCr.toFixed(1)} cr vs debt service ₹${(baseRun.year3DebtServiceCr ?? 0).toFixed(1)} cr`
+    : '';
   return `<div class="tbl-wrap"><table class="fields investment-case"><thead><tr><th>Scenario</th><th>Project IRR (pre-tax screening)</th><th>Equity IRR (pre-tax)</th><th>Equity IRR (post-tax ${V.scenarios.base?.corporateTaxPct ?? 25.17}%)</th><th>Equity NPV @${V.discountRatePct}%</th><th>Min / post-ramp / avg DSCR</th><th>Peak equity</th><th>Payback from build start</th></tr></thead>
     <tbody>${rows.map(([k, r]) => `<tr class="${k === 'stress' ? 'emph' : k === 'upside' ? 'upside-row' : ''}"><th>${esc(r.label || k)}</th>${r.ok ? `<td>${pc(r.projectIrr)}</td><td>${pc(r.equityIrr)}</td><td>${pc(r.equityIrrPostTax)}</td><td class="${r.equityNpvCr < 0 ? 'neg' : ''}">${cr(r.equityNpvCr)}</td><td class="${(r.minDscrPostRamp ?? r.minDscr) != null && (r.minDscrPostRamp ?? r.minDscr) < V.minDscrRequired ? 'neg' : ''}">${r2(r.minDscr)} / ${r2(r.minDscrPostRamp)} / ${r2(r.avgDscr)}</td><td>${cr(r.peakEquityCr)}</td><td>${r.paybackYears == null ? 'beyond term' : r.paybackYears.toFixed(1) + ' yr'}</td>` : `<td colspan="7">${esc(r.reason)}</td>`}</tr>`).join('')}</tbody></table></div>
+    ${y3 ? `<p>${esc(y3)}</p>` : ''}
     <p><b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.decision)}</b>${V.reasons.length ? `: ${esc(V.reasons.join('; '))}` : ''}. Test: stress min post-ramp DSCR ≥ ${V.minDscrRequired} and year-1 shortfall covered by DSRA${V.equityEntered ? ` and base peak equity ≤ your available equity ${cr(V.availableEquityCr)}` : `. Promoter equity not entered, so it is not tested: the base case needs ${cr(V.equityRequiredCr)} of equity`}.</p>
     <p>Base break-even at equity NPV 0: feedstock ${B.feedPriceInrT == null ? 'not found' : `₹${Math.round(B.feedPriceInrT).toLocaleString('en-IN')}/t delivered (now ₹${Math.round(B.avgFeedPriceInrT).toLocaleString('en-IN')}/t)`}; utilisation ${B.utilisationPct == null ? 'not found in 5–100%' : B.utilisationPct.toFixed(0) + '%'}.</p>
-    <p class="hint">Monthly, pre-tax screening IRR plus post-tax equity IRR (${CASHFLOW.corporateTaxPct || 25.17}%). ${CASHFLOW.constructionMonths}-month build drawn ${CASHFLOW.drawByQuarter.map(x => x * 100).join('/')}% by quarter with capitalised construction interest. Output ramp year-1 ${(OPERATING_BASE?.year1 ?? 70)}% / year-2 ${(OPERATING_BASE?.year2 ?? 85)}%, then planned utilisation; opex escalates ${(CASHFLOW.opexEscalationPctYr ?? 5)}%/yr. Receivables at buyer payment days; feed inventory and payables at buffer and farmer days. Central assistance deducted from capital and received at COD+12 (bridge interest shown); unreceived aid bridged at interest + ${CASHFLOW.bridgeSpreadPct}%; bank guarantee (${BANK_GUARANTEE.feePctYr}%/yr, ${BANK_GUARANTEE.cashMarginShare * 100}% cash margin, unverified). Debt: ${mora}-month moratorium from COD (interest serviced; principal after), equal principal; DSRA ${CASHFLOW.dsraMonths || 0} months funded at COD. Stress = ${stressKeys.map(k => esc(V.scenarios[k]?.label || k)).join(' + ')}.</p>`;
+    <p class="hint">Monthly, pre-tax screening IRR plus post-tax equity IRR (${CASHFLOW.corporateTaxPct || 25.17}%). ${CASHFLOW.constructionMonths}-month build drawn ${CASHFLOW.drawByQuarter.map(x => x * 100).join('/')}% by quarter with capitalised construction interest. Output ramp year-1 ${(OPERATING_BASE?.year1 ?? 70)}% / year-2 ${(OPERATING_BASE?.year2 ?? 85)}%, then planned utilisation; opex escalates by line (labour/admin ${E.labour ?? 5}%; Napier/power/chemicals/repairs/water ${E.napier ?? 3}%); gas price flat ACP to ${CASHFLOW.acpFixedUntil || '2036-03-31'} then +${CASHFLOW.priceEscalationAfterAcpPct ?? 3}%/yr (COD ${CASHFLOW.codAssumed || '2028-04-01'}). Receivables at buyer payment days; feed inventory and payables at buffer and farmer days. Central assistance deducted from capital and received at COD+12 (bridge interest shown); unreceived aid bridged at interest + ${CASHFLOW.bridgeSpreadPct}%; bank guarantee (${BANK_GUARANTEE.feePctYr}%/yr, ${BANK_GUARANTEE.cashMarginShare * 100}% cash margin, unverified). Debt: ${mora}-month moratorium from COD (interest serviced; principal after), equal principal; DSRA ${CASHFLOW.dsraMonths || 0} months funded at COD. Stress = ${stressKeys.map(k => esc(V.scenarios[k]?.label || k)).join(' + ')}.</p>`;
 }
 
 export function priceStackHTML(C) {
@@ -403,10 +410,12 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
     lines.push('', '## Investment case', '');
     if (!V?.ok) lines.push(`Not available: ${V?.reason || 'economics incomplete'}.`);
     else {
-      const pc = x => x == null ? '–' : `${(x * 100).toFixed(1)}%`;
-      lines.push(`- Equity IRR (base): ${pc(base?.equityIrr)}`);
-      lines.push(`- Project IRR (base): ${pc(base?.projectIrr)}`);
+      lines.push(`- Equity IRR (base): ${formatIrr(base?.equityIrr)}`);
+      lines.push(`- Project IRR (base): ${formatIrr(base?.projectIrr)}`);
       lines.push(`- Stress min post-ramp DSCR: ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}`);
+      if (base?.year3CfadsCr != null) {
+        lines.push(`- Year-3 CFADS ₹${base.year3CfadsCr.toFixed(1)} cr vs debt service ₹${(base.year3DebtServiceCr ?? 0).toFixed(1)} cr`);
+      }
       lines.push(`- Bankable: ${V.bankable ? 'yes' : 'no'}${V.reasons?.length ? ` (${V.reasons.join('; ')})` : ''}`);
       lines.push(`- Decision: ${V.decision}`);
     }
