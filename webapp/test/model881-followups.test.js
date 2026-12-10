@@ -38,7 +38,7 @@ function pinA() {
     ga: { code: '5.06', residual_tpd: 27, name: 'Krishna District (EAAA)' }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40 }, live, an, null, {});
   return { A, live, an };
 }
 
@@ -57,10 +57,10 @@ function progressWithLoading(nLoading = 4, nUnavailable = 0) {
 }
 
 test('8.8.1 version labels', () => {
-  assert.equal(MODEL_85_VERSION, '8.8.1');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.8.1');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.8.1');
-  assert.equal(normaliseScoringModel('8.8'), '8.8.1');
+  assert.equal(MODEL_85_VERSION, '8.8.2');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.8.2');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.8.2');
+  assert.equal(normaliseScoringModel('8.8'), '8.8.2');
 });
 
 test('8.8.1 title: place once; fallback Pinned site · coords; never double coords', () => {

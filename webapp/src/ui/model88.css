@@ -196,6 +196,17 @@
 .m88-research { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .m88-research > div { max-width: 760px; }
 .m88-progress { text-align: right; }
+.m88-grass-facts { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
+.m88-cover-def, .m88-best-size { margin: 0; }
+.m88-best-size .m88-num { font-size: 22px; margin-right: 6px; }
+.m88-toc { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--m88-line); }
+.m88-toc a { color: var(--m88-primary); font-weight: 600; font-size: 13px; text-decoration: none; }
+.m88-toc a:hover { text-decoration: underline; }
+.m88-unpacked { margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--m88-line); }
+.m88-unpacked-title { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--m88-ink); }
+.m88-subfold > summary { cursor: pointer; }
+.industry-sort { border: 0; background: transparent; font: inherit; font-weight: 700; color: inherit; cursor: pointer; padding: 0; text-align: left; }
+.industry-table td small { display: block; color: var(--m88-muted, #56635B); }
 .m88-shell :focus-visible, .m88-screen :focus-visible, .m88-upload:focus-within { outline: 2px solid var(--m88-primary); outline-offset: 2px; }
 
 /* The map's dock can be narrow even on a wide monitor. */

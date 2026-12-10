@@ -35,7 +35,7 @@ function pinA() {
     ga: { code: '5.06', residual_tpd: 27, name: 'Krishna' }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, { withSensitivity: true });
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40 }, live, an, null, { withSensitivity: true });
   const vm = analysisViewModel(A, { place: live.place, progress: { settled: 11, total: 11, gaps: 0, tasks: [] } });
   return { A, vm, live };
 }
