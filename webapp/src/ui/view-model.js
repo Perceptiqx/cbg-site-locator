@@ -1,0 +1,393 @@
+/**
+ * Model 8.8 view-model: maps evaluateSite() output → screen field objects.
+ * Screens must not recompute economics; they read these fields.
+ * No HTML / layout here — mockups are the source of truth for copy and structure.
+ */
+import { SITE_WEIGHTS } from '../sitescore.js';
+import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
+import { SCENARIOS } from '../cashflow.js';
+import { crf, economics } from '../engine.js';
+import { moneyBand, scoreBand } from './score-band.js';
+
+const fin = v => Number.isFinite(v);
+const PART_KEYS = ['economics', 'offtake', 'feedstock', 'water', 'power'];
+const PART_PLAIN = {
+  economics: { label: 'Running cost here', go: 'money' },
+  offtake: { label: 'Selling the gas', go: 'site-gas' },
+  feedstock: { label: 'Napier grass supply', go: 'site-grass' },
+  water: { label: 'Water for the plant', go: 'site-water' },
+  power: { label: 'Power connection', go: 'site-power' },
+};
+const fmt = (v, d = 0) => fin(v) ? v.toLocaleString('en-IN', { maximumFractionDigits: d }) : '—';
+const rs = (v, d = 2) => fin(v) ? `${v < 0 ? '−' : ''}₹${fmt(Math.abs(v), d)}` : '—';
+const sum = (...values) => values.reduce((a, v) => a + (fin(v) ? v : 0), 0);
+const partsNote = (...values) => values.map(v => rs(v)).join(' + ');
+
+/**
+ * Price-to-profit rows from basis economics.
+ * Credits (FOM sales, state incentive, delivery payments) are signed positive;
+ * costs negative; gas price positive. Sum of `valueKg` equals margin within rounding.
+ */
+export function priceToProfitRows(C, I = {}) {
+  if (!C || !fin(C.priceKg) || !fin(C.marginKg)) return { rows: [], marginKg: null, sumKg: null };
+  const { cash = {}, financing = {}, capital = {} } = C.breakdown || {};
+  const row = (id, label, valueKg, note) => ({
+    id, label, valueKg, note, kind: id === 'gasPrice' ? 'price' : valueKg < 0 ? 'cost' : 'credit',
+  });
+  const price = C.priceStack || {}, truck = (C.basisRoute || I.deliveryMode) === 'cascade';
+  // For a user-weighted route mix the engine exposes blended delivery (including
+  // its spur recovery), power and plant capital, NOT a blended cash breakdown.
+  const blend = C.basisRoute === 'portfolio', costs = C.costs || {};
+  const electricity = blend ? costs.power : sum(cash.powerEnergy, cash.powerDemand);
+  const delivery = blend ? costs.delivery : cash.delivery;
+  const cap = blend ? sum(costs.capital, capital.waterWorks) : sum(...Object.values(capital));
+  const rows = [
+    row('gasPrice', 'Gas price you receive', C.priceKg, `${rs(C.grossPriceKg, 0)} before ${fmt(price.salesAllowancePct)}% quality and ${fmt(price.creditLossPct)}% bad-debt allowance`),
+    row('feedstock', I.napierShare < 100 ? 'Feedstock, bought and hauled' : 'Napier grass, bought and hauled', -sum(cash.feedstock),
+      I.napierShare < 100 ? 'Across the selected feeds' : `${fmt(I.napierRatio, 1)} t grass per t gas · ${rs(C.procurement?.deliveredPerT, 0)}/t at the gate`),
+    row('electricity', 'Electricity', -sum(electricity), `Units ${rs(blend ? electricity - cash.powerDemand : cash.powerEnergy)} + connection charge ${rs(cash.powerDemand)}`),
+    row('staff', 'Staff, repairs, chemicals, insurance', -sum(cash.labour, cash.maintenance, cash.other), partsNote(cash.labour, cash.maintenance, cash.other)),
+    row('waterFinance', 'Water, bad debts, stock financing', -sum(cash.water, cash.creditAllowance, financing.procurementWorkingCapital), partsNote(cash.water, cash.creditAllowance, financing.procurementWorkingCapital)),
+    row('delivery', blend ? 'Delivery across routes, net' : truck ? 'Truck delivery, net' : 'Pipeline delivery, net', -sum(delivery), blend ? 'Including pipe works and GAIL delivery payments' : `After GAIL delivery payments of ${rs(C.deliveryCreditKg)} per kg`),
+    row('capital', 'Paying back the plant', -sum(cap), blend ? 'Plant, power and water works; pipe works are counted in delivery' : `${rs(C.upfrontCr, 1)} cr less ${rs(C.aidCr, 1)} cr grant, over ${fmt(I.years)} years at ${fmt(I.interestPct, 1)}%`),
+    row('fomSales', 'Fertiliser (FOM) sales', -sum(cash.fomSales, cash.digestateDisposal), I.manualOverrides?.manureNetLakhYr ? 'After processing and disposal costs' : `${fmt(MARGA_15TPD.fom.kgPerKgCbg, 1)} kg per kg gas, ${fmt(MARGA_15TPD.fom.soldShare * 100)}% sold`),
+    row('stateCredit', 'AP state incentive', sum(C.stateCreditKg), C.stateCreditKg ? `${fmt(STATE_INCENTIVE.AP?.fciShare * 100)}% of plant cost over ${fmt(C.capitalAid?.stateYears)} years · to be confirmed` : 'Not counted here'),
+  ];
+  // Round successive balances, not each item independently: visible rupees also add up.
+  let sumKg = 0, paisa = 0;
+  for (const r of rows) {
+    sumKg += r.valueKg;
+    const balance = Math.round(sumKg * 100);
+    r.displayKg = (balance - paisa) / 100;
+    paisa = balance;
+  }
+  // A total is not an additional component of profit.
+  return { rows, marginKg: C.marginKg, sumKg, total: { id: 'profit', label: 'Your profit', valueKg: C.marginKg, kind: 'total' } };
+}
+
+const PLOT = {
+  setback: ['Homes nearby', 'LAND'], flood: ['Flood level', 'FLOOD'],
+  landUse: ['Land use', 'LAND'], roadAccess: ['Road access', 'ROAD'],
+};
+
+function plotChecks(A, I) {
+  return Object.entries(PLOT).map(([id, [label, tag]]) => {
+    const g = A?.score?.gates?.find(x => x.kind === id) || {};
+    const failed = g.ok === false || g.status === 'fail', passed = g.ok === true || g.status === 'pass';
+    const km = A?.scoreInputs?.habitationKm, road = g.km ?? A?.roadAccessKm;
+    const platformCr = A?.autoFloodPlatform?.floodMitigationCapexCr;
+    const note = {
+      setback: `${fin(km) ? `Nearest mapped homes: ${fmt(km, 2)} km. ` : ''}Keep the plant ${fmt(I.setbackKm, 1)} km from the village edge.`,
+      flood: failed ? 'Flooding could stop construction on this spot. Check the highest flood level before committing.'
+        : passed ? 'The flood check is clear for this pin.' : `Get the highest flood level from the revenue office.${platformCr > 0 ? ` Raising the platform is budgeted at ${rs(platformCr * 100, 0)} lakh.` : ''}`,
+      landUse: failed ? 'The land-use check rules out building here. Move the plant footprint.'
+        : passed ? 'The mapped land use is suitable. Check title and boundaries.' : 'Check title and whether conversion to industrial use is needed.',
+      roadAccess: fin(road) ? `Nearest all-weather road: ${fmt(road, 1)} km. Check the truck approach.`
+        : g.status === 'review' ? 'No all-weather road mapped near the pin. Check truck access.' : 'Road access has not been checked here.',
+    }[id];
+    return { id, label, tag, failed, passed, note, band: scoreBand(failed ? 0 : passed ? 100 : 50) };
+  });
+}
+
+/** Unresolved checks by default; the interactive checklist also keeps checked rows so they can be undone. */
+export function todoItems(A, { includeDone = false, confirmations = {} } = {}) {
+  const checks = A?.decision?.verify || [], I = A?.basisInputs || A?.inputs || {};
+  const C = A?.basisEconomics || A?.economics || {}, N = A?.basisNeeds || A?.needs || {}, E = I.evidence || {};
+  const plots = plotChecks(A, I), out = [];
+  function add(k, done, type, what, reason, ask, proof, evidenceKey) {
+    const id = `verify:${k}`, saved = confirmations[id] ?? E.todos?.[id];
+    done = (typeof saved === 'boolean' ? saved : saved?.done) ?? done;
+    if (!done || includeDone) out.push({ id, done, type, what, reason, ask, proof, evidenceKey, proofName: saved?.proofName, go: 'todo' });
+  }
+  const by = Object.fromEntries(checks.map(c => [c.k, c]));
+  if (by.economics) {
+    const move = C.annualKg > 0 && I.years > 0 && fin(I.interestPct) ? 1e7 * crf(I.interestPct / 100, I.years) / C.annualKg : null;
+    add('economics', !by.economics.bad || !!I.manualOverrides?.plantCapexCr, 'MONEY', `Get an EPC quote for a ${fmt(I.tpd)} t/day plant`,
+      `${fin(move) ? `Every ₹1 cr on the plant moves profit by about ${rs(move, 1)}/kg. ` : ''}Confirm the price to build before committing.`, '2–3 EPC firms', 'Add quote', 'evidence.todos.verify:economics');
+  }
+  if (by.feedstock) {
+    const purchased = A?.supply?.feeds?.find(f => f.id === 'napier')?.purchaseT;
+    const per100 = C.annualKg > 0 && fin(purchased) ? purchased * (I.utilisationPct / 100) * 100 / C.annualKg : null;
+    const napier = (I.napierShare ?? 100) > 0;
+    add('feedstock', !by.feedstock.bad, 'MONEY', napier ? `Sign Napier contracts or leases for ${fmt(N.acres)} acres` : 'Sign supply contracts for the selected feeds',
+      `${C.costKg > 0 && fin(C.breakdown?.cash?.feedstock) ? `Feedstock is ${fmt(100 * C.breakdown.cash.feedstock / C.costKg)}% of cost. ` : ''}${napier && fin(per100) ? `Each ₹100/t on grass costs ${rs(per100, 1)}/kg in profit.` : 'Lock in enough supply for every month.'}`, 'Farmers, FPOs', 'Add contract', 'evidence.feedstock');
+  }
+  if (by.power) add('power', !by.power.bad, 'SITE', `Get a DISCOM feasibility letter for a ${fmt(N.kva)} kVA, ${fmt(N.supplyKv)} kV connection`,
+    'Confirms the substation has room and fixes the line route and cost.', 'Local DISCOM', 'Add letter', 'powerConfirmed');
+  if (by.site) {
+    add('site', !by.site.bad, 'SITE', `Walk the plot: keep ${fmt(I.setbackKm, 1)} km from the village edge and confirm road access`,
+      `Grass trucks bring ${fmt(N.tDay)} t a day. Check the route and village boundary on foot.`, 'Site visit', 'Add photos', 'evidence.setback');
+    if (!plots[1].passed || E.flood === 'pass') add('flood', E.flood === 'pass', 'SITE', 'Get the highest flood level for the plot', plots[1].note, 'Revenue office', 'Add level', 'evidence.flood');
+    add('title', E.title === 'pass', 'SITE', 'Check land title, boundaries and conversion to industrial use', 'Ownership and permission to build must be clear before spending on this plot.', 'Tahsildar', 'Add title', 'evidence.title');
+  }
+  if (by.water && (A?.score?.parts?.water?.v < 0.6 || I.waterSupplyM3Day < N.waterM3Day || E.water)) {
+    add('water', !by.water.bad, 'SITE', 'Test water supply in the dry season', `The plant needs ${fmt(N.waterM3Day)} m³ a day. Test how much a bore can supply.`, 'Hydrogeologist', 'Add bore test', 'evidence.water');
+  }
+  const terms = by.offtake || by.tapoff;
+  if (terms) add(terms.k, !terms.bad, 'PAPER', 'Agree GAIL terms: quantity, delivery point, pressure and gas quality',
+    'Put the commercial terms in writing before committing gas.', I.deliveryMode === 'trunk' ? 'GAIL, PIL' : 'GAIL, gas operator', 'Add terms', 'evidence.offtake');
+  return out;
+}
+
+function siteFields(A, I, C, parts, plots) {
+  const X = A?.estimate || {}, SI = A?.scoreInputs || {}, L = SI.analysis || {}, N = A?.basisNeeds || A?.needs || {};
+  const book = X.procurement?.selected || {}, land = X.procurement?.landAccounting || {}, G = X.groundwater || {};
+  const lead = X.power?.lead, mode = A?.basisRoute || I.deliveryMode, truck = mode === 'cascade';
+  const tap = mode === 'cgd' ? L.cgs : L.tapoff, km = truck ? I.roadKm : tap?.d;
+  const route = SI.routes?.find(r => r.mode === mode);
+  const gwCat = SI.gwCat || {}, cat = G.category && G.category !== 'unknown' ? G.category : null, trend = G.trendMYr;
+  const dry = G.n > 0 ? G.summer : null;
+  const f = (value, label, warn = false) => ({ value, label, warn });
+  const by = Object.fromEntries(parts.map(p => [p.id, p]));
+  const card = (id, part, jump, note, facts) => ({ ...by[part], id, jump, note, facts });
+  const gas = card('gas', 'offtake', 'Selling gas', truck
+    ? `Deliver gas to GAIL by truck${fin(km) ? `, about ${fmt(km, 1)} km each way` : ''}.`
+    : fin(km) ? `Pipe gas into ${mode === 'cgd' ? 'the city gas network' : 'GAIL’s line'} ${fmt(km, 1)} km away. No truck haul.`
+      : 'Check the route to get gas to the buyer.', [
+    f(fin(km) ? `${fmt(km, 1)} km` : 'Not mapped', truck ? 'average road haul' : `${mode === 'cgd' ? 'City gas connection' : 'GAIL tap-off'}${tap?.f?.properties?.name ? `, ${tap.f.properties.name}` : ''}`),
+    truck ? f(fmt(I.cascadePlan?.vehicles), 'vehicles needed') : f(`${rs(route?.worksCr, 1)} cr`, `${fmt(I.pipelineKm, 1)} km spur pipe + meter skid`),
+    f(`${rs(C.deliveryCreditKg)} / kg`, truck ? 'GAIL delivery payment' : 'GAIL compression payment'),
+    truck ? f(fmt(I.cascadePlan?.outletsUsed), 'outlets serving the plant') : f(mode === 'trunk' && fin(I.tapRoadKm) && I.tapRoadKm <= 20 ? 'Day 1' : 'Pipeline', 'planned delivery route'),
+  ]);
+  const grass = card('grass', 'feedstock', 'Napier grass', (I.napierShare === 0) ? 'This plant uses other feeds instead of Napier.'
+    : `You need ${fmt(N.acres)} acres of Napier${land.observed ? `; there are ${fmt(land.cultivatedAcres?.base)} acres of farmland within ${fmt(I.radius)} km.` : '. Check the available farmland with local growers.'}`, [
+    f(`${fmt(book.coverage, 1)}×`, 'local supply compared with need'), f(`${fmt(N.tDay)} t / day`, 'fresh grass to the plant'),
+    f(`${rs(book.deliveredPerT, 0)} / t`, `delivered, ${fmt(book.averageRoadKm, 1)} km average haul`), f(`${fmt(book.yieldT)} t / acre`, 'expected yield a year'),
+  ]);
+  const factorLabels = { 'Napier coverage ×': 'Land available', 'Irrigation reliability': 'Irrigation', 'Average haul road km': 'Haul distance', 'Napier yield': 'Yield', 'Competition share': 'Competition' };
+  grass.factorBars = Object.entries(factorLabels).flatMap(([key, label]) => {
+    const fac = by.feedstock.factors.find(x => x.label === key);
+    return fac ? [{ ...fac, label: label + (fac.known === false ? ' (not yet known)' : '') }] : [];
+  });
+  const water = card('water', 'water', 'Water', `${cat ? `Groundwater is classified as ${cat}. ` : 'Local groundwater conditions still need checking. '}${trend > 0 ? 'Levels are falling. ' : ''}Plan a test bore.`, [
+    f(fin(dry) ? `${fmt(dry, 1)} m` : 'Not measured', 'below ground in dry season'),
+    f(cat ? cat[0].toUpperCase() + cat.slice(1) : 'Not checked', fin(gwCat.stage_pct) ? `${fmt(gwCat.stage_pct)}% of groundwater used in the ${gwCat.from_district ? 'district' : 'mandal'}` : 'groundwater category'),
+    f(fin(trend) ? trend === 0 ? 'No change' : `${fmt(Math.abs(trend), 1)} m ${trend > 0 ? 'lower' : 'higher'}` : 'Not measured', 'than this time last year', trend > 0),
+    f(`${fmt(N.waterM3Day)} m³ / day`, 'water needed at the plant'),
+  ]);
+  const power = card('power', 'power', 'Power', `${lead ? `A ${fin(lead.voltageKv) ? `${fmt(lead.voltageKv)} kV ` : ''}connection is mapped ${fmt(lead.d, 1)} km away.` : 'No suitable connection has been mapped yet.'} ${I.powerConfirmed ? 'The power company has confirmed the connection.' : 'Ask the DISCOM for a feasibility letter.'}`, [
+    f(lead ? `${fmt(lead.d, 1)} km` : 'Not mapped', lead?.name || 'nearest suitable connection'),
+    f(`${fmt(N.kva)} kVA`, `connection needed (${fmt(N.supplyKv)} kV)`), f(`${rs(C.costs?.power, 1)} / kg`, 'power cost per kg gas'),
+    f(`${rs(I.manualOverrides?.tariff ? I.tariff : (X.tariff?.energy ?? I.tariff))} / unit`, `Power tariff${X.tariffVerified ? '' : ', still to verify'}`),
+  ]);
+  const open = plots.filter(g => !g.passed).length;
+  const plot = { id: 'plot', label: 'The plot itself', jump: 'Plot and access', score100: open, band: scoreBand(plots.some(g => g.failed) ? 0 : open ? 50 : 100),
+    note: "These don't change the score, but any one could stop you building on this exact spot.", facts: plots.map(g => ({ ...f(g.label, g.note), band: g.band })) };
+  return { cards: [gas, grass, water, power, plot], plots, open, gas, grass, water, power };
+}
+
+const MOVERS = {
+  priceMmbtu: 'gas price', priceScheme: 'government price not active', napierDelivered: 'grass volume and cost',
+  'feedstockRates.napier.price': 'grass price at the farm', plantCapexCr: 'plant cost (EPC)', utilisationPct: 'output',
+  interestPct: 'interest rate', labourLakhYr: 'staff cost', tariff: 'power tariff', kwhPerKg: 'power use',
+  roadKm: 'truck distance', pipelineKm: 'pipeline length', connectionKm: 'power line length',
+};
+
+/** Project engine results into plain copy. Optional session data is supplied by the owning panel. */
+export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {} } = {}) {
+  const S = A?.score || {};
+  const D = A?.decision || {};
+  const C = A?.basisEconomics || A?.economics || {};
+  const I = A?.basisInputs || A?.inputs || {}, SI = A?.scoreInputs || {}, L = SI.analysis || {};
+  const V = A?.investment || {}, base = V.scenarios?.base || {}, stress = V.scenarios?.stress || V.scenarios?.p90 || {};
+  const P = A?.estimate?.procurement?.selected || {}, bad = C.downside?.badYear || {};
+  const K = D.feasibility?.keyNumbers || {};
+  // Model 8.8 F.4: one payback everywhere — cash from build start (investmentCase base).
+  const paybackYears = V.scenarios?.base?.paybackYears ?? K.paybackYears ?? null;
+  const W = S.weights || SITE_WEIGHTS;
+  const score = S.score;
+  const band = scoreBand(score);
+  const margin = C.marginKg;
+  const mBand = moneyBand(margin);
+  const p2p = priceToProfitRows(C, I);
+  const todos = todoItems(A, { includeDone: true, confirmations });
+  const openTodos = todos.filter(t => !t.done).length;
+
+  const parts = PART_KEYS.map(k => {
+    const p = S.parts?.[k];
+    const v100 = p && fin(p.v) ? Math.round(p.v * 100) : null;
+    return {
+      id: k,
+      ...PART_PLAIN[k],
+      weightPct: W[k],
+      score100: v100,
+      band: scoreBand(v100),
+      short: p?.short || p?.note || null,
+      status: p?.status || null,
+      factors: (p?.factors || []).map(f => ({
+        label: f.label,
+        score100: fin(f.value) ? Math.round(f.value * 100) : null,
+        basis: f.basis || null,
+        step: f.step || null,
+        known: f.known,
+        weight: f.weight,
+      })),
+    };
+  });
+
+  const gates = (S.gates || []).map(g => ({
+    kind: g.kind,
+    status: g.status,
+    ok: g.ok,
+    text: g.text,
+    habitationKm: g.habitationKm ?? null,
+    classCode: g.classCode ?? null,
+    km: g.km ?? null,
+  }));
+
+  const plots = plotChecks(A, I), site = siteFields(A, I, C, parts, plots);
+  const deliveryKg = C.costs?.delivery, powerKg = C.costs?.power;
+  const deliveryCovered = fin(C.deliveryCreditKg) && C.deliveryCreditKg > 0 && fin(deliveryKg) && deliveryKg <= 0;
+  const runningCostReason = [
+    deliveryCovered ? 'GAIL payments cover delivery' : `Delivery ${rs(Math.abs(deliveryKg))}/kg`,
+    `electricity ${rs(Math.abs(powerKg))}/kg`,
+  ].join(' and ') + ' — among the cheapest in the area';
+  const partReasons = [
+    runningCostReason,
+    site.gas.note, `${fmt(P.coverage, 1)}× your grass requirement within ${fmt(I.radius)} km.${Array.isArray(L.plants75) ? ` ${L.plants75.length} other gas plants within 75 km.` : ''}`,
+    site.water.note, site.power.note,
+  ];
+  parts.forEach((p, index) => { p.reason = partReasons[index]; });
+  const risk = (tag, text, stops = false) => ({ tag, text, stops });
+  const loanCover = stress.minDscrPostRamp ?? stress.minDscr;
+  const risks = [
+    ...(V.bankable === false && fin(loanCover) ? [risk('BANK', `If a bad year, a late grant and no fertiliser sales hit together, cash covers ${fmt(loanCover, 2)}× of repayments after year one. Lenders also check the first-year reserve and your equity.`, loanCover < 1)] : []),
+    ...plots.filter(g => !g.passed).map(g => risk(g.tag, g.note, g.failed)),
+  ];
+  for (const g of (S.gates || []).filter(g => !PLOT[g.kind] && g.ok === false)) {
+    risks.push(risk(/water/i.test(g.text) ? 'WATER' : /buyer/i.test(g.text) ? 'GAS' : 'LAND', g.text, true));
+  }
+  if (fin(C.marginKg) && C.marginKg <= 0) risks.push(risk('BANK', 'Gas sales do not cover the full cost of the plant.', true));
+  if (I.napierShare > 0 && P.coverage < 1) risks.push(risk('LAND', 'The grass within reach does not cover the plant’s needs.', true));
+  if (A?.estimate?.power?.lead?.d > 10) risks.push(risk('POWER', site.power.note));
+  if (A?.estimate?.groundwater?.trendMYr > 0) risks.push(risk('WATER', site.water.note));
+  if (A?.basisRoute === 'cascade') risks.push(risk('GAS', 'Gas needs a truck route. Agree the delivery points and transport charges.'));
+  const positives = [
+    ...(A?.basisRoute === 'trunk' && L.tapoff?.d <= 20 && fin(L.tapoff?.d) ? [site.gas.note] : []),
+    ...(I.napierShare > 0 && P.coverage >= 1 ? [`Local grass supply covers ${fmt(P.coverage, 1)}× the plant’s needs within ${fmt(I.radius)} km.`] : []),
+    ...(bad.marginKg > 0 ? [`Still profitable in a bad year: ${rs(bad.marginKg, 1)}/kg left after all costs.`] : []),
+  ];
+  const pending = progress?.complete === false;
+  const fails = D.feasibility?.outcome === 'NOT FEASIBLE';
+  const cannotDecide = !D.feasibility || D.feasibility.outcome === "CAN'T DECIDE YET";
+  const hasConditions = D.feasibility?.outcome === 'FEASIBLE WITH CONDITIONS';
+  const headline = pending ? 'Checking this site. The score can still change.'
+    : fails ? 'Don’t commit to this spot.' : cannotDecide ? 'Not enough evidence to decide yet.'
+    : hasConditions ? `${band.id === 'strong' || band.id === 'good' ? 'Good place to build.' : 'This site could work.'} ${site.open ? `Close ${site.open} site check${site.open === 1 ? '' : 's'}${V.bankable === false ? ' and firm up lender cover' : ''}` : V.bankable === false ? 'Firm up lender cover' : 'Confirm the open items'} before you commit.`
+    : 'Good place to build. Confirm the terms before you commit.';
+  const scenarioNames = {
+    base: 'Base case', upside: `Everything goes right (${fmt(UPSIDE_SCENARIO.utilisationPct)}% output)`,
+    subsidyDelay: `Grant paid ${fmt(SCENARIOS.subsidyDelay.aidDelayMonths)} months late`, fomZero: 'No fertiliser sales',
+    downside: 'Bad year, every year', acpOff: `Govt price not available (market price ${rs(PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg, 0)}/kg)`,
+    stress: 'Worst case: bad year + late grant + no fertiliser',
+  };
+  const mode = A?.basisRoute === 'portfolio' ? I.deliveryMode : (A?.basisRoute || I.deliveryMode);
+  const sizes = workbenchRows ?? A?.workbenchRows;
+  const yearlyProfitCr = fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : K.yearlyProfitCr ?? null;
+  return {
+    shell: {
+      placeName: place?.village || place?.name || place?.mandal || place?.display_name || place?.display || null,
+      coords: A?.scoreInputs?.analysis?.pt || A?.inputs?.pt || null,
+      district: place?.district || null,
+      state: place?.state || L.state || null,
+      gasArea: L.ga?.code || SI.ga?.code || null,
+      gasAreaName: L.ga?.name || SI.ga?.name || null,
+      tpd: A?.inputs?.tpd ?? null,
+      plantSizeLabel: 'tonnes gas / day',
+      openTodoCount: openTodos,
+      sourceProgress: progress || null,
+    },
+    decision: {
+      score,
+      band,
+      gateFail: fails,
+      headline,
+      outcome: D.feasibility?.outcome || D.investigate || null,
+      reason: pending ? 'The checks below update as local sources arrive.' : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
+        : cannotDecide ? 'Check the missing site information before making a decision.'
+        : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
+      planningRange: S.range || null,
+      openCount: openTodos,
+      keyNumbers: {
+        investmentCr: K.investmentCr ?? null,
+        profitBase: K.profitBase ?? C.marginKg ?? null,
+        profitDown: K.profitDown ?? C.downsideMargin ?? null,
+        yearlyCashCr: K.yearlyCashCr ?? null,
+        paybackYears,
+        injectionKm: K.injectionKm ?? null,
+        napierCoverage: K.napierCoverage ?? null,
+        waterDepthM: K.waterDepthM ?? null,
+        substationKm: K.substationKm ?? null,
+      },
+      parts,
+      positives, risks, siteOpenCount: site.open,
+      why: D.feasibility?.why || [],
+      watchOuts: D.feasibility?.watchOuts || [],
+      conditions: D.feasibility?.conditions || [],
+      strengths: D.strengths || [],
+      strengthNotes: D.strengthNotes || [],
+    },
+    money: {
+      marginKg: margin,
+      downsideMarginKg: C.downsideMargin ?? null,
+      yearlyProfitCr, badYear: bad, annualKg: C.annualKg, output: I.utilisationPct,
+      isAP: I.plantState === 'AP', incentiveOn: C.capitalAid?.stateIncentiveOn === true,
+      equityCr: base.peakEquityCr, grantCr: C.aidCr, epcCr: I.plantCapexCr, cashInCr: A?.basisNeeds?.revenueCr ?? A?.needs?.revenueCr,
+      worksCr: fin(C.upfrontCr) && fin(I.plantCapexCr) ? C.upfrontCr - I.plantCapexCr : null,
+      grantDelay: C.aidSchedule?.at(-1)?.monthFromCod, base, loanCover, grassPrice: P.deliveredPerT,
+      escalation: CASHFLOW.escalation, fixedUntil: CASHFLOW.acpFixedUntil, afterFixedPct: CASHFLOW.priceEscalationAfterAcpPct,
+      scenarios: Object.entries(scenarioNames).filter(([id]) => V.scenarios?.[id]).map(([id, label]) => ({ id, label, run: V.scenarios[id] })),
+      sizes: sizes?.filter(r => r.mode === mode).sort((a, b) => a.tpd - b.tpd).map(r => ({
+        ...r, badYearMarginKg: r.badYearMarginKg ?? (r.inputs && economics(r.inputs, { computeBreakEven: false }).downside?.badYear?.marginKg),
+      })) ?? null,
+      movers: (A?.sensitivity?.rows || []).map(r => MOVERS[r.path] || r.label),
+      band: mBand,
+      priceToProfit: p2p,
+      investment: A?.investment || null,
+      paybackYears,
+      sensitivity: A?.sensitivity || null,
+      costKg: C.costKg ?? null,
+      priceKg: C.priceKg ?? null,
+      cashOperatingKg: C.cashOperatingKg ?? null,
+      capitalKg: C.capitalKg ?? null,
+      financingKg: C.financingKg ?? null,
+    },
+    site: {
+      ...site, parts,
+      gates,
+      radiusKm: A?.inputs?.radius ?? null,
+    },
+    todo: {
+      items: todos,
+      openCount: openTodos,
+      bankable: A?.investment?.bankable ?? null,
+      bankDecision: A?.investment?.decision ?? null,
+      counts: Object.fromEntries(['MONEY', 'SITE', 'PAPER'].map(type => [type, todos.filter(t => t.type === type && !t.done).length])),
+    },
+    workings: {
+      modelVersion: S.modelVersion || null,
+      scoreBuild: parts.map(p => ({
+        id: p.id,
+        label: p.label,
+        weightPct: p.weightPct,
+        score100: p.score100,
+        adds: fin(S.parts?.[p.id]?.v) && fin(p.weightPct) ? S.parts[p.id].v * p.weightPct : null,
+        factors: p.factors,
+      })),
+      scoreTotal: score,
+      inputs: A?.inputs || null,
+      confirmations: A?.inputs?.evidence || null,
+      records: Object.values(A?.estimate?.records || {}),
+      wells: A?.estimate?.groundwater?.wells || [],
+      history,
+    },
+  };
+}
+
+/** Assert price-to-profit rows reconcile to margin (for tests). */
+export function priceToProfitReconciles(C, eps = 0.01) {
+  const { rows, marginKg, sumKg } = priceToProfitRows(C);
+  if (!fin(marginKg) || !rows.length) return { ok: false, marginKg, sumKg, delta: null };
+  const delta = Math.abs(sumKg - marginKg);
+  return { ok: delta <= eps, marginKg, sumKg, delta };
+}

@@ -160,15 +160,15 @@ test('edge: flood review → platform capex auto; HFL-safe removes it', () => {
   assert.equal(off.floodMitigation, false);
 });
 
-test('edge: stored legacy model → migrated to 8.7', () => {
+test('edge: stored legacy model → migrated to 8.8', () => {
   resetScoringModelOverride();
   store.set('scoringModel', '7.3l');
-  assert.equal(normaliseScoringModel('7.3k'), '8.7.1');
-  assert.equal(normaliseScoringModel('7.3l'), '8.7.1');
-  assert.equal(normaliseScoringModel('8.1'), '8.7.1');
-  assert.equal(normaliseScoringModel('8.4'), '8.7.1');
-  assert.equal(getScoringModel(), '8.7.1');
-  assert.equal(setScoringModel('7.3k'), '8.7.1');
-  assert.equal(MODEL_85_VERSION, '8.7.1');
+  assert.equal(normaliseScoringModel('7.3k'), '8.8');
+  assert.equal(normaliseScoringModel('7.3l'), '8.8');
+  assert.equal(normaliseScoringModel('8.1'), '8.8');
+  assert.equal(normaliseScoringModel('8.4'), '8.8');
+  assert.equal(getScoringModel(), '8.8');
+  assert.equal(setScoringModel('7.3k'), '8.8');
+  assert.equal(MODEL_85_VERSION, '8.8');
   resetScoringModelOverride();
 });

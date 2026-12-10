@@ -19,7 +19,7 @@ const body = () => $('#panel-body');
 const siteFloat = () => document.getElementById('site-float');
 
 function siteTitle() {
-  return panel().querySelector('.card-head h2')?.textContent?.trim() || 'Current site';
+  return panel().querySelector('.m88-place, .card-head h2')?.textContent?.trim() || 'Current site';
 }
 
 function syncSiteFloat(radiusKm) {
@@ -40,8 +40,7 @@ export function minimizePanel() {
   const float = siteFloat();
   if (float) {
     float.hidden = false;
-    const radBtn = document.querySelector('#feas [data-rad].on');
-    syncSiteFloat(radBtn ? +radBtn.dataset.rad : 15);
+    syncSiteFloat(document.getElementById('feas')?._scenario?.inputs.radius);
   }
   document.body.classList.add('site-map-workspace');
   document.dispatchEvent(new CustomEvent('analysis-minimized'));
@@ -178,6 +177,13 @@ export function showFeature(lid, f, { fly = false } = {}) {
   const siteTools = lid === 'sites' && p.user ? `
     <div class="row-btns"><button class="chip" data-act="rename-site" data-id="${esc(p.id)}">Rename</button>
     <button class="chip danger" data-act="remove-site" data-id="${esc(p.id)}">Remove site</button></div>` : '';
+  if (pt && lid === 'sites') {
+    open(`<div id="feas"></div><table class="fields">${fieldRows(c,p)}</table>`);
+    const a = analyse(pt, p.ga_code);
+    const reanalyse = (code, how,place,excludePlantId) => { const b = analyse(pt, code, how,excludePlantId); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
+    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.user?p.id:null, title:p.name, siteTools, saveSite, liveSnapshots:p.liveSnapshots });
+    return;
+  }
   open(`
     <div class="card-head">
       <img class="card-icon" src="${iconFor(lid, p)}" alt="">
@@ -186,19 +192,11 @@ export function showFeature(lid, f, { fly = false } = {}) {
       ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     </div>
     ${pt ? actions(pt) : ''}
-    ${siteTools}
     ${pt ? `<div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>` : ''}
-    ${pt && lid === 'sites' ? '<div id="feas"></div>' : ''}
     <table class="fields">${fieldRows(c, p)}</table>
     ${extra}
     ${pt && lid !== 'sites' ? `<button class="wide" data-act="analyse" data-pt="${pt}">◎ Run site analysis here</button>` : ''}
   `);
-  if (pt && lid === 'sites') {
-    const a = analyse(pt, p.ga_code);
-    const reanalyse = (code, how,place,excludePlantId) => { const b = analyse(pt, code, how,excludePlantId); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
-    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.id, liveSnapshots:p.liveSnapshots }); // analysisHTML sets the selection lines
-    return;
-  }
   setSelection(sel);
 }
 
@@ -230,21 +228,19 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);
   const a = analyse(pt, ga);
-  open(`
-    <div class="card-head"><img class="card-icon" src="${iconURL({ shape: 'pin', color: '#d93025', glyph: '' })}" alt="">
-      <div><h2>${esc(title || 'Your candidate site')}</h2><div class="kind">${esc(a.state || 'Outside AP/TG')}${a.ga ? ` · GA ${esc(a.ga.code)} ${esc(a.ga.name || '')}` : ''}</div>
-      <div class="sub">Drag the pin to compare nearby locations</div></div></div>
-    ${actions(pt, `<button class="act" data-act="save-site" data-pt="${pt}"><span class="ai">＋</span>Save site</button>`)}
-    <div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>
-    <div id="feas"></div>
-  `);
+  open('<div id="feas"></div>');
   const reanalyse = (code, how, place,excludePlantId) => {
     const b = analyse(pt, code, how,excludePlantId);
-    const kind = document.querySelector('#panel .card-head .kind');
-    if (kind && app.selected?.point === pt) kind.textContent = `${place?.state || b.state || 'Outside AP/TG'}${b.ga ? ` · GA ${b.ga.code} ${b.ga.name || ''}` : ''}`;
     return { analysis: b, offtakeHTML: analysisHTML(b) };
   };
-  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse });
+  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse, title, saveSite });
+}
+
+function saveSite(pt) {
+  const name = prompt('Name this candidate site', `Site ${app.raw.sites.features.filter(f => f.properties.user).length + 1}`);
+  if (!name) return;
+  const f = addUserSite(pt,name);
+  if (f) showFeature('sites', f);
 }
 
 function analysisHTML(a, base = {}) {
@@ -310,11 +306,7 @@ function onBodyClick(e) {
       break;
     }
     case 'ring': addRing(pt, +b.dataset.r); toast(`${b.dataset.r} km ring added. Clear it from Layers.`); break;
-    case 'save-site': {
-      const name = prompt('Name this candidate site', `Site ${app.raw.sites.features.filter(f => f.properties.user).length + 1}`);
-      if (name) { const f = addUserSite(pt, name); if(f){pin?.remove(); pin = null; showFeature('sites', f);} }
-      break;
-    }
+    case 'save-site': saveSite(pt); break;
     case 'rename-site': { const n = prompt('New name'); if (n) { const f = renameUserSite(b.dataset.id, n); if (f) showFeature('sites', f); } break; }
     case 'remove-site': if (confirm('Remove this saved site?')) { removeUserSite(b.dataset.id); closePanel(); } break;
   }

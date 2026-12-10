@@ -192,7 +192,7 @@ export function firstScreenMetricsHTML(A) {
   const gates = (S.gates || []).map(g => `${g.kind || 'gate'}:${g.status || (g.ok === false ? 'fail' : g.ok ? 'pass' : 'review')}`).join(' · ') || '—';
   const cells = [
     ['Gates', gates, 'checks'],
-    ['Injection', fin(injKm) ? `${injKm.toFixed(1)} km · status to confirm` : '—', 'offtake'],
+    ['Injection', fin(injKm) ? `${injKm.toFixed(1)} km · on` : '—', 'offtake'],
     ['Cascade km', fin(cascadeKm) ? `${cascadeKm.toFixed(1)} km` : '—', 'delivery'],
     ['Napier ×', P ? `${P.coverage.toFixed(1)}×` : '—', 'feed'],
     ['Delivered ₹/t', P ? `₹${Math.round(P.deliveredPerT).toLocaleString('en-IN')}` : '—', 'feed'],
@@ -303,12 +303,19 @@ export function costBreakdownHTML(C) {
   <p class="hint">Cash operating cost is what the plant pays each year. Financing is the interest on seasonal feedstock stock and farmer payments made ahead of buyer receipts. Capital recovery spreads EPC, connection, water works and any pipeline over the loan term at the entered interest rate. Annual cash operating cost ₹${n(C.cashOpexAnnual / 1e7, 2)} cr; annualised capital ₹${n(C.capitalRecoveryAnnual / 1e7, 2)} cr.</p>`;
 }
 
-export function loadTableHTML(L) {
+/** Load table. Pass costed {kwhKg, kva, kwhDay} from needs()/costing so the table matches Money. */
+export function loadTableHTML(L, costed = null) {
   if (!L) return '';
-  return `<table class="cmp mini load-table"><thead><tr><th>Electrical load</th><th>kWh/day</th><th>kWh/kg</th><th>Basis</th></tr></thead><tbody>${L.components.map(c => `<tr><th>${esc(c.label)}</th><td>${n(c.kwhDay)}</td><td>${n(c.kwhKg, 3)}</td><td><small>${esc(c.basis)}</small></td></tr>`).join('')}</tbody>
-    <tfoot><tr><th>Total${L.scaledToOverride ? ' (scaled to your kWh/kg override)' : ''}</th><td><b>${n(L.kwhDay)}</b></td><td><b>${n(L.kwhKg, 3)}</b></td><td><small>Modelled range ${n(L.lowKwhKg, 2)}–${n(L.highKwhKg, 2)} kWh/kg</small></td></tr></tfoot></table>
-    <div class="power-facts"><div><span>Average load</span><b>${n(L.averageKw)} kW</b><small>kWh/day ÷ 24</small></div><div><span>Peak load</span><b>${n(L.peakKw)} kW</b><small>average ÷ ${n(L.loadFactor * 100)}% load factor</small></div><div><span>Contract demand</span><b>${n(L.kva)} kVA</b><small>peak ÷ ${L.powerFactor} power factor</small></div><div><span>Consumer transformer</span><b>${n(L.transformerKva)} kVA</b><small>next standard size</small></div></div>
-    <p class="hint">Compression is counted once, for the selected delivery pressure only. Component intensities are screening benchmarks, not an EPC load list.</p>`;
+  const kwhKg = fin(costed?.kwhKg) ? costed.kwhKg : L.kwhKg;
+  const kva = fin(costed?.kva) ? costed.kva : L.kva;
+  const kwhDay = fin(costed?.kwhDay) ? costed.kwhDay : L.kwhDay;
+  const averageKw = fin(costed?.averageKw) ? costed.averageKw : L.averageKw;
+  const peakKw = fin(costed?.peakKw) ? costed.peakKw : L.peakKw;
+  const same = Math.abs((L.kwhKg || 0) - (kwhKg || 0)) < 0.0005 && Math.abs((L.kva || 0) - (kva || 0)) < 0.5;
+  return `<table class="cmp mini load-table" data-feature="power-load-table"><thead><tr><th>Electrical load</th><th>kWh/day</th><th>kWh/kg</th><th>Basis</th></tr></thead><tbody>${L.components.map(c => `<tr><th>${esc(c.label)}</th><td>${n(c.kwhDay)}</td><td>${n(c.kwhKg, 3)}</td><td><small>${esc(c.basis)}</small></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th>Total used in costing${same ? '' : ' (costing basis)'}</th><td><b>${n(kwhDay)}</b></td><td><b>${n(kwhKg, 3)}</b></td><td><small>${same ? `Range ${n(L.lowKwhKg, 2)}–${n(L.highKwhKg, 2)} kWh/kg` : `Same ${n(kwhKg, 3)} kWh/kg and ${n(kva)} kVA used in the money model`}</small></td></tr></tfoot></table>
+    <div class="power-facts"><div><span>Average load</span><b>${n(averageKw)} kW</b><small>kWh/day ÷ 24</small></div><div><span>Peak load</span><b>${n(peakKw)} kW</b><small>average ÷ ${n(L.loadFactor * 100)}% load factor</small></div><div><span>Contract demand</span><b>${n(kva)} kVA</b><small>same figure as costing</small></div><div><span>Consumer transformer</span><b>${n(L.transformerKva)} kVA</b><small>next standard size</small></div></div>
+    <p class="hint">One kWh/kg and one contract kVA feed both this table and the electricity cost. Compression is counted once, for the selected delivery pressure only.</p>`;
 }
 
 export function connectionTableHTML(options, { selectedOnly = false } = {}) {

@@ -17,7 +17,7 @@ test('/api/config?health=1 report covers three pins and critical snapshots', () 
   assert.ok(r.sources.some(s => s.id === 'apiic_utilities'));
   assert.ok(r.sources.some(s => s.id === 'land_values'));
   assert.equal(typeof r.ok, 'boolean');
-  assert.equal(r.model, '8.7.1');
+  assert.equal(r.model, '8.8');
 });
 
 test('/api/config?health=1&live=1 records status, latency, value and step for every pin/source', async () => {

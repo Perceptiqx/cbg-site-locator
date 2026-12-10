@@ -49,8 +49,16 @@ test('a confirmed zero buyer acceptance scores zero, independently of GA residua
  const E=estimateSite({},{});const a=siteScore({estimates:E,analysis:{score:100,ga:{residual:999}},offtakeCoverage:0,evidence:{offtake:true}});
  assert.equal(a.parts.offtake.v,0);assert.equal(a.parts.offtake.high,0);const b=siteScore({estimates:E,analysis:{score:100,ga:{residual:0}},offtakeCoverage:0,evidence:{offtake:true}});assert.equal(a.score,b.score);
 });
-test('analysis links reveal the appropriate view while preserving all hidden detail nodes',()=>{
- assert.equal(viewFor('power'),'utilities');assert.equal(viewFor('sources'),'supply');assert.equal(viewFor('score'),'evidence');assert.equal(viewFor('workbench'),'economics');
- const nodes=['summary','utilities','evidence'].map(v=>({dataset:{analysisView:v},setAttribute(){}}));const el={querySelectorAll:()=>nodes,closest:()=>null};
- applyAnalysisView(el,'evidence');assert.equal(nodes[0].hidden,true);assert.equal(nodes[2].hidden,false);assert.equal(nodes.length,3);
+test('legacy links open the new screens; both navigation bars track the sole visible view',()=>{
+ for(const [id,view] of Object.entries({summary:'decision',overview:'decision',feed:'site',power:'site',sources:'site',score:'todo',workbench:'money',investment:'money',pricestack:'workings',strategy:'workings'}))assert.equal(viewFor(id),view);
+ const make=dataset=>({dataset,attrs:{},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];},classList:{toggle(){}}});
+ const views=['decision','money','site','todo','workings'];
+ const nodes=views.map(analysisView=>make({analysisView})),tabs=views.map(m88Tab=>make({m88Tab})),outer=['overview','economics','feed','score','workings'].map(panelJump=>make({panelJump}));
+ const el={querySelectorAll:s=>s.includes('m88')?tabs:nodes,closest:()=>({querySelectorAll:()=>outer})};
+ for(const view of views){
+   applyAnalysisView(el,view);
+   assert.deepEqual(nodes.filter(n=>!n.hidden).map(n=>n.id),['analysis-view-'+view]);
+   assert.deepEqual(tabs.filter(n=>n.attrs['aria-current']==='page').map(n=>n.dataset.m88Tab),[view]);
+   assert.deepEqual(outer.filter(n=>n.tabIndex===0).map(n=>n.attrs['aria-controls']),['analysis-view-'+view]);
+ }
 });

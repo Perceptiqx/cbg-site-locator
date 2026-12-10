@@ -18,6 +18,27 @@ test('site panel renders automatic estimates and does not force a saved site',()
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
  ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/5\/5 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
 });
+test('the live five-screen shell keeps the site tools, source details and editable checklist',()=>{
+ setup();
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[80.314,17.314],{analysis:{score:80},offtakeHTML:'<p>Supplier network fixture</p>'});
+ try{
+  assert.match(e.innerHTML,/<div class="m88-shell">/);
+  assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);
+  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','money','site','todo','workings']);
+  const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
+  assert.match(section('site'),/Supplier network fixture/);
+  for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
+  for(const feature of ['data-auto-reset','data-analysis-progress','data-score-proof','data-ai-box','data-sec="strategy"','data-sec="pricestack"','data-sec="evidence"'])assert.ok(section('workings').includes(feature),feature);
+  assert.match(section('money'),/data-m88-sizes/);assert.match(section('money'),/data-k="interestPct"/);
+  const t={dataset:{m88Todo:'verify:economics'},checked:true};
+  e.onchange({target:t});
+  assert.match(section('todo'),/data-m88-todo="verify:economics"[^>]+checked/);
+  assert.equal(e._scenario.inputs.evidence.todos['verify:economics'].done,true);
+  assert.notEqual(e._scenario.inputs.manualOverrides.plantCapexCr,true);
+  assert.equal(data.has('cbg-atlas:userSites'),false);
+ }finally{e._dispose();}
+});
 test('a late place response cannot repaint a closed selection',async()=>{
  setup();let resolvePlace;
  globalThis.fetch=async url=>{if(String(url).includes('/api/place?'))return new Promise(resolve=>{resolvePlace=resolve;});throw new Error('Fixture offline');};

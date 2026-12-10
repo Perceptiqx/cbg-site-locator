@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site analysis — To-do</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F4F5F2;font-family:Inter,system-ui,sans-serif;color:#17201B}
+a{color:#1E5A40}a:hover{color:#12402C}
+.card{background:#fff;border:1px solid #E2E5DF;border-radius:14px}
+.num{font-family:'Space Grotesk',Inter,sans-serif}
+.tab{padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;color:#3D4A43}
+.tab:hover{background:#EEF1EC;color:#17201B}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px;border-bottom:1px solid #E2E5DF;text-align:left;vertical-align:top;line-height:1.4}
+.t thead th{background:#F4F5F2;font-size:12px;color:#56635B;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;color:#fff}
+</style>
+</helmet>
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<div class="card" style="padding: 14px 22px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 12px"><span class="num" style="background: #1B7F4C; color: #fff; font-weight: 700; border-radius: 10px; padding: 6px 10px; font-size: 18px">92</span><div style="font-weight: 700">Penuganchiprolu site · 15 tonnes gas / day</div></div>
+<div style="font-size: 13px; color: #56635B">Ticking an item and adding the document makes the score firmer</div>
+</div>
+<nav aria-label="Analysis sections" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<a class="tab" href="Main.dc.html">Decision</a>
+<a class="tab" href="Money.dc.html">Money</a>
+<a class="tab" href="Site.dc.html">Site checks</a>
+<a class="tab" href="Todo.dc.html" style="background: #17201B; color: #fff">To-do <span style="background: #F6E3C7; color: #7A4300; border-radius: 99px; padding: 2px 8px; font-size: 12px">7</span></a>
+<a class="tab" href="Workings.dc.html" style="margin-left: auto; font-weight: 500; color: #56635B">Show workings (analysts)</a>
+</nav>
+
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+<h1 style="margin: 0; font-size: 24px; font-family: 'Space Grotesk', Inter, sans-serif">7 things to close before you commit</h1>
+<div style="display: flex; gap: 12px; font-size: 13px; color: #56635B; flex-wrap: wrap">
+<span><span class="chip" style="background: #B3261E">MONEY</span> changes profit</span>
+<span><span class="chip" style="background: #D08A1C">SITE</span> could stop this plot</span>
+<span><span class="chip" style="background: #56635B">PAPER</span> approval</span>
+</div>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 900px">
+<thead><tr><th scope="col" style="width: 5%">Done</th><th scope="col" style="width: 33%">What to do</th><th scope="col" style="width: 11%">Type</th><th scope="col" style="width: 29%">Why it matters</th><th scope="col" style="width: 12%">Ask</th><th scope="col" style="width: 10%">Proof</th></tr></thead>
+<tbody>
+<tr><td><input type="checkbox" aria-label="EPC quote done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">Get an EPC quote for a 15 t/day Napier plant</th><td><span class="chip" style="background: #B3261E">MONEY</span></td><td>Every ₹1 cr on the plant moves profit by about ₹0.3/kg. Today's figure is ₹5.3 cr per t/day.</td><td>2–3 EPC firms</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add quote</button></td></tr>
+<tr><td><input type="checkbox" aria-label="Napier contracts done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">Sign Napier contracts or leases for 1,006 acres</th><td><span class="chip" style="background: #B3261E">MONEY</span></td><td>Grass is 37% of cost. Each ₹100/t on the price costs ₹2.9/kg profit.</td><td>Farmers, FPOs</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add contract</button></td></tr>
+<tr><td><input type="checkbox" aria-label="DISCOM letter done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">DISCOM feasibility letter for a 1,950 kVA, 33 kV connection</th><td><span class="chip" style="background: #D08A1C">SITE</span></td><td>Confirms the substation has room and fixes the line route and cost.</td><td>APCPDCL</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add letter</button></td></tr>
+<tr><td><input type="checkbox" aria-label="Village distance done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">Walk the plot: keep 1.5 km from the village edge and confirm road access</th><td><span class="chip" style="background: #D08A1C">SITE</span></td><td>Map shows homes near the pin and no all-weather road. Trucks bring 430 t a day.</td><td>Site visit</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add photos</button></td></tr>
+<tr><td><input type="checkbox" aria-label="Flood level done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">Get the highest flood level for the plot</th><td><span class="chip" style="background: #D08A1C">SITE</span></td><td>River 1.2 km away. If under 2 m above it, budget ₹80 lakh to raise the platform.</td><td>Revenue office</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add level</button></td></tr>
+<tr><td><input type="checkbox" aria-label="Land title done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">Check land title, boundaries and conversion to industrial use</th><td><span class="chip" style="background: #D08A1C">SITE</span></td><td>Map marks the pin as residential. Conversion can take months.</td><td>MeeBhoomi, tahsildar</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add title</button></td></tr>
+<tr><td><input type="checkbox" aria-label="GAIL terms done" style="width: 22px; height: 22px"></td><th scope="row" style="font-weight: 600">Agree GAIL/PIL terms: quantity, delivery point, pressure, gas quality</th><td><span class="chip" style="background: #56635B">PAPER</span></td><td>The tap-off is open and has room; this fixes the commercial terms in writing.</td><td>GAIL, PIL</td><td><button style="height: 40px; padding: 0 10px; border: 1px solid #C9CFC6; background: #fff; border-radius: 8px">Add terms</button></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 20px">
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 20px">To make it bankable</h2>
+<div style="font-size: 15px; line-height: 1.5; color: #3D4A43">In the worst case, profit covers loan repayments only 0.65×. Banks usually want 1.2× and a reserve account for year 1. Options: a 6-month repayment reserve, longer loan, or more equity. Promoter equity hasn't been entered yet.</div>
+<a href="Money.dc.html" style="font-weight: 600">See the situations table</a>
+</div>
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 20px">Later, before financial close</h2>
+<div style="font-size: 15px; line-height: 1.6; color: #3D4A43">Groundwater NOC (CGWA) and a test bore · Soil test (pH, EC, organic carbon) on the plot · Confirm AP state incentive terms · Pollution board consent (CPCB guidelines for CBG plants)</div>
+</div>
+</div>
+
+<div class="card" style="padding: 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 760px"><h2 style="margin: 0; font-size: 20px">AI desk research</h2><div style="font-size: 15px; color: #3D4A43">Looks up recent Napier prices, nearby approvals and local news for this mandal, and adds what it finds with sources. Findings show in Show workings.</div></div>
+<button style="height: 48px; padding: 0 18px; border: 0; background: #1E5A40; color: #fff; border-radius: 10px; font-weight: 600">Run AI field research for 15 t/day</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1350}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

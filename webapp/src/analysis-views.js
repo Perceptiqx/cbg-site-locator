@@ -1,6 +1,37 @@
-export const ANALYSIS_VIEWS=[['summary','Summary'],['supply','Supply & buyers'],['utilities','Water & power'],['economics','Costs & risk'],['evidence','Evidence']];
-export function viewFor(section){if(section==='overview'||section==='summary'||section==='full-detail')return 'summary';if(['feed','dung','mix','farms','sources','offtake','delivery','land-intelligence','supply'].includes(section))return 'supply';if(['water','power','checks','utilities'].includes(section))return 'utilities';if(['economics','money','workbench','breakdown','strategy','sensitivity','investment','pricestack'].includes(section))return 'economics';return 'evidence';}
-export function applyAnalysisView(el,view){
- for(const node of el.querySelectorAll?.('[data-analysis-view]')||[]){if(!node.dataset?.analysisView)continue;const active=node.dataset.analysisView===view;node.hidden=!active;node.setAttribute('aria-hidden',String(!active));node.setAttribute('id','analysis-view-'+node.dataset.analysisView);}
- const panel=el.closest?.('#panel');for(const button of panel?.querySelectorAll?.('[data-panel-jump]')||[]){const active=viewFor(button.dataset.panelJump)===view;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;button.setAttribute('aria-controls','analysis-view-'+viewFor(button.dataset.panelJump));button.classList.toggle('active',active);}
+export const ANALYSIS_VIEWS = [
+  ['decision', 'Decision'], ['money', 'Money'], ['site', 'Site checks'],
+  ['todo', 'To-do'], ['workings', 'Show workings'],
+];
+
+const sections = {
+  decision: ['overview', 'summary', 'full-detail'],
+  money: ['economics', 'investment', 'workbench', 'breakdown', 'sensitivity'],
+  site: ['feed', 'dung', 'mix', 'farms', 'sources', 'offtake', 'delivery', 'land-intelligence', 'supply', 'water', 'power', 'checks', 'utilities'],
+  todo: ['score', 'verify'],
+  workings: ['strategy', 'pricestack', 'evidence', 'ai'],
+};
+export function viewFor(section) {
+  return ANALYSIS_VIEWS.find(([id]) => id === section || section?.startsWith(id + '-') || sections[id].includes(section))?.[0] || 'workings';
+}
+
+export function applyAnalysisView(el, view) {
+  for (const node of el.querySelectorAll?.('[data-analysis-view]') || []) {
+    if (!node.dataset.analysisView) continue;
+    node.hidden = node.dataset.analysisView !== view;
+    node.setAttribute('aria-hidden', String(node.hidden));
+    node.id = 'analysis-view-' + node.dataset.analysisView;
+  }
+  for (const tab of el.querySelectorAll?.('.m88-tabs [data-m88-tab]') || []) {
+    if (!tab.dataset.m88Tab) continue;
+    if (tab.dataset.m88Tab === view) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+    tab.setAttribute('aria-controls', 'analysis-view-' + tab.dataset.m88Tab);
+  }
+  for (const button of el.closest?.('#panel')?.querySelectorAll('[data-panel-jump]') || []) {
+    const target = viewFor(button.dataset.panelJump), active = target === view;
+    button.setAttribute('aria-selected', String(active));
+    button.tabIndex = active ? 0 : -1;
+    button.setAttribute('aria-controls', 'analysis-view-' + target);
+    button.classList.toggle('active', active);
+  }
 }

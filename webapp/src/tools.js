@@ -10,6 +10,7 @@ import { getDraft } from './site-state.js';
 import { economics, needs } from './engine.js';
 import { closePanel, showPoint, showFeature } from './panel.js';
 import { ROUTE_NAMES } from './sitescore.js';
+import { moneyBand, scoreBand } from './ui/score-band.js';
 
 const PATH_LABEL = { ...ROUTE_NAMES, interim: 'Interim cascade → injection' };
 const pathLabel = mode => PATH_LABEL[mode] || mode || '–';
@@ -195,18 +196,20 @@ function decisionTableHTML(rows, cohort) {
     </tr></thead><tbody>${rows.map((r, i) => {
     const lead = cohort.canRank && r.saved.rankable && Number.isFinite(r.saved.marginKg) && r.saved.marginKg === bestMargin;
     const scoreLead = cohort.canRank && r.saved.rankable && Number.isFinite(r.saved.score) && r.saved.score === bestScore;
+    const band = scoreBand(r.saved.score);
+    const mBand = moneyBand(r.saved.marginKg);
     return `<tr class="${lead ? 'selected-row' : ''}">
       <td><b>${i + 1}</b></td>
       <td><button class="link" data-cmp="${i}">${esc(r.row.site)}</button></td>
-      <td class="${scoreLead ? 'best' : ''}">${fmtNum(r.saved.score, 0)}</td>
+      <td class="${scoreLead ? 'best' : ''}" style="color:${band.text}">${fmtNum(r.saved.score, 0)}${band.label !== '—' ? ` <small>${esc(band.label)}</small>` : ''}</td>
       <td>${esc(scoreDelta(r.saved.score, Number.isFinite(bestScore) ? bestScore : null))}</td>
       <td>${esc(r.row.offtake_path)}</td>
-      <td class="${lead ? 'best' : ''}">${fmtNum(r.saved.marginKg)}</td>
+      <td class="${lead ? 'best' : ''}" style="color:${mBand.text}">${fmtNum(r.saved.marginKg)}${mBand.word && mBand.word !== '—' ? ` <small>${esc(mBand.word)}</small>` : ''}</td>
       <td class="${Number.isFinite(r.saved.downsideMargin) && r.saved.downsideMargin < 0 ? 'neg' : ''}">${fmtNum(r.saved.downsideMargin)}</td>
       <td><small>${esc(r.saved.topBlocker || 'None flagged')}</small></td>
     </tr>`;
   }).join('')}</tbody></table></div>
-  <p class="hint">Ranked by base margin, then score. When scores sit in a narrow band above 70, use margin, offtake path and the top blocker — not a 2–3 point score gap.</p>`;
+  <p class="hint">Ranked by base margin, then score. Colours: Strong / Good / Watch / Problem. When scores sit in a narrow band above 70, use margin, offtake path and the top blocker — not a 2–3 point score gap.</p>`;
 }
 function showCompare() {
   const rows=compareRows(),cohort=comparisonStatus(rows.map(r=>r.saved));

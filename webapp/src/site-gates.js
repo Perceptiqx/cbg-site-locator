@@ -7,7 +7,9 @@ import { assessmentField } from './assessment-field.js';
 
 const fin = v => Number.isFinite(v);
 
-/** Land-use gate at the plant pin. Water/forest/wetland = fail; built-up / near habitation = review (never pass). */
+/** Land-use gate at the plant pin. Water/forest/wetland = fail; built-up / habitation <0.5 km = review.
+ * Model 8.8: cropland (or other pass class) with habitation >0.5 km passes — a distant OSM
+ * residential polygon alone does not force review. */
 export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null) {
   const pt = I.analysis?.pt || I.pt;
   const cls = fin(I.pinLandClass) ? I.pinLandClass
@@ -17,18 +19,19 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null
   const habKm = fin(habitation?.km) ? habitation.km : (fin(I.habitationKm) ? I.habitationKm : null);
   const habBasis = habitation?.basis || I.habitationBasis || null;
   const nearHabitation = fin(habKm) && habKm < 0.5;
-  const residential = habBasis === 'residential' || cls === 50;
+  const builtUp = cls === 50;
+  // Distant residential polygon edge (>0.5 km) does not override cropland pass.
+  const residentialNear = builtUp || (habBasis === 'residential' && nearHabitation);
   if (field === 'pass' || field === 'fail') {
-    // Model 8.7: habitation <0.5 km or residential never stays "pass".
-    if (field === 'pass' && (nearHabitation || residential)) {
+    if (field === 'pass' && (nearHabitation || residentialNear)) {
       return { ok: null, kind: 'landUse', status: 'review', classCode: cls, habitationKm: habKm,
         text: nearHabitation
-          ? `Habitation ${habKm.toFixed(2)} km (<0.5 km): land use review (never pass).`
-          : `Residential land use at pin: review (never pass).` };
+          ? `Habitation ${habKm.toFixed(2)} km (<0.5 km): land use review.`
+          : `Built-up land use at pin: review.` };
     }
     return { ok: field === 'pass', kind: 'landUse', status: field, classCode: cls, text: `Land use at pin: field check ${field} (${label}).` };
   }
-  if (cls == null && !nearHabitation && !residential) {
+  if (cls == null && !nearHabitation && !residentialNear) {
     return {
       ok: null, kind: 'landUse', status: 'pending', classCode: null,
       text: 'Land use at pin pending (no land-cover sample yet).',
@@ -41,14 +44,14 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null
       text: `Land use at pin fails: ${label}. Relocate the plant footprint off water / forest / wetland.`,
     };
   }
-  if ((G.reviewClasses || []).includes(cls) || nearHabitation || residential) {
+  if ((G.reviewClasses || []).includes(cls) || nearHabitation || residentialNear) {
     const reason = nearHabitation ? `habitation ${habKm.toFixed(2)} km (<0.5 km)`
-      : residential && cls !== 50 ? 'residential land use'
-        : `built-up (${label})`;
+      : builtUp ? `built-up (${label})`
+        : 'homes mapped within 0.5 km';
     return {
       ok: null, kind: 'landUse', status: 'review', classCode: cls, habitationKm: habKm,
       field: assessmentField({ value: cls, unit: 'land-cover class', source: `Pin sample ${label}`, step: land?.source ? 'live' : 'estimate', url: land?.source_url || '' }),
-      text: `Land use at pin is ${reason}: review title, setback and conversion before committing (never pass).`,
+      text: `Land use at pin is ${reason}: review title, setback and conversion before committing.`,
     };
   }
   return {

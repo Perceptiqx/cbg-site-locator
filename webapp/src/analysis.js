@@ -6,6 +6,7 @@
 import { km, inPolygonFeature } from './lib/geo.js';
 import { CLUSTER_RADIUS_KM } from './config/layers.js';
 import { GAIL_OFFTAKE } from './config/model-config.js';
+import { scoreBandColor } from './ui/score-band.js';
 
 export const WEIGHTS = { tapoff: 0.45, cng: 0.35, cgs: 0.2 };
 export const LIMITS = { tapoffKm: 25, cngKm: 25, cngFull: 6, cgsKm: 50 };
@@ -143,4 +144,5 @@ export function scoreGrid([w, s, e, n], step) {
   return { type: 'FeatureCollection', features: feats };
 }
 
-export const scoreColor = v => (v >= 70 ? '#188038' : v >= 50 ? '#7cb342' : v >= 35 ? '#f9ab00' : '#e8710a');
+/** Model 8.8 score colours (Strong / Good / Watch / Problem). */
+export const scoreColor = v => scoreBandColor(v);

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>CBG Atlas by Perceptiqx · Plan your plant</title>
   <meta name="description" content="Find a viable CBG plant location. Compare feedstock, water, power and gas delivery with transparent estimates and source evidence." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2C10 2 5.5 6.6 5.5 12.5 5.5 20 16 30 16 30s10.5-10 10.5-17.5C26.5 6.6 22 2 16 2z' fill='%230b8043'/><circle cx='16' cy='12.5' r='4.5' fill='white'/></svg>" />
 </head>
 <body>
@@ -49,7 +52,13 @@
 
   <aside id="panel" aria-label="Details">
     <div class="panel-topbar"><span class="panel-label">Site workspace</span><button class="icon-btn" id="panel-minimize" title="Minimize for map workspace" aria-label="Minimize analysis">—</button><button class="icon-btn" id="panel-expand" title="Expand analysis" aria-label="Expand analysis" aria-expanded="false">⤢</button><button class="icon-btn" id="panel-close" title="Close (Esc)" aria-label="Close analysis">✕</button></div>
-    <nav class="panel-nav" role="tablist" aria-label="Analysis sections"><button role="tab" data-panel-jump="overview" aria-selected="true">Summary</button><button role="tab" data-panel-jump="feed">Supply</button><button role="tab" data-panel-jump="power">Utilities</button><button role="tab" data-panel-jump="economics">Costs</button><button role="tab" data-panel-jump="score">Evidence</button></nav>
+    <nav class="panel-nav" role="tablist" aria-label="Analysis sections">
+      <button role="tab" data-panel-jump="overview" aria-selected="true">Decision</button>
+      <button role="tab" data-panel-jump="economics">Money</button>
+      <button role="tab" data-panel-jump="feed">Site checks</button>
+      <button role="tab" data-panel-jump="score">To-do</button>
+      <button role="tab" data-panel-jump="workings">Show workings</button>
+    </nav>
     <div class="grab"></div>
     <div id="panel-body" tabindex="0" aria-label="Scrollable site analysis"></div><footer class="panel-footer"><button id="panel-top">Back to top</button><span id="app-build">Screening estimate · verify before investing</span></footer>
   </aside>
