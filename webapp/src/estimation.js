@@ -1,6 +1,6 @@
 import {powerCandidates,assessPower,connectionOptions,tariffFor} from './power-model.js';
 import {processLoad} from './power-load.js';
-import {CONNECTION_COSTS} from './config/utility-rules.js';
+import {CONNECTION_COSTS, contractedKva} from './config/utility-rules.js';
 // Explainable screening model. No trained ML or calibrated probability claims.
 // Predictions are planning ranges, never field measurements or sanctioned capacity.
 import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS, competingPct} from './engine.js';
@@ -163,20 +163,25 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('waterPriceM3',8,3,25,'INR/m3','Water treatment, handling and maintenance planning cost; pumping electricity is in the power load; not a supplier quote');
   const plantState=/telangana/i.test(live.place?.state||'')?'Telangana':/andhra/i.test(live.place?.state||'')?'Andhra Pradesh':'';
   I.plantState={Telangana:'TG','Andhra Pradesh':'AP'}[plantState]||'';
-  const candidates=powerCandidates(live),options=connectionOptions(candidates,load.kva,plantState),option=options.selected;
+  // Contract demand = 130×TPD (full raw); above 1,500 kVA → 33 kV supply and tariffs.
+  const ck=contractedKva(I.tpd);
+  const demandKva=I.contractedKva>0?I.contractedKva:ck.kva;
+  const supplyKv=ck.kv;
+  const candidates=powerCandidates(live),options=connectionOptions(candidates,demandKva,plantState),option=options.selected;
   const industry=(live.osm?.industries||[]).filter(x=>Number.isFinite(x.d)&&x.d<=12).sort((a,b)=>a.d-b.d)[0];
-  const C11=CONNECTION_COSTS[11],fallbackFixed=C11.lineTapLakh[0]+C11.consumerFixedLakh+load.kva*C11.consumerPerKvaLakh+CONNECTION_COSTS.depositPerKvaInr[0]*load.kva/1e5;
+  const Ckv=CONNECTION_COSTS[supplyKv]||CONNECTION_COSTS[11];
+  const fallbackFixed=Ckv.lineTapLakh[0]+Ckv.consumerFixedLakh+demandKva*Ckv.consumerPerKvaLakh+CONNECTION_COSTS.depositPerKvaInr[0]*demandKva/1e5;
   if(option){
     const K=CONNECTION_COSTS[option.kv];
     put('connectionKm',option.routeKm,Math.max(.1,option.straightKm),option.routeKm*1.7,'km',`${option.name}: ${option.assetType}, ${option.kv} kV, straight-line ${round(option.straightKm)} km × ${CONNECTION_COSTS.routeFactor} route allowance; unsurveyed`,option.sourceUrl||'osm','Medium');
-    put('lineLakhKm',K.overheadLakhKm[0],K.overheadLakhKm[1],K.overheadLakhKm[2],'lakh INR/km',`${option.kv} kV overhead-line planning allowance; not a DISCOM estimate`,'power');
+    put('lineLakhKm',K.overheadLakhKm[0],K.overheadLakhKm[1],K.overheadLakhKm[2],'lakh INR/km',`${option.kv} kV overhead-line planning allowance${K.status==='unverified'?' (unverified)':''}; ${K.source||'not a DISCOM estimate'}`,'power');
     put('powerFixedLakh',option.fixedLakh,option.lowLakh-option.lineLakh*.6,option.highLakh-option.lineLakh,'lakh INR','Bay/tap + consumer substation sized to kVA + deposit allowance + crossings; reinforcement excluded from base');
   } else {
-    put('connectionKm',5,.5,15,'km',industry?'No eligible voltage-tagged utility; 5 km budget scenario. Nearby industry is a research lead only, never a connection point':'Unmapped-network planning scenario; no local line asserted');
-    put('lineLakhKm',C11.overheadLakhKm[0],C11.overheadLakhKm[1],CONNECTION_COSTS[33].overheadLakhKm[2],'lakh INR/km','11 kV overhead planning allowance; the high bound covers a 33 kV requirement','power');
-    put('powerFixedLakh',fallbackFixed,fallbackFixed*.7,fallbackFixed*2.2,'lakh INR','11 kV tap + consumer substation sized to kVA + deposit allowance; voltage and reinforcement unconfirmed');
+    put('connectionKm',5,.5,15,'km',industry?`No eligible voltage-tagged utility; 5 km budget scenario at ${supplyKv} kV (${Math.round(demandKva)} kVA). Nearby industry is a research lead only, never a connection point`:`Unmapped-network planning scenario at ${supplyKv} kV (${Math.round(demandKva)} kVA); no local line asserted`);
+    put('lineLakhKm',Ckv.overheadLakhKm[0],Ckv.overheadLakhKm[1],Ckv.overheadLakhKm[2],'lakh INR/km',`${supplyKv} kV overhead planning allowance${Ckv.status==='unverified'?' (unverified)':''}; ${Ckv.source||'not a DISCOM estimate'}`,'power');
+    put('powerFixedLakh',fallbackFixed,fallbackFixed*.7,fallbackFixed*2.2,'lakh INR',`${supplyKv} kV tap + consumer substation sized to ${Math.round(demandKva)} kVA + deposit allowance; voltage and reinforcement unconfirmed`);
   }
-  const tariff=tariffFor(plantState,option?.kv||11);
+  const tariff=tariffFor(plantState,option?.kv||supplyKv);
   if(tariff?.energy!=null){
     const perKvah=tariff.energy+(tariff.todAdjust||0),annualKwh=load.kwhDay*I.days,customer=tariff.customerChargeMonth&&annualKwh>0?tariff.customerChargeMonth*12/annualKwh:0;
     const effective=perKvah/(tariff.unit==='kVAh'?I.powerFactor:1)+customer;
@@ -319,6 +324,8 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     put('otherOpexLakhYr',O,O*OPEX_RANGE.low,O*OPEX_RANGE.high,'lakh INR/year',`Model 8.5: chemicals Rs ${chemKg}/kg (₹${round(chemLakh)} lakh) + insurance 0.35% of project cost ex-land (₹${round(ins)} lakh) + admin ₹${S.adminCrYr} cr/yr (0.5 + 0.03×TPD)`);
     I.cascadeFillCapexCr=S.cascadeCapexCr;
     I.contractedKva=S.contractedKva;
+    I.supplyKv=S.supplyKv;
+    I.contractedKvaRaw=S.contractedKvaRaw;
   }
   {
     const R=FOM_MARKET.radiusKm,c25=live.land?.byRadius?.[25]?.[40],c50=live.land?.byRadius?.[50]?.[40],circle=Math.PI*R*R*247.10538;

@@ -108,20 +108,21 @@ test('8.5 forever-route fallback follows GAIL preference and keeps highest-margi
 });
 
 test('each 8.5 Location cost element is scored against a fixed ₹/kg benchmark', () => {
-  const f = r => Object.fromEntries(economicsFactors({ scoringModel: '8.5' }, { best: { mode: 'trunk', deliveryGrossKg: 1.3, feedKg: 30, powerKg: 8, ...r } }).map(x => [x.label, x.value]));
-  const a = f({}), b = f({ deliveryGrossKg: 4.3, feedKg: 38, powerKg: 16 });
+  const rows = r => economicsFactors({ scoringModel: '8.5' }, { best: { mode: 'trunk', deliveryGrossKg: 1.3, feedKg: 30, powerKg: 8, ...r } });
+  const a = Object.fromEntries(rows({}).filter(x => !x.dropped).map(x => [x.label, x.value]));
+  const b = Object.fromEntries(rows({ deliveryGrossKg: 4.3, feedKg: 38, powerKg: 16 }).filter(x => !x.dropped).map(x => [x.label, x.value]));
   assert.ok(a['Delivery ₹/kg (gross)'] > b['Delivery ₹/kg (gross)']);
-  assert.ok(a['Delivered feedstock ₹/kg'] > b['Delivered feedstock ₹/kg']);
   assert.ok(a['Power ₹/kg'] > b['Power ₹/kg']);
+  assert.ok(rows({}).find(x => x.label.startsWith('Delivered feedstock'))?.dropped);
   const missing = economicsFactors({ scoringModel: '8.5' }, { best: null });
-  for (const label of ['Delivered feedstock', 'Delivery', 'Power']) {
+  for (const label of ['Delivery', 'Power']) {
     const factor = missing.find(x => x.label.startsWith(label));
     assert.equal(factor.known, false);
     assert.equal(factor.value, 0.5);
   }
 });
 
-test('Model 8.5 Location cost scores five ₹/kg factors (no margins)', () => {
+test('Model 8.5 Location cost scores five ₹/kg factors (no margins); flat dropped', () => {
   const f = economicsFactors({
     priceKg: 100, scoringModel: '8.5', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15,
     economics: { costs: { feedstock: 28, power: 12 }, annualKg: 15*1000*330*0.9, digestate: { fomNetAnnual: 4e7 } },
@@ -129,7 +130,8 @@ test('Model 8.5 Location cost scores five ₹/kg factors (no margins)', () => {
   }, { best: { mode: 'trunk', marginKg: 30, downsideMargin: 5, feedKg: 28, powerKg: 12, deliveryGrossKg: 1.5, deliveryKg: -0.5, creditKg: 2 } });
   assert.equal(f.length, 5);
   assert.ok(f.every(x => !/margin/i.test(x.label)));
-  assert.equal(f.reduce((s, x) => s + x.weight, 0), 100);
+  assert.ok(f.some(x => x.dropped));
+  assert.equal(f.filter(x => !x.dropped).reduce((s, x) => s + x.weight, 0), 45);
 });
 
 test('delivery scores gross cost-to-serve; payments stay out of the delivery factor', () => {

@@ -14,11 +14,11 @@ test('stale power and reduced coverage remain explicit',()=>{
  assert.equal(d.state,'limited');assert.equal(d.lineRadiusKm,6);
 });
 test('electricity energy, preliminary kVA and demand charges have distinct units and costs',()=>{
- // Model 8.7: kWh/day at utilisation; contracted kVA = min(130×TPD, 1500) on 11 kV.
+ // Model 8.7: kWh/day at utilisation; contracted kVA = 130×TPD (1950 at 15 TPD → 33 kV).
  const n=needs({tpd:15,utilisationPct:100,kwhPerKg:.9,tariff:7,days:330,demandChargeKvaMonth:450,scoringModel:'8.5',powerFactor:0.9,loadFactor:0.7});
  assert.equal(n.kwhDay,13500);assert.equal(n.averageKw,562.5);
- assert.equal(n.kva,1500);assert.equal(n.powerCostCr,3.1185);
- assert.ok(Math.abs(n.powerDemandCostCr-(1500*450*12/1e7))<1e-10);
+ assert.equal(n.kva,1950);assert.equal(n.supplyKv,33);assert.equal(n.powerCostCr,3.1185);
+ assert.ok(Math.abs(n.powerDemandCostCr-(1950*450*12/1e7))<1e-10);
  const at90=needs({tpd:15,utilisationPct:90,kwhPerKg:.9,tariff:7,days:330,demandChargeKvaMonth:450,scoringModel:'8.5',powerFactor:0.9,loadFactor:0.7});
  assert.equal(at90.kwhDay,12150);assert.equal(at90.averageKw,506.25);
  const b=needs({tpd:15,utilisationPct:100,kwhPerKg:.9,tariff:7,days:300,demandChargeKvaMonth:450,scoringModel:'8.5',powerFactor:0.9,loadFactor:0.7});

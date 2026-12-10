@@ -5,15 +5,16 @@ import { scaleByPercentiles } from '../src/assessment-field.js';
 
 test('site_score_scales has calibrated p10/p90 with pin count', () => {
   const S = SITE_SCORE_SCALES;
-  assert.ok(S.feedstockInrPerKg.p10 < S.feedstockInrPerKg.p90);
   assert.ok(S.deliveryGrossInrPerKg.p10 < S.deliveryGrossInrPerKg.p90);
+  assert.ok(S.powerInrPerKg.p10 < S.powerInrPerKg.p90);
   assert.ok(S.calibration?.pins >= 40, `pins ${S.calibration?.pins}`);
   assert.ok(S.calibration?.asOf);
-  // p10 → 100, p90 → 0
-  assert.ok(Math.abs(scaleByPercentiles(S.feedstockInrPerKg.p10, S.feedstockInrPerKg.p10, S.feedstockInrPerKg.p90).value - 1) < 1e-9);
-  assert.ok(Math.abs(scaleByPercentiles(S.feedstockInrPerKg.p90, S.feedstockInrPerKg.p10, S.feedstockInrPerKg.p90).value - 0) < 1e-9);
-  // FOM invert band kept after calibration
-  assert.ok(S.fomCreditInrPerKg.p10 > S.fomCreditInrPerKg.p90);
+  assert.ok(S.excludedFactors?.includes('feedstockInrPerKg'));
+  // Flat feedstock → known:false
+  assert.equal(scaleByPercentiles(S.feedstockInrPerKg.p10, S.feedstockInrPerKg.p10, S.feedstockInrPerKg.p90).known, false);
+  // Spanning delivery: p10 → 100, p90 → 0
+  assert.ok(Math.abs(scaleByPercentiles(S.deliveryGrossInrPerKg.p10, S.deliveryGrossInrPerKg.p10, S.deliveryGrossInrPerKg.p90).value - 1) < 1e-9);
+  assert.ok(Math.abs(scaleByPercentiles(S.deliveryGrossInrPerKg.p90, S.deliveryGrossInrPerKg.p10, S.deliveryGrossInrPerKg.p90).value - 0) < 1e-9);
 });
 
 test('calibration pin A (MLV-7) is top-decile on the synthetic grid', async () => {

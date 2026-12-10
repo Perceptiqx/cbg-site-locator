@@ -10,25 +10,29 @@ const factors = r => economicsFactors({
 }, { best: { mode: 'cascade', marginKg: 20, ...r }, routes: [], basis: 'test' });
 const val = (F, label) => F.find(f => f.label.startsWith(label)).value;
 
-test('8.5 Location cost uses calibrated p10/p90 scales', () => {
+test('8.5 Location cost uses calibrated p10/p90 scales (flat factors listed)', () => {
   for (const key of ['feedstockInrPerKg', 'deliveryGrossInrPerKg', 'powerInrPerKg', 'siteWorksInrPerKg', 'fomCreditInrPerKg']) {
     assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p10), key);
     assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p90), key);
-    assert.notEqual(SITE_SCORE_SCALES[key].p10, SITE_SCORE_SCALES[key].p90);
   }
+  assert.ok(SITE_SCORE_SCALES.deliveryGrossInrPerKg.p10 < SITE_SCORE_SCALES.deliveryGrossInrPerKg.p90);
+  assert.ok(SITE_SCORE_SCALES.powerInrPerKg.p10 < SITE_SCORE_SCALES.powerInrPerKg.p90);
+  assert.ok(SITE_SCORE_SCALES.excludedFactors?.includes('feedstockInrPerKg'));
 });
 
-test('8.5 Location cost has five factors and no margin factors', () => {
+test('8.5 Location cost has five factors; flat ones dropped (weight 0)', () => {
   const F = factors({ feedKg: 28, deliveryGrossKg: 2, powerKg: 10 });
   assert.deepEqual(F.map(f => f.label), ['Delivered feedstock ₹/kg', 'Delivery ₹/kg (gross)', 'Power ₹/kg', 'Site works ₹/kg', 'FOM credit ₹/kg']);
-  assert.equal(F.reduce((sum, f) => sum + f.weight, 0), 100);
+  assert.ok(F.filter(f => f.dropped).length >= 1);
+  assert.equal(F.filter(f => !f.dropped).reduce((sum, f) => sum + f.weight, 0), 45); // delivery 30 + power 15
   assert.ok(!F.some(f => /margin/i.test(f.label)));
 });
 
-test('lower ₹/kg costs score higher under 8.5', () => {
+test('lower ₹/kg costs score higher under 8.5 (spanning factors)', () => {
   const low = factors({ feedKg: 25, deliveryGrossKg: 1, powerKg: 8 });
   const high = factors({ feedKg: 38, deliveryGrossKg: 5, powerKg: 16 });
-  for (const label of ['Delivered feedstock', 'Delivery', 'Power']) {
+  for (const label of ['Delivery', 'Power']) {
     assert.ok(val(low, label) > val(high, label), label);
   }
+  assert.equal(low.find(f => f.label.startsWith('Delivered feedstock')).dropped, true);
 });

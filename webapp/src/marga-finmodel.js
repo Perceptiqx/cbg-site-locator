@@ -69,7 +69,7 @@ export function cascadeLogisticsInrPerKg(weightedKm, O = M().offtake) {
   return O.cascadeLogisticsBaseInrPerKg + O.cascadeLogisticsPerKm * num(weightedKm);
 }
 
-/** Model 8.7 TPD scaling: EPC linear at 5.3 cr/TPD; contract kVA capped at 1,500 on 11 kV. */
+/** Model 8.7 TPD scaling: EPC linear at 5.3 cr/TPD; contract kVA = 130×TPD (33 kV above 1,500, uncapped). */
 export function tpdScale(tpd, C = M()) {
   const t = Math.max(1, num(tpd, C.capex.referenceTpd));
   const ref = C.capex.referenceTpd;
@@ -78,7 +78,7 @@ export function tpdScale(tpd, C = M()) {
   const cap11 = C.power.contractedKvaCap11kv ?? 1500;
   return {
     tpd: t,
-    contractedKva: Math.min(rawKva, cap11),
+    contractedKva: rawKva,
     contractedKvaRaw: rawKva,
     supplyKv: rawKva > cap11 ? 33 : 11,
     staff: C.opex.staffBase + C.opex.staffPerTpd * t,

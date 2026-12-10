@@ -45,16 +45,24 @@ export function cleanAI(si) {
 }
 export const tierOf = score => Number.isFinite(score) ? TIERS.find(([t]) => score >= t)[1] : null;
 
-// Composite of factors; unresolved factors use a 0.5 midpoint and a 0–1 band, and are reported as such.
+// Composite of factors; unresolved factors use a 0.5 midpoint and a 0–1 band.
+// Factors marked dropped (flat p10=p90 calibration) are excluded and weights renormalised.
 function composite(factors, spread = 0.1) {
-  const v = factors.reduce((s, f) => s + f.weight / 100 * f.value, 0);
-  const side = k => factors.reduce((s, f) => s + f.weight / 100 * (
+  const active = factors.filter(f => !f.dropped && f.weight > 0);
+  const wSum = active.reduce((s, f) => s + f.weight, 0) || 100;
+  const share = f => f.weight / wSum;
+  const v = active.reduce((s, f) => s + share(f) * (f.known === false ? 0.5 : f.value), 0);
+  const side = k => active.reduce((s, f) => s + share(f) * (
     f.known === false ? k
       : fin(k ? f.high : f.low) ? clamp(k ? f.high : f.low)
         : clamp(f.value + (k ? spread : -spread))
   ), 0);
-  const only = k => factors.reduce((s, f) => s + f.weight / 100 * (f.known === false ? k : f.value), 0);
-  return { v: clamp(v), low: clamp(side(0)), high: clamp(side(1)), ulow: clamp(only(0)), uhigh: clamp(only(1)), unresolvedWeight: factors.filter(f => f.known === false).reduce((s, f) => s + f.weight, 0) };
+  const only = k => active.reduce((s, f) => s + share(f) * (f.known === false ? k : f.value), 0);
+  return {
+    v: clamp(v), low: clamp(side(0)), high: clamp(side(1)), ulow: clamp(only(0)), uhigh: clamp(only(1)),
+    unresolvedWeight: active.filter(f => f.known === false).reduce((s, f) => s + f.weight * 100 / wSum, 0),
+    dropped: factors.filter(f => f.dropped).map(f => f.label),
+  };
 }
 
 const rs = v => `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(2)}`;
@@ -112,6 +120,13 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   };
   const row = (label, weight, x, key, basis, invert = false) => {
     const band = locationCostScale(Sc, key, tpd);
+    // Drop flat calibration bands (p10 === p90) from scoring; still list them in the UI.
+    if (band && (band.flat || (fin(band.p10) && fin(band.p90) && band.p10 === band.p90))) {
+      return {
+        label, weight: 0, value: null, known: false, dropped: true,
+        basis: `Dropped from scoring: calibration p10 = p90 = ₹${band.p10}/kg (no discriminating range). ${basis(fin(x) ? x : band.p10)}`,
+      };
+    }
     const s = pctScale(x, band, invert);
     return fin(x) && band && s.known !== false
       ? { label, weight, value: s.value, basis: `${basis(x)} TPD band ${bandName}: p10 ₹${band.p10}/kg → 100, p90 ₹${band.p90}/kg → 0.` }
@@ -128,6 +143,7 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   factors._fields = fields;
   factors._works = works;
   factors._tpdBand = bandName;
+  factors._dropped = factors.filter(f => f.dropped).map(f => f.label);
   return factors;
 }
 

@@ -73,8 +73,9 @@ export const GRID_CELL_M = cfg('grid_cell_m');
 export const SNAPSHOT_STALE_DAYS = cfg('snapshot_stale_days');
 export const HANDBOOK_POLICY_2026 = cfg('handbook_policy_2026');
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
-const outPts = DOWNSIDE.output != null ? `, output ${Math.round((1 + DOWNSIDE.output) * 100)}%` : (DOWNSIDE.loadFactorPts != null ? `, load factor ${signed(DOWNSIDE.loadFactorPts).replace('%',' pts')}` : (DOWNSIDE.yield != null ? `, yield ${signed(DOWNSIDE.yield)}` : ''));
-export const DOWNSIDE_TEXT = `tornado: price ${signed(DOWNSIDE.price)}, Napier ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}${outPts}, no state incentive; plus one bad-year line (price −5% + Napier +15% + output 80%); compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
+const outAbs = DOWNSIDE.outputAbsUtil ?? (DOWNSIDE.output != null ? 1 + DOWNSIDE.output : 0.8);
+const outPts = `, Output ${Math.round(outAbs * 100)}%`;
+export const DOWNSIDE_TEXT = `tornado: price ${signed(DOWNSIDE.price)}, Napier ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}${outPts}, no state incentive; plus one bad-year line (price −5% + Napier +15% + Output 80% absolute); cash-flow downside = bad year only; compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

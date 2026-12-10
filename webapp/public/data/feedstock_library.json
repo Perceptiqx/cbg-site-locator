@@ -415,11 +415,12 @@
         "feed": 0.2,
         "power": 0.2,
         "output": -0.2,
+        "outputAbsUtil": 0.8,
         "noState": true,
         "badYear": {
           "price": -0.05,
           "feed": 0.15,
-          "output": -0.2
+          "outputAbsUtil": 0.8
         },
         "combine": "tornado",
         "keepTransportPay": true,
@@ -429,7 +430,7 @@
       "confidence": "medium",
       "status": "estimated",
       "asOf": "2026-12-10",
-      "source": "Model 8.7: tornado individuals (price \u221210%, Napier +20%, power +20%, output 80%, no state) + one bad-year (price \u22125% + Napier +15% + output 80%). RSS/shockScale and pipelineDelayMonths deleted. Base case already includes sales 3% and credit 1%."
+      "source": "Model 8.7: tornado individuals (price \u221210%, Napier +20%, power +20%, Output 80% absolute utilisation, no state) + one bad-year (price \u22125% + Napier +15% + Output 80% absolute). Cash-flow downside = bad year only; stress = bad year + subsidy delay + no FOM. RSS/shockScale and pipelineDelayMonths deleted."
     },
     "cashflow": {
       "value": {
@@ -581,100 +582,42 @@
     "site_score_scales": {
       "value": {
         "minSpan": {
-          "feedstockInrPerKg": 6,
           "deliveryGrossInrPerKg": 6,
-          "powerInrPerKg": 4,
-          "siteWorksInrPerKg": 2,
-          "fomCreditInrPerKg": 3
+          "powerInrPerKg": 4
         },
+        "excludedFactors": [
+          "feedstockInrPerKg",
+          "siteWorksInrPerKg",
+          "fomCreditInrPerKg"
+        ],
         "byTpd": {
           "lte8": {
-            "feedstockInrPerKg": {
-              "p10": 30.225,
-              "p90": 36.225
-            },
-            "deliveryGrossInrPerKg": {
-              "p10": 3.411,
-              "p90": 9.411
-            },
-            "powerInrPerKg": {
-              "p10": 12.514,
-              "p90": 16.514
-            },
-            "siteWorksInrPerKg": {
-              "p10": 0.046,
-              "p90": 2.046
-            },
-            "fomCreditInrPerKg": {
-              "p10": 3.12,
-              "p90": 0.12
-            }
+            "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
+            "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
+            "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
+            "siteWorksInrPerKg": { "p10": 0.046, "p90": 0.046 },
+            "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           },
           "mid8to20": {
-            "feedstockInrPerKg": {
-              "p10": 30.225,
-              "p90": 36.225
-            },
-            "deliveryGrossInrPerKg": {
-              "p10": 3.411,
-              "p90": 9.411
-            },
-            "powerInrPerKg": {
-              "p10": 12.514,
-              "p90": 16.514
-            },
-            "siteWorksInrPerKg": {
-              "p10": 0.046,
-              "p90": 2.046
-            },
-            "fomCreditInrPerKg": {
-              "p10": 3.12,
-              "p90": 0.12
-            }
+            "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
+            "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
+            "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
+            "siteWorksInrPerKg": { "p10": 0.046, "p90": 0.046 },
+            "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           },
           "gt20": {
-            "feedstockInrPerKg": {
-              "p10": 30.225,
-              "p90": 36.225
-            },
-            "deliveryGrossInrPerKg": {
-              "p10": 3.411,
-              "p90": 9.411
-            },
-            "powerInrPerKg": {
-              "p10": 12.514,
-              "p90": 16.514
-            },
-            "siteWorksInrPerKg": {
-              "p10": 0.046,
-              "p90": 2.046
-            },
-            "fomCreditInrPerKg": {
-              "p10": 3.12,
-              "p90": 0.12
-            }
+            "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
+            "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
+            "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
+            "siteWorksInrPerKg": { "p10": 0.046, "p90": 0.046 },
+            "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           }
         },
-        "feedstockInrPerKg": {
-          "p10": 30.225,
-          "p90": 36.225
-        },
-        "deliveryGrossInrPerKg": {
-          "p10": 3.411,
-          "p90": 9.411
-        },
-        "powerInrPerKg": {
-          "p10": 12.514,
-          "p90": 16.514
-        },
-        "siteWorksInrPerKg": {
-          "p10": 0.046,
-          "p90": 2.046
-        },
-        "fomCreditInrPerKg": {
-          "p10": 3.12,
-          "p90": 0.12
-        },
+        "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
+        "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
+        "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
+        "siteWorksInrPerKg": { "p10": 0.046, "p90": 0.046 },
+        "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 },
         "injectionKm": {
           "good": 1,
           "bad": 25
@@ -708,28 +651,25 @@
           "bad": 15
         },
         "calibration": {
-          "pins": 6201,
+          "pins": 2334,
           "grid": {
-            "bbox": [
-              76.5,
-              12.5,
-              85,
-              20
-            ],
+            "bbox": [76.5, 12.5, 85, 20],
             "stepDeg": 0.1,
-            "pinsAttempted": 6201,
-            "pinsUsed": 6201
+            "pinsLandAptg": 2334,
+            "pinsUsed": 2334,
+            "filter": "AP+TG state polygon land only"
           },
           "tpd": 15,
           "asOf": "2026-12-10",
-          "note": "Model 8.7 0.1\u00b0 AP+TG fixture grid; minSpan floors applied where p10\u2248p90 (land excluded, fixed FOM/Napier)"
+          "excludedFactors": ["feedstockInrPerKg", "siteWorksInrPerKg", "fomCreditInrPerKg"],
+          "note": "Model 8.7 land-only AP+TG calibration; flat p10=p90 factors dropped from Location-cost scoring"
         }
       },
-      "unit": "p10 scores 100 and p90 scores 0 for Location cost \u20b9/kg by TPD band (lower better except fomCredit invert); minSpan enforced; other keys are lin(good,bad) anchors",
+      "unit": "p10 scores 100 and p90 scores 0 for Location cost \u20b9/kg by TPD band (lower better except fomCredit invert); flat p10=p90 factors dropped; other keys are lin(good,bad) anchors",
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-12-10",
-      "source": "Model 8.7 Location-cost calibration from 0.1\u00b0 AP+TG grid (\u2265200 pins) with minSpan floors"
+      "source": "Model 8.7 Location-cost calibration from 0.1\u00b0 AP+TG land pins (state polygon, exclude water); flat factors dropped from scoring"
     },
     "land_use_gate": {
       "value": {

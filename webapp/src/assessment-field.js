@@ -147,14 +147,17 @@ export function tpdScaleBand(tpd) {
   return 'gt20';
 }
 
-/** Resolve Location-cost ₹/kg band for this TPD, applying minSpan. */
+/** Resolve Location-cost ₹/kg band for this TPD, applying minSpan only when p10 ≠ p90. */
 export function locationCostScale(scales, key, tpd) {
   const bandKey = tpdScaleBand(tpd);
   const fromBand = scales?.byTpd?.[bandKey]?.[key];
   const base = fromBand || scales?.[key];
   if (!base) return null;
+  const flat = fin(base.p10) && fin(base.p90) && base.p10 === base.p90;
+  // Flat calibration bands stay flat (no invented span) so scoring can drop them.
+  if (flat) return { p10: base.p10, p90: base.p90, band: bandKey, key, flat: true };
   const minSpan = scales?.minSpan?.[key] ?? 0;
-  return { ...enforceMinSpan(base.p10, base.p90, minSpan), band: bandKey, key };
+  return { ...enforceMinSpan(base.p10, base.p90, minSpan), band: bandKey, key, flat: false };
 }
 
 /** Map a linear value onto [0,1] using calibrated p10 (→1) and p90 (→0). Higher-is-better when invert. */

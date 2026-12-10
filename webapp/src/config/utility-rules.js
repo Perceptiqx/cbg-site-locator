@@ -18,12 +18,11 @@ export const SUPPLY_VOLTAGE_RULES = {
   },
   'Andhra Pradesh': {
     verified: true,
-    source: 'APERC Retail Supply Tariff Order FY2025-26 (20.02.2025), Chapter XI Part B clause 6.1(1); FY2026-27 text expected to repeat it but not checked',
+    source: 'APERC Retail Supply Tariff Order FY2025-26 (20.02.2025), Chapter XI Part B clause 6.1(1); Model 8.7 screening switches to 33 kV above 1,500 kVA',
     url: 'https://aperc.gov.in/page/Tariff_Orders',
     bands: [
       { maxKva: 1500, kv: 11, alternatives: [33], note: 'GTCS clause 3.2.2.1 (APCPDCL consolidation, 13.04.2018) also lists 33 kV up to 1,500 kVA' },
-      { maxKva: 2500, kv: 11, alternatives: [33], note: '11 kV only if the DISCOM finds it technically feasible; otherwise 33 kV' },
-      { maxKva: 5000, kv: 33, alternatives: [] },
+      { maxKva: 5000, kv: 33, alternatives: [], note: 'Model 8.7 screening: contracted demand above 1,500 kVA uses 33 kV at the full raw kVA' },
     ],
   },
 };
@@ -77,8 +76,18 @@ export const SECURITY_DEPOSIT = { perKvaPerShift: 500, shifts: 3, note: '₹500/
 
 // Project planning allowances (lakh INR unless stated). Not DISCOM estimates; replace with a quotation.
 export const CONNECTION_COSTS = {
-  11: { overheadLakhKm: [10, 6, 20], undergroundLakhKm: [45, 30, 70], lineTapLakh: [3, 2, 6], substationBayLakh: [15, 8, 30], consumerFixedLakh: 10, consumerPerKvaLakh: 0.02, crossingLakh: 2, reinforcementLakh: [0, 0, 25], leadMonths: [6, 4, 9] },
-  33: { overheadLakhKm: [18, 12, 35], undergroundLakhKm: [80, 55, 120], lineTapLakh: [6, 4, 12], substationBayLakh: [40, 25, 70], consumerFixedLakh: 25, consumerPerKvaLakh: 0.025, crossingLakh: 4, reinforcementLakh: [0, 0, 60], leadMonths: [10, 8, 15] },
+  11: {
+    overheadLakhKm: [10, 6, 20], undergroundLakhKm: [45, 30, 70], lineTapLakh: [3, 2, 6], substationBayLakh: [15, 8, 30],
+    consumerFixedLakh: 10, consumerPerKvaLakh: 0.02, crossingLakh: 2, reinforcementLakh: [0, 0, 25], leadMonths: [6, 4, 9],
+    status: 'unverified',
+    source: 'Planning allowance for 11 kV overhead extension; not a DISCOM quotation',
+  },
+  33: {
+    overheadLakhKm: [18, 12, 35], undergroundLakhKm: [80, 55, 120], lineTapLakh: [6, 4, 12], substationBayLakh: [40, 25, 70],
+    consumerFixedLakh: 25, consumerPerKvaLakh: 0.025, crossingLakh: 4, reinforcementLakh: [0, 0, 60], leadMonths: [10, 8, 15],
+    status: 'unverified',
+    source: 'Planning allowance for 33 kV overhead extension (Model 8.7); not a DISCOM quotation — confirm with APCPDCL/TGSPDCL',
+  },
   depositPerKvaInr: [1500, 500, 3000],
   routeFactor: 1.35,
   crossingsPerKm: 0.5,
@@ -96,8 +105,9 @@ export function requiredVoltage(state, kva) {
   return { kv: band.kv, alternatives, altAsset: band.altAsset || null, note: band.note || '', maxKva: band.maxKva, rule };
 }
 
-/** Contract demand (kVA): min(130 × TPD, 1,500) on 11 kV; uncapped figure used to decide 33 kV switch. */
+/** Contract demand (kVA): 130 × TPD. Above 1,500 kVA → 33 kV at the full raw value (not capped). */
 export function contractedKva(tpd, { perTpd = CONTRACTED_KVA_PER_TPD, cap11 = CONTRACTED_KVA_CAP_11KV } = {}) {
   const raw = Math.max(0, (+tpd || 0) * perTpd);
-  return { raw, kva: Math.min(raw, cap11), above11kvCap: raw > cap11, kv: raw > cap11 ? 33 : 11 };
+  const above = raw > cap11;
+  return { raw, kva: raw, above11kvCap: above, kv: above ? 33 : 11 };
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Model 8.7 Location-cost calibration: 0.1° grid over AP+TG (≥200 land pins).
- * Writes webapp/public/data/calibration.json (fixture-based offline).
+ * Model 8.7 Location-cost calibration: 0.1° grid over AP+TG land pins only
+ * (state polygon, exclude water / ocean). Writes webapp/public/data/calibration.json.
  *
  *   node webapp/scripts/calibrate-location-cost-87.mjs
  *   node webapp/scripts/calibrate-location-cost-87.mjs --write
@@ -17,18 +17,49 @@ const write = process.argv.includes('--write');
 const { evaluateSite } = await import(pathToFileURL(path.join(WEBAPP, 'src/assessment.js')).href);
 const { siteWorksInrPerKg, fomCreditInrPerKg } = await import(pathToFileURL(path.join(WEBAPP, 'src/location-cost.js')).href);
 
-const BBOX = [76.5, 12.5, 85.0, 20.0]; // APTG
+const states = JSON.parse(fs.readFileSync(path.join(WEBAPP, 'public/data/states.geojson'), 'utf8'));
+const KEEP = new Set(['Andhra Pradesh', 'Telangana']);
+const polys = states.features.filter(f => KEEP.has(f.properties?.name));
+
+function pointInRing([x, y], ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function pointInFeature(pt, f) {
+  const g = f.geometry;
+  if (!g) return false;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+  for (const poly of polys) {
+    if (!poly?.[0] || !pointInRing(pt, poly[0])) continue;
+    let hole = false;
+    for (let h = 1; h < poly.length; h++) if (pointInRing(pt, poly[h])) hole = true;
+    if (!hole) return true;
+  }
+  return false;
+}
+function aptgState(lon, lat) {
+  const pt = [lon, lat];
+  for (const f of polys) if (pointInFeature(pt, f)) return f.properties.name;
+  return null;
+}
+
+const BBOX = [76.5, 12.5, 85.0, 20.0]; // APTG envelope
 const STEP = 0.1;
 const pins = [];
+let skippedWaterOrOutside = 0;
 for (let lat = BBOX[1]; lat <= BBOX[3]; lat = +(lat + STEP).toFixed(4)) {
   for (let lon = BBOX[0]; lon <= BBOX[2]; lon = +(lon + STEP).toFixed(4)) {
-    // Rough AP+TG land filter: skip ocean-ish corners.
-    if (lat < 13.2 && lon > 80.5) continue;
-    if (lat > 19.8 && lon < 77.5) continue;
-    pins.push({ lat, lon });
+    // State land polygon only (excludes Bay of Bengal / outside AP+TG).
+    const state = aptgState(lon, lat);
+    if (!state) { skippedWaterOrOutside++; continue; }
+    pins.push({ lat, lon, state });
   }
 }
-if (pins.length < 200) throw new Error(`Need ≥200 pins, got ${pins.length}`);
+if (pins.length < 200) throw new Error(`Need ≥200 land pins inside AP+TG, got ${pins.length}`);
 
 function quantile(sorted, q) {
   if (!sorted.length) return null;
@@ -42,7 +73,7 @@ const feed = [], delivery = [], power = [], works = [], fom = [];
 let used = 0;
 for (const pin of pins) {
   const live = {
-    place: { state: pin.lat >= 16.5 && pin.lon < 79.5 ? 'Telangana' : 'Andhra Pradesh', district: 'grid' },
+    place: { state: pin.state, district: 'grid' },
     land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * 0.4 }])) },
     gw: { stations: [{ name: 'G', d: 2, latest: { depth: 10, t: '2026-11-01' }, deepest: { depth: 12 }, dry_est: 11, monthly: Array(8).fill({ depth: 10 }), age_days: 10 }], category: { category: 'safe' } },
     osm: {
@@ -54,9 +85,10 @@ for (const pin of pins) {
     flood: { occurrencePct: 0, hand: 10, drainDistanceKm: 2 },
     landcoverAtPin: { class: 40, label: 'cropland' },
   };
+  // Vary tap-off so delivery/power costs span; stay on land cover (never water class 80).
   const analysis = {
     pt: [pin.lon, pin.lat],
-    tapoff: { d: 8 + (pin.lat % 1) * 20, f: { properties: { status: 'operational', name: 'IP', tapoff: true } } },
+    tapoff: { d: 2 + (Math.abs(pin.lat * 10) % 40), f: { properties: { status: 'operational', name: 'IP', tapoff: true } } },
     cgs: { d: 30 }, cng: { d: 15 }, mother: { d: 20 }, cng50: 3,
     ga: { code: '5.06', residual_tpd: 20 },
     tapCluster: { plants: 0, tpd: 0, radiusKm: 75 },
@@ -86,22 +118,38 @@ const pack = (arr, invert = false) => {
   const s = [...arr].sort((a, b) => a - b);
   const p10 = +quantile(s, 0.1).toFixed(3);
   const p90 = +quantile(s, 0.9).toFixed(3);
-  return invert ? { p10: p90, p90: p10 } : { p10, p90, n: s.length };
+  return invert ? { p10: p90, p90: p10, n: s.length } : { p10, p90, n: s.length };
 };
+
+const locationCost = {
+  feedstockInrPerKg: pack(feed),
+  deliveryGrossInrPerKg: pack(delivery),
+  powerInrPerKg: pack(power),
+  siteWorksInrPerKg: pack(works),
+  fomCreditInrPerKg: pack(fom, true),
+};
+
+// Factors with p10 === p90 are dropped from Location-cost scoring (UI explains).
+const excludedFactors = Object.entries(locationCost)
+  .filter(([, b]) => b.p10 === b.p90)
+  .map(([k]) => k);
 
 const out = {
   model: '8.7',
   asOf: '2026-12-10',
-  grid: { bbox: BBOX, stepDeg: STEP, pinsAttempted: pins.length, pinsUsed: used },
-  tpd: 15,
-  locationCost: {
-    feedstockInrPerKg: pack(feed),
-    deliveryGrossInrPerKg: pack(delivery),
-    powerInrPerKg: pack(power),
-    siteWorksInrPerKg: pack(works),
-    fomCreditInrPerKg: pack(fom, true),
+  grid: {
+    bbox: BBOX,
+    stepDeg: STEP,
+    pinsAttempted: pins.length + skippedWaterOrOutside,
+    pinsLandAptg: pins.length,
+    pinsUsed: used,
+    skippedOutsideOrWater: skippedWaterOrOutside,
+    filter: 'AP+TG state polygon land only (exclude water / outside)',
   },
-  note: 'Fixture-based 0.1° AP+TG grid calibration for Location-cost p10/p90. Re-run with --write after engine changes.',
+  tpd: 15,
+  locationCost,
+  excludedFactors,
+  note: 'AP+TG land-only 0.1° calibration. Factors with p10=p90 are listed in excludedFactors and dropped from Location-cost scoring.',
 };
 
 const dest = path.join(WEBAPP, 'public/data/calibration.json');

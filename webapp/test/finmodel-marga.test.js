@@ -24,26 +24,29 @@ test('Golden 1: Model 8.7 fixed Napier 28.6 and EPC 5.3', () => {
   const S = tpdScale(15);
   assert.equal(S.epcCrPerTpd, 5.3);
   assert.equal(S.plantCapexCr, 79.5);
-  assert.equal(S.contractedKva, Math.min(15 * 130, 1500));
+  assert.equal(S.contractedKva, 15 * 130);
+  assert.equal(S.supplyKv, 33);
 });
 
 test('Golden 2: workbook snapshot uses fixed ratio; PF 0.95', () => {
   const corr = workbookSnapshot('corrected');
   assert.equal(corr.ratio, 28.6);
   assert.ok(corr.cashCost > 40 && corr.cashCost < 90);
-  assert.equal(corr.scale.contractedKva, Math.min(15 * 130, 1500));
+  assert.equal(corr.scale.contractedKva, 15 * 130);
   assert.ok(Math.abs(corr.scale.epcCrPerTpd - 5.3) < 1e-9);
 });
 
-test('Golden 3: Phase A2 TPD scaling is linear at 5.3 cr/TPD; kVA capped at 1,500', () => {
+test('Golden 3: Phase A2 TPD scaling is linear at 5.3 cr/TPD; kVA full raw above 1,500 → 33 kV', () => {
   for (const tpd of [10, 15, 20]) {
     const S = tpdScale(tpd);
     assert.equal(S.epcCrPerTpd, 5.3, `${tpd} EPC/TPD`);
     assert.equal(S.plantCapexCr, tpd * 5.3);
-    assert.equal(S.contractedKva, Math.min(tpd * 130, 1500), `${tpd} kVA`);
+    assert.equal(S.contractedKva, tpd * 130, `${tpd} kVA`);
     assert.equal(S.supplyKv, tpd * 130 > 1500 ? 33 : 11);
   }
   assert.equal(tpdScale(12).epcCrPerTpd, 5.3);
+  assert.equal(tpdScale(15).contractedKva, 1950);
+  assert.equal(tpdScale(15).supplyKv, 33);
 });
 
 test('Golden 4: pipeline mode compression energy below cascade', () => {

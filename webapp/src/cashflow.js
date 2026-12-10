@@ -5,25 +5,43 @@ import { fomNetInrPerKg } from './marga-finmodel.js';
 
 const CF = CASHFLOW;
 const UPSIDE = UPSIDE_SCENARIO || { utilisationPct: 100, napierRatio: 28.6 };
+const BAD = DOWNSIDE.badYear || { price: -0.05, feed: 0.15, outputAbsUtil: 0.8 };
+const BAD_UTIL = BAD.outputAbsUtil ?? (BAD.output != null ? 1 + BAD.output : 0.8);
+
 export const SCENARIOS = {
   base: { label: 'Base' },
   upside: { label: `Upside (100% utilisation, Napier ${UPSIDE.napierRatio ?? 28.6} t/t)`, utilisationPct: UPSIDE.utilisationPct, napierRatio: UPSIDE.napierRatio },
-  downside: { label: 'Downside tornado', price: DOWNSIDE.price, feed: DOWNSIDE.feed, power: DOWNSIDE.power, output: DOWNSIDE.output, noDeliveryPay: true, noState: true },
+  // Model 8.7 review: cash-flow 'downside' = bad year only (same definition as engine tornado bad-year line).
+  downside: {
+    label: 'Downside (bad year: price −5%, Napier +15%, util 80%)',
+    price: BAD.price ?? -0.05,
+    feed: BAD.feed ?? 0.15,
+    outputAbsUtil: BAD_UTIL,
+  },
   acpOff: { label: 'ACP not active (sync price)', priceScheme: 'sync_gail' },
   subsidyDelay: { label: `Subsidy delayed ${CF.subsidyDelayScenarioMonths} months`, aidDelayMonths: CF.subsidyDelayScenarioMonths },
   fomZero: { label: 'No FOM sales, all digestate disposed', fomZero: true },
 };
+// Stress = bad year + subsidy delay + no FOM (never stack full tornado shocks).
 const stressKeys = CF.stress || CF.p90 || ['downside', 'subsidyDelay', 'fomZero'];
-SCENARIOS.stress = { label: 'Combined stress (downside + subsidy delay + no FOM)', ...Object.assign({}, ...stressKeys.map(k => SCENARIOS[k])), label: 'Combined stress (downside + subsidy delay + no FOM)' };
+SCENARIOS.stress = { label: 'Combined stress (bad year + subsidy delay + no FOM)', ...Object.assign({}, ...stressKeys.map(k => SCENARIOS[k])), label: 'Combined stress (bad year + subsidy delay + no FOM)' };
 /** @deprecated Alias for saved assessments that still key on p90. */
 SCENARIOS.p90 = SCENARIOS.stress;
 
 export function irr(flows) {
   const npv = r => flows.reduce((s, v, i) => s + v / (1 + r) ** i, 0);
-  let lo = -0.0999, hi = 0.2;
-  if (npv(lo) * npv(hi) > 0) return null;
-  for (let n = 0; n < 40; n++) { const mid = (lo + hi) / 2; if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid; }
-  return (1 + (lo + hi) / 2) ** 12 - 1;
+  // Prefer a non-negative monthly root when multiple IRRs exist (construction draw + ops).
+  for (const [lo0, hi0] of [[0, 0.25], [-0.0999, 0.25], [-0.0999, 0]]) {
+    let lo = lo0, hi = hi0;
+    const nLo = npv(lo), nHi = npv(hi);
+    if (!(Number.isFinite(nLo) && Number.isFinite(nHi)) || nLo * nHi > 0) continue;
+    for (let n = 0; n < 40; n++) {
+      const mid = (lo + hi) / 2;
+      if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid;
+    }
+    return (1 + (lo + hi) / 2) ** 12 - 1;
+  }
+  return null;
 }
 const npvAt = (flows, annualPct) => flows.reduce((s, v, i) => s + v / (1 + annualPct / 100) ** (i / 12), 0);
 
@@ -49,9 +67,13 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   if (!P) return { ok: false, reason: 'Economics incomplete' };
   const { I, C, D, u, fullKg, cash, grossGap } = P;
   const M = CF.constructionMonths, ops = I.years * 12, T = M + ops, r = I.interestPct / 1200, rb = (I.interestPct + CF.bridgeSpreadPct) / 1200;
-  const outShock = sc.output != null ? sc.output : (sc.yield || 0);
-  const y = 1 + outShock, steady = knobs.steadyUtil ?? u, feedMult = (1 + (sc.feed || 0)) * (knobs.feedMult ?? 1), powerMult = 1 + (sc.power || 0);
-  // Model 8.7: base already includes sales 3% + credit 1%; downside applies tornado shocks on that net.
+  // Absolute utilisation (bad year / Output 80%) overrides relative output shocks.
+  const absUtil = sc.outputAbsUtil != null ? sc.outputAbsUtil : null;
+  const outShock = absUtil != null ? 0 : (sc.output != null ? sc.output : (sc.yield || 0));
+  const y = 1 + outShock;
+  const steady = knobs.steadyUtil ?? (absUtil != null ? absUtil : u);
+  const feedMult = (1 + (sc.feed || 0)) * (knobs.feedMult ?? 1), powerMult = 1 + (sc.power || 0);
+  // Model 8.7: base already includes sales 3% + credit 1%; downside applies bad-year shocks on that net.
   const priceKg = C.priceKg * (1 + (sc.price || 0));
   const opexEsc = (CF.opexEscalationPctYr || 0) / 100;
   const taxPct = (CF.corporateTaxPct || 0) / 100;
@@ -69,7 +91,10 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const stateMonth = sc.noState ? 0 : C.capitalAid.stateAnnual * 1e7 / 12, stateMonths = C.capitalAid.stateYears * 12;
 
   const capex = C.fundedCapitalCr * 1e7, debtFacility = C.debtCr * 1e7, aidPlanned = C.aidCr * 1e7;
-  // Model 8.7: year-1 70%, year-2 85%, then steady (90%).
+  // Straight-line depreciation on net-of-aid capex over 15 years (taxable = CFADS − interest − dep).
+  const DEP_YEARS = 15;
+  const depMonth = Math.max(0, capex) / (DEP_YEARS * 12);
+  // Model 8.7: year-1 70%, year-2 85%, then steady (90% base / 80% bad-year).
   const y1Util = (OPERATING_BASE?.year1 ?? 70) / 100;
   const y2Util = (OPERATING_BASE?.year2 ?? 85) / 100;
   const ramp = k => {
@@ -89,9 +114,9 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const moratorium = CF.moratoriumMonthsFromCod ?? CF.moratoriumMonths ?? 6;
   const dsraMonths = CF.dsraMonths ?? 0;
   const project = new Array(T).fill(0), equity = new Array(T).fill(0), equityPostTax = new Array(T).fill(0), years = [];
-  let debt = 0, bridge = 0, aidCash = 0, bg = 0, rec = 0, inv = 0, pay = 0, principal = 0, dsra = 0, dsraFunded = 0;
+  let debt = 0, bridge = 0, aidCash = 0, bg = 0, rec = 0, inv = 0, pay = 0, principal = 0, dsra = 0, dsraFunded = 0, taxLossCarry = 0;
   for (let m = 0; m < T; m++) {
-    let p = 0, e = 0;
+    let p = 0, e = 0, taxPaid = 0;
     // Construction draws, debt pro rata with capitalised interest, aid share bridged until received.
     if (m < M) {
       const draw = capex * CF.drawByQuarter[Math.floor(m / 3)] / 3, debtDraw = capex > 0 ? draw * debtFacility / capex : 0, aidPart = capex > 0 ? draw * aidPlanned / capex : 0;
@@ -144,18 +169,25 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
         dsra -= fromDsra;
       }
       p += cfo; e += cfo - service + fromDsra;
-      // Screening post-tax: corporate tax on max(0, CFADS − interest); cash tax cannot exceed this month's equity CF.
-      const taxable = Math.max(0, cfo - interest);
-      const taxDue = taxPct > 0 ? taxable * taxPct : 0;
-      const taxPaid = Math.max(0, Math.min(Math.max(0, e), taxDue));
+      // Terminal DSRA release to equity on last ops month.
+      if (m === T - 1 && dsra > 0) { e += dsra; dsra = 0; }
+      // Screening post-tax: taxable = CFADS − interest − straight-line dep (15 yr, net-of-aid), with loss carry-forward.
+      let taxableIncome = cfo - interest - depMonth;
+      if (taxableIncome < 0) { taxLossCarry += -taxableIncome; taxableIncome = 0; }
+      else if (taxLossCarry > 0) {
+        const used = Math.min(taxLossCarry, taxableIncome);
+        taxableIncome -= used; taxLossCarry -= used;
+      }
+      const taxDue = taxPct > 0 ? Math.max(0, taxableIncome) * taxPct : 0;
+      taxPaid = Math.max(0, Math.min(Math.max(0, e), taxDue));
       const yi = Math.floor((k - 1) / 12);
       years[yi] ??= { cfads: 0, service: 0, kg: 0 };
       years[yi].cfads += cfo; years[yi].service += service; years[yi].kg += kg;
-      equityPostTax[m] = e - taxPaid;
-    } else {
-      equityPostTax[m] = e;
     }
-    project[m] = p; equity[m] = e;
+    // Every equity flow (aid, bridge, DSRA, terminal, ops) is mirrored; tax deducted only from post-tax series.
+    project[m] = p;
+    equity[m] = e;
+    equityPostTax[m] = e - taxPaid;
   }
   let cum = 0, peak = 0, payback = null;
   equity.forEach((v, m) => { cum += v; peak = Math.max(peak, -cum); if (payback == null && cum >= 0 && m >= M) payback = (m + 1) / 12; });
@@ -178,7 +210,7 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
     avgDscr: dscrs.length ? dscrs.reduce((a, b) => a + b, 0) / dscrs.length : null,
     dsraCr: dsraFunded / 1e7, dsraRemainingCr: dsra / 1e7, year1ShortfallCr: y1Shortfall / 1e7,
     peakEquityCr: peak / 1e7, paybackYears: payback, firstYearPlf: y1, aidReceivedCr: receipts.reduce((a, b) => a + b, 0) / 1e7,
-    moratoriumMonthsFromCod: moratorium,
+    moratoriumMonthsFromCod: moratorium, depMonth, outputAbsUtil: absUtil,
   };
 }
 

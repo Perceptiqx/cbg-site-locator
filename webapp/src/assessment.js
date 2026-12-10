@@ -63,7 +63,9 @@ export function evaluateSite(raw,live={},analysis={},research=null,{withSensitiv
  const habitat=habitatInfo.km!=null?habitatInfo.km:Infinity;
  const powerOptions=[...(live.osm?.lines||[]),...(live.osm?.substations||[])].map(x=>({d:x.d,voltageKv:x.voltage_kv,suitable:[...(x.voltages_kv||[]),x.voltage_kv].some(v=>v===11||v===33)}));
  const roadAccessKm=Number.isFinite(raw?.roadAccessKm)?+raw.roadAccessKm:nearestAllWeatherKm(live.osm);
- const pinLandClass=Number.isFinite(raw?.pinLandClass)?+raw.pinLandClass:(analysis.pt?coverAt(analysis.pt,live.land):null);
+ const pinLandClass=Number.isFinite(raw?.pinLandClass)?+raw.pinLandClass
+  :Number.isFinite(live.landcoverAtPin?.class)?+live.landcoverAtPin.class
+  :(analysis.pt?coverAt(analysis.pt,live.land):null);
  const floodRaw=(()=>{const f=live.flood||analysis.flood||(live.err?.flood?{error:live.err.flood}:null);if(!f||f.error)return f;const pt=analysis.pt;return pt?attachObservedFlood({...f},pt,OBSERVED_FLOODS):f;})();
  // Model 8.5: auto platform capex on flood review/fail unless HFL marked safe.
  const prelimFlood=floodGate(floodRaw,I.evidence?.flood,FLOOD_GATE,{mitigation:false,inputs:I});

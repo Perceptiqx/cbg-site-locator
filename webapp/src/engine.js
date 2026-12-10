@@ -150,7 +150,7 @@ export function needs(raw) {
   // kWh/day at utilisation (Model 8.7 display/cost basis).
   const util=I.utilisationPct/100;
   const kwhDay=I.tpd*1000*I.kwhPerKg*util, averageKw=kwhDay/24, loadFactor=I.loadFactor, powerFactor=I.powerFactor, peakKw=averageKw/loadFactor;
-  // Contract demand = min(130 kVA/TPD, 1,500) on 11 kV; above 1,500 → 33 kV.
+  // Contract demand = 130 kVA/TPD; above 1,500 → 33 kV at the full raw kVA.
   const ck=contractedKva(I.tpd);
   const kva=I.contractedKva>0?I.contractedKva:ck.kva;
   return {napierTpd,tDay,tYr,acres,otherTpd:I.tpd-napierTpd,priceKg,revenueCr:I.tpd*1000*I.days*util*priceKg/1e7,kwhDay,kva,averageKw,peakKw,loadFactor,powerFactor,
@@ -301,10 +301,11 @@ export function economics(raw,{computeBreakEven=true}={}) {
     const total=g=>Object.values(g).reduce((s,v)=>s+(v??0),0);
     const cashOperatingKg=total(breakdown.cash)-(fomSalesKg??0);
     // Model 8.7 tornado: each shock alone + one bad-year combo. No RSS / shockScale / pipelineDelay.
+    // Output shock = absolute utilisation 80% (not utilisation × 0.8).
     const fixedKg=costs.capital+waterCapitalKg+(D.selectedCapital??0)+costs.labour+costs.maintenance+costs.other+powerDemandKg;
     const utilFrac=Math.max(0.01,u);
-    const outputShock=DOWNSIDE.output ?? DOWNSIDE.yield ?? -0.2;
-    const yieldPenaltyAt=out=>fixedKg*(utilFrac/Math.max(0.01,utilFrac*(1+out))-1);
+    const outputAbsUtil=DOWNSIDE.outputAbsUtil ?? (DOWNSIDE.output != null ? 1 + DOWNSIDE.output : 0.8);
+    const yieldPenaltyAtAbs=targetUtil=>fixedKg*(utilFrac/Math.max(0.01,targetUtil)-1);
     const lostCreditKg=D.selectedCredit-(DOWNSIDE.keepTransportPay?D.credit.transportSelected||0:0);
     const baseMargin=netPriceKg+netManure-known+stateEqAnnual/kg;
     const item=(label,delta)=>({label,deltaKg:delta,marginKg:baseMargin+delta});
@@ -312,16 +313,17 @@ export function economics(raw,{computeBreakEven=true}={}) {
       item(`Price ${Math.round(DOWNSIDE.price*100)}%`, netPriceKg*DOWNSIDE.price),
       item(`Napier +${Math.round(DOWNSIDE.feed*100)}%`, -costs.feedstock*DOWNSIDE.feed),
       item(`Power +${Math.round(DOWNSIDE.power*100)}%`, -costs.power*DOWNSIDE.power),
-      item(`Output ${Math.round((1+outputShock)*100)}%`, -yieldPenaltyAt(outputShock)),
+      item(`Output ${Math.round(outputAbsUtil*100)}%`, -yieldPenaltyAtAbs(outputAbsUtil)),
       item('No state incentive', -stateEqAnnual/kg),
     ];
-    const BY=DOWNSIDE.badYear||{price:-0.05,feed:0.15,output:-0.2};
-    const badYearDelta=netPriceKg*BY.price - costs.feedstock*BY.feed - yieldPenaltyAt(BY.output);
-    const badYear={label:'Bad year (price −5% + Napier +15% + output 80%)',deltaKg:badYearDelta,marginKg:baseMargin+badYearDelta};
+    const BY=DOWNSIDE.badYear||{price:-0.05,feed:0.15,outputAbsUtil:0.8};
+    const byUtil=BY.outputAbsUtil ?? (BY.output != null ? 1 + BY.output : 0.8);
+    const badYearDelta=netPriceKg*BY.price - costs.feedstock*BY.feed - yieldPenaltyAtAbs(byUtil);
+    const badYear={label:'Bad year (price −5% + Napier +15% + output 80%)',deltaKg:badYearDelta,marginKg:baseMargin+badYearDelta,price:BY.price,feed:BY.feed,outputAbsUtil:byUtil};
     const tornadoSum=tornado.reduce((s,t)=>s+t.deltaKg,0);
     const downsideKg=Math.min(...tornado.map(t=>t.marginKg), badYear.marginKg);
     return {D,kg,costs,breakdown,cashOperatingKg,financingKg:total(breakdown.financing),capitalKg:total(breakdown.capital),known,netManure,cashCost,annualCash,capitalAnnual,feedAnnual,financeAnnual,creditCostKg,DG,fomNetInrPerKg:margaFomKg,
-      downside:{marginKg:downsideKg,priceKg:netPriceKg*(1+DOWNSIDE.price),allowPriceKg,creditKg:creditLossKg,lostCreditKg,tornado,badYear,tornadoSum,combine:'tornado',shockScale:1,yieldPenaltyKg:yieldPenaltyAt(outputShock),pipelineDelayKg:0},
+      downside:{marginKg:downsideKg,priceKg:netPriceKg*(1+DOWNSIDE.price),allowPriceKg,creditKg:creditLossKg,lostCreditKg,tornado,badYear,tornadoSum,combine:'tornado',shockScale:1,yieldPenaltyKg:yieldPenaltyAtAbs(outputAbsUtil),outputAbsUtil,pipelineDelayKg:0},
       annualProfit:kg*(netPriceKg+netManure-known)+stateEqAnnual};
   };
   const A=at(I.utilisationPct),{D,kg,costs,known,netManure,cashCost,annualCash,capitalAnnual}=A;
