@@ -64,8 +64,9 @@ test('8.8 F: Decision and Money share one cash payback from build start', () => 
   };
   const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 40 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
+  const basePayback = A.investment?.scenarios?.base?.paybackYears;
   assert.equal(vm.decision.keyNumbers.paybackYears, vm.money.paybackYears);
-  assert.equal(vm.decision.keyNumbers.paybackYears, A.decision.feasibility?.keyNumbers?.paybackYears);
+  assert.equal(vm.decision.keyNumbers.paybackYears, basePayback);
 });
 
 test('8.8 version label is 8.8', () => {

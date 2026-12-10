@@ -74,7 +74,7 @@ async function boot() {
   industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
   initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct(); initInspectCard();
   $('#btn-menu').onclick = () => toggleLayers();
-  $('#btn-search').onclick = () => $('#q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  // Search button is wired in initSearch (coordinates first, then places).
   const ready = () => $('#loading').classList.add('done');
   onOverlaysReady(ready);
   setDataReady();

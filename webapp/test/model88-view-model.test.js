@@ -111,7 +111,9 @@ test('five screens keep copy plain, bind real engine output, escape source text 
   const place = { ...live.place, village: 'Town <unsafe>' };
   const vm = analysisViewModel(A, { place, progress: { settled: 7, total: 11, gaps: 2 }, confirmations: { 'verify:feedstock': { done: true, proofName: 'contract.pdf' } } });
   const bar = shellTopBarHTML(vm), tabs = tabsHTML('money', vm.todo.openCount);
-  assert.match(bar, /Town &lt;unsafe&gt; site · 16\.8834, 80\.2495/);
+  assert.match(bar, /Town &lt;unsafe&gt; · 16\.8834, 80\.2495/);
+  assert.doesNotMatch(bar, /Site actions/);
+  assert.match(bar, /m88-export-menu/);
   assert.match(tabs, /data-m88-tab="money" aria-current="page"/);
   const bags = Object.fromEntries(['gas', 'grass', 'water', 'power', 'plot', 'assumptions', 'monitoring', 'confirmations', 'ai', 'sources'].map(k => [k, `<table data-preserved="${k}"></table>`]));
   const decision = decisionHTML(vm, A), money = moneyHTML(vm, A), site = siteHTML(vm, A, bags), todo = todoHTML(vm, A);

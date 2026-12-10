@@ -165,16 +165,18 @@ export function mountFeasibility(el, pt, opts = {}) {
       ai: aiCtaHTML()+sec('ai','Research findings and sources','','<div data-ai-box>'+researchHTML(pt,I.tpd,live.place,aiErr)+'</div>'),
       sources:`<div data-analysis-progress>${progressHTML(vm.shell.sourceProgress)}</div>`+landSourcesHTML(live.place||{}),
     };
-    const actionsHTML=`<details class="m88-site-actions"><summary>Site actions</summary><div class="m88-actions">
-      ${opts.siteId?'':'<span class="hint">Unsaved pin · saved only when you choose.</span>'}
-      <button class="m88-btn" data-act="analyse" data-pt="${pt}">Analyse pin again</button>
-      <button class="m88-btn" data-act="copy" data-txt="${pt[1]}, ${pt[0]}">Copy coordinates</button>
-      <button class="m88-btn" data-export-brief>Export feasibility brief</button><button class="m88-btn" data-fit-site>Show radius</button>
-      <button class="m88-btn" data-plant-boundary>Import plant boundary</button><input type="file" data-plant-file accept=".geojson,.json" hidden>
-      ${opts.siteTools||''}</div></details>`;
+    const exportMenuHTML=`<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
+      <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>
+      <button type="button" class="m88-menu-item" data-act="analyse" data-pt="${pt}">Analyse pin again</button>
+      <button type="button" class="m88-menu-item" data-act="copy" data-txt="${pt[1]}, ${pt[0]}">Copy coordinates</button>
+      <button type="button" class="m88-menu-item" data-fit-site>Show radius on map</button>
+      <button type="button" class="m88-menu-item" data-plant-boundary>Import plant boundary</button>
+      <input type="file" data-plant-file accept=".geojson,.json" hidden>
+      ${opts.siteId?'':'<p class="m88-hint" style="padding:6px 12px">Unsaved pin · saved only when you choose.</p>'}
+      ${opts.siteTools||''}`;
     const workbench=sec('workbench','Compare all sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>');
     const whatIfState=Object.keys(shocks).length?moneyWhatIf(A,shocks):{};
-    el.innerHTML=`<div class="m88-shell">${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,actionsHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
+    el.innerHTML=`<div class="m88-shell">${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,exportMenuHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
       <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm,A)}</section>
       <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench})}</section>
       <section data-analysis-view="site" role="tabpanel" aria-label="Site checks">${siteHTML(vm,A,details)}</section>

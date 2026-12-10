@@ -30,17 +30,31 @@ async function fetchPlaces(q){
  places=j.results||[];message=places.length?'':local.length?'No place matches. CBG records below.':'No places found. Add the district or try coordinates.';
  }catch(e){if(current===epoch&&e.name!=='AbortError')message=e.message;}finally{if(current===epoch){busy=false;pending=null;pendingQuery='';render();}}})();return pending;
 }
+/** Resolve the current query: coordinates first (same as the dropdown), then places. */
+export async function submitSearch(raw = $('#q')?.value){
+ const value=String(raw??'').trim();if(!value)return null;
+ clearTimeout(timer);
+ const ll=parseLatLon(value);
+ if(ll){const hit={type:'coord',pt:ll,label:`${ll[1]}, ${ll[0]}`};local=[hit];places=[];choose(hit);return hit;}
+ if(active>=0&&results[active]){choose(results[active]);return results[active];}
+ if(local[0]?.type==='coord'){choose(local[0]);return local[0];}
+ if(value.length<2)return null;
+ await fetchPlaces(value);
+ if($('#q').value.trim()===value&&places[0]){choose(places[0]);return places[0];}
+ return null;
+}
 export function initSearch(){
  const q=$('#q');q.setAttribute('role','combobox');q.setAttribute('aria-autocomplete','list');q.setAttribute('aria-controls','results');$('#results').setAttribute('role','listbox');
  q.addEventListener('input',()=>{cancel();const v=q.value.trim();active=-1;places=[];message='';$('#q-clear').classList.toggle('show',!!v);const ll=parseLatLon(v);local=ll?[{type:'coord',pt:ll,label:ll[1]+', '+ll[0]}]:match(v).map(x=>({type:'feature',...x}));render();if(v.length>=3&&!ll){busy=true;render();timer=setTimeout(()=>fetchPlaces(v),500);}});
  q.addEventListener('keydown',async e=>{
  if(e.key==='Escape'){cancel();$('#results').classList.remove('show');q.setAttribute('aria-expanded','false');return;}
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!results.length)return;e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;render();}
- else if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);const value=q.value.trim();if(active>=0){choose(results[active]);return;}if(local[0]?.type==='coord'){choose(local[0]);return;}if(value.length<2)return;await fetchPlaces(value);if(q.value.trim()===value&&places[0])choose(places[0]);}
+ else if(e.key==='Enter'){e.preventDefault();await submitSearch(q.value);}
  });
  q.addEventListener('focus',()=>{if(results.length||message)render();});
  $('#results').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)choose(results[+b.dataset.i]);});
  document.addEventListener('click',e=>{if(!e.target.closest('.searchbox')){cancel();$('#results').classList.remove('show');q.setAttribute('aria-expanded','false');}});
  $('#q-clear').onclick=()=>{cancel();q.value='';places=[];local=[];message='';active=-1;render();$('#q-clear').classList.remove('show');q.focus();};
+ $('#btn-search').onclick=()=>{submitSearch(q.value);};
  document.addEventListener('data-changed',buildSearchIndex);buildSearchIndex();
 }

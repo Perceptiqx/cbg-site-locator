@@ -192,8 +192,8 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const V = A?.investment || {}, base = V.scenarios?.base || {}, stress = V.scenarios?.stress || V.scenarios?.p90 || {};
   const P = A?.estimate?.procurement?.selected || {}, bad = C.downside?.badYear || {};
   const K = D.feasibility?.keyNumbers || {};
-  // Model 8.8 F.4: one payback everywhere — cash from build start (feasibility keyNumbers).
-  const paybackYears = K.paybackYears ?? null;
+  // Model 8.8 F.4: one payback everywhere — cash from build start (investmentCase base).
+  const paybackYears = V.scenarios?.base?.paybackYears ?? K.paybackYears ?? null;
   const W = S.weights || SITE_WEIGHTS;
   const score = S.score;
   const band = scoreBand(score);
@@ -236,8 +236,14 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   }));
 
   const plots = plotChecks(A, I), site = siteFields(A, I, C, parts, plots);
+  const deliveryKg = C.costs?.delivery, powerKg = C.costs?.power;
+  const deliveryCovered = fin(C.deliveryCreditKg) && C.deliveryCreditKg > 0 && fin(deliveryKg) && deliveryKg <= 0;
+  const runningCostReason = [
+    deliveryCovered ? 'GAIL payments cover delivery' : `Delivery ${rs(Math.abs(deliveryKg))}/kg`,
+    `electricity ${rs(Math.abs(powerKg))}/kg`,
+  ].join(' and ') + ' — among the cheapest in the area';
   const partReasons = [
-    `Delivery and electricity cost ${rs(C.costs?.delivery)} and ${rs(C.costs?.power)} per kg here.`,
+    runningCostReason,
     site.gas.note, `${fmt(P.coverage, 1)}× your grass requirement within ${fmt(I.radius)} km.${Array.isArray(L.plants75) ? ` ${L.plants75.length} other gas plants within 75 km.` : ''}`,
     site.water.note, site.power.note,
   ];
@@ -280,7 +286,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const yearlyProfitCr = fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : K.yearlyProfitCr ?? null;
   return {
     shell: {
-      placeName: place?.village || place?.name || place?.mandal || place?.display_name || null,
+      placeName: place?.village || place?.name || place?.mandal || place?.display_name || place?.display || null,
       coords: A?.scoreInputs?.analysis?.pt || A?.inputs?.pt || null,
       district: place?.district || null,
       state: place?.state || L.state || null,
@@ -294,8 +300,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     decision: {
       score,
       band,
+      gateFail: fails,
       headline,
-      outcome: D.investigate || D.feasibility?.outcome || null,
+      outcome: D.feasibility?.outcome || D.investigate || null,
       reason: pending ? 'The checks below update as local sources arrive.' : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
         : cannotDecide ? 'Check the missing site information before making a decision.'
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),

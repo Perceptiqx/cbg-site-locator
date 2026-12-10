@@ -35,18 +35,22 @@ const safePoint = p => Array.isArray(p) && p.length === 2 && p.every(fin);
 
 export function shellTopBarHTML(vm, opts = {}) {
   const { shell: s } = vm, pt = opts.pt || s.coords, valid = safePoint(pt);
-  const place = opts.title || (s.placeName ? `${s.placeName} site` : 'Pinned site');
+  // Title is reverse-geocoded place once, then coordinates — never "Pinned site · lat, lon" twice.
+  const place = opts.title || s.placeName || 'Pinned site';
   const district = s.district && (/\bdistrict$/i.test(s.district) ? s.district : `${s.district} district`);
   const geo = [district, s.state].filter(Boolean).join(', ');
   const area = s.gasAreaName ? `${s.gasAreaName} gas area` : s.gasArea ? `Gas area ${s.gasArea}` : '';
   const mapLink = (label, href, action) => valid ? `<a class="m88-btn" data-m88-action="${action}" href="${esc(href(pt))}" target="_blank" rel="noopener">${label}</a>` : button(label, 'disabled');
+  const exportItems = opts.exportMenuHTML || `<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
+    <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>`;
   return `<header class="m88-card m88-topbar" data-feature="shell-top-bar">
-    <div><div class="m88-place">${esc(place)}${valid ? ` · ${num(pt[1], 4)}, ${num(pt[0], 4)}` : ''}</div>
+    <div class="m88-topbar-id"><div class="m88-place">${esc(place)}${valid ? ` · ${num(pt[1], 4)}, ${num(pt[0], 4)}` : ''}</div>
     ${hint([geo, area, 'drag the pin to compare nearby spots'].filter(Boolean).join(' · '))}</div>
     <div class="m88-actions"><label class="m88-size">Plant size <input type="number" min="1" max="100" step="1" data-k="tpd" aria-label="Plant size in tonnes of gas per day" value="${esc(s.tpd)}"> tonnes gas / day</label>
     ${mapLink('Directions', gdir, 'directions')}${mapLink('Street View', gstreet, 'street-view')}
-    ${button('Copy link', 'data-m88-action="copy-link"')}${button('Export report', 'data-m88-action="export-report" data-export-report')}
-    ${button(opts.saved ? 'Save changes' : 'Save to shortlist', 'data-m88-action="save"', true)}${opts.actionsHTML || ''}</div></header>`;
+    ${button('Copy link', 'data-m88-action="copy-link"')}
+    <details class="m88-export-menu"><summary class="m88-btn">Export report</summary><div class="m88-menu" role="menu">${exportItems}</div></details>
+    ${button(opts.saved ? 'Save changes' : 'Save to shortlist', 'data-m88-action="save"', true)}</div></header>`;
 }
 
 export function tabsHTML(active = 'decision', openTodoCount = 0) {
@@ -56,27 +60,41 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
 }
 
 function decisionTiles(vm) {
-  const { money: m, decision: { keyNumbers: k } } = vm, b = m.base, bad = m.badYear;
-  const tile = (key, val, note, band) => `<div class="m88-card m88-tile"${band ? ` style="${theme(band)}"` : ''}><div class="m88-lbl">${key}</div>
+  const { money: m, decision: d } = vm, k = d.keyNumbers, b = m.base, bad = m.badYear;
+  const muted = d.gateFail || d.outcome === 'NOT FEASIBLE';
+  const muteNote = 'Not relevant until the site issue is fixed';
+  const tile = (key, val, note, band) => muted
+    ? `<div class="m88-card m88-tile m88-tile-muted"><div class="m88-lbl">${key}</div>
+      <div class="m88-num m88-tile-value">${esc(val)}</div><div class="m88-hint">${esc(muteNote)}</div></div>`
+    : `<div class="m88-card m88-tile"${band ? ` style="${theme(band)}"` : ''}><div class="m88-lbl">${key}</div>
     <div class="m88-num m88-tile-value">${esc(val)}</div><div class="m88-hint">${band ? `<b class="m88-word">${bandWord(band)}</b> · ` : ''}${esc(note)}</div></div>`;
+  // F.4: Decision payback = investmentCase base (same figure Money table shows for Base case).
+  const payback = m.paybackYears ?? k.paybackYears;
   return `<div class="m88-tiles" data-feature="decision-key-numbers">
     ${tile('Profit per kg', rs(k.profitBase, 0), 'after every cost and paying back the plant', moneyBand(k.profitBase))}
     ${tile('Profit per year', cr(m.yearlyProfitCr), `at ${num(m.output)}% output, ${unit(fin(m.annualKg) ? m.annualKg / 1e6 : null, ' M kg gas', 2)}`, moneyBand(k.profitBase))}
     ${tile('In a bad year', `${rs(bad.marginKg)} / kg`, `price ${signed(100 * bad.price)}%, grass ${signed(100 * bad.feed)}%, output ${pct0(bad.outputAbsUtil)}`, moneyBand(bad.marginKg))}
     ${tile('Total investment', cr(k.investmentCr), `govt grant ${cr(m.grantCr)} · your equity ${cr(m.equityCr)}`)}
-    ${tile('Return on your money', b.ok && b.equityIrrPostTax == null ? 'Loss' : pct(b.equityIrrPostTax), `a year, after tax · ${paybackText(k.paybackYears, b.ok)}`, returnBand(b.equityIrrPostTax, m.investment?.discountRatePct, b.ok))}
+    ${tile('Return on your money', b.ok && b.equityIrrPostTax == null ? 'Loss' : pct(b.equityIrrPostTax), `a year, after tax · ${paybackText(payback, b.ok)}`, returnBand(b.equityIrrPostTax, m.investment?.discountRatePct, b.ok))}
     ${tile('Bank comfort', unit(b.minDscr, '×', 1), 'cash covers loan repayments; banks want 1.3×', coverBand(b.minDscr))}</div>`;
 }
 const paybackText = (y, ok) => fin(y) ? `cash back in ${num(y, 1)} years` : ok ? 'cash not recovered within the term' : 'cash return not known';
 const pct0 = r => fin(r) ? unit(r * 100, '%') : '—';
 
+const countPhrase = (n, one, manyText) => n === 1 ? `1 ${one}` : `${num(n)} ${manyText}`;
+
 export function decisionHTML(vm, A) {
-  const { decision: d, shell: s, todo: t } = vm, b = scoreBand(d.score), n = d.siteOpenCount;
+  const { decision: d, shell: s, todo: t } = vm;
+  const fail = d.gateFail || d.outcome === 'NOT FEASIBLE';
+  const b = fail ? scoreBand(0) : scoreBand(d.score);
+  const n = t.openCount;
   const legend = [[100, '80–100', 'no action needed'], [70, '60–79', 'minor gaps'], [50, '40–59', 'check before committing'], [0, '0–39', 'could stop the project']];
   const planning = d.planningRange ? `Score could move between ${num(d.planningRange[0])} and ${num(d.planningRange[1])} as quotes come in` : 'Score range not available yet';
   const progress = s.sourceProgress;
-  const ring = `<div class="m88-ring" data-feature="decision-score-ring" style="${theme(b)};--m88-score:${b.score ?? 0}%"><div><strong class="m88-num">${num(d.score)}</strong><small>out of 100</small></div></div>`;
-  const hero = `<div class="m88-hero-row">${section('decision-verdict', `${ring}<div class="m88-hero-copy"><div class="m88-actions">${chip(`${b.label} site`, b)}${chip(n ? `${many(n, 'thing')} to close` : 'Plot checks clear', scoreBand(n ? 50 : 100))}</div>
+  const ring = `<div class="m88-ring" data-feature="decision-score-ring" style="${theme(b)};--m88-score:${fail ? 100 : (b.score ?? 0)}%"><div><strong class="m88-num">${num(d.score)}</strong><small>out of 100</small></div></div>`;
+  const statusChip = fail ? chip('NOT FEASIBLE', scoreBand(0)) : chip(`${b.label} site`, b);
+  const closeChip = chip(n ? `${many(n, 'thing')} to close` : 'Nothing open', scoreBand(n ? 50 : 100));
+  const hero = `<div class="m88-hero-row">${section('decision-verdict', `${ring}<div class="m88-hero-copy"><div class="m88-actions">${statusChip}${closeChip}</div>
     <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${hint([planning, progress?.settled ? `checked against ${many(progress.settled, 'data source')}` : ''].filter(Boolean).join(' · '))}</div>`, 'm88-hero')}
     ${section('decision-colours', `<div class="m88-lbl">How to read the colours</div><div class="m88-legend-lines">${legend.map(([v, range, meaning]) => {
       const b = scoreBand(v);
@@ -87,12 +105,17 @@ export function decisionHTML(vm, A) {
     <span class="m88-part-score m88-num">${num(p.score100)}<small>${p.band.label}</small></span></a>`).join('');
   const next = t.items.filter(x => !x.done);
   const epc = next.some(x => x.id === 'verify:economics'), power = next.some(x => x.id === 'verify:power');
+  const nextCounts = [
+    countPhrase(t.counts.MONEY, 'changes the money', 'change the money'),
+    countPhrase(t.counts.SITE, 'is a site check', 'are site checks'),
+    countPhrase(t.counts.PAPER, 'is paperwork', 'are paperwork'),
+  ].join(', ');
   return screen('Decision', `${hero}${decisionTiles(vm)}
     ${section('decision-score-parts', heading('What makes up the score', hint('Bar length = score · % = how much it counts · click a row to see the detail')) + `<div class="m88-bars">${bars}</div>`)}
     <div class="m88-pair">${section('decision-why', heading('Why it works') + (d.positives.map(x => `<p class="m88-bullet"><i></i>${esc(x)}</p>`).join('') || hint('No clear advantages have been established.')))}
     ${section('decision-risks', heading('What could go wrong') + (d.risks.map(r => `<p class="m88-bullet"><span class="m88-tag" style="${theme(scoreBand(r.stops ? 0 : 50))}">${esc(r.tag)}</span>${esc(r.text)}</p>`).join('') || hint('No specific risks flagged by the checks so far.')))}</div>
     <a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('todo')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
-    ${hint(`${many(t.openCount, 'open item')} · ${t.counts.MONEY} change the money, ${t.counts.SITE} are site checks, ${t.counts.PAPER} are paperwork`)}</div><span class="m88-btn m88-primary">Open the to-do list</span></a>`);
+    ${hint(`${many(t.openCount, 'open item')} · ${nextCounts}`)}</div><span class="m88-btn m88-primary">Open the to-do list</span></a>`);
 }
 
 function priceToProfitHTML(vm) {
@@ -144,9 +167,13 @@ export function whatIfHTML(vm, state) {
 function bankHTML(vm) {
   const m = vm.money, V = m.investment || {}, B = V.breakEven || {}, r = m.base;
   const headline = V.ok ? `${V.bankable ? 'Bankable' : 'Not yet bankable'}: worst case cover ${unit(m.loanCover, '×', 2)} after year one, banks want ${unit(V.minDscrRequired, '×', 1)}` : 'Loan cover not available';
-  const body = m.scenarios.map(({ label, run }) => run.ok ? tr(label, [
+  // Base case cash-back uses the shared F.4 payback (investmentCase base); other rows keep their own run.
+  const body = m.scenarios.map(({ id, label, run }) => run.ok ? tr(label, [
     rated(fin(run.equityIrrPostTax) ? pct(run.equityIrrPostTax) : 'Loss', returnBand(run.equityIrrPostTax, V.discountRatePct, true)), esc(fin(run.projectIrr) ? pct(run.projectIrr) : 'Loss'),
-    cover(run.minDscr), esc(cr(run.equityNpvCr)), fin(run.paybackYears) ? unit(run.paybackYears, ' yrs', 1) : 'Not within term',
+    cover(run.minDscr), esc(cr(run.equityNpvCr)), (() => {
+      const y = id === 'base' ? (m.paybackYears ?? run.paybackYears) : run.paybackYears;
+      return fin(y) ? unit(y, ' yrs', 1) : 'Not within term';
+    })(),
   ]) : `<tr><th scope="row">${esc(label)}</th><td colspan="5">Not available</td></tr>`).join('');
   const date = m.fixedUntil ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m.fixedUntil)) : null;
   return section('money-bank', heading('Will a bank lend? Return in each situation', chip(headline, scoreBand(V.ok ? (V.bankable ? 100 : 50) : null)))
@@ -225,15 +252,23 @@ export function siteHTML(vm, A, detailBags = {}) {
 const typeChip = type => `<span class="m88-tag m88-tag-${type.toLowerCase()}">${type}</span>`;
 export function todoHTML(vm, A) {
   const { todo: t, money: m, shell: s } = vm;
+  const proofCell = x => `<label class="m88-btn m88-upload">${esc(x.proof)}<input type="file" data-m88-proof="${esc(x.id)}" aria-label="${esc(`${x.proof}: ${x.what}`)}"></label>${x.proofName ? button(x.proofName, `data-m88-download-proof="${esc(x.id)}" title="Download the local proof file"`) : ''}`;
   const rows = t.items.map(x => `<tr><td><label class="m88-check m88-tick"><input type="checkbox" aria-label="${esc(x.what)} done" data-m88-todo="${esc(x.id)}" data-evidence-key="${esc(x.evidenceKey)}"${x.done ? ' checked' : ''}></label></td>
-    <th scope="row">${esc(x.what)}</th><td>${typeChip(x.type)}</td><td>${esc(x.reason)}</td><td>${esc(x.ask)}</td>
-    <td><label class="m88-btn m88-upload">${esc(x.proof)}<input type="file" data-m88-proof="${esc(x.id)}" aria-label="${esc(`${x.proof}: ${x.what}`)}"></label>${x.proofName ? button(x.proofName, `data-m88-download-proof="${esc(x.id)}" title="Download the local proof file"`) : ''}</td></tr>`).join('');
+    <th scope="row">${esc(x.what)}</th><td>${typeChip(x.type)}</td><td>${esc(x.reason)}</td><td class="m88-ask">${esc(x.ask)}</td>
+    <td>${proofCell(x)}</td></tr>`).join('');
+  const cards = t.items.map(x => `<article class="m88-todo-card"${x.done ? ' data-done' : ''}>
+    <div class="m88-todo-card-head"><label class="m88-check m88-tick"><input type="checkbox" aria-label="${esc(x.what)} done" data-m88-todo="${esc(x.id)}" data-evidence-key="${esc(x.evidenceKey)}"${x.done ? ' checked' : ''}></label>
+    <h3>${esc(x.what)}</h3>${typeChip(x.type)}</div>
+    <p class="m88-hint">${esc(x.reason)}</p>
+    <p class="m88-ask"><b>Ask</b> ${esc(x.ask)}</p>
+    <div class="m88-actions">${proofCell(x)}</div></article>`).join('');
   const legend = `<div class="m88-type-key"><span>${typeChip('MONEY')} changes profit</span><span>${typeChip('SITE')} could stop this plot</span><span>${typeChip('PAPER')} approval</span></div>`;
   const V = m.investment;
   const bank = !V?.ok ? 'There is not enough information to check loan repayments yet.'
     : `In the worst case after year one, cash covers loan repayments ${unit(m.loanCover, '×', 2)}. Banks want ${unit(V.minDscrRequired, '×', 1)} and a reserve for year one. ${V.bankable ? 'This plan meets those checks.' : 'Consider a repayment reserve, a longer loan or more equity.'}${V.equityEntered ? '' : ' Promoter equity hasn’t been entered yet.'}`;
   return screen('To-do', `${section('todo-table', heading(`${many(t.openCount, 'thing')} to close before you commit`, legend, true)
-    + table(['Done', 'What to do', 'Type', 'Why it matters', 'Ask', 'Proof'], rows, 'm88-wide m88-todos'))}
+    + table(['Done', 'What to do', 'Type', 'Why it matters', 'Ask', 'Proof'], rows, 'm88-wide m88-todos')
+    + `<div class="m88-todo-cards" data-feature="todo-cards">${cards}</div>`)}
     <div class="m88-pair">${section('todo-bankable', heading('To make it bankable') + `<p>${esc(bank)}</p><a class="m88-text-link" ${tabLink('money', 'money-bank')}>See the situations table</a>`)}
     ${section('todo-later', heading('Later, before financial close') + `<p>Groundwater permission and a test bore · Soil test on the plot${m.isAP ? ' · Confirm AP state incentive terms' : ''} · Pollution board consent for the plant</p>`)}</div>
     ${section('todo-ai', `<div><h2>AI desk research</h2><p>Looks up recent Napier prices, nearby approvals and local news for this mandal, and adds what it finds with sources. Findings show in Show workings.</p></div>${button(`Run AI field research for ${num(s.tpd)} t/day`, 'data-ai data-m88-action="research"', true)}`, 'm88-research')}`);
@@ -259,14 +294,21 @@ export function workingsHTML(vm, A, detailBags = {}) {
   const w = vm.workings, p = vm.shell.sourceProgress, b = detailBags, range = vm.decision.planningRange;
   const detail = (id, label, body, open = false) => `<details class="m88-card m88-disclosure" data-feature="workings-${id}"${open ? ' open' : ''}><summary>${esc(label)}</summary><div class="m88-detail-body">${body}</div></details>`;
   const progress = `<div class="m88-hint m88-progress" data-feature="workings-source-progress" aria-live="polite">Screening estimate${w.modelVersion ? ` · model ${esc(w.modelVersion)}` : ''} · ${p ? `${num(p.settled)} of ${num(p.total)} sources checked${p.gaps ? `, ${many(p.gaps, 'source')} with gaps` : ''}${p.skipped ? `, ${p.skipped} skipped` : ''}` : 'source checks pending'}</div>`;
+  const factorList = factors => factors.length
+    ? `<ul class="m88-factor-list">${factors.map(f => {
+      const plain = f.basis || f.label || 'Factor';
+      const scale = [fin(f.score100) ? `score ${num(f.score100)}` : null, fin(f.weight) ? `weight ${num(f.weight)}%` : null].filter(Boolean).join(' · ');
+      return `<li>${esc(plain)}${scale ? ` <span class="m88-scale">${esc(scale)}</span>` : ''}</li>`;
+    }).join('')}</ul>`
+    : '—';
   const build = w.scoreBuild.map(r => tr(r.label, [unit(r.weightPct, '%'), rated(num(r.score100), scoreBand(r.score100)), num(r.adds, 1),
-    r.factors.map(f => `${esc(f.label)} ${num(f.score100)}${fin(f.weight) ? ` × ${num(f.weight)}%` : ''}${f.basis ? `: ${esc(f.basis)}` : ''}`).join(' · '),
+    factorList(r.factors),
   ])).join('');
   const foot = `<tfoot>${tr('Total', [unit(w.scoreBuild.reduce((acc, p) => acc + (p.weightPct || 0), 0), '%'), '', rated(num(w.scoreTotal), scoreBand(w.scoreTotal)), range ? `Planning range ${num(range[0])}–${num(range[1])} as quotes replace estimates` : 'Planning range pending'])}</tfoot>`;
   const monitor = `${w.wells.map(x => `<p>${esc(x.name || 'Monitoring well')} · ${unit(x.d, ' km', 1)} · ${unit(x.depth, ' m below ground', 1)} · ${esc(x.date || 'date unavailable')}</p>`).join('')}
     ${w.history.map(h => `<p>${esc(h.at)} · ${num(h.score)}/100 · ${esc(h.reason)}</p>`).join('')}`;
   return screen('Show workings', `${progress}
-    ${section('workings-score-build', heading(`How the score of ${num(w.scoreTotal)} is built`, '', true) + table(['Part', 'Weight', 'Score', 'Adds', 'Factors (score · how it’s scaled)'], build, 'm88-build', foot))}
+    ${section('workings-score-build', heading(`How the score of ${num(w.scoreTotal)} is built`, '', true) + table(['Part', 'Weight', 'Score', 'Adds', 'Factors'], build, 'm88-build', foot))}
     ${detail('inputs', `Every input, range, calculation and source (${w.records.length})`, (b.inputs || inputTable(w.records)) + `<div class="m88-actions">${button('Restore automatic values', 'data-auto-reset')}${button('Download all inputs (CSV)', 'data-m88-action="export-inputs"')}</div>`, true)}
     ${detail('assumptions', 'Calculated assumptions and utility estimates', [b.assumptions, b.pricing, b.strategy].filter(Boolean).join('') || hint('No additional calculations available.'))}
     ${detail('monitoring', `Monitoring evidence (${w.wells.length}) and score history (${w.history.length})`, b.monitoring || monitor.trim() || hint('No monitoring readings or score history yet.'))}
