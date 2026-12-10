@@ -45,8 +45,11 @@
 .m88-menu-item:hover { background: var(--m88-track); }
 .m88-tile-muted, .m88-tile-muted .m88-tile-value, .m88-tile-muted .m88-hint, .m88-tile-muted .m88-lbl { color: #8A938C; }
 .m88-tile-muted { background: #F0F2EE; border-color: #E2E5DF; }
-.m88-factor-list { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
-.m88-factor-list .m88-scale { color: var(--m88-muted); font-size: 12px; }
+.m88-factor-list { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.m88-factor-list li { overflow-wrap: anywhere; }
+.m88-factor-list .m88-factor-plain { display: block; }
+.m88-factor-list .m88-scale { display: block; color: var(--m88-muted); font-size: 12px; }
+.m88-build td:last-child { overflow-wrap: anywhere; }
 .m88-todo-cards { display: none; gap: 12px; }
 .m88-todo-card { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--m88-line); border-radius: 14px; background: #fff; }
 .m88-todo-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

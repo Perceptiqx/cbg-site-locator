@@ -6,14 +6,14 @@ import { evaluateSite } from '../src/assessment.js';
 import { MODEL_85_VERSION, normaliseScoringModel } from '../src/config/scoring-mode.js';
 import { analysisViewModel } from '../src/ui/view-model.js';
 
-test('8.8 F: cropland + habitation >0.5 km passes (not residential review)', () => {
+test('8.8.1 F: cropland + habitation >0.5 km passes (not residential review)', () => {
   assert.equal(landUseGate({ pinLandClass: 40 }, null, undefined, { km: 1.2, basis: 'residential' }).status, 'pass');
   assert.equal(landUseGate({ pinLandClass: 40 }, null, undefined, { km: 0.3, basis: 'residential' }).status, 'review');
   assert.equal(landUseGate({ pinLandClass: 50 }, null, undefined, { km: 2, basis: 'residential' }).status, 'review');
   assert.equal(landUseGate({ pinLandClass: 40 }).status, 'pass');
 });
 
-test('8.8 F: tap-off verify is commercial terms only; no status confirm check', () => {
+test('8.8.1 F: tap-off verify is commercial terms only; no status confirm check', () => {
   const wells = Array.from({ length: 8 }, (_, i) => ({
     name: `W${i}`, d: i + 1, lat: 16.88, lon: 80.25,
     latest: { depth: 7.5, t: '2026-11-25' }, deepest: { depth: 9.2 }, dry_est: 9.0,
@@ -33,7 +33,7 @@ test('8.8 F: tap-off verify is commercial terms only; no status confirm check', 
     ga: { code: '5.06', residual_tpd: 27 }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, {});
   const verify = A.decision.verify || [];
   assert.equal(verify.some(v => v.k === 'tapoff'), false, 'no tapoff status confirm check');
   const offtake = verify.find(v => v.k === 'offtake');
@@ -47,7 +47,7 @@ test('8.8 F: tap-off verify is commercial terms only; no status confirm check', 
   assert.equal(lu?.status, 'pass', `Pin A cropland should pass, got ${lu?.status}`);
 });
 
-test('8.8 F: Decision and Money share one cash payback from build start', () => {
+test('8.8.1 F: Decision and Money share one cash payback from build start', () => {
   const live = {
     place: { state: 'Andhra Pradesh', district: 'NTR' },
     land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * 0.5 }])), grid: null },
@@ -62,15 +62,15 @@ test('8.8 F: Decision and Money share one cash payback from build start', () => 
     ga: { code: '5.06', residual_tpd: 27 }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: [],
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   const basePayback = A.investment?.scenarios?.base?.paybackYears;
   assert.equal(vm.decision.keyNumbers.paybackYears, vm.money.paybackYears);
   assert.equal(vm.decision.keyNumbers.paybackYears, basePayback);
 });
 
-test('8.8 version label is 8.8', () => {
-  assert.equal(MODEL_85_VERSION, '8.8');
-  assert.equal(normaliseScoringModel('8.8'), '8.8');
-  assert.equal(normaliseScoringModel('7.3k'), '8.8');
+test('8.8.1 version label is 8.8.1', () => {
+  assert.equal(MODEL_85_VERSION, '8.8.1');
+  assert.equal(normaliseScoringModel('8.8.1'), '8.8.1');
+  assert.equal(normaliseScoringModel('7.3k'), '8.8.1');
 });
