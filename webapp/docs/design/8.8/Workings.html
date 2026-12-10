@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site analysis — Workings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F4F5F2;font-family:Inter,system-ui,sans-serif;color:#17201B}
+a{color:#1E5A40}a:hover{color:#12402C}
+.card{background:#fff;border:1px solid #E2E5DF;border-radius:14px}
+.num{font-family:'Space Grotesk',Inter,sans-serif}
+.tab{padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;color:#3D4A43}
+.tab:hover{background:#EEF1EC;color:#17201B}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:10px 12px;border-bottom:1px solid #E2E5DF;text-align:left;vertical-align:top}
+.t thead th{background:#F4F5F2;font-size:12px;color:#56635B;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+details summary{cursor:pointer;font-weight:700;font-size:16px;min-height:36px;display:flex;align-items:center}
+</style>
+</helmet>
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<div class="card" style="padding: 14px 22px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 12px"><span class="num" style="background: #1B7F4C; color: #fff; font-weight: 700; border-radius: 10px; padding: 6px 10px; font-size: 18px">92</span><div style="font-weight: 700">Penuganchiprolu site · 15 tonnes gas / day</div></div>
+<div style="font-size: 13px; color: #56635B">Screening estimate · model 8.7.1 · 11 of 11 sources checked, 2 with gaps</div>
+</div>
+<nav aria-label="Analysis sections" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<a class="tab" href="Main.dc.html">Decision</a>
+<a class="tab" href="Money.dc.html">Money</a>
+<a class="tab" href="Site.dc.html">Site checks</a>
+<a class="tab" href="Todo.dc.html">To-do <span style="background: #F6E3C7; color: #7A4300; border-radius: 99px; padding: 2px 8px; font-size: 12px">7</span></a>
+<a class="tab" href="Workings.dc.html" style="margin-left: auto; background: #17201B; color: #fff">Show workings (analysts)</a>
+</nav>
+
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-size: 24px; font-family: 'Space Grotesk', Inter, sans-serif">How the score of 92 is built</h1>
+<table class="t">
+<thead><tr><th scope="col" style="width: 22%">Part</th><th scope="col" style="width: 10%">Weight</th><th scope="col" style="width: 10%">Score</th><th scope="col" style="width: 10%">Adds</th><th scope="col" style="width: 48%">Factors (score · how it's scaled)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Running cost here</th><td>30%</td><td style="color: #14603A; font-weight: 700">100</td><td>30.0</td><td>Delivery ₹1.81/kg (₹3.19 → 100, ₹9.19 → 0) · power ₹13.09/kg (₹13.09 → 100, ₹17.09 → 0) · grass, site works, FOM not scored: same at every site</td></tr>
+<tr><th scope="row">Selling the gas</th><td>25%</td><td style="color: #14603A; font-weight: 700">100</td><td>25.0</td><td>Injection 0.8 km (1 km → 100, 25 km → 0) · standalone route ok above 10 t/day · capacity open</td></tr>
+<tr><th scope="row">Napier grass</th><td>25%</td><td style="color: #14603A; font-weight: 700">83</td><td>20.8</td><td>Cover 5.1× (2× → 100) · irrigation safe 80 · yield 141 t/acre 73 · haul 12.3 km 80 · competition unknown 50</td></tr>
+<tr><th scope="row">Water</th><td>12%</td><td style="color: #1F6E95; font-weight: 700">74</td><td>8.9</td><td>Category safe 80 ×40% · dry depth 4.8 m 92 ×25% · trend −1.4 m/yr 0 ×15% · use 0.3% of spare 97 ×20%</td></tr>
+<tr><th scope="row">Power</th><td>8%</td><td style="color: #14603A; font-weight: 700">91</td><td>7.3</td><td>33 kV substation 3.2 km 84 (1 km → 100, 15 km → 0) · voltage right for 1.95 MVA 100</td></tr>
+</tbody>
+<tfoot><tr><th scope="row">Total</th><td>100%</td><td><br></td><td style="font-weight: 700">92</td><td>Planning range 81–96 as quotes replace estimates</td></tr></tfoot>
+</table>
+</div>
+
+<details class="card" style="padding: 18px 24px" open>
+<summary>Every input, range, calculation and source (107)</summary>
+<table class="t" style="margin-top: 12px">
+<thead><tr><th scope="col" style="width: 30%">Input</th><th scope="col" style="width: 14%">Value</th><th scope="col" style="width: 16%">Range</th><th scope="col" style="width: 14%">Basis</th><th scope="col" style="width: 26%">Source</th></tr></thead>
+<tbody>
+<tr><th scope="row">Napier per t gas</th><td>28.6 t</td><td>fixed</td><td>Standard</td><td>SSS-NIBE field data, 8% silage loss</td></tr>
+<tr><th scope="row">Plant EPC</th><td>₹79.5 cr</td><td>₹64–99 cr</td><td>Estimate</td><td>₹5.3 cr per t/day, no quote yet</td></tr>
+<tr><th scope="row">Power tariff (AP HT 33 kV)</th><td>₹5.85 /kVAh</td><td>₹5.97–6.46 eff.</td><td>Unverified</td><td>APERC FY27 schedule to confirm</td></tr>
+<tr><th scope="row">Gas price</th><td>₹2,110 /MMBtu</td><td>fixed to 2036</td><td>Policy</td><td>GOBARdhan administered price</td></tr>
+<tr><th scope="row">…103 more rows</th><td><br></td><td><br></td><td><br></td><td><br></td></tr>
+</tbody>
+</table>
+<div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap"><button style="height: 44px; padding: 0 14px; border: 1px solid #C9CFC6; background: #fff; border-radius: 10px; font-weight: 600">Restore automatic values</button><button style="height: 44px; padding: 0 14px; border: 1px solid #C9CFC6; background: #fff; border-radius: 10px; font-weight: 600">Download all inputs (CSV)</button></div>
+</details>
+
+<details class="card" style="padding: 18px 24px"><summary>Calculated assumptions and utility estimates</summary><div style="font-size: 14px; color: #3D4A43; margin-top: 8px">Process power by stage, water demand, labour, maintenance, preoperative and construction interest, with formulas.</div></details>
+<details class="card" style="padding: 18px 24px"><summary>Monitoring evidence (8) and score history (6)</summary><div style="font-size: 14px; color: #3D4A43; margin-top: 8px">Live well readings, data refresh dates and each change to the score with its cause.</div></details>
+<details class="card" style="padding: 18px 24px"><summary>Confirmations and quotes</summary><div style="font-size: 14px; color: #3D4A43; margin-top: 8px">Every document added from the To-do list, with date and who added it.</div></details>
+<details class="card" style="padding: 18px 24px"><summary>AI research findings</summary><div style="font-size: 14px; color: #3D4A43; margin-top: 8px">Results of the field research run, each with its source link.</div></details>
+<details class="card" style="padding: 18px 24px"><summary>Data sources and freshness (25+)</summary><div style="font-size: 14px; color: #3D4A43; margin-top: 8px">Land cover, groundwater (CGWB, APWRIMS), weather, soil, roads, power grid, industries, land records: what each gives, when last read, and which are not connected.</div></details>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1550}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
