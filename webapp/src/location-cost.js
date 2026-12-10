@@ -1,9 +1,9 @@
 /**
- * Model 8.5 Location cost helpers — ₹/kg site-varying lines only (no double-count with offtake/feedstock parts).
+ * Model 8.7 Location cost helpers — ₹/kg site-varying lines only (no double-count with offtake/feedstock parts).
  */
-import { FLOOD_MITIGATION, ROAD_ACCESS_GATE, PROJECT_COST } from './config/model-config.js';
+import { FLOOD_MITIGATION, ROAD_ACCESS_GATE } from './config/model-config.js';
 import { assessmentField } from './assessment-field.js';
-import { landValueAssessment } from './land-values.js';
+import { fomNetInrPerKg } from './marga-finmodel.js';
 
 const fin = v => Number.isFinite(v);
 
@@ -23,24 +23,14 @@ export function annualKgOf(I) {
 }
 
 /**
- * Site works ₹/kg: plant land + approach road + water capex + flood platform, annualised.
- * Approach road uses road-access gap beyond all-weather max km.
+ * Site works ₹/kg: approach road + water capex + flood platform, annualised.
+ * Model 8.7: land value removed from Site works / score / banner.
  */
 export function siteWorksInrPerKg(I, { roadAccessKm = null, floodReview = false } = {}) {
   const inputs = I?.estimates?.inputs || I || {};
   const kg = Math.max(1, annualKgOf(I));
   const factor = crf((inputs.interestPct ?? I?.interestPct ?? 10) / 100, inputs.years ?? I?.years ?? 15);
-  const landValue = inputs.landValueAssessment || landValueAssessment(I?.analysis?.pt, {
-    mandal: inputs.mandal || I?.place?.mandal,
-    district: inputs.district || I?.place?.district,
-    roadKm: fin(roadAccessKm) ? roadAccessKm : I?.roadAccessKm,
-  });
-  const landRate = fin(inputs.landLakhPerAcre) && inputs.landLakhPerAcre > 0 ? inputs.landLakhPerAcre : landValue.value;
-  const landCr = fin(inputs.landCapexCr) && inputs.landCapexCr > 0
-    ? inputs.landCapexCr
-    : fin(inputs.plantLandAcres) && inputs.plantLandAcres > 0
-      ? inputs.plantLandAcres * landRate * (1 + (PROJECT_COST.landDevelopmentPct || 0) / 100) / 100
-      : 0;
+  const landCr = 0, landRate = 0, landValue = { value: 0, step: 'excluded', source: 'Model 8.7: land value removed from capex and Site works' };
   const waterLakh = fin(inputs.waterCapexLakh) ? inputs.waterCapexLakh : 0;
   const floodOn = inputs.floodMitigation === true || I?.floodMitigation === true
     || (floodReview && inputs.hflSafe !== true && I?.hflSafe !== true);
@@ -51,25 +41,24 @@ export function siteWorksInrPerKg(I, { roadAccessKm = null, floodReview = false 
     : 0;
   const maxKm = ROAD_ACCESS_GATE.allWeatherMaxKm ?? 2;
   const approachKm = fin(roadAccessKm) ? Math.max(0, roadAccessKm - 0) : (fin(I?.roadAccessKm) ? I.roadAccessKm : 0);
-  // Cost approach only for the gap beyond an on-plot connection; when nearest road > maxKm use full spur length.
   const spurKm = fin(roadAccessKm) && roadAccessKm > maxKm ? roadAccessKm : (fin(I?.approachRoadKm) ? I.approachRoadKm : 0);
   const approachLakh = spurKm * (ROAD_ACCESS_GATE.approachLakhPerKm ?? 25);
-  const annual = (landCr * 1e7 + floodCr * 1e7 + waterLakh * 1e5 + approachLakh * 1e5) * factor;
+  const annual = (floodCr * 1e7 + waterLakh * 1e5 + approachLakh * 1e5) * factor;
   return {
     inrPerKg: annual / kg,
     landCr, landRate, landValue, floodCr, waterLakh, approachLakh, spurKm, approachKm, floodOn, factor, annualKg: kg,
   };
 }
 
-/** FOM credit ₹/kg CBG (higher is better). */
+/** FOM credit ₹/kg CBG — same workbook function as margin (Model 8.7). */
 export function fomCreditInrPerKg(I) {
-  const C = I?.basisEconomics || I?.economics;
-  if (fin(C?.digestate?.fomNetAnnual) && fin(C?.annualKg) && C.annualKg > 0) {
-    return C.digestate.fomNetAnnual / C.annualKg;
+  if (I?.manualOverrides?.manureNetLakhYr && fin(I?.manureNetLakhYr)) {
+    const kg = annualKgOf(I);
+    return kg > 0 ? (I.manureNetLakhYr * 1e5) / kg : null;
   }
-  if (fin(C?.breakdown?.cash?.fomSales)) return Math.abs(C.breakdown.cash.fomSales);
-  // Workbook prior ~ ₹4/kg when FOM sells (3.2 kg × 50% × net).
-  return null;
+  if (fin(I?.basisEconomics?.fomNetInrPerKg)) return I.basisEconomics.fomNetInrPerKg;
+  if (fin(I?.economics?.fomNetInrPerKg)) return I.economics.fomNetInrPerKg;
+  return fomNetInrPerKg();
 }
 
 /** Attach rule-5 assessment fields for Location cost inputs. */
@@ -95,18 +84,18 @@ export function locationCostFields(I, works, r) {
     siteWorksKg: assessmentField({
       value: works?.inrPerKg ?? null,
       unit: 'INR/kg CBG',
-      source: `Land ₹${(works?.landCr || 0).toFixed(2)} cr + water ₹${(works?.waterLakh || 0).toFixed(1)} lakh + flood ₹${(works?.floodCr || 0).toFixed(2)} cr + approach ₹${(works?.approachLakh || 0).toFixed(1)} lakh, annualised`,
+      source: `Water ₹${(works?.waterLakh || 0).toFixed(1)} lakh + flood ₹${(works?.floodCr || 0).toFixed(2)} cr + approach ₹${(works?.approachLakh || 0).toFixed(1)} lakh, annualised (land excluded Model 8.7)`,
       step: 'estimate', fetchedAt: now,
     }),
     fomCreditKg: assessmentField({
       value: fomCreditInrPerKg(I),
-      unit: 'INR/kg CBG', source: 'Saleable FOM net income / annual kg (cropland within 30 km)',
+      unit: 'INR/kg CBG', source: 'Workbook FOM: 3.2 kg/kg × 50% sold × (₹2,500−400) − unsold × ₹150 (fomNetInrPerKg)',
       step: 'estimate', fetchedAt: now,
     }),
     landPrice: assessmentField({
-      value: works?.landRate ?? I?.estimates?.inputs?.landLakhPerAcre ?? PROJECT_COST.landLakhPerAcre ?? null,
-      unit: 'lakh INR/acre', source: works?.landValue?.source || 'Plant land planning price (project_cost_priors)',
-      step: works?.landValue?.step || 'estimate', fetchedAt: works?.landValue?.asOf || now,
+      value: 0,
+      unit: 'lakh INR/acre', source: 'Model 8.7: land value removed from capex, Site works, banner and score',
+      step: 'excluded', fetchedAt: now,
     }),
   };
 }

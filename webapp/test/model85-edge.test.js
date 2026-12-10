@@ -86,10 +86,13 @@ test('edge: no injection in reach + outlets; no injection + no outlets', () => {
   }), null, {});
   assert.ok(none.inputs.roadKm > 0, 'regional cascade km, not ₹0 delivery');
   assert.match(none.estimate?.records?.roadKm?.basis || none.inputs?.estimatedFields && 'estimate' || 'estimate', /./);
-  // Model 8.5.2 §6b: no injection + no outlets scores lower than no injection + outlets
-  // (regional cascade estimate, not ₹0 delivery).
-  assert.ok(none.score.score <= withOutlets.score.score,
-    `no-outlets ${none.score.score} must score ≤ outlets ${withOutlets.score.score}`);
+  // Model 8.5.2 §6b: no injection + no outlets must not beat mapped outlets on offtake
+  // (regional cascade estimate, not ₹0 delivery). Total score may tie within 1 after flat Location-cost drops.
+  const offNone = none.score.parts?.offtake?.v ?? 0;
+  const offOut = withOutlets.score.parts?.offtake?.v ?? 0;
+  assert.ok(offNone <= offOut + 1e-9, `no-outlets offtake ${offNone} must be ≤ outlets ${offOut}`);
+  assert.ok(none.score.score <= withOutlets.score.score + 1,
+    `no-outlets ${none.score.score} must score ≤ outlets ${withOutlets.score.score} + 1`);
   assert.ok((none.inputs.roadKm || 0) > 0 && (withOutlets.inputs.roadKm || 0) > 0);
 });
 
@@ -157,15 +160,15 @@ test('edge: flood review → platform capex auto; HFL-safe removes it', () => {
   assert.equal(off.floodMitigation, false);
 });
 
-test('edge: stored legacy model → migrated to 8.5', () => {
+test('edge: stored legacy model → migrated to 8.7', () => {
   resetScoringModelOverride();
   store.set('scoringModel', '7.3l');
-  assert.equal(normaliseScoringModel('7.3k'), '8.5');
-  assert.equal(normaliseScoringModel('7.3l'), '8.5');
-  assert.equal(normaliseScoringModel('8.1'), '8.5');
-  assert.equal(normaliseScoringModel('8.4'), '8.5');
-  assert.equal(getScoringModel(), '8.5');
-  assert.equal(setScoringModel('7.3k'), '8.5');
-  assert.equal(MODEL_85_VERSION, '8.5');
+  assert.equal(normaliseScoringModel('7.3k'), '8.7');
+  assert.equal(normaliseScoringModel('7.3l'), '8.7');
+  assert.equal(normaliseScoringModel('8.1'), '8.7');
+  assert.equal(normaliseScoringModel('8.4'), '8.7');
+  assert.equal(getScoringModel(), '8.7');
+  assert.equal(setScoringModel('7.3k'), '8.7');
+  assert.equal(MODEL_85_VERSION, '8.7');
   resetScoringModelOverride();
 });

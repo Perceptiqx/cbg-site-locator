@@ -1,0 +1,52 @@
+{
+  "model": "8.7",
+  "asOf": "2026-12-10",
+  "grid": {
+    "bbox": [
+      76.5,
+      12.5,
+      85,
+      20
+    ],
+    "stepDeg": 0.1,
+    "pinsAttempted": 6536,
+    "pinsLandAptg": 2334,
+    "pinsUsed": 2334,
+    "skippedOutsideOrWater": 4202,
+    "filter": "AP+TG state polygon land only (exclude water / outside)"
+  },
+  "tpd": 15,
+  "locationCost": {
+    "feedstockInrPerKg": {
+      "p10": 30.225,
+      "p90": 30.225,
+      "n": 2334
+    },
+    "deliveryGrossInrPerKg": {
+      "p10": 3.19,
+      "p90": 8.24,
+      "n": 2334
+    },
+    "powerInrPerKg": {
+      "p10": 13.09,
+      "p90": 16.18,
+      "n": 2334
+    },
+    "siteWorksInrPerKg": {
+      "p10": 0.046,
+      "p90": 0.046,
+      "n": 2334
+    },
+    "fomCreditInrPerKg": {
+      "p10": 3.12,
+      "p90": 3.12,
+      "n": 2334
+    }
+  },
+  "excludedFactors": [
+    "feedstockInrPerKg",
+    "siteWorksInrPerKg",
+    "fomCreditInrPerKg"
+  ],
+  "note": "AP+TG land-only 0.1° calibration. Factors with p10=p90 are listed in excludedFactors and dropped from Location-cost scoring."
+}

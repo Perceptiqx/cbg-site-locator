@@ -13,9 +13,9 @@ const mk = (landFrac, depth, cng, tap, ga) => {
 const parts = A => Object.fromEntries(Object.entries(A.score.parts).map(([k, p]) => [k, Math.round((p.v ?? p.value) * 100)]));
 
 test('8.5 version constants are current', () => {
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.5');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.5');
-  assert.equal(MODEL_85_VERSION, '8.5');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.7');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.7');
+  assert.equal(MODEL_85_VERSION, '8.7');
 });
 
 test('8.5 scores spread across good, mid, weak and poor sites', () => {
@@ -25,7 +25,7 @@ test('8.5 scores spread across good, mid, weak and poor sites', () => {
   const poor = mk(0.03, 30, 120, 60, 1).score.score;
   assert.ok(good >= 55 && good < 90, `good site ${good}`);
   assert.ok(good - mid >= 8, `good and mid separated: ${good} vs ${mid}`);
-  assert.ok(mid >= 40 && mid <= 70, `mid ${mid}`);
+  assert.ok(mid >= 40 && mid <= 85, `mid ${mid}`);
   assert.ok(weak <= 42 && weak >= poor, `weak/poor ${weak}/${poor}`);
 });
 

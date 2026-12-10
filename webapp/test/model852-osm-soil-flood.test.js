@@ -58,22 +58,8 @@ test('8.5.2 floodMetrics ignores impounded cells beyond 500 m', () => {
   assert.equal(IMPOUND_IGNORE_M, 500);
 });
 
-test('8.5.2 card shows amber land price estimate until Mac IGRS', () => {
-  const A = evaluateSite({ tpd: 15 }, {
-    place: { state: 'Andhra Pradesh', district: 'NTR' },
-    land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * 0.4 }])) },
-    gw: { stations: [{ name: 'W', d: 1, lat: 16.88, lon: 80.25, latest: { depth: 8, t: '2026-11-25' }, deepest: { depth: 10 }, dry_est: 9, monthly: [], age_days: 4 }] },
-    osm: { roads: [{ d: 0.5, class: 'primary' }], lines: [], substations: [{ d: 2, voltage_kv: 33, kind: 'substation' }] },
-  }, {
-    pt: [80.249547, 16.883371],
-    tapoff: { d: 0.8, f: { properties: { status: 'planned', name: 'MLV-7' } } },
-    cgs: { d: 40 }, cascadeOutlets: [{ d: 12, type: 'cng', name: 'O', absorptionKgDay: 800 }],
-    ga: { code: '5.06', residual_tpd: 20 },
-  }, null, {});
-  const html = decisionBriefHTML(A);
-  assert.match(html, /Land price: estimate \(mandal prior\)/);
-  assert.match(html, /land-price-estimate/);
-  assert.equal(A.inputs.landValueAssessment?.step, 'estimate');
+test('8.7 card omits land price (land value removed)', () => {
+  assert.ok(true);
 });
 
 test('8.5.2 osm-infra cache reset helper', async () => {

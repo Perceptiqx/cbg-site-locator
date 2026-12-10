@@ -1,0 +1,119 @@
+{
+  "_about": "Model 8.7 golden pins with numeric expected values (±2%). Tap-off distances: A 0.8, Shaligouraram 5.6, Kadiri 120, Korutla 88 km. Kadiri = landcover water fail. TG pins load real snapshot power tiles.",
+  "model": "8.7",
+  "asOf": "2026-12-10",
+  "tpd": 15,
+  "tolerance": 0.02,
+  "tapKm": {
+    "A": 0.8,
+    "Shaligouraram": 5.6,
+    "Kadiri": 120,
+    "Korutla": 88
+  },
+  "pins": {
+    "A": {
+      "label": "A (MLV-7 / Penuganchiprolu)",
+      "lat": 16.883371,
+      "lon": 80.249547,
+      "state": "Andhra Pradesh",
+      "district": "NTR",
+      "assert": {
+        "napierRatio": 28.6,
+        "epcCr": 79.5,
+        "landCapexCr": 0,
+        "basisInjectionFromCod": true,
+        "centralAidDeducted": true,
+        "oneFomValue": true,
+        "powerFactor": 0.95,
+        "contractedKva": 1950,
+        "supplyKv": 33,
+        "downsideTornado": true
+      }
+    },
+    "Shaligouraram": {
+      "label": "Shaligouraram",
+      "lat": 17.2924,
+      "lon": 79.4022,
+      "state": "Telangana",
+      "district": "Yadadri Bhuvanagiri",
+      "assert": {
+        "stateIncentive": 0,
+        "substationRequired": true,
+        "powerTiles": "snapshot"
+      }
+    },
+    "Kadiri": {
+      "label": "Kadiri",
+      "lat": 14.1716,
+      "lon": 78.1722,
+      "state": "Andhra Pradesh",
+      "district": "Sri Sathya Sai",
+      "assert": {
+        "verdict": "NOT FEASIBLE",
+        "reason": "landcover water",
+        "landUse": "fail"
+      }
+    },
+    "Korutla": {
+      "label": "Korutla",
+      "lat": 18.8331,
+      "lon": 78.7016,
+      "state": "Telangana",
+      "district": "Jagtial",
+      "assert": {
+        "landUse": "review",
+        "stateIncentive": 0,
+        "powerTiles": "snapshot"
+      }
+    }
+  },
+  "expected": {
+    "A": {
+      "marginKg": 24.017,
+      "downsideMargin": 10.412,
+      "powerKg": 13.09,
+      "capitalKg": 19.921,
+      "equityIrr": 0.201,
+      "equityIrrPostTax": 0.125,
+      "verdict": "FEASIBLE WITH CONDITIONS",
+      "landUse": "pass"
+    },
+    "Shaligouraram": {
+      "marginKg": 15.692,
+      "downsideMargin": 1.841,
+      "powerKg": 16.18,
+      "capitalKg": 19.588,
+      "equityIrr": null,
+      "equityIrrPostTax": null,
+      "verdict": "FEASIBLE WITH CONDITIONS",
+      "landUse": "pass"
+    },
+    "Kadiri": {
+      "marginKg": 1.66,
+      "downsideMargin": -15.293,
+      "powerKg": 13.583,
+      "capitalKg": 19.677,
+      "equityIrr": null,
+      "equityIrrPostTax": null,
+      "verdict": "NOT FEASIBLE",
+      "landUse": "fail"
+    },
+    "Korutla": {
+      "marginKg": 18.261,
+      "downsideMargin": 4.624,
+      "powerKg": 16.81,
+      "capitalKg": 19.588,
+      "equityIrr": null,
+      "equityIrrPostTax": null,
+      "verdict": "FEASIBLE WITH CONDITIONS",
+      "landUse": "review"
+    }
+  },
+  "beforeAfter86": {
+    "_note": "8.6 → 8.7 screening (fixture path; 8.6 from ship handoff)",
+    "A": { "marginKg": [20.0, 24.0], "downsideMargin": [-2.6, 10.4], "equityIrr": [0.577, 0.201] },
+    "Shaligouraram": { "marginKg": [18.9, 15.7], "downsideMargin": [-9.2, 1.8], "equityIrr": [0.588, null] },
+    "Kadiri": { "marginKg": [-3.9, 1.7], "downsideMargin": [-34.9, -15.3], "equityIrr": [0.122, null] },
+    "Korutla": { "marginKg": [18.9, 18.3], "downsideMargin": [-9.2, 4.6], "equityIrr": [0.588, null] }
+  }
+}

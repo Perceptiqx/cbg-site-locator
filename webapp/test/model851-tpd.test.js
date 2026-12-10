@@ -24,18 +24,21 @@ const near = {
   cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
 };
 
-test('TPD bands: ≤8 / 8–20 / >20 and minSpan floors', () => {
+test('TPD bands: ≤8 / 8–20 / >20; flat factors stay flat; minSpan on spanning keys', () => {
   assert.equal(tpdScaleBand(5), 'lte8');
   assert.equal(tpdScaleBand(8), 'lte8');
   assert.equal(tpdScaleBand(15), 'mid8to20');
   assert.equal(tpdScaleBand(25), 'gt20');
   const feed = locationCostScale(SITE_SCORE_SCALES, 'feedstockInrPerKg', 15);
-  assert.ok(Math.abs(feed.p90 - feed.p10) >= SITE_SCORE_SCALES.minSpan.feedstockInrPerKg - 1e-9);
+  assert.equal(feed.flat, true);
+  assert.equal(feed.p10, feed.p90);
   const tight = enforceMinSpan(30, 31, 6);
   assert.ok(Math.abs(tight.p90 - tight.p10) >= 6);
+  const power = locationCostScale(SITE_SCORE_SCALES, 'powerInrPerKg', 15);
+  assert.ok(power.p10 < power.p90);
+  assert.ok(Math.abs(power.p90 - power.p10) >= (SITE_SCORE_SCALES.minSpan.powerInrPerKg || 0) - 1e-9);
   const fom = locationCostScale(SITE_SCORE_SCALES, 'fomCreditInrPerKg', 15);
-  assert.ok(fom.p10 > fom.p90);
-  assert.ok(Math.abs(fom.p10 - fom.p90) >= SITE_SCORE_SCALES.minSpan.fomCreditInrPerKg - 1e-9);
+  assert.equal(fom.flat, true);
 });
 
 test('same pin @ 5 TPD with negative margin must not outscore 15 TPD; NOT FEASIBLE banner', () => {

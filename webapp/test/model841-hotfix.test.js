@@ -26,24 +26,18 @@ const nearAnalysis = (tap = 0.8) => ({
   cascadeOutlets: Array.from({ length: 6 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, operator: 'Megha', absorptionKgDay: 800 })),
 });
 
-test('8.5 interim fraction = interimDays / (days × years); 15 mo / 15 yr ≈ 0.083', () => {
-  const days = 330, years = 15, mo = 15;
-  const interimDays = Math.round(days * (mo / 12));
-  const f = interimFraction({ interimDays, days, years });
-  assert.ok(Math.abs(f - interimDays / (days * years)) < 1e-12);
-  assert.ok(Math.abs(f - 0.08333) < 0.002, `fraction ${f}`);
-  assert.ok(f < 0.2, 'must not use min(1, interimDays/days) ≈ 1');
+test('8.7 interimDays stay 0 when tap is nearby', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, nearAnalysis(0.8), null, {});
+  assert.equal(A.inputs.interimDays, 0);
+  assert.equal(A.inputs.deliveryMode, 'trunk');
 });
 
-test('8.5 interim margin within ₹1/kg of trunk at the MLV-7 pin', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
-  assert.equal(A.inputs.deliveryMode, 'interim');
-  const routes = Object.fromEntries((A.score.strategy?.routes || []).map(r => [r.mode, r]));
-  assert.ok(routes.interim && routes.trunk, 'interim and trunk routes present');
-  const f = routes.interim.interimFraction ?? interimFraction(A.inputs);
-  assert.ok(f > 0.05 && f < 0.12, `interimFraction ${f}`);
-  assert.ok(Math.abs(routes.interim.marginKg - routes.trunk.marginKg) <= 1.0,
-    `interim ${routes.interim.marginKg} vs trunk ${routes.trunk.marginKg}`);
+test('8.7 nearby tap uses trunk basis (no interim route)', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, nearAnalysis(0.8), null, {});
+  assert.equal(A.inputs.deliveryMode, 'trunk');
+  const routes = Object.fromEntries((A.score?.strategy?.routes || []).map(r => [r.mode, r]));
+  assert.ok(routes.trunk, 'trunk route present');
+  assert.ok(!routes.interim, 'interim route removed in 8.7');
 });
 
 test('8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penalty)', () => {
@@ -57,10 +51,11 @@ test('8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penal
         ga: { residual_tpd: 27 },
       },
       estimates: { inputs: { cascadePlan: { outletsUsed: 4, weightedKm: 82, shortfallPct: 0 } } },
-    }, { best: { mode: 'interim' } });
-    assert.equal(factors.length, 4, status);
+    }, { best: { mode: 'trunk' } });
+    assert.equal(factors.length, 3, status);
+    assert.deepEqual(factors.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
     const inj = factors.find(f => f.label === 'Injection distance');
-    assert.equal(inj.weight, 60, status);
+    assert.equal(inj.weight, 65, status);
     assert.ok(inj.value >= 0.99, `${status} offtake ${inj.value}`);
   }
 });
@@ -71,9 +66,9 @@ test('8.5 offtake: no injection in reach → cascade km on injection-distance fa
     analysis: { tapoff: { d: 60 }, cgs: { d: 80 }, tapCluster: { plants: 0, tpd: 0 }, ga: { residual_tpd: 5 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 8, weightedKm: 15, shortfallPct: 0 } } },
   }, { best: { mode: 'cascade' } });
-  assert.equal(factors.length, 4);
+  assert.equal(factors.length, 3);
   const inj = factors.find(f => f.label === 'Injection distance');
-  assert.equal(inj.weight, 60);
+  assert.equal(inj.weight, 65);
   assert.ok(inj.value >= 0.99, `15 km cascade → ${inj.value}`);
   assert.match(inj.basis, /cascade/i);
 });

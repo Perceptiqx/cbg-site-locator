@@ -22,14 +22,15 @@ const near = (tap = 0.8) => ({
   cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
 });
 
-test('8.5 brief shows dual payback and Why this site factors', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, near(0.8), null, {});
+test('8.7 brief shows cash payback, Why positives and Watch-outs', () => {
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, near(0.8), null, {});
   const html = decisionBriefHTML(A);
   assert.match(html, /Payback \(cash\)/);
-  assert.match(html, /Payback \(after capital\)/);
-  assert.match(html, /Why this site/);
+  assert.doesNotMatch(html, /Payback \(after capital\)/);
+  assert.match(html, /Why/);
+  assert.match(html, /Watch-outs/);
   assert.match(html, /Location cost/);
-  assert.match(whyThisSiteHTML(A), /Injection distance|Delivered feedstock|Napier coverage/);
+  assert.match(whyThisSiteHTML(A), /Injection distance|Delivered feedstock|Napier coverage|GAIL injection/);
 });
 
 test('What changed lists score/part deltas vs previous pin', () => {

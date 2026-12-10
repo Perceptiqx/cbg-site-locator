@@ -37,12 +37,18 @@ test('multi-voltage substations are eligible, unknown voltages are not fabricate
  const sub={kind:'substation',d:.5,voltage_kv:132,voltages_kv:[132,33],name:'132/33 kV'};
  const E=estimateSite({},{...fixtures,place:{},osm:{substations:[sub]}});
  assert.equal(E.power.lead.name,'132/33 kV');assert.equal(E.inputs.connectionKm,.68);
- const TG=estimateSite({},{...fixtures,place:{state:'Telangana'},osm:{substations:[sub]}});
- assert.ok(TG.load.kva<=1500);assert.equal(TG.power.lead,null);assert.match(TG.power.options.ruleExclusions[0].reason,/11 kV/);
+ // 15 TPD → 1,950 kVA → TG rule prescribes 33 kV; a 132/33 asset is eligible.
+ const TG=estimateSite({tpd:15},{...fixtures,place:{state:'Telangana'},osm:{substations:[sub]}});
+ assert.equal(TG.inputs.contractedKva,1950);assert.equal(TG.inputs.supplyKv,33);
+ assert.ok(TG.power.lead);assert.equal(TG.power.lead.voltageKv,33);
+ const TG11=estimateSite({tpd:10},{...fixtures,place:{state:'Telangana'},osm:{substations:[{kind:'substation',d:.5,voltage_kv:33,name:'33 only'}]}});
+ assert.equal(TG11.inputs.supplyKv,11);assert.equal(TG11.power.lead,null);assert.match(TG11.power.options.ruleExclusions[0].reason,/11 kV/);
  const U=estimateSite({},{osm:{lines:[{d:.01,voltage_kv:null}]}});assert.equal(U.power.lead,null);assert.equal(U.inputs.connectionKm,5);
 });
 test('farther power route and higher connection burden lower power score',()=>{
- const a=estimateSite({},fixtures),b=estimateSite({},{...fixtures,osm:{lines:[{d:10,voltage_kv:11}]}});
+ // 15 TPD needs 33 kV; compare short vs long 33 kV routes.
+ const a=estimateSite({tpd:15},{...fixtures,osm:{lines:[{d:1,voltage_kv:33}],substations:[{d:1,voltage_kv:33,kind:'substation'}]}});
+ const b=estimateSite({tpd:15},{...fixtures,osm:{lines:[{d:10,voltage_kv:33}],substations:[{d:10,voltage_kv:33,kind:'substation'}]}});
  assert.ok(b.power.value<a.power.value);assert.ok(b.inputs.connectionKm>a.inputs.connectionKm);
 });
 test('automatic rerenders update dependent defaults and preserve explicit zero overrides',()=>{

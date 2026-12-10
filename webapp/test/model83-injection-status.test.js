@@ -44,16 +44,12 @@ test('Model 8.5 offtake is distance only — status does not change the score', 
   assert.equal(access(undefined), 1);
 });
 
-test('Model 8.5 keeps status informational and uses four-factor offtake', () => {
-  const planned = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis('planned'));
-  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis('commissioned'));
-  assert.equal(planned.inputs.injectionPointStatus, 'planned');
-  assert.equal(planned.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
-  assert.equal(liveIp.inputs.pipelineLeadMonths, INTERIM_INJECTION_81.months);
+test('Model 8.7 keeps status informational and uses three-factor offtake', () => {
+  const planned = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, analysis('planned'), null, {});
+  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, analysis('commissioned'), null, {});
+  assert.equal(planned.inputs.deliveryMode, liveIp.inputs.deliveryMode);
   assert.equal(planned.inputs.interimDays, liveIp.inputs.interimDays);
-
-  const access = planned.score.parts.offtake.factors.find(f => f.label === 'Injection distance');
-  assert.ok(access.value > 0.99, `0.9 km planned access ${access.value}`);
-  assert.match(access.basis, /confirm with PIL\/GAIL/i);
-  assert.equal(planned.score.parts.offtake.factors.length, 4);
+  const F = planned.score.parts.offtake.factors;
+  assert.equal(F.length, 3);
+  assert.deepEqual(F.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
 });

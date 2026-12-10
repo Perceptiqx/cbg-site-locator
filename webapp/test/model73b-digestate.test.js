@@ -4,7 +4,7 @@ import { economics, digestateBalance, normaliseInputs, supplyPlan, delivery } fr
 import { constraints } from '../src/sitescore.js';
 import { DOWNSIDE, DISPOSAL_INR_T, FOM_MARKET, DIGESTATE_MASS, DOWNSIDE_TEXT } from '../src/config/model-config.js';
 
-const base = { tpd: 15, scoringModel: '8.5', planningEstimate: true, plantCapexCr: 97.5, labourLakhYr: 60, maintenanceLakhYr: 195, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50 };
+const base = { tpd: 15, scoringModel: '8.7', planningEstimate: true, plantCapexCr: 79.5, labourLakhYr: 60, maintenanceLakhYr: 198.75, otherOpexLakhYr: 30, waterPriceM3: 20, powerFixedLakh: 50 };
 const approx = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
 
 test('digestate mass uses per-feed factors and FOM demand uses the configured market', () => {
@@ -30,32 +30,32 @@ test('coverage 0.5 adds the disposal cost to the base margin and a material cons
   approx(half.digestate.coverage, 0.5, 1e-9);
   approx(half.costs.digestateDisposal, 0.5 * pot * DISPOSAL_INR_T / half.annualKg, 1e-9);
   assert.equal(full.costs.digestateDisposal, null);
-  // Half has disposal cost and half the FOM income of full; margin gap is not disposal alone.
   assert.ok(full.marginKg > half.marginKg);
   const c = constraints({ gates: [] }, { economics: half });
   assert.ok(c.some(x => x.kind === 'digestate' && x.severity === 'material'));
   assert.ok(!constraints({ gates: [] }, { economics: full }).some(x => x.kind === 'digestate' && x.severity === 'material'));
 });
 
-test('8.5 downside applies RSS shocks, yield stress and pipeline-delay stress', () => {
+test('8.7 downside applies tornado shocks; no RSS / pipeline-delay', () => {
   for (const deliveryMode of ['cascade', 'trunk']) {
     const C = economics({ ...base, deliveryMode, fomAgriAcres: 1e6, roadKm: 150, cascadePayloadKg: 4000, pipelineKm: 5, truckKmRate: 40, pipelineRateLakhKm: 60, injectionSkidLakh: 300 });
-    const k = C.downside.shockScale;
-    assert.ok(k > 0 && k < 1, 'RSS scale');
+    assert.equal(C.downside.combine, 'tornado');
+    assert.equal(C.downside.shockScale, 1);
+    assert.ok(C.downside.tornado?.length >= 5);
+    assert.ok(C.downside.badYear);
     assert.ok(C.downside.yieldPenaltyKg > 0);
     assert.ok(Number.isFinite(C.downsideMargin));
     assert.ok(C.downsideMargin < C.marginKg);
-    if (deliveryMode === 'cascade') assert.equal(C.downside.pipelineDelayKg, 0);
-    else assert.ok(C.downside.pipelineDelayKg > 0);
+    assert.equal(C.downside.pipelineDelayKg, 0);
   }
+  assert.equal(DOWNSIDE.combine, 'tornado');
+  assert.match(DOWNSIDE_TEXT, /tornado/i);
 });
 
-test('cascade is unaffected by the pipeline delay; pipeline pays the gross cascade gap for the delay months', () => {
+test('Model 8.7: pipeline delay shock deleted for all routes', () => {
   const route = { ...base, roadKm: 150, cascadePayloadKg: 4000, cascadeCycleHours: 8, pipelineKm: 5, truckKmRate: 40, pipelineRateLakhKm: 60, injectionSkidLakh: 300 };
   assert.equal(economics({ ...route, deliveryMode: 'cascade' }).downside.pipelineDelayKg, 0);
-  const I = normaliseInputs({ ...route, deliveryMode: 'trunk' }), D = delivery(I), P = economics(I);
-  const gap = (D.cascade + D.credit.cascade) - (D.pipeline + D.credit.pipeline);
-  assert.ok(gap > 0);
-  approx(P.downside.pipelineDelayKg, gap * DOWNSIDE.pipelineDelayMonths / 12 / I.years, 1e-9);
-  assert.match(DOWNSIDE_TEXT, /load factor −10 pts, pipeline 6 months late/);
+  assert.equal(economics({ ...route, deliveryMode: 'trunk' }).downside.pipelineDelayKg, 0);
+  const I = normaliseInputs({ ...route, deliveryMode: 'trunk' }), D = delivery(I);
+  assert.ok((D.cascade + D.credit.cascade) - (D.pipeline + D.credit.pipeline) > 0);
 });

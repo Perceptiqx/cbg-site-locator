@@ -2,6 +2,31 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.7 — owner decisions + logic/data/display — 10 December 2026
+
+Branch `fix/model-8.7` → base **`dev`** @ `6c02a57` (model 8.6). Spec: Project store `docs/model-8.7-spec.md`. Do not invent data; unknown → **unverified**, keep prior default.
+
+| § | Change |
+| --- | --- |
+| 1 | Tap-off ≤20 km road → **trunk from COD** (full capacity). Interim cascade, cascade depth factor, tap status capacity checks, `interimDays`, `pipelineDelayMonths`, dual lead-time variants removed. Cascade only when tap >20 km |
+| 2 | **Land value = 0** in capex, Site works, banner and score. Land-use gates (water/forest/built-up) kept |
+| 3 | Fixed **`NAPIER_T_PER_T_CBG = 28.6`** (38 kg CBG/t digester, 8% silage). Methane/silage UI removed |
+| 4 | **EPC = 5.3 cr × TPD** linear (79.5 cr @ 15 TPD); machinery inside EPC; repairs 2.5% of EPC |
+| 5 | Central aid: 1.25 cr/TPD + 50% machinery (cap 0.75 cr/TPD), project cap 30 cr. **Deduct before recovery**; single receipt **COD+12** with bridge interest. No “financing only” |
+| 6 | One **`fomNetInrPerKg()`** for Location-cost and margin (3.2 kg FOM/kg, 50% sold, ₹2,500−400, disposal ₹150) |
+| 7 | Base includes sales **3%** + credit **1%**. Downside = tornado individuals + one bad-year line. RSS / `shockScale` / pipeline-delay deleted |
+| 8 | State incentive: **AP only**, toggle default ON (“AP Industrial Policy, to be confirmed”). **TG = 0** |
+| 9 | Power: `energyRs = kWh / PF(0.95) × tariff`. TG HT-I(A) 11 kV **7.65 ₹/kVAh** verified; AP energy **unverified** planning rate + demand ₹475. Contract min(130 kVA/TPD, 1,500) on 11 kV |
+| 10 | TG substations: same power-tile path as AP; golden tests fail loud if TG pin has no SS |
+| 11 | Roads: “pending” only when tile genuinely missing |
+| 12 | Built-up / habitation **&lt;0.5 km** or residential → **review**, never pass |
+| 13–18 | Why = positives only; Watch-outs for negatives; no “payback after capital”; IRR labelled pre-tax + post-tax (25.17%); opex +5%/yr; y1/y2 util 70/85 then 90; stress DSCR &lt;1 → Feasible with conditions; hide routes &gt;150 km; competition uses `competingSupplyPct` |
+| 19 | `public/data/calibration.json` from 0.1° AP+TG grid (≥200 pins); `site_score_scales` refreshed with minSpan |
+
+**Unverified (kept, labelled):** AP HT energy ₹/kVAh (demand verified); GAIL compression/transport payments under ACP; AP Industrial Policy incentive terms.
+
+**Goldens:** A (16.883371, 80.249547), Shaligouraram, Kadiri (NOT FEASIBLE / water), Korutla (land-use review). Suite: `webapp/test/model87-golden.test.js` + `golden.json`.
+
 ## Model 8.6 — Overture, WRIS water, tiled snapshots, routing — 9–10 December 2026
 
 Branch `cursor/model-8.6-overture-wris-9e59` → base **`dev`** (PR #11 merged @ `b214f64`). Suite: **502** tests green. No masking: every value records source + step; missing widens range.

@@ -73,27 +73,26 @@ test('panel label never says No usable answer when a value exists', () => {
   assert.ok(!hasUsableValue(assessmentField({ value: null, step: 'estimate' })));
 });
 
-test('scaleByPercentiles: p10→100, p90→0; invert for FOM credit', () => {
+test('scaleByPercentiles: p10→100, p90→0; delivery has span; flat FOM is known:false', () => {
   const s = SITE_SCORE_SCALES;
-  assert.ok(Math.abs(scaleByPercentiles(s.feedstockInrPerKg.p10, s.feedstockInrPerKg.p10, s.feedstockInrPerKg.p90).value - 1) < 1e-9);
-  assert.ok(Math.abs(scaleByPercentiles(s.feedstockInrPerKg.p90, s.feedstockInrPerKg.p10, s.feedstockInrPerKg.p90).value - 0) < 1e-9);
+  // Delivery retains a discriminating p10↔p90 span.
+  assert.ok(s.deliveryGrossInrPerKg.p10 < s.deliveryGrossInrPerKg.p90);
+  assert.ok(Math.abs(scaleByPercentiles(s.deliveryGrossInrPerKg.p10, s.deliveryGrossInrPerKg.p10, s.deliveryGrossInrPerKg.p90).value - 1) < 1e-9);
+  assert.ok(Math.abs(scaleByPercentiles(s.deliveryGrossInrPerKg.p90, s.deliveryGrossInrPerKg.p10, s.deliveryGrossInrPerKg.p90).value - 0) < 1e-9);
   const mid = scaleByPercentiles(30, 24, 36).value;
   assert.ok(mid > 0.4 && mid < 0.6, `mid ${mid}`);
-  // FOM: higher credit is better — library keeps p10 > p90 so p10→100, p90→0.
-  const fom = s.fomCreditInrPerKg;
-  assert.ok(fom.p10 > fom.p90, `FOM invert band p10 ${fom.p10} > p90 ${fom.p90}`);
-  const hi = scaleByPercentiles(fom.p10, fom.p10, fom.p90);
-  const lo = scaleByPercentiles(fom.p90, fom.p10, fom.p90);
-  assert.ok(Math.abs(hi.value - 1) < 1e-9);
-  assert.ok(Math.abs(lo.value - 0) < 1e-9);
-  assert.ok(hi.value > lo.value);
+  // Flat calibration (p10 === p90) → known:false (dropped from Location-cost scoring).
+  const flat = scaleByPercentiles(s.feedstockInrPerKg.p10, s.feedstockInrPerKg.p10, s.feedstockInrPerKg.p90);
+  assert.equal(flat.known, false);
+  assert.equal(s.fomCreditInrPerKg.p10, s.fomCreditInrPerKg.p90);
 });
 
 test('library site_score_weights / scales / gates present', () => {
   assert.equal(SITE_SCORE_WEIGHTS.economics, 30);
   assert.equal(SITE_SCORE_WEIGHTS.offtake, 25);
   assert.equal(SITE_SCORE_WEIGHTS.location_cost.feedstock, 35);
-  assert.ok(SITE_SCORE_SCALES.feedstockInrPerKg.p10 < SITE_SCORE_SCALES.feedstockInrPerKg.p90);
+  assert.ok(SITE_SCORE_SCALES.deliveryGrossInrPerKg.p10 < SITE_SCORE_SCALES.deliveryGrossInrPerKg.p90);
+  assert.ok(SITE_SCORE_SCALES.excludedFactors?.includes('feedstockInrPerKg'));
   assert.ok(LAND_USE_GATE.failClasses.includes(80));
   assert.ok(LAND_USE_GATE.reviewClasses.includes(50));
   assert.equal(ROAD_ACCESS_GATE.allWeatherMaxKm, 2);

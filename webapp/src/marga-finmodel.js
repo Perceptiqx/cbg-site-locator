@@ -1,21 +1,18 @@
-// Model 8.4 — Marga 15 TPD workbook operating model (site-selection cash cost).
-// Numbers come from feedstock_library.json → globals.marga_15tpd. Do not invent priors here.
-import { MARGA_15TPD, PRICE_SCHEMES } from './config/model-config.js';
+// Model 8.7 — Marga operating model with fixed Napier 28.6 and linear EPC 5.3 cr/TPD.
+// Numbers come from feedstock_library.json → globals.marga_15tpd / napier_t_per_t_cbg. Do not invent priors here.
+import { MARGA_15TPD, PRICE_SCHEMES, NAPIER_T_PER_T_CBG } from './config/model-config.js';
 
 const M = () => MARGA_15TPD;
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 
-/** Napier kg per kg CBG from Workings solids / VS / methane yield / recovery / CH₄ / density / silage. */
-export function napierKgPerKgCbg(methaneYieldM3PerKgVs = M().biomethane.methaneYieldM3PerKgVs, B = M().biomethane) {
-  const y = num(methaneYieldM3PerKgVs, B.methaneYieldM3PerKgVs);
-  // biogas m³/kg feed = TS × VS × yield / CH₄ fraction; CBG kg = biogas × recovery × density; inflate by silage loss.
-  const biogasM3PerKgFeed = B.totalSolids * B.volatileSolids * y / B.ch4Fraction;
-  const cbgKgPerKgFeed = biogasM3PerKgFeed * B.recovery * B.cbgDensityKgPerM3;
-  return 1 / cbgKgPerKgFeed / (1 - B.silageLoss);
+/** Napier kg per kg CBG — Model 8.7 fixed constant (methane/silage UI removed). */
+export function napierKgPerKgCbg(_methaneYieldM3PerKgVs, _B = M().biomethane) {
+  void _methaneYieldM3PerKgVs; void _B;
+  return NAPIER_T_PER_T_CBG ?? 28.6;
 }
 
 /** t Napier per t CBG (same figure as kg/kg). */
-export const napierRatioTPerT = (yieldM3 = M().biomethane.methaneYieldM3PerKgVs) => napierKgPerKgCbg(yieldM3);
+export const napierRatioTPerT = () => napierKgPerKgCbg();
 
 /** Own-lease ex-farm ₹/t (lease + cultivation + planting/years + harvest + handling). */
 export function ownExFarmInrPerT(N = M().napier) {
@@ -72,19 +69,24 @@ export function cascadeLogisticsInrPerKg(weightedKm, O = M().offtake) {
   return O.cascadeLogisticsBaseInrPerKg + O.cascadeLogisticsPerKm * num(weightedKm);
 }
 
-/** Phase A2 TPD scaling (all estimated). */
+/** Model 8.7 TPD scaling: EPC linear at 5.3 cr/TPD; contract kVA = 130×TPD (33 kV above 1,500, uncapped). */
 export function tpdScale(tpd, C = M()) {
   const t = Math.max(1, num(tpd, C.capex.referenceTpd));
   const ref = C.capex.referenceTpd;
+  const epcCrPerTpd = C.capex.epcCrPerTpdAt15; // linear (exponent 0)
+  const rawKva = C.power.contractedKvaPerTpd * t;
+  const cap11 = C.power.contractedKvaCap11kv ?? 1500;
   return {
     tpd: t,
-    contractedKva: C.power.contractedKvaPerTpd * t,
+    contractedKva: rawKva,
+    contractedKvaRaw: rawKva,
+    supplyKv: rawKva > cap11 ? 33 : 11,
     staff: C.opex.staffBase + C.opex.staffPerTpd * t,
     labourLakhYr: (C.opex.staffBase + C.opex.staffPerTpd * t) * C.opex.lakhPerHead,
     adminCrYr: C.opex.adminCrBase + C.opex.adminCrPerTpd * t,
     cascadeCapexCr: C.offtake.cascadeCapexCrAt15Tpd * t / ref,
-    epcCrPerTpd: C.capex.epcCrPerTpdAt15 * (ref / t) ** C.capex.epcScaleExponent,
-    plantCapexCr: t * C.capex.epcCrPerTpdAt15 * (ref / t) ** C.capex.epcScaleExponent,
+    epcCrPerTpd,
+    plantCapexCr: t * epcCrPerTpd,
   };
 }
 

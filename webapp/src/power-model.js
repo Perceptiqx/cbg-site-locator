@@ -69,10 +69,26 @@ export function connectionOptions(candidates, kva, state) {
 export function tariffFor(state, kv) {
   const t = HT_TARIFFS[state];
   if (!t) return null;
-  const meta = { category: t.category, url: t.url, effective: t.effective, order: t.order, excluded: t.excluded, state };
-  if (!t.verified) return t.demandVerified ? { ...meta, partial: true, energy: null, demand: t.demandVerified, reference: t.reference } : null;
+  const meta = {
+    category: t.category, url: t.url, effective: t.effective, order: t.order, excluded: t.excluded, state,
+    verified: t.verified === true, status: t.status || (t.verified ? 'verified' : 'unverified'),
+    billingDemandFloorShare: t.billingDemandFloorShare ?? 0.8, reference: t.reference || null,
+  };
   const row = t.byKv?.[kv] || t.byKv?.[11];
-  return row ? { ...row, ...meta, kv: t.byKv?.[kv] ? kv : 11 } : null;
+  if (!row) {
+    // Demand-only fallback when energy schedule is missing.
+    if (t.demandVerified || Number.isFinite(Object.values(t.byKv || {})[0]?.demand)) {
+      const demand = Object.values(t.byKv || {})[0]?.demand ?? null;
+      return { ...meta, partial: true, energy: null, demand, unit: 'kVAh' };
+    }
+    return null;
+  }
+  return {
+    ...row, ...meta,
+    kv: t.byKv?.[kv] ? kv : 11,
+    partial: row.energyStatus === 'unverified' || t.verified !== true,
+    energyStatus: row.energyStatus || meta.status,
+  };
 }
 
 export function assessPower(I, { option = null, options = null, candidates = {}, industry = null } = {}) {

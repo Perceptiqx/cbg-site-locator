@@ -40,6 +40,8 @@ export const ROAD_ACCESS_GATE = cfg('road_access_gate');
 export const NAPIER_MILL_PRICE = cfg('napier_mill_price');
 export const PROCUREMENT_SCALE = cfg('procurement_score_scale');
 export const NAPIER_BOOK = cfg('napier_book');
+/** Model 8.7 fixed Napier requirement (t fresh / t CBG). */
+export const NAPIER_T_PER_T_CBG = cfg('napier_t_per_t_cbg');
 export const PROJECT_COST = cfg('project_cost_priors');
 export const PROJECT_COST_RANGE = { low: GLOBALS.project_cost_priors.low, high: GLOBALS.project_cost_priors.high };
 export const OPEX = cfg('opex_priors');
@@ -71,8 +73,9 @@ export const GRID_CELL_M = cfg('grid_cell_m');
 export const SNAPSHOT_STALE_DAYS = cfg('snapshot_stale_days');
 export const HANDBOOK_POLICY_2026 = cfg('handbook_policy_2026');
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
-const loadPts = DOWNSIDE.loadFactorPts != null ? `, load factor ${signed(DOWNSIDE.loadFactorPts).replace('%',' pts')}` : (DOWNSIDE.yield != null ? `, yield ${signed(DOWNSIDE.yield)}` : '');
-export const DOWNSIDE_TEXT = `price ${signed(DOWNSIDE.price)}, feedstock ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}${loadPts}, pipeline ${DOWNSIDE.pipelineDelayMonths} months late; shocks combined as root-sum-square, compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}${DOWNSIDE.syncPriceFloor81 === false ? '; no sync-price downside floor' : ''}`;
+const outAbs = DOWNSIDE.outputAbsUtil ?? (DOWNSIDE.output != null ? 1 + DOWNSIDE.output : 0.8);
+const outPts = `, Output ${Math.round(outAbs * 100)}%`;
+export const DOWNSIDE_TEXT = `tornado: price ${signed(DOWNSIDE.price)}, Napier ${signed(DOWNSIDE.feed)}, power ${signed(DOWNSIDE.power)}${outPts}, no state incentive; plus one bad-year line (price −5% + Napier +15% + Output 80% absolute); cash-flow downside = bad year only; compression payment excluded${DOWNSIDE.keepTransportPay ? ', cascade transport payment kept' : ''}`;
 
 /** Every constant whose status is 'verify', for the handbook check list. */
 export const toVerify = () => Object.entries(GLOBALS).filter(([, v]) => v?.status === 'verify').map(([k, v]) => ({ key: k, value: v.value, unit: v.unit, source: v.source }));

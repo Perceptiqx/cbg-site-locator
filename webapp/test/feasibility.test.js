@@ -54,12 +54,12 @@ test('confirmation gaps prevent high confidence even with a high numerical score
 test('delivered cost changes offtake attractiveness without using GA intake',()=>{
  const a=siteScore({...base,deliveryCostKg:1,priceKg:100}),b=siteScore({...base,deliveryCostKg:20,priceKg:100});assert.ok(a.parts.offtake.v>b.parts.offtake.v);
 });
-test('storage loss is grossed up by 1/(1-loss), and invalid inputs are bounded',()=>{
- assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:22}).acres,1237.5);
- // Model 8.4 default: napierRatio ≈29.4 includes silage; loss=0 (no double-count). Explicit loss still grosses acres.
- assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:25}).acres,1406.25);
- assert.ok(Math.abs(needs({tpd:15,days:330,napierYield:150,loss:0}).acres - needs({tpd:15,days:330,napierYield:150,loss:0,napierRatio:29.4}).acres) < 1e-6);
- const i=normaliseInputs({tpd:-10,napierYield:0,loss:100,tariff:NaN});assert.equal(i.tpd,1);assert.equal(i.napierYield,1);assert.equal(i.loss,90);assert.equal(i.tariff,7);assert.ok(Number.isFinite(needs(i).acres));
+test('Model 8.7: Napier ratio fixed 28.6 and silage loss folded in (loss input forced 0)',()=>{
+ // normaliseInputs forces napierRatio=28.6 and loss=0.
+ assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:22}).acres,1415.7);
+ assert.equal(needs({tpd:15,days:330,napierYield:100,loss:12,napierRatio:25}).acres,1415.7);
+ assert.ok(Math.abs(needs({tpd:15,days:330,napierYield:150}).acres - needs({tpd:15,days:330,napierYield:150,napierRatio:28.6}).acres) < 1e-6);
+ const i=normaliseInputs({tpd:-10,napierYield:0,loss:100,tariff:NaN});assert.equal(i.tpd,1);assert.equal(i.napierYield,1);assert.equal(i.loss,0);assert.equal(i.tariff,7);assert.ok(Number.isFinite(needs(i).acres));
 });
 test('8.5 cascade cost uses the workbook logistics hire curve',()=>{
  const d=delivery({tpd:12,days:330,utilisationPct:100,roadKm:40,cascadePayloadKg:500,truckKmRate:50,tripFixedCost:100,cascadeAnnualCost:0,scoringModel:'8.5'});
