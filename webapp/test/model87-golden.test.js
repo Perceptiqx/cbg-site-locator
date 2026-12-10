@@ -120,6 +120,10 @@ function summarise(id, A) {
     capitalKg: C?.costs?.capital ?? null,
     equityIrr: inv?.equityIrr ?? null,
     equityIrrPostTax: inv?.equityIrrPostTax ?? null,
+    minDscr: inv?.minDscr ?? null,
+    minDscrPostRamp: inv?.minDscrPostRamp ?? null,
+    year3CfadsCr: inv?.year3CfadsCr ?? null,
+    year3DebtServiceCr: inv?.year3DebtServiceCr ?? null,
     verdict: A.decision?.feasibility?.outcome,
     deliveryMode: A.inputs?.deliveryMode,
     napierRatio: A.inputs?.napierRatio,
@@ -148,10 +152,10 @@ function near(actual, expected, label, tol = TOL) {
 }
 
 test('8.7 version labels', () => {
-  assert.equal(MODEL_LABEL, '8.7');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.7');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.7');
-  assert.equal(MODEL_85_VERSION, '8.7');
+  assert.equal(MODEL_LABEL, '8.7.1');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-8.7.1');
+  assert.equal(ESTIMATION_VERSION, 'screening-8.7.1');
+  assert.equal(MODEL_85_VERSION, '8.7.1');
   assert.equal(NAPIER_T_PER_T_CBG ?? NAPIER_CFG, 28.6);
   assert.equal(napierKgPerKgCbg(), 28.6);
   assert.equal(tpdScale(15).epcCrPerTpd, 5.3);
@@ -270,7 +274,13 @@ test('8.7 golden numeric expectations ±2% for all four pins', async () => {
     near(row.powerKg, exp.powerKg, `${id} powerKg`);
     near(row.capitalKg, exp.capitalKg, `${id} capitalKg`);
     if (exp.equityIrr != null) near(row.equityIrr, exp.equityIrr, `${id} equityIrr`);
+    else assert.equal(row.equityIrr, null, `${id} equityIrr null`);
     if (exp.equityIrrPostTax != null) near(row.equityIrrPostTax, exp.equityIrrPostTax, `${id} equityIrrPostTax`);
+    else assert.equal(row.equityIrrPostTax, null, `${id} equityIrrPostTax null`);
+    if (exp.minDscr != null) near(row.minDscr, exp.minDscr, `${id} minDscr`);
+    if (exp.minDscrPostRamp != null) near(row.minDscrPostRamp, exp.minDscrPostRamp, `${id} minDscrPostRamp`);
+    if (exp.year3CfadsCr != null) near(row.year3CfadsCr, exp.year3CfadsCr, `${id} year3CfadsCr`);
+    if (exp.year3DebtServiceCr != null) near(row.year3DebtServiceCr, exp.year3DebtServiceCr, `${id} year3DebtServiceCr`);
     assert.equal(row.verdict, exp.verdict, `${id} verdict`);
     if (exp.landUse) assert.equal(row.landUse, exp.landUse, `${id} landUse`);
   }
