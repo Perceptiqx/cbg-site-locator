@@ -103,7 +103,7 @@ export function todoItems(A, { includeDone = false, confirmations = {} } = {}) {
   if (by.economics) {
     const move = C.annualKg > 0 && I.years > 0 && fin(I.interestPct) ? 1e7 * crf(I.interestPct / 100, I.years) / C.annualKg : null;
     add('economics', !by.economics.bad || !!I.manualOverrides?.plantCapexCr, 'MONEY', `Get an EPC quote for a ${fmt(I.tpd)} t/day plant`,
-      `${fin(move) ? `Every ₹1 cr on the plant moves profit by about ${rs(move, 1)}/kg. ` : ''}Confirm the price to build before committing.`, '2–3 EPC firms', 'Add quote', 'plantCapexCr');
+      `${fin(move) ? `Every ₹1 cr on the plant moves profit by about ${rs(move, 1)}/kg. ` : ''}Confirm the price to build before committing.`, '2–3 EPC firms', 'Add quote', 'evidence.todos.verify:economics');
   }
   if (by.feedstock) {
     const purchased = A?.supply?.feeds?.find(f => f.id === 'napier')?.purchaseT;
@@ -362,7 +362,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         label: p.label,
         weightPct: p.weightPct,
         score100: p.score100,
-        adds: fin(p.score100) && fin(p.weightPct) ? (p.score100 / 100) * p.weightPct : null,
+        adds: fin(S.parts?.[p.id]?.v) && fin(p.weightPct) ? S.parts[p.id].v * p.weightPct : null,
         factors: p.factors,
       })),
       scoreTotal: score,
