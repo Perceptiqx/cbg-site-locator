@@ -1,5 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
+/* Model 8.8 owns the only tab row (Decision | Money | Site | To-do | Show workings). */
+#panel:has(.m88-shell) > .panel-nav { display: none; }
+
 .m88-shell, .m88-screen, .m88-topbar, .m88-tabs {
   --m88-ground: #F4F5F2;
   --m88-card: #fff;
