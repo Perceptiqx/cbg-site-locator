@@ -1,5 +1,5 @@
 /**
- * Model 8.7.1 cash-flow-only: line escalation, ACP price path, negative IRR label, Year-3 CFADS.
+ * Model 8.8 cash-flow-only: line escalation, ACP price path, negative IRR label, Year-3 CFADS.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

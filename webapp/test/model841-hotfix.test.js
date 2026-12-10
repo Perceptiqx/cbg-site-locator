@@ -84,10 +84,10 @@ test('8.5 keeps downside scale for verdict but excludes margins from Location co
   assert.ok(!F.some(f => /margin/i.test(f.label)));
 });
 
-test('8.5 card: injection km · status to confirm; water dryDepth; hide Your plan when = basis', () => {
+test('8.5 card: injection km · on; water dryDepth; hide Your plan when = basis', () => {
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
   const metrics = firstScreenMetricsHTML(A);
-  assert.match(metrics, /0\.8 km · status to confirm/);
+  assert.match(metrics, /0\.8 km · on/);
   assert.match(metrics, /Water depth[\s\S]*9\.2 m|9\.0 m|7\.5 m/);
   const html = decisionBriefHTML(A);
   assert.equal(A.inputs.deliveryMode, A.basisRoute);
@@ -100,7 +100,7 @@ test('8.5 plain-language feasibility verdict with Why / Next checks / key number
   assert.ok(FV, 'feasibility block');
   assert.ok(['FEASIBLE', 'FEASIBLE WITH CONDITIONS', 'NOT FEASIBLE'].includes(FV.outcome), FV.outcome);
   assert.ok(FV.why.length >= 1 && FV.why.length <= 5);
-  assert.ok(FV.nextChecks.some(t => /PIL\/GAIL/i.test(t)));
+  assert.ok(FV.nextChecks.some(t => /GAIL/i.test(t)));
   assert.ok(Number.isFinite(FV.keyNumbers.profitBase));
   const html = decisionBriefHTML(A);
   assert.match(html, /Feasibility/);
@@ -118,5 +118,5 @@ test('8.5 brief power uses costed workbook kWh/kg; no Napier yield sensitivity',
   assert.match(md, /Costed [\d.]+ kWh\/kg \(workbook basis\)/);
   assert.doesNotMatch(md, /Napier yield/);
   assert.match(md, /### Why|## Decision/);
-  assert.match(md, /Confirm tap-off status/);
+  assert.match(md, /Agree GAIL commercial terms/);
 });

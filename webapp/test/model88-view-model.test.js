@@ -46,7 +46,7 @@ function pinAAnalysis() {
 }
 
 test('price-to-profit rows sum to margin within ₹0.01 for Pin A', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.7.1', pinLandClass: 40 }, pinALive(), pinAAnalysis(), null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 40 }, pinALive(), pinAAnalysis(), null, {});
   const C = A.basisEconomics || A.economics;
   assert.ok(Number.isFinite(C.marginKg), 'expected finite margin');
   const check = priceToProfitReconciles(C, 0.01);
@@ -57,7 +57,7 @@ test('price-to-profit rows sum to margin within ₹0.01 for Pin A', () => {
 });
 
 test('analysisViewModel exposes Decision/Money/Site/To-do/Workings fields without HTML', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.7.1', pinLandClass: 40 }, pinALive(), pinAAnalysis(), null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8', pinLandClass: 40 }, pinALive(), pinAAnalysis(), null, {});
   const vm = analysisViewModel(A, { place: pinALive().place });
   assert.equal(vm.shell.plantSizeLabel, 'tonnes gas / day');
   assert.equal(vm.shell.tpd, 15);

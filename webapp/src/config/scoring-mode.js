@@ -1,21 +1,22 @@
-// Model 8.7.1 — single scoring model. Stored 7.3k–8.7 preferences force-migrate to 8.7.1.
+// Model 8.8 — single scoring model. Stored 7.3k–8.7.1 preferences force-migrate to 8.8.
 // Saved assessment snapshots keep their own modelVersion label for "Older model — reassess".
 import { store } from '../lib/store.js';
 
-export const MODEL_85_VERSION = '8.7.1';
-export const DEFAULT_SCORING_MODEL = '8.7.1';
+export const MODEL_85_VERSION = '8.8';
+export const DEFAULT_SCORING_MODEL = '8.8';
 export const SCORING_MODELS = {
-  '8.7.1': { id: '8.7.1', label: '8.7.1', version: MODEL_85_VERSION },
-  '8.7': { id: '8.7.1', label: '8.7.1', version: MODEL_85_VERSION },
-  '8.5': { id: '8.7.1', label: '8.7.1', version: MODEL_85_VERSION },
+  '8.8': { id: '8.8', label: '8.8', version: MODEL_85_VERSION },
+  '8.7.1': { id: '8.8', label: '8.8', version: MODEL_85_VERSION },
+  '8.7': { id: '8.8', label: '8.8', version: MODEL_85_VERSION },
+  '8.5': { id: '8.8', label: '8.8', version: MODEL_85_VERSION },
 };
 
 let overrideMode = null;
 
-/** Map any store/URL/radio value to 8.7.1 (force-migrate legacy prefs). */
+/** Map any store/URL/radio value to 8.8 (force-migrate legacy prefs). */
 export function normaliseScoringModel(mode) {
   void mode;
-  return '8.7.1';
+  return '8.8';
 }
 
 export function getScoringModel() {

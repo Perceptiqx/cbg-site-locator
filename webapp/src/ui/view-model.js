@@ -192,6 +192,8 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const V = A?.investment || {}, base = V.scenarios?.base || {}, stress = V.scenarios?.stress || V.scenarios?.p90 || {};
   const P = A?.estimate?.procurement?.selected || {}, bad = C.downside?.badYear || {};
   const K = D.feasibility?.keyNumbers || {};
+  // Model 8.8 F.4: one payback everywhere — cash from build start (feasibility keyNumbers).
+  const paybackYears = K.paybackYears ?? null;
   const W = S.weights || SITE_WEIGHTS;
   const score = S.score;
   const band = scoreBand(score);
@@ -304,7 +306,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         profitBase: K.profitBase ?? C.marginKg ?? null,
         profitDown: K.profitDown ?? C.downsideMargin ?? null,
         yearlyCashCr: K.yearlyCashCr ?? null,
-        paybackYears: base.ok ? base.paybackYears : K.paybackYears ?? null,
+        paybackYears,
         injectionKm: K.injectionKm ?? null,
         napierCoverage: K.napierCoverage ?? null,
         waterDepthM: K.waterDepthM ?? null,
@@ -335,7 +337,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       band: mBand,
       priceToProfit: p2p,
       investment: A?.investment || null,
-      paybackYears: base.ok ? base.paybackYears : K.paybackYears ?? null,
+      paybackYears,
       sensitivity: A?.sensitivity || null,
       costKg: C.costKg ?? null,
       priceKg: C.priceKg ?? null,

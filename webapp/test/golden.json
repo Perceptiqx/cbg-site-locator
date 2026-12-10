@@ -1,6 +1,6 @@
 {
-  "_about": "Model 8.7.1 golden pins with numeric expected values (±2%). Tap-off distances: A 0.8, Shaligouraram 5.6, Kadiri 120, Korutla 88 km. Kadiri = landcover water fail. TG pins load real snapshot power tiles. Cash-flow: line opex escalation + ACP flat to 2036-03-31 then +3%/yr.",
-  "model": "8.7.1",
+  "_about": "Model 8.8 golden pins with numeric expected values (±2%). Tap-off distances: A 0.8, Shaligouraram 5.6, Kadiri 120, Korutla 88 km. Kadiri = landcover water fail. TG pins load real snapshot power tiles. Cash-flow: line opex escalation + ACP flat to 2036-03-31 then +3%/yr.",
+  "model": "8.8",
   "asOf": "2026-12-11",
   "tpd": 15,
   "tolerance": 0.02,

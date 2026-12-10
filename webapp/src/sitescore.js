@@ -25,7 +25,7 @@ export const SITE_WEIGHTS = {
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Location cost', offtake: 'Gas offtake', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline', portfolio: 'Route portfolio' };
-export const SCORE_MODEL_VERSION = 'screening-8.7.1';
+export const SCORE_MODEL_VERSION = 'screening-8.8';
 export { MODEL_85_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
@@ -257,14 +257,15 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   const trunkOk = trunkInReach && TF.ok;
   const injFeasible = trunkOk || cgdInReach;
     const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
-    const injStatus = fin(tap) && (!fin(cgs) || tap <= cgs) ? trunkStatus : cgdStatus;
     const injScale = Sc.injectionKm || { good: 1, bad: 25 };
     const casScale = Sc.cascadeWeightedKm || { good: 15, bad: 80 };
     const injDist = injFeasible && fin(injKm)
       ? lin(injKm, injScale.good, injScale.bad)
       : (fin(cascadeKm) ? lin(cascadeKm, casScale.good, casScale.bad) : depth);
+    // Model 8.8: tap-off is always treated as on/full for screening; status labels are not shown.
+    void trunkStatus; void cgdStatus;
     const injBasis = injFeasible
-      ? `Nearest listed injection ${fin(injKm) ? injKm.toFixed(1) + ' km' : 'not found'} (status ${injStatus} — confirm with PIL/GAIL; not scored). ${injScale.good} km → 100, ${injScale.bad} km → 0.`
+      ? `Nearest listed injection ${fin(injKm) ? injKm.toFixed(1) + ' km' : 'not found'}. ${injScale.good} km → 100, ${injScale.bad} km → 0.`
       : (plan && fin(plan.weightedKm)
         ? `No injection in reach: cascade weighted ${plan.weightedKm.toFixed(1)} km (${casScale.good}→100, ${casScale.bad}→0).`
         : fin(cascadeKm)
@@ -295,7 +296,7 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
         headBasis = `GA residual ${ga.residualTpd.toFixed(2)} TPD ÷ (plant ${I.tpd} + competing ${competing}) = ${ratio.toFixed(2)}×. ${headScale.good}× → 100, ${headScale.bad}× → 0.`;
       }
     }
-  void depth; void trunkStatus; void cgdStatus;
+  void depth;
   return [
     { label: 'Injection distance', weight: W.injectionDistance ?? 65, value: injDist, basis: injBasis, ...(regional && !plan ? { step: 'estimate' } : {}) },
     { label: 'Route feasible', weight: W.routeFeasible ?? 20, value: routeFeasible, known: routeKnown, basis: routeBasis },
@@ -660,7 +661,7 @@ export function feasibilityVerdict(S, I, extra = {}) {
   }
 
   const nextChecks = [
-    'Confirm tap-off status and connection date with PIL/GAIL',
+    'Agree GAIL commercial terms: quantity, delivery point, pressure and gas quality',
     'Get an EPC quote for the plant',
     'Sign Napier farmer / lease agreements for the acreage you need',
     'Ask the DISCOM for a feasibility letter',
@@ -724,10 +725,10 @@ export function decide(S, I, extra = {}) {
   // First-screen verdict is FEASIBLE / WITH CONDITIONS / NOT FEASIBLE; score remains for ranking.
   const title = FV.headline, tone = FV.tone, summary = FV.summary, investigate = FV.outcome;
   const routeQuote = basisRoute === 'portfolio' ? 'delivery-route' : ROUTE_NAMES[basisRoute] || 'delivery';
+  // Model 8.8: tap-off is always on/full — GAIL/PIL item is commercial terms only (no status confirm).
   const verify = [
-    { k: 'tapoff', bad: true, text: 'Confirm tap-off status and connection date with PIL/GAIL.' },
     ...(I.estimates ? [{ k: 'economics', bad: !(I.economics?.complete), text: `Get EPC, feedstock and ${routeQuote} quotations; Location cost uses planning values until quotes are entered.` }] : []),
-    { k: 'offtake', bad: !E.offtake, text: 'Confirm full quantity, delivery point, pressure, quality and commercial terms in writing. GA residual is contextual only.' },
+    { k: 'offtake', bad: !E.offtake, text: 'Agree GAIL commercial terms in writing: quantity, delivery point, pressure and gas quality.' },
     { k: 'feedstock', bad: !E.feedstock, text: `Confirm monthly supply, irrigation and contracts; Napier needs about ${Math.round(extra.acres || 0).toLocaleString('en-IN')} acres before supply reserve.` },
     { k: 'water', bad: !E.water, text: `Test seasonal yield, quality and recovery at this pin against ${Math.round(I.waterM3Day || 0)} m³/day. Monitoring levels are not bore depth.` },
     { k: 'power', bad: !I.powerConfirmed, text: `Ask the DISCOM for a feasibility letter: ${Math.round(extra.kva || 0)} kVA, supply voltage, feeder headroom, route, charges and lead time.` },
