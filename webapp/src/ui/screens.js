@@ -22,7 +22,7 @@ const rated = (s, b) => `<span class="m88-rated" style="${theme(b)}">${esc(s)} <
 const chip = (label, band) => `<span class="m88-chip" style="${theme(band)}">${esc(label)}</span>`;
 const button = (text, attrs, primary = false) => `<button type="button" class="m88-btn${primary ? ' m88-primary' : ''}" ${attrs}>${esc(text)}</button>`;
 const hint = text => `<div class="m88-hint">${esc(text)}</div>`;
-const section = (feature, inner, classes = '') => `<section class="m88-card m88-section ${classes}" data-feature="${feature}">${inner}</section>`;
+const section = (feature, inner, classes = '') => `<section id="m88-${feature}" class="m88-card m88-section ${classes}" data-feature="${feature}">${inner}</section>`;
 const screen = (label, html) => `<section class="m88-screen" aria-label="${label}">${html}</section>`;
 const heading = (title, aside = '', main = false) => `<div class="m88-heading"><h${main ? '1' : '2'}>${esc(title)}</h${main ? '1' : '2'}>${aside}</div>`;
 const tr = (label, cells) => `<tr><th scope="row">${esc(label)}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
@@ -114,7 +114,7 @@ function priceToProfitHTML(vm) {
     const left = 100 * (Math.min(r.start, r.end) - lo) / (hi - lo), width = 100 * Math.abs(r.end - r.start) / (hi - lo);
     const total = r.kind === 'total', price = r.kind === 'price', band = moneyBand(p.marginKg);
     const amount = total || price ? rs(r.valueKg, 2) : signed(r.displayKg, 2);
-    return `<div class="m88-flow-row m88-flow-${r.kind}${r.id === 'capital' ? ' m88-flow-capital' : ''}" ${total ? `style="${theme(band)}"` : ''}>
+    return `<div class="m88-flow-row m88-flow-${r.kind}${r.id === 'capital' ? ' m88-flow-capital' : ''}" data-feature="money-row-${r.id}" ${total ? `style="${theme(band)}"` : ''}>
       <div class="m88-flow-label">${esc(r.label)}<small>${esc(r.note)}</small></div>
       <div class="m88-flow-track" aria-hidden="true"><i style="left:${left}%;width:${width}%"></i></div>
       <div class="m88-flow-amount m88-num">${esc(amount)}${total ? `<small>${band.word}</small>` : ''}</div></div>`;
@@ -241,7 +241,7 @@ export function todoHTML(vm, A) {
 
 function sourceLink(key) {
   const src = SOURCES[key], url = src?.url || key, text = src?.title || key || 'Not supplied';
-  return typeof url === 'string' && /^https?:\/\//i.test(url)
+  return typeof url === 'string' && (/^https?:\/\//i.test(url) || (src && url.startsWith('docs/')))
     ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
 }
 function inputTable(records) {

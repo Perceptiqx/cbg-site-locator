@@ -157,6 +157,8 @@
 .m88-detail-body { margin-top: 10px; }
 .m88-detail-body .m88-actions, [data-m88-sizes] .m88-actions { margin-top: 12px; }
 .m88-detail-body :where(button, select, summary, input:not([type="checkbox"])) { min-height: 44px; }
+.m88-detail-body a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--m88-primary); overflow-wrap: anywhere; }
+.m88-detail-body label:has(input[type="checkbox"]) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 .m88-research { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .m88-research > div { max-width: 760px; }
 .m88-progress { text-align: right; }
