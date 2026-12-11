@@ -6,13 +6,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateSite } from '../src/assessment.js';
 import { buildScenarioRows } from '../src/scenario-workbench.js';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { analysisViewModel, SUPPLY_COVER_DEFINITION } from '../src/ui/view-model.js';
-import { moneyHTML, siteHTML, workingsHTML } from '../src/ui/screens.js';
+import { moneyHTML, siteHTML, workingsHTML, bestSizeHTML, shellTopBarHTML } from '../src/ui/screens.js';
 import { MODEL_85_VERSION, DEFAULT_SCORING_MODEL, normaliseScoringModel } from '../src/config/scoring-mode.js';
 import { SCORE_MODEL_VERSION } from '../src/sitescore.js';
 import { ESTIMATION_VERSION } from '../src/estimation.js';
 import { legacyNapierScoreHTML, procurementHTML } from '../src/procurement-ui.js';
 import { industryHTML } from '../src/industry-ui.js';
+
+const css = readFileSync(new URL('../src/ui/model88.css', import.meta.url), 'utf8');
 
 function pinALive() {
   const wells = Array.from({ length: 8 }, (_, i) => ({
@@ -123,6 +130,76 @@ test('8.8.2 Pin A best size names binding limit', async () => {
   assert.match(money, /Use this size \(20 t\/day\)|This is already your plant size/);
   assert.match(money, /Supply cover/);
   assert.doesNotMatch(money, />Grass cover</);
+});
+
+test('8.8.2 best-size loading wrapper is replaceable when workbench rows arrive', async () => {
+  const live = pinALive(), an = pinAAnalysis();
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const loadingVm = analysisViewModel(A, { place: live.place, workbenchRows: null });
+  assert.equal(loadingVm.money.sizes, null);
+  const loading = bestSizeHTML(loadingVm);
+  assert.match(loading, /id="m88-money-best-size"/);
+  assert.match(loading, /Comparing plant sizes for this route/);
+
+  // Same path feasibility.js uses: find #m88-money-best-size and replace outerHTML.
+  const host = { innerHTML: `<div>${loading}<div data-m88-sizes></div></div>` };
+  const rows = await buildScenarioRows({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const readyVm = analysisViewModel(A, { place: live.place, workbenchRows: rows });
+  const found = /id="m88-money-best-size"/.test(host.innerHTML);
+  assert.equal(found, true);
+  host.innerHTML = host.innerHTML.replace(
+    /<section id="m88-money-best-size"[\s\S]*?<\/section>/,
+    bestSizeHTML(readyVm),
+  );
+  assert.match(host.innerHTML, /Best size for this site/);
+  assert.match(host.innerHTML, /\d[\d,]*(?:\.\d+)?\s*t\/day/);
+  assert.match(host.innerHTML, /Grass limits you to 20 t\/day/);
+});
+
+test('8.8.2 top bar: title above controls; buttons/labels nowrap (900 and 1280)', () => {
+  assert.match(css, /\.m88-topbar-id\s*\{[^}]*flex:\s*1\s+1\s+100%/);
+  assert.match(css, /\.m88-topbar \.m88-btn[\s\S]*?white-space:\s*nowrap/);
+  assert.match(css, /\.m88-topbar \.m88-size[\s\S]*?white-space:\s*nowrap/);
+  assert.match(css, /\.m88-actions, \.m88-heading, \.m88-topbar/);
+  assert.doesNotMatch(css, /@container m88-shell \(min-width: 900px\)\s*\{[\s\S]*?\.m88-topbar[\s\S]*?flex-wrap:\s*nowrap/);
+
+  const live = pinALive(), an = pinAAnalysis();
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40 }, live, an, null, {});
+  const vm = analysisViewModel(A, { place: live.place });
+  const bar = shellTopBarHTML(vm, { pt: an.pt });
+  assert.match(bar, /m88-topbar-id[\s\S]*m88-actions/);
+
+  // Layout proof at 900 and 1280 when Chrome is available.
+  if (!process.env.CHROME_BIN) return;
+  const tmp = mkdtempSync(join(tmpdir(), 'atlas-topbar-'));
+  try {
+    const body = [1280, 900].map(width =>
+      `<div style="width:${width}px"><div class="m88-shell" data-width="${width}">${bar}</div></div>`).join('');
+    const file = join(tmp, 'topbar.html');
+    writeFileSync(file, `<!doctype html><meta charset="utf-8"><style>body{margin:0}${css.replace(/^@import[^\n]+/, '')}</style>${body}
+      <script>
+        const failures = [];
+        for (const root of document.querySelectorAll('.m88-shell')) {
+          const width = Number(root.dataset.width);
+          const place = root.querySelector('.m88-place');
+          const actions = root.querySelector('.m88-topbar .m88-actions');
+          if (!place || !actions) { failures.push(width + ': missing place/actions'); continue; }
+          const pr = place.getBoundingClientRect(), ar = actions.getBoundingClientRect();
+          if (pr.bottom > ar.top + 1) failures.push(width + ': title not above controls');
+          for (const el of actions.querySelectorAll('.m88-btn, .m88-size, .m88-export-menu > summary')) {
+            const cs = getComputedStyle(el);
+            if (cs.whiteSpace !== 'nowrap') failures.push(width + ': missing nowrap on ' + el.className);
+            if (el.scrollWidth > el.clientWidth + 1) failures.push(width + ': text clipped/wrapped in ' + (el.textContent || '').trim().slice(0, 40));
+          }
+        }
+        document.body.textContent = 'TOPBAR_RESULT:' + JSON.stringify(failures);
+      </script>`);
+    const run = spawnSync(process.env.CHROME_BIN, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+      '--disable-background-networking', '--no-first-run', `--user-data-dir=${join(tmp, 'profile')}`, '--window-size=1440,900', '--dump-dom', pathToFileURL(file).href],
+    { encoding: 'utf8', timeout: 45000 });
+    const result = run.stdout?.match(/<body>TOPBAR_RESULT:(.*?)<\/body>/s)?.[1];
+    assert.equal(result, '[]', result || run.stderr?.slice(-500) || run.error?.message);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
 test('8.8.2 fold depth under Site Everything we checked is ≤2', () => {

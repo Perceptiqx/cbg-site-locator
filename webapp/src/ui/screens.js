@@ -204,7 +204,8 @@ function bankHTML(vm) {
 
 export function bestSizeHTML(vm) {
   const best = vm.money.bestSize;
-  if (!vm.money.sizes) return hint('Comparing plant sizes for this route…');
+  // Loading and ready states share #m88-money-best-size so workbench refresh can replace the card.
+  if (!vm.money.sizes) return section('money-best-size', hint('Comparing plant sizes for this route…'));
   if (!best?.tpd) return section('money-best-size', heading('Best size for this site')
     + `<p>${esc(best?.bindingLimit || 'No compared size clears the grass, power, water and bad-year checks together.')}</p>`);
   const yours = best.tpd === vm.shell.tpd;

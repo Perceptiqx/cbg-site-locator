@@ -114,7 +114,9 @@ test('review header: place name once, no Site actions, export menu present', () 
   assert.doesNotMatch(html, /Site actions/);
   assert.match(html, /m88-export-menu/);
   assert.match(html, /Feasibility brief/);
-  assert.match(css, /max-height:\s*120px/);
+  assert.match(css, /\.m88-topbar-id\s*\{[^}]*flex:\s*1\s+1\s+100%/);
+  assert.match(css, /\.m88-topbar \.m88-btn[\s\S]*white-space:\s*nowrap/);
+  assert.doesNotMatch(css, /\.m88-topbar\s*\{[^}]*max-height:\s*120px/);
 });
 
 test('review to-do / workings layout CSS and factor bullets', () => {
