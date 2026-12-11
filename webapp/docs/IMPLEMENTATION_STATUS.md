@@ -2,6 +2,17 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.0 Part 2 — power + water data — 12 December 2026
+
+Branch `cursor/model-9.0-power-water-db7b` stacked on Part 1 (`cursor/model-9.0-route-engine-db7b` / #21). Accuracy only.
+
+| § | Change |
+| --- | --- |
+| 5 | **Power catalog** (`scripts/build_substations.js` → `data/substations_ap_tg.geojson`): APIIC APTRANSCO/DISCOM → curated TG TRANSCO/DISCOM CSV (geocode, drop &gt;3 km from village) → OSM `power=substation` (voltage from name or `unknown voltage`). Nearest ≥33 kV by road (×1.35); connection = km×₹/km + bay (`unverified`). Nothing ≤15 km road or only unknown-voltage → **Power unknown**, score min–max (never mid 50), **block Strong**. Target: ≥14/15 golden pins resolved |
+| 6 | **Water** (`scripts/build_gw_category.js` → `data/gw_category_ap_tg.json` + `mandals_ap_tg.geojson`): CGWB GWRA-2025 category per mandal (PIP). Trend = Theil–Sen on pre-monsoon (Apr–Jun) wells ≤10 km, ≥5 years; else trend unknown and weight → category. Need-vs-source after digestate recycle; borewell if Safe/Semi-critical else canal/river ≤2 km + permission to-do. Score 12 pts: category 50% / trend 30% / need-vs-source 20%. Target: category on all 15 golden pins |
+
+**Tests:** `webapp/test/model90-power-water.test.js`; suite green. Goldens refreshed for catalog connection distances.
+
 ## Model 9.0 Part 1 — route engine / offtake / running cost — 11 December 2026
 
 Branch `cursor/model-9.0-route-engine-db7b` → base **`dev`** (after #20 @ `24fc360`). Accuracy only; no UI redesign. Parts 2–3 follow.

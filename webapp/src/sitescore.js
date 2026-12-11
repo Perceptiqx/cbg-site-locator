@@ -45,13 +45,18 @@ export function cleanAI(si) {
 }
 export const tierOf = score => Number.isFinite(score) ? TIERS.find(([t]) => score >= t)[1] : null;
 
-// Composite of factors; unresolved factors use a 0.5 midpoint and a 0–1 band.
+// Composite of factors; unresolved factors use a 0.5 midpoint and a 0–1 band
+// unless omitMidpoint (Model 9.0 power unknown — never a neutral 50).
 // Factors marked dropped (flat p10=p90 calibration) are excluded and weights renormalised.
 function composite(factors, spread = 0.1) {
   const active = factors.filter(f => !f.dropped && f.weight > 0);
+  const mid = active.filter(f => !(f.omitMidpoint && f.known === false));
   const wSum = active.reduce((s, f) => s + f.weight, 0) || 100;
-  const share = f => f.weight / wSum;
-  const v = active.reduce((s, f) => s + share(f) * (f.known === false ? 0.5 : f.value), 0);
+  const midSum = mid.reduce((s, f) => s + f.weight, 0) || wSum;
+  const share = (f, sum = wSum) => f.weight / sum;
+  const midVal = mid.length
+    ? mid.reduce((s, f) => s + share(f, midSum) * (f.known === false ? 0.5 : f.value), 0)
+    : null;
   const side = k => active.reduce((s, f) => s + share(f) * (
     f.known === false ? k
       : fin(k ? f.high : f.low) ? clamp(k ? f.high : f.low)
@@ -59,8 +64,10 @@ function composite(factors, spread = 0.1) {
   ), 0);
   const only = k => active.reduce((s, f) => s + share(f) * (f.known === false ? k : f.value), 0);
   return {
-    v: clamp(v), low: clamp(side(0)), high: clamp(side(1)), ulow: clamp(only(0)), uhigh: clamp(only(1)),
+    v: midVal == null ? null : clamp(midVal),
+    low: clamp(side(0)), high: clamp(side(1)), ulow: clamp(only(0)), uhigh: clamp(only(1)),
     unresolvedWeight: active.filter(f => f.known === false).reduce((s, f) => s + f.weight * 100 / wSum, 0),
+    omitMidpoint: midVal == null,
     dropped: factors.filter(f => f.dropped).map(f => f.label),
   };
 }
@@ -369,30 +376,26 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   return rows.length ? rows : otherFeed;
 }
 
-/** Model 8.5 power: route km 60% + voltage suitability 40%. */
+/** Model 9.0 power: road km to ≥33 kV (60%) + voltage ≥33 (40%). Unknown → no midpoint 50. */
 export function powerFactors85(I, X) {
   const W = SITE_SCORE_WEIGHTS.power_factors || { routeKm: 60, voltage: 40 };
   const Sc = SITE_SCORE_SCALES.powerRouteKm || { good: 1, bad: 15 };
   const d = X.power?.lead?.d ?? X.power?.routeKm ?? I.connectionKm;
-  const unknown = X.power?.status === 'unknown' || !fin(d);
-  const kmScore = unknown ? 0.5 : lin(d, Sc.good, Sc.bad);
-  const kv = X.power?.lead?.voltageKv ?? X.power?.option?.kv ?? null;
-  const kva = I.basisNeeds?.kva ?? I.estimates?.load?.contractedKva ?? I.contractedKva ?? (I.tpd || 15) * 130;
-  const mva = kva / 1000;
-  let volt = 0.5, voltKnown = false, voltBasis = 'Voltage suitability unresolved.';
-  if (fin(kv)) {
-    voltKnown = true;
-    if (mva > 1.5) {
-      volt = kv >= 33 ? 1 : kv >= 11 ? 0.5 : 0.2;
-      voltBasis = `${kv} kV for ${(mva).toFixed(2)} MVA load (>1.5 MVA): 33 kV → 100, 11 kV only → 50.`;
-    } else {
-      volt = kv >= 11 ? 1 : 0.4;
-      voltBasis = `${kv} kV for ${(mva).toFixed(2)} MVA load (≤1.5 MVA): 11/33 kV suitable → 100.`;
-    }
+  const unknown = X.power?.status === 'unknown' || X.power?.blockStrong || !fin(d) || d > 15;
+  if (unknown) {
+    return [
+      { label: 'Power unknown', weight: 100, value: null, known: false, omitMidpoint: true,
+        basis: X.power?.factors?.[0]?.basis || 'Nothing within 15 km road at ≥33 kV, or only unknown-voltage substations. Score is a min–max range; Strong blocked.' },
+    ];
   }
+  const kmScore = lin(d, Sc.good, Sc.bad);
+  const kv = X.power?.lead?.voltageKv ?? X.power?.option?.kv ?? null;
+  const volt = fin(kv) && kv >= 33 ? 1 : 0.2;
   return [
-    { label: 'Route km to 11/33 kV', weight: W.routeKm, value: kmScore, known: !unknown, basis: unknown ? 'No eligible voltage-tagged substation or line mapped.' : `${X.power?.lead?.name || 'Mapped asset'}${kv ? `, ${kv} kV` : ''} at ${d.toFixed(1)} km (${Sc.good} → 100, ${Sc.bad} → 0).` },
-    { label: 'Voltage suitability', weight: W.voltage, value: volt, known: voltKnown, basis: voltBasis },
+    { label: 'Road km to ≥33 kV', weight: W.routeKm, value: kmScore, known: true,
+      basis: `${X.power?.lead?.name || 'Mapped substation'}${kv ? `, ${kv} kV` : ''} at ${d.toFixed(1)} km road (${Sc.good} → 100, ${Sc.bad} → 0). Connection cost = km × ₹/km + bay (unverified).` },
+    { label: 'Voltage ≥33 kV', weight: W.voltage, value: volt, known: fin(kv),
+      basis: fin(kv) ? `${kv} kV for ~1.95 MVA (15 TPD): ≥33 kV required.` : 'Voltage unresolved.' },
   ];
 }
 
@@ -436,10 +439,18 @@ export function siteScore(I) {
       };
     }
     const W = X.water;
-    parts.water = { v: W.value, low: W.low, high: W.high, ulow: W.ulow ?? W.value, uhigh: W.uhigh ?? W.value, unresolvedWeight: W.unresolvedWeight || 0, status: W.status, factors: W.factors, short: W.status === 'confirmed' ? 'Tested supply / demand' : `Regional groundwater; ${X.groundwater.n} wells`, note: `Extraction category 40%, dry-season depth 25%, trend 15%, demand vs assessed unused resource 20%. ${W.quality} Monitoring levels do not establish bore depth, discharge or drilling success.` };
+    parts.water = { v: W.value, low: W.low, high: W.high, ulow: W.ulow ?? W.value, uhigh: W.uhigh ?? W.value, unresolvedWeight: W.unresolvedWeight || 0, status: W.status, factors: W.factors, short: W.status === 'confirmed' ? 'Tested supply / demand' : `Regional groundwater; ${X.groundwater.n} wells`, note: `Model 9.0 water: category 50%, Theil–Sen pre-monsoon trend 30% (weight folds into category when trend unknown), need-vs-source 20%. ${W.quality}` };
     const pf = powerFactors85(I, X);
     const pc = composite(pf);
-    parts.power = { v: pc.v, low: pc.low, high: pc.high, ulow: pc.ulow, uhigh: pc.uhigh, unresolvedWeight: pc.unresolvedWeight, status: X.power.status || 'modelled', factors: pf, short: X.power.lead ? `${X.power.lead.name}, ${X.power.lead.voltageKv} kV, ${X.power.lead.d.toFixed(1)} km` : 'Power access unresolved', note: 'Model 8.5 power: route km to 11/33 kV 60%, voltage suitability 40%. Power ₹/kg is scored only in Location cost.' };
+    const powerUnknown = X.power?.status === 'unknown' || X.power?.blockStrong || pc.omitMidpoint;
+    parts.power = {
+      v: powerUnknown ? null : pc.v, low: pc.low, high: pc.high, ulow: pc.ulow, uhigh: pc.uhigh,
+      unresolvedWeight: powerUnknown ? 100 : pc.unresolvedWeight,
+      status: powerUnknown ? 'unknown' : (X.power.status || 'modelled'),
+      factors: pf, blockStrong: powerUnknown,
+      short: powerUnknown ? 'Power unknown' : (X.power.lead ? `${X.power.lead.name}, ${X.power.lead.voltageKv} kV, ${X.power.lead.d.toFixed(1)} km road` : 'Power access unresolved'),
+      note: 'Model 9.0 power: road km to ≥33 kV 60%, voltage ≥33 kV 40%. Connection cost = km × ₹/km + bay (unverified). Unknown → range only, never neutral 50; Strong blocked.',
+    };
   } else {
     if (I.analysis?.score != null || I.offtakeCoverage != null) {
       const network = I.analysis?.score == null ? 0.5 : clamp(I.analysis.score / 100), q = I.offtakeCoverage;
@@ -475,15 +486,34 @@ export function siteScore(I) {
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
-  const weighted = side => Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (side ? (p[side] ?? clamp(p.v + (side === 'low' ? -0.12 : 0.12))) : p.v), 0);
+  const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown';
+  // Midpoint skips null-v parts (power unknown). Renormalise only when some present parts are null;
+  // incomplete part sets (legacy / missing estimates) keep absolute weights so provisional stays e.g. 35.
+  const nullPresent = Object.values(parts).some(p => p.v == null);
+  const knownWeight = Object.entries(parts).reduce((s, [k, p]) => s + (p.v == null ? 0 : weights[k]), 0) || 100;
+  const weighted = side => {
+    if (!side) {
+      return Object.entries(parts).reduce((s, [k, p]) => {
+        if (p.v == null) return s;
+        if (nullPresent) return s + (weights[k] / knownWeight) * 100 * p.v;
+        return s + weights[k] * p.v;
+      }, 0);
+    }
+    return Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (p[side] ?? (p.v == null ? (side === 'low' ? 0 : 1) : clamp(p.v + (side === 'low' ? -0.12 : 0.12)))), 0);
+  };
   const raw = have ? Math.round(weighted()) : null;
   const score = have === of ? raw : null;
-  const range = have === of ? [Math.min(raw, Math.round(weighted('low'))), Math.max(raw, Math.round(weighted('high')))] : null;
-  // Range from unresolved inputs alone: known parts at their value, unresolved parts at their bounds.
-  const unresolvedRange = have === of ? [0, 1].map(end => Math.round(Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * ((end ? p.uhigh : p.ulow) ?? p.v), 0))) : null;
+  const range = have === of ? [Math.min(raw ?? 0, Math.round(weighted('low'))), Math.max(raw ?? 100, Math.round(weighted('high')))] : null;
+  const unresolvedRange = have === of ? [0, 1].map(end => Math.round(Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * ((end ? p.uhigh : p.ulow) ?? (p.v == null ? end : p.v)), 0))) : null;
   const unresolved = Object.keys(parts).filter(k => parts[k].status === 'unknown' || (parts[k].unresolvedWeight || 0) >= 30);
   const unresolvedPoints = Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (p.unresolvedWeight || 0) / 100, 0);
-  return { score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints), tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null, provisional: raw, raw, parts, gates, caps, have, of, weights, strategy, ai: !!X?.coverage.ai, modelVersion: activeModelVersion(I.scoringModel), unresolved };
+  return {
+    score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints),
+    tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null,
+    provisional: raw, raw, parts, gates, caps, have, of, weights, strategy,
+    ai: !!X?.coverage.ai, modelVersion: activeModelVersion(I.scoringModel), unresolved,
+    blockStrong, bandCap: blockStrong ? 79 : null,
+  };
 }
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.

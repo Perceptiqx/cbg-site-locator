@@ -25,13 +25,22 @@ const fin = v => Number.isFinite(v);
  * @param {number|null|undefined} s score 0–100
  * @returns {{ id: string, label: string, color: string, text: string, textAlt?: string, bg: string, score: number|null }}
  */
-export function scoreBand(s) {
+/**
+ * @param {number|null|undefined} s score 0–100
+ * @param {{ bandCap?: number|null, blockStrong?: boolean }} [opts]
+ * Model 9.0: when power is unknown, blockStrong / bandCap ≤ 79 so the label can never be Strong.
+ */
+export function scoreBand(s, opts = {}) {
   if (!fin(s)) {
     return { id: 'unknown', label: '—', color: '#56635B', text: '#56635B', bg: '#E2E5DF', score: null };
   }
-  const score = Math.max(0, Math.min(100, s));
+  let score = Math.max(0, Math.min(100, s));
+  if (opts.blockStrong || fin(opts.bandCap)) {
+    const cap = fin(opts.bandCap) ? opts.bandCap : 79;
+    score = Math.min(score, cap);
+  }
   const band = SCORE_BANDS.find(b => score >= b.min && score <= b.max) || SCORE_BANDS[SCORE_BANDS.length - 1];
-  return { ...band, score };
+  return { ...band, score, blockedStrong: !!(opts.blockStrong || (fin(opts.bandCap) && s >= 80)) };
 }
 
 /**

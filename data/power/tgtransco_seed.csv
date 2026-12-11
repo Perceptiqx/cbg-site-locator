@@ -1,0 +1,3 @@
+name,village,mandal,state,voltage,operator
+# Seed TG TRANSCO / DISCOM names for geocoding. Add rows as official lists are confirmed.
+# Columns: name,village,mandal,state,voltage,operator

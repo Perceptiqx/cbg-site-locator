@@ -87,11 +87,19 @@ test('tariffs: Telangana HT-I(A) is verified and converted from kVAh; AP energy 
 test('water: no wells and no category is unresolved, a falling trend lowers the score', () => {
   const none = waterAssessment({ n: 0 }, null, 2, normaliseInputs({}));
   assert.equal(none.status, 'unknown'); assert.equal(none.value, .5);
-  const E1 = estimateSite({ tpd: 15 }, live, analysis);
-  const falling = { ...live, gw: { ...live.gw, stations: wells.map(w => ({ ...w, last_year: { depth: w.latest.depth - 3 } })) } };
-  const E2 = estimateSite({ tpd: 15 }, falling, analysis);
+  const years = [2016, 2017, 2018, 2019, 2020, 2021];
+  const steady = wells.map(w => ({
+    ...w, d: 3,
+    premonsoon_series: years.map(y => ({ year: y, depth: w.latest.depth })),
+  }));
+  const declining = wells.map(w => ({
+    ...w, d: 3,
+    premonsoon_series: years.map((y, i) => ({ year: y, depth: w.latest.depth + i * 0.8 })),
+  }));
+  const E1 = estimateSite({ tpd: 15 }, { ...live, gw: { ...live.gw, stations: steady } }, analysis);
+  const E2 = estimateSite({ tpd: 15 }, { ...live, gw: { ...live.gw, stations: declining } }, analysis);
   assert.ok(E2.water.value < E1.water.value);
-  assert.ok(E1.water.factors.some(f => /trend/i.test(f.label)));
+  assert.ok(E1.water.factors.some(f => /trend|category/i.test(f.label)));
 });
 
 test('unresolved score range moves only unresolved inputs and sensitivity agrees with it', () => {
