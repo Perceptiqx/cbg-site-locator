@@ -4,11 +4,12 @@
  * Pure helpers — no DOM.
  */
 
+/** Model 9.0 verdict bands (cut-points unchanged; labels are the audit verdict words). */
 const SCORE_BANDS = [
-  { id: 'strong', min: 80, max: 100, label: 'Strong', color: '#1B7F4C', text: '#14603A', bg: '#DCF0E3' },
-  { id: 'good', min: 60, max: 79, label: 'Good', color: '#3C7FA8', text: '#1F6E95', textAlt: '#1F5F85', bg: '#DDEBF4' },
-  { id: 'watch', min: 40, max: 59, label: 'Watch', color: '#D08A1C', text: '#7A4300', bg: '#F6E3C7' },
-  { id: 'problem', min: 0, max: 39, label: 'Problem', color: '#B3261E', text: '#8F1D17', bg: '#F5D9D6' },
+  { id: 'strong', min: 80, max: 100, label: 'Strong', verdict: 'Strong', color: '#1B7F4C', text: '#14603A', bg: '#DCF0E3' },
+  { id: 'good', min: 60, max: 79, label: 'Feasible with conditions', verdict: 'Feasible with conditions', color: '#3C7FA8', text: '#1F6E95', textAlt: '#1F5F85', bg: '#DDEBF4' },
+  { id: 'watch', min: 40, max: 59, label: 'Possible but weak', verdict: 'Possible but weak', color: '#D08A1C', text: '#7A4300', bg: '#F6E3C7' },
+  { id: 'problem', min: 0, max: 39, label: 'Not recommended', verdict: 'Not recommended', color: '#B3261E', text: '#8F1D17', bg: '#F5D9D6' },
 ];
 
 /** ₹/kg profit bands (Money). Watch shows as "Thin"; Problem as "Loss-making". */

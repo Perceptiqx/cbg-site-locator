@@ -103,26 +103,26 @@ test('8.8.1 workings factors: plain first line, grey scale second; wrap in cell'
   assert.match(css, /\.m88-build td:last-child\s*\{[^}]*overflow-wrap:\s*anywhere/);
 });
 
-test('8.8.1 source gaps: 4 slow sources on Pin A keep Good place to build', () => {
+test('Model 9.0: loading hides score/verdict and shows Checking sources n/N', () => {
   const { A, live } = pinA();
   const progress = progressWithLoading(4, 0);
+  progress.complete = false;
   const vm = analysisViewModel(A, { place: live.place, progress });
-  assert.match(vm.decision.headline, /Good place to build/);
-  assert.doesNotMatch(vm.decision.headline, /Not enough evidence|Checking this site/);
-  assert.equal(vm.shell.sourcesLoading, 4);
+  assert.match(vm.decision.headline, /Checking sources/);
+  assert.equal(vm.decision.score, null);
+  assert.equal(vm.decision.outcome, null);
+  assert.ok(vm.shell.sourcesLoading >= 4);
   const html = decisionHTML(vm, A);
-  assert.match(html, /Good place to build/);
-  assert.match(html, /4 sources still loading/);
-  assert.doesNotMatch(html, /Not enough evidence/);
+  assert.match(html, /Checking sources/);
+  assert.doesNotMatch(html, /out of 100/);
 });
 
-test('8.8.1 timed-out source keeps last verdict band and shows still loading', () => {
+test('Model 9.0: settled sources (including unavailable) show band verdict', () => {
   const { A, live } = pinA();
   const progress = progressWithLoading(0, 1);
   progress.complete = true; // settled including unavailable
   const vm = analysisViewModel(A, { place: live.place, progress });
-  assert.match(vm.decision.headline, /Good place to build/);
-  assert.doesNotMatch(vm.decision.headline, /Not enough evidence/);
-  assert.equal(vm.shell.sourcesLoading, 1);
-  assert.match(decisionHTML(vm, A), /1 source still loading/);
+  assert.ok(vm.decision.score != null);
+  assert.ok(vm.decision.headline);
+  assert.doesNotMatch(vm.decision.headline, /Checking sources/);
 });

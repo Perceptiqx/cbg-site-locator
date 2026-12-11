@@ -50,7 +50,7 @@ test('edge: all APIs fail ≡ empty responses (same score)', () => {
 test('edge: no analysis object still scores with estimates / CAN\'T DECIDE', () => {
   const A = evaluateSite({ tpd: 15 }, baseLive(), null, null, {});
   assert.ok(Number.isFinite(A.score.score));
-  assert.ok(/CAN'T DECIDE|Can't decide|WITH CONDITIONS|NOT FEASIBLE|FEASIBLE/i.test(A.decision?.feasibility?.outcome || A.decision?.investigate || ''));
+  assert.ok(/CAN'T DECIDE|Can't decide|WITH CONDITIONS|NOT FEASIBLE|FEASIBLE|Not feasible|Strong|Possible but weak|Not recommended/i.test(A.decision?.feasibility?.outcome || A.decision?.investigate || ''));
 });
 
 test('edge: TPD 2, 5, 10, 11, 25, 50 — 10 vs 11 trunk standalone boundary', () => {
@@ -132,7 +132,7 @@ test('edge: pin on water/forest → land-use gate fails', () => {
   const A = evaluateSite({ tpd: 15, pinLandClass: 80 }, baseLive(), baseAn(), null, {});
   const g = A.score.gates.find(x => x.kind === 'landUse');
   assert.equal(g.status, 'fail');
-  assert.equal(A.decision?.feasibility?.outcome, 'NOT FEASIBLE');
+  assert.equal(A.decision?.feasibility?.outcome, 'Not feasible');
 });
 
 test('edge: >2 km from all-weather road → access review + approach cost', () => {

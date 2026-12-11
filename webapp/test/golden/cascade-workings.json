@@ -1,0 +1,77 @@
+{
+  "asOf": "2026-12-11T19:38:35.388Z",
+  "rows": [
+    {
+      "id": "A",
+      "label": "Pin A / MLV-7",
+      "lat": 16.883371,
+      "lon": 80.249547,
+      "score": 81,
+      "verdict": "Strong",
+      "basisRoute": "trunk",
+      "marginKg": 22.6976166896438,
+      "deliveryGrossKg": 6.911193667443667,
+      "deliveryCreditKg": 9.89,
+      "deliveryNetKg": -0.1821790509245651,
+      "cascadeKm": 81.11,
+      "powerKg": 13.090149494949495,
+      "feedstockKg": 29.563111112941094,
+      "capitalKg": 20.979291088417398,
+      "digestate": {
+        "wetTDay": 385.4165123966942,
+        "totalSolidsTDay": 48,
+        "liquidM3Day": 337.4165123966942,
+        "recycledM3Day": 168.7082561983471
+      },
+      "confirmInWriting": "GAIL compression and transport payments — confirm in writing until signed offtake letter"
+    },
+    {
+      "id": "Tiruvuru",
+      "label": "Tiruvuru",
+      "lat": 17.05,
+      "lon": 80.55,
+      "score": 77,
+      "verdict": "Feasible with conditions",
+      "basisRoute": "cgd",
+      "marginKg": 16.650145689038617,
+      "deliveryGrossKg": 6.911193667443667,
+      "deliveryCreditKg": 9.89,
+      "deliveryNetKg": 6.239522095455893,
+      "cascadeKm": 81.11,
+      "powerKg": 13.090149494949495,
+      "feedstockKg": 29.563111112941094,
+      "capitalKg": 25.524629653556797,
+      "digestate": {
+        "wetTDay": 385.4165123966942,
+        "totalSolidsTDay": 48,
+        "liquidM3Day": 337.4165123966942,
+        "recycledM3Day": 168.7082561983471
+      },
+      "confirmInWriting": "GAIL compression and transport payments — confirm in writing until signed offtake letter"
+    },
+    {
+      "id": "Anantapur",
+      "label": "Anantapur",
+      "lat": 14.6819,
+      "lon": 77.6006,
+      "score": 77,
+      "verdict": "Feasible with conditions",
+      "basisRoute": "cgd",
+      "marginKg": 16.75747875566075,
+      "deliveryGrossKg": 6.911193667443667,
+      "deliveryCreditKg": 9.89,
+      "deliveryNetKg": 6.239522095455893,
+      "cascadeKm": 81.11,
+      "powerKg": 13.090149494949495,
+      "feedstockKg": 29.563111112941094,
+      "capitalKg": 25.417296586934665,
+      "digestate": {
+        "wetTDay": 385.4165123966942,
+        "totalSolidsTDay": 48,
+        "liquidM3Day": 337.4165123966942,
+        "recycledM3Day": 168.7082561983471
+      },
+      "confirmInWriting": "GAIL compression and transport payments — confirm in writing until signed offtake letter"
+    }
+  ]
+}

@@ -34,7 +34,7 @@ test('a failed setback remains a constraint even when the score is low',()=>{
  // Phase 6: judgement-only breach is review; regulatory breach stays critical.
  const i={...base,analysis:{score:5},napierAble25:50,villageKm:1,setbackKm:1.5,regulatorySetbackKm:1.2,habitation:{km:1,basis:'place'}};
  assert.equal(decide(siteScore(i),i).title,'Not feasible');
- assert.equal(decide(siteScore(i),i).feasibility.outcome,'NOT FEASIBLE');
+ assert.equal(decide(siteScore(i),i).feasibility.outcome,'Not feasible');
  const pass=siteScore({...i,setbackKm:0.5,regulatorySetbackKm:null,habitation:{km:1,basis:'place'}});
  assert.equal(pass.gates.find(g=>g.kind==='setback').ok,true);
 });

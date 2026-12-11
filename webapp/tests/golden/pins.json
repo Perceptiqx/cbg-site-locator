@@ -1,0 +1,21 @@
+{
+  "_about": "Model 9.0 Part 3 audit golden set — 15 pins. CI prints score, net margin, verdict, route, power/water resolved; Spearman(score, margin) over gate-passing pins must be ≥ 0.6; power and water resolution ≥ 90%.",
+  "asOf": "2026-12-12",
+  "pins": [
+    { "id": "A", "lat": 16.883371, "lon": 80.249547, "label": "MLV-7 / Pin A" },
+    { "id": "Shaligouraram", "lat": 17.2924, "lon": 79.4022 },
+    { "id": "Kadiri", "lat": 14.1716, "lon": 78.1722 },
+    { "id": "Jagtial", "lat": 18.79, "lon": 78.91 },
+    { "id": "Khammam", "lat": 17.30, "lon": 80.20 },
+    { "id": "Tiruvuru", "lat": 17.05, "lon": 80.55 },
+    { "id": "Suryapet", "lat": 17.14, "lon": 79.62 },
+    { "id": "Kondapalli", "lat": 16.62, "lon": 80.52 },
+    { "id": "Kolleru", "lat": 16.62, "lon": 81.20 },
+    { "id": "Wyra", "lat": 17.20, "lon": 80.35 },
+    { "id": "C", "lat": 16.75, "lon": 80.55 },
+    { "id": "TG_Khammam", "lat": 17.12, "lon": 80.05 },
+    { "id": "ROAD", "lat": 16.90, "lon": 80.30 },
+    { "id": "Dendukuru", "lat": 16.912078, "lon": 80.40102 },
+    { "id": "Penuganchiprolu", "lat": 16.88711, "lon": 80.24327 }
+  ]
+}

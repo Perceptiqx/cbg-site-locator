@@ -2,6 +2,23 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.0 Part 3 — audit fixes + golden CI — 12 December 2026
+
+Branch `cursor/model-9.0-audit-tests-db7b` stacked on Part 2 (`cursor/model-9.0-power-water-db7b` / #22). Accuracy only.
+
+| § | Change |
+| --- | --- |
+| 7 | **Road access**: OSM trunk/primary/secondary/tertiary **and** paved district roads (`unclassified`/`residential`/`road` + paved surface). Pin A (state highway) must pass |
+| 8 | **Setback**: CPCB March 2022 fail line — 300 m dwelling, 100 m well/water course. 1.5 km is advisory only |
+| 9 | **Bankability**: base debt cover ≥ 1.3 **and** bad-year cover ≥ 1.0; combined stress informational only |
+| 10 | **Verdict = band**: &lt;40 Not recommended · 40–59 Possible but weak · 60–79 Feasible with conditions · 80+ Strong; any failed gate → Not feasible |
+| 11 | **Loading**: no score/band/verdict until sources finish; show `Checking sources n/N` |
+| 12 | **One digestate mass balance** (wet t/day, solids, liquid m³/day, recycled m³/day) feeds fertiliser, LFOM land and water make-up |
+| 13 | **Gas price**: base ACP ₹98/kg; Money scenario **GAIL scheme price** ≈ ₹69/kg (₹1,478/MMBtu × 0.04645). Compression/transport flagged **confirm in writing** |
+| 14 | **Golden CI**: `webapp/tests/golden/pins.json` (15 pins); prints score/margin/verdict/route/power+water; Spearman ≥ 0.6; resolution ≥ 90%; verdict must match band |
+
+**Tests:** `webapp/test/model90-audit.test.js`; suite green.
+
 ## Model 9.0 Part 2 — power + water data — 12 December 2026
 
 Branch `cursor/model-9.0-power-water-db7b` stacked on Part 1 (`cursor/model-9.0-route-engine-db7b` / #21). Accuracy only.

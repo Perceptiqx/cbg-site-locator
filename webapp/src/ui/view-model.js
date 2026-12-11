@@ -375,9 +375,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   ];
   parts.forEach((p, index) => { p.reason = partReasons[index]; });
   const risk = (tag, text, stops = false) => ({ tag, text, stops });
-  const loanCover = stress.minDscrPostRamp ?? stress.minDscr;
+  const loanCover = V.badYearDebtCover ?? V.scenarios?.downside?.minDscrPostRamp ?? stress.minDscrPostRamp ?? stress.minDscr;
   const risks = [
-    ...(V.bankable === false && fin(loanCover) ? [risk('BANK', `If a bad year, a late grant and no fertiliser sales hit together, cash covers ${fmt(loanCover, 2)}× of repayments after year one. Lenders also check the first-year reserve and your equity.`, loanCover < 1)] : []),
+    ...(V.bankable === false && fin(loanCover) ? [risk('BANK', `Bankability needs base debt cover ≥ ${fmt(V.minDscrRequired ?? 1.3, 1)}× and bad-year cover ≥ ${fmt(V.minDscrBadYear ?? 1.0, 1)}× (bad-year cover here ${fmt(loanCover, 2)}×). Combined stress is informational only.`, loanCover < 1)] : []),
     ...plots.filter(g => !g.passed).map(g => risk(g.tag, g.note, g.failed)),
   ];
   for (const g of (S.gates || []).filter(g => !PLOT[g.kind] && g.ok === false)) {
@@ -393,24 +393,29 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     ...(I.napierShare > 0 && P.coverage >= 1 ? [`Local grass supply covers ${fmt(P.coverage, 1)}× the plant’s needs within ${fmt(I.radius)} km.`] : []),
     ...(bad.marginKg > 0 ? [`Still profitable in a bad year: ${rs(bad.marginKg, 1)}/kg left after all costs.`] : []),
   ];
-  // Source gaps / timeouts must not flip the verdict: keep the score band while sources
-  // are still open (queued, loading, or timed-out unavailable). Only settled evidence can
-  // move the headline to "Not enough evidence".
-  const openSourceTasks = (progress?.tasks || []).filter(t => ['queued', 'loading', 'unavailable'].includes(t.state));
+  // Model 9.0: no score, band or verdict until all sources finish — show Checking sources n/N.
+  const openSourceTasks = (progress?.tasks || []).filter(t => ['queued', 'loading'].includes(t.state));
   const sourcesLoading = openSourceTasks.length || (progress?.complete === false
     ? Math.max(0, (progress.total || 0) - (progress.settled || 0)) : 0);
   const sourcesIncomplete = sourcesLoading > 0 || progress?.complete === false;
-  const fails = D.feasibility?.outcome === 'NOT FEASIBLE';
-  const cannotDecide = !sourcesIncomplete && (!D.feasibility || D.feasibility.outcome === "CAN'T DECIDE YET");
-  const hasConditions = D.feasibility?.outcome === 'FEASIBLE WITH CONDITIONS';
-  const headline = fails ? 'Don’t commit to this spot.' : cannotDecide ? 'Not enough evidence to decide yet.'
-    : hasConditions ? `${band.id === 'strong' || band.id === 'good' ? 'Good place to build.' : 'This site could work.'} ${site.open ? `Close ${site.open} site check${site.open === 1 ? '' : 's'}${V.bankable === false ? ' and firm up lender cover' : ''}` : V.bankable === false ? 'Firm up lender cover' : 'Confirm the open items'} before you commit.`
-    : 'Good place to build. Confirm the terms before you commit.';
+  const settledN = progress?.settled ?? 0;
+  const totalN = progress?.total ?? 0;
+  const checkingLabel = totalN ? `Checking sources ${settledN}/${totalN}` : 'Checking sources…';
+  const outcome = D.feasibility?.outcome || D.investigate || null;
+  const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
+  const cannotDecide = !sourcesIncomplete && (!D.feasibility || outcome === "CAN'T DECIDE YET");
+  const headline = sourcesIncomplete ? checkingLabel
+    : fails ? 'Not feasible'
+    : cannotDecide ? 'Not enough evidence to decide yet.'
+    : (D.feasibility?.headline || band.verdict || band.label || 'Feasible with conditions');
+  const gailKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;
   const scenarioNames = {
-    base: 'Base case', upside: `Everything goes right (${fmt(UPSIDE_SCENARIO.utilisationPct)}% output)`,
+    base: `Base case (ACP ${rs(PRICE_SCHEMES.acp_gobardhan.refInrPerKg ?? 98, 0)}/kg)`,
+    upside: `Everything goes right (${fmt(UPSIDE_SCENARIO.utilisationPct)}% output)`,
     subsidyDelay: `Grant paid ${fmt(SCENARIOS.subsidyDelay.aidDelayMonths)} months late`, fomZero: 'No fertiliser sales',
-    downside: 'Bad year, every year', acpOff: `Govt price not available (market price ${rs(PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg, 0)}/kg)`,
-    stress: 'Worst case: bad year + late grant + no fertiliser',
+    downside: 'Bad year, every year',
+    acpOff: `GAIL scheme price (${rs(gailKg, 0)}/kg · ₹${fmt(PRICE_SCHEMES.sync_gail.inrPerMmbtu)}/MMBtu)`,
+    stress: 'Combined stress (informational): bad year + late grant + no fertiliser',
   };
   const mode = A?.basisRoute === 'portfolio' ? I.deliveryMode : (A?.basisRoute || I.deliveryMode);
   const sizes = workbenchRows ?? A?.workbenchRows;
@@ -440,15 +445,18 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       sourcesLoading,
     },
     decision: {
-      score,
-      band,
+      score: sourcesIncomplete ? null : score,
+      band: sourcesIncomplete ? { id: 'unknown', label: checkingLabel, score: null } : band,
+      sourcesIncomplete,
+      checkingLabel,
       gateFail: fails,
       headline,
-      outcome: D.feasibility?.outcome || D.investigate || null,
-      reason: fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
+      outcome: sourcesIncomplete ? null : (D.feasibility?.outcome || D.investigate || null),
+      reason: sourcesIncomplete ? checkingLabel
+        : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
         : cannotDecide ? 'Check the missing site information before making a decision.'
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
-      planningRange: S.range || null,
+      planningRange: sourcesIncomplete ? null : (S.range || null),
       openCount: openTodos,
       keyNumbers: {
         investmentCr: K.investmentCr ?? null,

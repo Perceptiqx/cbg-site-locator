@@ -9,7 +9,7 @@ export {setSubstationsCatalog, setGwCategoryData};
 // Predictions are planning ranges, never field measurements or sanctioned capacity.
 import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS, competingPct} from './engine.js';
 import {competitorPlants,feedCompetition,ownProjectSet} from './competition.js';
-import {lfomBalance} from './lfom.js';
+import {lfomBalance, digestateMassBalance} from './lfom.js';
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
@@ -137,8 +137,11 @@ export function waterAssessment(G,category,plantHamYr,I={}) {
   const W=SITE_WATER_FACTORS();
   const knownCat=!!G.category&&G.category!=='unknown'&&Number.isFinite(G.stress);
   const trendKnown=G.trendKnown===true&&G.trendMYr!=null;
-  // Fresh make-up after digestate liquid recycle (mass-balance waterPerTpd already reflects plant make-up).
-  const freshM3Day=Number.isFinite(I.waterM3Day)?I.waterM3Day:(I.tpd||15)*(I.waterPerTpd||10);
+  // Fresh make-up after digestate liquid recycle (single Model 9.0 mass balance).
+  const processNeed=Number.isFinite(I.waterM3Day)?I.waterM3Day:(I.tpd||15)*(I.waterPerTpd||10);
+  const recycledM3=Number.isFinite(I.digestateRecycledM3Day)?I.digestateRecycledM3Day
+    :(Number.isFinite(I.estimates?.digestate?.recycledM3Day)?I.estimates.digestate.recycledM3Day:0);
+  const freshM3Day=Math.max(0,processNeed-recycledM3);
   const catSafe=/^(safe|semi-critical)$/i.test(String(G.category||'').replace(/\s+/g,'-'));
   const surfaceKm=I.surfaceWaterKm??I.estimates?.surfaceWaterKm??null;
   const surfaceOk=Number.isFinite(surfaceKm)&&surfaceKm<=2;
@@ -515,7 +518,10 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   if(registryLoaded&&I.competingByFeed.napier==null&&I.mix.napier>0)I.competingByFeed.napier=round(Math.max(userPct,maxAuto));
   Object.assign(competition,{userPct,applied:I.competingByFeed,registryLoaded,usableSupplyT:usableAt25,ownProjectIds:[...ownProjectSet(I)]});
   const procurement=procurementPlan(I,live,procBase);
-  const lfom=I.mix.napier>0?lfomBalance(I,live):null;
+  const digestate=digestateMassBalance(I,live);
+  const lfom=I.mix.napier>0?digestate:null;
+  I.digestateRecycledM3Day=digestate?.recycledM3Day ?? 0;
+  I.digestateMassBalance=digestate;
   const P=procurement.selected;
   if(!I.manualOverrides?.['supply.napier.monthlyWeights']){const peak=Math.max(1,...procurement.monthlyMm);I.supply.napier.monthlyWeights=procurement.monthlyMm.map(mm=>1-.35*(1-P.averageWater)*mm/peak);}
   put('napierYield',P.yieldT,Math.max(30,P.yieldT*.65),Math.min(180,P.yieldT*1.2),'t/acre/year','Catchment water/soil reliability-adjusted Napier yield');
@@ -549,7 +555,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const water=waterAssessment(G,live.gw?.category,N.waterM3Day*I.days/1e4,I);
   const modelVersion=activeModelVersion(raw.scoringModel);
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=modelVersion;I.planningEstimate=true;
-  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.verified===true&&tariff?.energy!=null,tariff:tariff||null,plantState,
     water,

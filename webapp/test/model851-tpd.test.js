@@ -60,7 +60,7 @@ test('same pin @ 5 TPD with negative margin must not outscore 15 TPD; NOT FEASIB
   assert.ok(m5 < 0, `5 TPD margin negative, got ${m5}`);
   assert.equal(A5.score.parts.economics.factors._tpdBand, 'lte8');
   assert.ok(A5.score.score <= A15.score.score, `5 TPD ${A5.score.score} must not beat 15 TPD ${A15.score.score}`);
-  assert.equal(A5.decision?.feasibility?.outcome, 'NOT FEASIBLE');
+  assert.equal(A5.decision?.feasibility?.outcome, 'Not feasible');
 });
 
 test('scaleByPercentiles respects minSpan argument', () => {

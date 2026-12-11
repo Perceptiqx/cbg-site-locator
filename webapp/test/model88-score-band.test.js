@@ -2,20 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moneyBand, scoreBand, SCORE_BANDS, MONEY_BANDS } from '../src/ui/score-band.js';
 
-test('scoreBand boundaries 39/40/59/60/79/80', () => {
+test('scoreBand boundaries 39/40/59/60/79/80 (Model 9.0 verdict labels)', () => {
   assert.equal(scoreBand(39).id, 'problem');
-  assert.equal(scoreBand(39).label, 'Problem');
+  assert.equal(scoreBand(39).label, 'Not recommended');
   assert.equal(scoreBand(39).color, '#B3261E');
   assert.equal(scoreBand(39).text, '#8F1D17');
   assert.equal(scoreBand(39).bg, '#F5D9D6');
 
   assert.equal(scoreBand(40).id, 'watch');
-  assert.equal(scoreBand(40).label, 'Watch');
+  assert.equal(scoreBand(40).label, 'Possible but weak');
   assert.equal(scoreBand(40).color, '#D08A1C');
 
   assert.equal(scoreBand(59).id, 'watch');
   assert.equal(scoreBand(60).id, 'good');
-  assert.equal(scoreBand(60).label, 'Good');
+  assert.equal(scoreBand(60).label, 'Feasible with conditions');
   assert.equal(scoreBand(60).color, '#3C7FA8');
   assert.equal(scoreBand(60).text, '#1F6E95');
   assert.equal(scoreBand(60).bg, '#DDEBF4');

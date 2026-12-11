@@ -61,11 +61,27 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null
   };
 }
 
-/** Nearest all-weather OSM / Overture highway distance (km). */
+const PAVED = new Set((ROAD_ACCESS_GATE.pavedSurfaces || ['paved', 'asphalt', 'concrete', 'cement', 'chipseal', 'paving_stones']).map(s => String(s).toLowerCase()));
+const DISTRICT = new Set(ROAD_ACCESS_GATE.pavedDistrictClasses || ['unclassified', 'residential', 'road']);
+
+/** True when an OSM road row counts as Model 9.0 truck access (trunk–tertiary or paved district road). */
+export function isAllWeatherRoad(r, G = ROAD_ACCESS_GATE) {
+  if (!r) return false;
+  const hw = r.class || r.highway || r.kind;
+  const allowed = new Set(G.classes || []);
+  if (allowed.has(hw)) return true;
+  if (DISTRICT.has(hw)) {
+    const surface = String(r.surface || r.paved || '').toLowerCase();
+    if (r.paved === true || PAVED.has(surface)) return true;
+  }
+  return false;
+}
+
+/** Nearest all-weather OSM highway / paved district road distance (km). */
 export function nearestAllWeatherKm(osm, classes = ROAD_ACCESS_GATE.classes) {
   const roads = osm?.roads || osm?.highways || [];
-  const allowed = new Set(classes || []);
-  const hits = roads.filter(r => fin(r.d) && (!allowed.size || allowed.has(r.class) || allowed.has(r.highway)));
+  const G = { ...ROAD_ACCESS_GATE, classes: classes || ROAD_ACCESS_GATE.classes };
+  const hits = roads.filter(r => fin(r.d) && isAllWeatherRoad(r, G));
   if (hits.length) return Math.min(...hits.map(r => r.d));
   return null;
 }
@@ -74,7 +90,7 @@ export function nearestAllWeatherKm(osm, classes = ROAD_ACCESS_GATE.classes) {
 export function roadAccessGate(I, osm = null, G = ROAD_ACCESS_GATE) {
   const maxKm = G.allWeatherMaxKm ?? 2;
   const km = fin(I.roadAccessKm) ? I.roadAccessKm : nearestAllWeatherKm(osm, G.classes);
-  const source = 'Nearest OSM motorway–tertiary (snapshot tiles)';
+  const source = 'Nearest OSM trunk–tertiary or paved district road (snapshot tiles)';
   const tileMissing = osm?.parts?.roads?.ok === false || osm?.roadsTileMissing === true
     || I.roadsTileMissing === true || (osm?.err && /road/i.test(String(osm.err)));
   const tilePresent = Array.isArray(osm?.roads) || osm?.parts?.roads?.ok === true || I.roadsTilePresent === true;
@@ -90,10 +106,9 @@ export function roadAccessGate(I, osm = null, G = ROAD_ACCESS_GATE) {
         text: 'Road access pending (roads tile genuinely missing).',
       };
     }
-    // Tile present but no all-weather class nearby → review, not pending.
     return {
       ok: null, kind: 'roadAccess', status: 'review', km: null, step: 'snapshot',
-      text: `Roads tile present but no all-weather highway (motorway–tertiary) within search: review access.`,
+      text: 'Roads tile present but no trunk/primary/secondary/tertiary or paved district road within search: review access.',
     };
   }
   if (km > maxKm) {
@@ -101,13 +116,13 @@ export function roadAccessGate(I, osm = null, G = ROAD_ACCESS_GATE) {
       ok: null, kind: 'roadAccess', status: 'review', km, step,
       approachKm: km,
       field: assessmentField({ value: km, unit: 'km', source, step }),
-      text: `No all-weather road within ${maxKm} km (nearest ${km.toFixed(1)} km): review access; approach spur cost enters Site works.`,
+      text: `No truck-grade road within ${maxKm} km (nearest ${km.toFixed(1)} km): review access; approach spur cost enters Site works.`,
     };
   }
   return {
     ok: true, kind: 'roadAccess', status: 'pass', km, step,
     field: assessmentField({ value: km, unit: 'km', source, step }),
-    text: `All-weather road within ${maxKm} km (nearest ${km.toFixed(1)} km).`,
+    text: `Trunk/primary/secondary/tertiary or paved district road within ${maxKm} km (nearest ${km.toFixed(1)} km).`,
   };
 }
 

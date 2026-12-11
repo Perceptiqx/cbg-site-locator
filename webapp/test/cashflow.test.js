@@ -83,20 +83,17 @@ test('break-evens return equity NPV of zero', () => {
   near(cashflow(base, SCENARIOS.base, { steadyUtil: V.breakEven.utilisationPct / 100 }).equityNpvCr, 0, 0.5);
 });
 
-test('bankability uses stress min post-ramp DSCR ≥ 1.2 (year-1 artifact alone does not fail) and entered equity', () => {
+test('Model 9.0 bankability: base ≥1.3 and bad-year ≥1.0; stress informational; entered equity', () => {
   const entered = { ...base, availableEquityCr: 40, manualOverrides: { availableEquityCr: true } };
   const V = investmentCase(entered);
-  const stress = V.scenarios.stress;
-  assert.ok(stress.minDscrPostRamp != null);
-  assert.ok(stress.minDscr <= stress.minDscrPostRamp + 1e-9 || stress.minDscrYear === 1, 'year-1 can be the overall min');
-  assert.ok(stress.avgDscr >= stress.minDscr - 1e-9);
-  const y1Ok = (stress.year1ShortfallCr || 0) <= (stress.dsraCr || 0) + 1e-9;
-  const expectOk = stress.minDscrPostRamp >= 1.2 && y1Ok && V.scenarios.base.peakEquityCr <= 40;
+  assert.equal(V.stressInformational, true);
+  assert.equal(CASHFLOW.minDscr, 1.3);
+  assert.equal(CASHFLOW.minDscrBadYear, 1.0);
+  assert.ok(V.baseDebtCover != null);
+  assert.ok(V.badYearDebtCover != null);
+  const y1Ok = (V.scenarios.base.year1ShortfallCr || 0) <= (V.scenarios.base.dsraCr || 0) + 1e-9;
+  const expectOk = V.baseDebtCover >= 1.3 && V.badYearDebtCover >= 1.0 && y1Ok && V.scenarios.base.peakEquityCr <= 40;
   assert.equal(V.bankable, expectOk); assert.equal(V.equityEntered, true);
-  // Year-1 min DSCR alone must not fail bankability when post-ramp clears the floor.
-  if (stress.minDscr < 1.2 && stress.minDscrPostRamp >= 1.2 && y1Ok && V.scenarios.base.peakEquityCr <= 40) {
-    assert.equal(V.bankable, true, 'year-1 DSCR artifact alone no longer fails');
-  }
   const poor = investmentCase({ ...base, availableEquityCr: 1, manualOverrides: { availableEquityCr: true } });
   assert.equal(poor.bankable, false); assert.match(poor.reasons.join(), /peak equity/);
   assert.equal(poor.decision, 'Not bankable on screening');
@@ -106,9 +103,9 @@ test('promoter equity is only tested when entered; otherwise the equity needed i
   const auto = investmentCase({ ...base, availableEquityCr: 1 });
   assert.equal(auto.equityEntered, false); assert.ok(auto.equityRequiredCr > 1);
   assert.ok(!auto.reasons.join().includes('peak equity'));
-  const stress = auto.scenarios.stress;
-  const y1Ok = (stress.year1ShortfallCr || 0) <= (stress.dsraCr || 0) + 1e-9;
-  assert.equal(auto.bankable, stress.minDscrPostRamp >= 1.2 && y1Ok);
+  const y1Ok = (auto.scenarios.base.year1ShortfallCr || 0) <= (auto.scenarios.base.dsraCr || 0) + 1e-9;
+  const expectOk = auto.baseDebtCover >= 1.3 && auto.badYearDebtCover >= 1.0 && y1Ok;
+  assert.equal(auto.bankable, expectOk);
 });
 
 test('saved snapshots carry the investment summary for equity-NPV ranking', () => {

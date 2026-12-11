@@ -99,7 +99,7 @@ test('8.5 plain-language feasibility verdict with Why / Next checks / key number
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
   const FV = A.decision.feasibility;
   assert.ok(FV, 'feasibility block');
-  assert.ok(['FEASIBLE', 'FEASIBLE WITH CONDITIONS', 'NOT FEASIBLE'].includes(FV.outcome), FV.outcome);
+  assert.ok(['Strong', 'Feasible with conditions', 'Possible but weak', 'Not recommended', 'Not feasible', 'FEASIBLE', 'FEASIBLE WITH CONDITIONS', 'NOT FEASIBLE', "CAN'T DECIDE YET"].includes(FV.outcome), FV.outcome);
   assert.ok(FV.why.length >= 1 && FV.why.length <= 5);
   assert.ok(FV.nextChecks.some(t => /GAIL/i.test(t)));
   assert.ok(Number.isFinite(FV.keyNumbers.profitBase));

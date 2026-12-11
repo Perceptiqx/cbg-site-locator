@@ -228,7 +228,7 @@ test('8.7 Kadiri NOT FEASIBLE on landcover water; Korutla land-use review', asyn
   const liveK = await liveFor('Kadiri', kadiri);
   assert.equal(liveK.landcoverAtPin.class, 80);
   const Ak = evaluateSite({ tpd: 15, scoringModel: '8.7', pinLandClass: 80 }, liveK, analysisFor('Kadiri', kadiri), null, {});
-  assert.equal(Ak.decision?.feasibility?.outcome, 'NOT FEASIBLE');
+  assert.equal(Ak.decision?.feasibility?.outcome, 'Not feasible');
   const luK = (Ak.score?.gates || []).find(g => g.kind === 'landUse');
   assert.equal(luK?.status, 'fail', `Kadiri land use fail on water, got ${luK?.status}`);
   assert.notEqual(luK?.status, 'pending');
@@ -284,5 +284,5 @@ test('8.7 golden numeric expectations ±2% for all four pins', async () => {
     assert.equal(row.verdict, exp.verdict, `${id} verdict`);
     if (exp.landUse) assert.equal(row.landUse, exp.landUse, `${id} landUse`);
   }
-  assert.equal(rows.Kadiri.verdict, 'NOT FEASIBLE');
+  assert.equal(rows.Kadiri.verdict, 'Not feasible');
 });

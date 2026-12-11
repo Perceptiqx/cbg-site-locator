@@ -166,12 +166,15 @@ function packFromFeatures(pt, part, features, meta) {
       });
     } else if (part === 'roads') {
       const hw = p.highway || p.class || p.kind;
-      if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(hw || '')) continue;
+      const surface = String(p.surface || '').toLowerCase();
+      const pavedDistrict = /^(unclassified|residential|road)$/.test(hw || '')
+        && /^(paved|asphalt|concrete|cement|chipseal|paving_stones)$/.test(surface);
+      if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(hw || '') && !pavedDistrict) continue;
       const coords = geomCoords(geom);
       const n = nearestOnCoords(pt, coords); if (!n.at || n.d > radii.roads + 2.5) continue;
       roads.push({
         id: p.osm_id || p.id || `tile:R${roads.length}`,
-        class: hw, name: p.name || '', ref: p.ref || '',
+        class: hw, name: p.name || '', ref: p.ref || '', surface: p.surface || null,
         at: n.at, d: +n.d.toFixed(2), source: 'snapshot', step: 'snapshot',
       });
     }

@@ -304,23 +304,35 @@ function computeCase(raw) {
   const feedMult = solve(m => npv({ feedMult: m }), 0, 5);
   const avgFeedPrice = P.purchasedT > 0 ? P.C.annualFeedstockCost / (P.purchasedT * P.u) : null;
   const breakEvenUtil = solve(x => npv({ steadyUtil: x }), 0.05, 1);
-  const stress = runs.stress, available = I.availableEquityCr;
-  // The equity test applies only to promoter equity you enter; otherwise the equity needed is reported as information.
+  const available = I.availableEquityCr;
+  // Model 9.0: bankability = base debt cover ≥ 1.3 AND bad-year cover ≥ 1.0.
+  // Combined stress is shown for information only (not a pass/fail test).
   const equityEntered = I.manualOverrides?.availableEquityCr === true;
-  const postRamp = stress.ok ? stress.minDscrPostRamp : null;
-  const dscrOk = stress.ok && postRamp != null && postRamp >= CF.minDscr;
-  const y1Gap = stress.ok ? (stress.year1ShortfallCr || 0) : 0;
-  // Year-1 CFADS shortfall (before DSRA draws) must fit in the COD-funded DSRA; leftover equity headroom is a secondary cushion when entered.
+  const baseCover = B.ok ? (B.minDscrPostRamp ?? B.minDscr) : null;
+  const badYear = runs.downside;
+  const badCover = badYear?.ok ? (badYear.minDscrPostRamp ?? badYear.minDscr) : null;
+  const minBase = CF.minDscr ?? 1.3;
+  const minBad = CF.minDscrBadYear ?? 1.0;
+  const baseOk = baseCover != null && baseCover >= minBase;
+  const badOk = badCover != null && badCover >= minBad;
+  const dscrOk = baseOk && badOk;
+  const stress = runs.stress;
+  const y1Gap = B.ok ? (B.year1ShortfallCr || 0) : 0;
   const equityCushion = equityEntered ? Math.max(0, available - B.peakEquityCr) : 0;
-  const y1Ok = y1Gap <= (stress.dsraCr || 0) + equityCushion + 1e-9;
+  const y1Ok = y1Gap <= (B.dsraCr || 0) + equityCushion + 1e-9;
   const equityOk = !equityEntered || B.peakEquityCr <= available;
   const reasons = [
-    !dscrOk && `Stress min post-ramp DSCR ${postRamp == null ? 'not computed' : postRamp.toFixed(2)} < ${CF.minDscr}`,
+    !baseOk && `Base debt cover ${baseCover == null ? 'not computed' : baseCover.toFixed(2)} < ${minBase}`,
+    baseOk && !badOk && `Bad-year debt cover ${badCover == null ? 'not computed' : badCover.toFixed(2)} < ${minBad}`,
     dscrOk && !y1Ok && `Year-1 cash shortfall ₹${y1Gap.toFixed(2)} Cr not covered by DSRA/equity`,
     !equityOk && `peak equity ₹${B.peakEquityCr.toFixed(1)} Cr > available ₹${available.toFixed(1)} Cr`,
   ].filter(Boolean);
   return {
-    ok: true, scenarios: runs, availableEquityCr: available, equityEntered, equityRequiredCr: B.peakEquityCr, minDscrRequired: CF.minDscr, discountRatePct: CF.discountRatePct,
+    ok: true, scenarios: runs, availableEquityCr: available, equityEntered, equityRequiredCr: B.peakEquityCr,
+    minDscrRequired: minBase, minDscrBadYear: minBad, discountRatePct: CF.discountRatePct,
+    baseDebtCover: baseCover, badYearDebtCover: badCover,
+    stressDebtCover: stress?.ok ? (stress.minDscrPostRamp ?? stress.minDscr) : null,
+    stressInformational: true,
     breakEven: { feedMultiplier: feedMult, feedPriceInrT: feedMult != null && avgFeedPrice != null ? feedMult * avgFeedPrice : null, avgFeedPriceInrT: avgFeedPrice, utilisationPct: breakEvenUtil == null ? null : breakEvenUtil * 100 },
     bankable: dscrOk && y1Ok && equityOk, decision: dscrOk && y1Ok && equityOk ? 'Bankable on screening' : 'Not bankable on screening', reasons,
   };
