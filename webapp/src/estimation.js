@@ -4,13 +4,14 @@ import {CONNECTION_COSTS, contractedKva} from './config/utility-rules.js';
 // Explainable screening model. No trained ML or calibrated probability claims.
 // Predictions are planning ranges, never field measurements or sanctioned capacity.
 import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS, competingPct} from './engine.js';
-import {competitorPlants,competingT,feedCompetition} from './competition.js';
+import {competitorPlants,feedCompetition,ownProjectSet} from './competition.js';
+import {lfomBalance} from './lfom.js';
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,MARGA_15TPD,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,COMPETITION_RADIUS_KM,OWN_PROJECT_IDS,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,MARGA_15TPD,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD} from './config/model-config.js';
 import {MODEL_85_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {featureStatus,normaliseInjectionStatus} from './injection-status.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
@@ -18,7 +19,7 @@ import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
 import {regionalCascadeKm} from './missing-data.js';
 import {landValueAssessment} from './land-values.js';
-export const ESTIMATION_VERSION = 'screening-8.8.2';
+export const ESTIMATION_VERSION = 'screening-8.9';
 export {MODEL_85_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD with the Marga scale on Napier EPC. */
 export function plantCapexPrior(I) {
@@ -356,19 +357,26 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const census=live.livestockCensus,censusDensity=census&&Number.isFinite(census.dairyDensityPerKm2)&&census.dairyDensityPerKm2>0?census.dairyDensityPerKm2:null;
   if(censusDensity!=null)put('dairyDensityPerKm2',censusDensity,censusDensity*.8,censusDensity*1.2,'bovines/km²',`Livestock Census ${census.censusYear||'2019'}, ${census.district} district: ${Math.round(census.totalBovines).toLocaleString('en-IN')} bovines over ${Math.round(census.areaKm2).toLocaleString('en-IN')} km² (district average, not the catchment); switching × clamp(1 − density/${DAIRY_FODDER.densityZeroPerKm2}, ${DAIRY_FODDER.minFactor}, 1)`,census.source||'https://data.gov.in/','Medium');
   else put('dairyDensityPerKm2',0,0,DAIRY_FODDER.densityZeroPerKm2,'bovines/km²',`Not entered: Napier switching unchanged. Enter the Livestock Census 2019 district bovine density; switching × clamp(1 − density/${DAIRY_FODDER.densityZeroPerKm2}, ${DAIRY_FODDER.minFactor}, 1)`);
-  // Registered plants: gross supply is measured with no competition, then each feed gets its own allocation.
-  const rivals=competitorPlants(analysis,I.ownPlantId),manualComp=overrides.competingSupplyPct===true||(!I.estimationVersion&&+raw.competingSupplyPct>0);
-  const napierRivalT=I.mix.napier>0?competingT('napier',analysis.pt,I.radius,rivals,I):0;
+  // Model 8.9: own-project IDs default to Harivi; pin toggles persist on I.ownProjectExtraIds / ownProjectIncludeIds.
+  if(!Array.isArray(I.ownProjectIds))I.ownProjectIds=[...(OWN_PROJECT_IDS||[])];
+  const registryLoaded=Array.isArray(analysis.cascadePlants)||Array.isArray(analysis.plants75);
+  const rivals=competitorPlants(analysis,I.ownPlantId,COMPETITION_RADIUS_KM);
+  const manualComp=overrides.competingSupplyPct===true||(!I.estimationVersion&&+raw.competingSupplyPct>0);
+  // Usable Napier supply in the 25 km catchment with competition zeroed (same figure the cover uses before allocation).
   const grossByFeed=Object.fromEntries(FEEDSTOCKS.map(f=>[f.id,overrides[`supply.${f.id}.annualT`]===true||I.evidence.feedstock===true?+I.supply[f.id]?.annualT||0:null]));
   if(dungAuto&&grossByFeed.cattle_dung==null)grossByFeed.cattle_dung=lvx.annualT.base;
-  if(napierRivalT>0&&!(overrides['supply.napier.annualT']===true))grossByFeed.napier=procurementPlan({...I,competingByFeed:{...I.competingByFeed,napier:0},manualOverrides:{...overrides}},live,procBase).selected.totalAvailableT*I.safetyFactor;
+  const usableAt25=I.mix.napier>0?procurementPlan({...I,radius:25,competingByFeed:{...I.competingByFeed,napier:0},manualOverrides:{...overrides}},live,procBase).selected.totalAvailableT*I.safetyFactor:0;
+  if(I.mix.napier>0&&!(overrides['supply.napier.annualT']===true))grossByFeed.napier=usableAt25;
   const competition=feedCompetition(I,analysis.pt,rivals,grossByFeed);
   const autos=Object.values(competition.byFeed).map(x=>x.autoPct).filter(Number.isFinite),maxAuto=autos.length?Math.max(...autos):0;
-  put('competingSupplyPct',maxAuto,maxAuto*.5,Math.min(COMPETITION.maxCompetitionPct,maxAuto*1.5),'%',`Registered CBG plants overlapping the ${I.radius} km supply radius (each assumed to buy within ${COMPETITION.competitorRadiusKm} km), weighted by status and feed match; highest feed shown, each feed uses its own value, capped at ${COMPETITION.maxCompetitionPct}%`,'https://gobardhan.gov.in/');
+  put('competingSupplyPct',maxAuto,maxAuto*.5,Math.min(COMPETITION.maxCompetitionPct,maxAuto*1.5),'%',`Model 8.9: registered CBG plants within ${COMPETITION_RADIUS_KM} km; Napier demand = TPD × ratio × days × status × feed-overlap × (1−km/100), ÷ usable 25 km supply. Own projects (${[...ownProjectSet(I)].join(', ')||'none'}) not counted. Capped at ${COMPETITION.maxCompetitionPct}%.`,'https://gobardhan.gov.in/');
   const userPct=manualComp||overrides.competingSupplyPct===true?I.competingSupplyPct:0;
   I.competingByFeed=Object.fromEntries(Object.entries(competition.byFeed).filter(([,x])=>x.autoPct!=null).map(([id,x])=>[id,round(Math.max(userPct,x.autoPct))]));
-  Object.assign(competition,{userPct,applied:I.competingByFeed});
+  // When the registry is loaded, competingSupplyPct is always known (even if 0).
+  if(registryLoaded&&I.competingByFeed.napier==null&&I.mix.napier>0)I.competingByFeed.napier=round(Math.max(userPct,maxAuto));
+  Object.assign(competition,{userPct,applied:I.competingByFeed,registryLoaded,usableSupplyT:usableAt25,ownProjectIds:[...ownProjectSet(I)]});
   const procurement=procurementPlan(I,live,procBase);
+  const lfom=I.mix.napier>0?lfomBalance(I,live):null;
   const P=procurement.selected;
   if(!I.manualOverrides?.['supply.napier.monthlyWeights']){const peak=Math.max(1,...procurement.monthlyMm);I.supply.napier.monthlyWeights=procurement.monthlyMm.map(mm=>1-.35*(1-P.averageWater)*mm/peak);}
   put('napierYield',P.yieldT,Math.max(30,P.yieldT*.65),Math.min(180,P.yieldT*1.2),'t/acre/year','Catchment water/soil reliability-adjusted Napier yield');
@@ -402,7 +410,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const water=waterAssessment(G,live.gw?.category,N.waterM3Day*I.days/1e4,I);
   const modelVersion=activeModelVersion(raw.scoringModel);
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=modelVersion;I.planningEstimate=true;
-  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.verified===true&&tariff?.energy!=null,tariff:tariff||null,plantState,
     water,

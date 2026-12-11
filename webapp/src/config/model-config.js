@@ -22,9 +22,17 @@ export const STATE_INCENTIVE = cfg('state_incentive');
 export const CAPEX_CR_PER_TPD = { ...GLOBALS.capex_inr_cr_per_tpd, value: cfg('capex_inr_cr_per_tpd') };
 export const MACHINERY_SHARE = GLOBALS.machinery_capex_share;
 export const COMPETITION = {
-  competitorRadiusKm: cfg('competitor_radius_km'), maxCompetitionPct: cfg('max_competition_pct'), statusWeights: cfg('competitor_status_weights'),
-  feedKeywords: cfg('competitor_feed_keywords'), genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
+  competitorRadiusKm: cfg('competitor_radius_km'),
+  radiusKm: cfg('competition_radius_km'),
+  maxCompetitionPct: cfg('max_competition_pct'),
+  statusWeights: cfg('competitor_status_weights'),
+  feedKeywords: cfg('competitor_feed_keywords'),
+  genericCodes: GLOBALS.competitor_feed_keywords.generic_codes,
+  napierOverlap: GLOBALS.competitor_feed_keywords.napier_overlap || {},
 };
+export const COMPETITION_RADIUS_KM = cfg('competition_radius_km');
+export const OWN_PROJECT_IDS = cfg('own_project_ids');
+export const LFOM = cfg('lfom');
 export const CASCADE_COMPETITION = cfg('cascade_competition');
 export const GAIL_SYNCHRO_CGD = cfg('gail_synchro_cgd');
 export const DAIRY_FODDER = cfg('dairy_fodder_competition');

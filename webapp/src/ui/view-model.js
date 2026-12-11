@@ -116,6 +116,13 @@ export function todoItems(A, { includeDone = false, confirmations = {} } = {}) {
     add('feedstock', !by.feedstock.bad, 'MONEY', napier ? `Sign Napier contracts or leases for ${fmt(N.acres)} acres` : 'Sign supply contracts for the selected feeds',
       `${C.costKg > 0 && fin(C.breakdown?.cash?.feedstock) ? `Feedstock is ${fmt(100 * C.breakdown.cash.feedstock / C.costKg)}% of cost. ` : ''}${napier && fin(per100) ? `Each ₹100/t on grass costs ${rs(per100, 1)}/kg in profit.` : 'Lock in enough supply for every month.'}`, 'Farmers, FPOs', 'Add contract', 'evidence.feedstock');
   }
+  const lfom = A?.estimate?.lfom;
+  if (lfom?.band && (lfom.band.id === 'watch' || lfom.band.id === 'problem') && fin(lfom.landNeededAcres)) {
+    add('lfom', !!E.todos?.['verify:lfom']?.done, 'SITE',
+      `Plan liquid manure use: recycle more as dilution water, or line up farmers/FPOs for ${fmt(lfom.landNeededAcres)} acres`,
+      `Surplus liquid manure is ${fmt(lfom.surplusM3Yr)} m³ a year (${fmt((lfom.share25 || 0) * 100)}% of cultivated land within 25 km).`,
+      'Farmers, FPOs', 'Add plan', 'evidence.todos.verify:lfom');
+  }
   if (by.power) add('power', !by.power.bad, 'SITE', `Get a DISCOM feasibility letter for a ${fmt(N.kva)} kVA, ${fmt(N.supplyKv)} kV connection`,
     'Confirms the substation has room and fixes the line route and cost.', 'Local DISCOM', 'Add letter', 'powerConfirmed');
   if (by.site) {
@@ -240,6 +247,18 @@ function siteFields(A, I, C, parts, plots) {
   const rangeLine = (base, low, high, unit = '') => fin(base)
     ? `${fmt(base)}${unit}${fin(low) && fin(high) ? ` (${fmt(low)}–${fmt(high)}${unit})` : ''}`
     : '—';
+  const lfom = X.lfom;
+  const compPct = fin(I.competingByFeed?.napier) ? I.competingByFeed.napier
+    : (fin(I.competingSupplyPct) ? I.competingSupplyPct : null);
+  const lfomTile = lfom && fin(lfom.surplusM3Yr)
+    ? f(
+      `Liquid manure: ${fmt(lfom.surplusM3Yr)} m³ a year needs ${fmt(lfom.landNeededAcres)} acres — ${fin(lfom.share25) ? fmt(lfom.share25 * 100) : '—'}% of cultivated land within 25 km (${fin(lfom.share50) ? fmt(lfom.share50 * 100) : '—'}% within 50 km)`,
+      'liquid manure land',
+    )
+    : null;
+  if (lfomTile && lfom?.band) lfomTile.band = scoreBand(
+    lfom.band.id === 'problem' ? 20 : lfom.band.id === 'watch' ? 50 : (fin(lfom.score) ? lfom.score * 100 : 80),
+  );
   const grass = card('grass', 'feedstock', 'Napier grass', (I.napierShare === 0) ? 'This plant uses other feeds instead of Napier.'
     : `You need ${fmt(N.acres)} acres of Napier${land.observed && fin(cultivated.base) ? `; there are ${fmt(cultivated.base)} acres of cultivated land within ${fmt(I.radius)} km.` : '. Check cultivated land with local growers.'}`, [
     f(fin(N.acres) ? `${fmt(N.acres)} acres` : '—', 'Napier land needed for this plant size'),
@@ -248,6 +267,8 @@ function siteFields(A, I, C, parts, plots) {
     f(fin(openAcres) ? `${fmt(openAcres)} acres` : '—', 'grass, scrub and fallow (convertible open land)'),
     f(fin(book.coverage) ? `${fmt(book.coverage, 1)}×` : '—', 'supply cover after water and competing plants'),
     f(fin(book.deliveredPerT) ? `${rs(book.deliveredPerT, 0)} / t` : '—', `delivered at the gate${fin(book.averageRoadKm) ? `, ${fmt(book.averageRoadKm, 1)} km average haul` : ''}`),
+    ...(lfomTile ? [lfomTile] : []),
+    ...(fin(compPct) ? [f(`Other plants could claim ${fmt(compPct)}% of local Napier`, 'competition from registered plants')] : []),
   ]);
   grass.supplyCover = book.coverage ?? null;
   grass.landHeadroom = landHeadroom;
@@ -257,7 +278,9 @@ function siteFields(A, I, C, parts, plots) {
   grass.landNeededAcres = N.acres ?? null;
   grass.deliveredPerT = book.deliveredPerT ?? null;
   grass.coverDefinition = SUPPLY_COVER_DEFINITION;
-  const factorLabels = { 'Napier coverage ×': 'Land available', 'Irrigation reliability': 'Irrigation', 'Average haul road km': 'Haul distance', 'Napier yield': 'Yield', 'Competition share': 'Competition' };
+  grass.lfom = lfom || null;
+  grass.competingSupplyPct = compPct;
+  const factorLabels = { 'Napier coverage ×': 'Land available', 'Irrigation reliability': 'Irrigation', 'Average haul road km': 'Haul distance', 'Napier yield': 'Yield', 'Competition share': 'Competition', 'Liquid manure land': 'Liquid manure' };
   grass.factorBars = Object.entries(factorLabels).flatMap(([key, label]) => {
     const fac = by.feedstock.factors.find(x => x.label === key);
     return fac ? [{ ...fac, label: label + (fac.known === false ? ' (not yet known)' : '') }] : [];

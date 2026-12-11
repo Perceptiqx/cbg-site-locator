@@ -40,7 +40,7 @@ import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explore
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
-import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,bookRows} from './procurement-ui.js';
+import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows} from './procurement-ui.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
@@ -160,6 +160,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     const estimated=estimationHTML(estimates,S,I,history);
     const workings={
       assumptions: flattenFolds(estimated.assumptions)
+        +sec('lfom','Liquid manure mass balance','',lfomHTML(estimates.lfom,I))
+        +sec('competition','Competing plants (100 km)','',competitionHTML(estimates.competition,I))
         +sec('legacy-napier','Legacy Napier suitability (not used in the score)','',legacyNapierScoreHTML(estimates,I))
         +sec('cost-inputs','Project cost, margin and risk','',economicsHTML(I))
         +sec('revenue','Revenue and assumptions','',revenueAssumptionsHTML(N))
@@ -355,7 +357,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   function landHTML(N) {
     let status=live.land?`<p class="hint">Observed land source: ${esc(live.land.source)} · imagery ${esc(live.land.year||'2021')} · ${live.land.stale?'cached last-good data':'source checked'} ${esc(live.land.checked_at||'this session')}. Class statistics identify cover, not legal parcel boundaries.</p>`:`<p class="hint">${live.err.land?'Land observations could not be refreshed; the catchment calculation below uses conservative, labelled priors.':'Loading annual land statistics; a conservative catchment estimate is already calculated.'}</p>`;
     if(live.err.land||live.land?.providerFailures?.length)status+=`<div class="m88-unpacked"><h4 class="m88-unpacked-title">Land-source diagnostics and retry</h4><p>${esc(live.err.land||(live.land.providerFailures||[]).join('; '))}</p><button class="chip" data-retry-land>Retry land sources</button></div>`;
-    return status+procurementHTML(estimates,I)+competitionHTML(estimates.competition,I);
+    return status+procurementHTML(estimates,I)+lfomHTML(estimates.lfom,I)+competitionHTML(estimates.competition,I);
   }
 
   function setbackHTML() {
@@ -563,6 +565,18 @@ export function mountFeasibility(el, pt, opts = {}) {
   el.onchange=async e=>{
     const t=e.target, d=t.dataset;
     if(d.m88Whatif){changeShock(t);return;}
+    if(d.m88OwnProject){
+      const id=d.m88OwnProject;
+      const extra=new Set(I.ownProjectExtraIds||[]);
+      const include=new Set(I.ownProjectIncludeIds||[]);
+      if(t.checked){extra.add(id);include.delete(id);}
+      else{extra.delete(id);include.add(id);}
+      I.ownProjectExtraIds=[...extra];
+      I.ownProjectIncludeIds=[...include];
+      I.manualOverrides={...I.manualOverrides,ownProjectExtraIds:true,ownProjectIncludeIds:true};
+      I=normaliseInputs(I);setDraft(pt,I,null);render();
+      return;
+    }
     if(d.m88Todo){recordTodo(d.m88Todo,{done:t.checked});return;}
     if(d.m88Proof){
       const file=t.files?.[0];if(!file)return;
