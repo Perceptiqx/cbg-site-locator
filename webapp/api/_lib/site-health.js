@@ -186,7 +186,7 @@ function baseHealthReport({ now = Date.now() } = {}) {
   const warn = sources.filter(s => s.ok && s.ageDays != null && s.ageDays > 7);
   return {
     ok: failing.length === 0,
-    model: '8.9',
+    model: '9.0',
     checkedAt: new Date(now).toISOString(),
     pins,
     sources,

@@ -41,8 +41,8 @@ test('8.7 defaults to trunk when a tap-off is nearby; status is informational', 
   assert.equal(A.inputs.deliveryMode, 'trunk');
   assert.equal(A.inputs.interimDays, 0);
   const F = A.score.parts.offtake.factors;
-  assert.equal(F.length, 3);
-  assert.deepEqual(F.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
+  assert.equal(F.length, 1);
+  assert.deepEqual(F.map(f => f.label), ['Offtake certainty']);
 });
 
 test('8.5 is cascade-only when no injection point is within reach', () => {

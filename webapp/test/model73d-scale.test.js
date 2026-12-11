@@ -3,36 +3,24 @@ import assert from 'node:assert/strict';
 import { SITE_SCORE_SCALES } from '../src/config/model-config.js';
 import { economicsFactors } from '../src/sitescore.js';
 
-const factors = r => economicsFactors({
-  scoringModel: '8.5', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15,
-  economics: { costs: { feedstock: r.feedKg, power: r.powerKg }, annualKg: 15 * 1000 * 330 * 0.9, digestate: { fomNetAnnual: 2e7 } },
-  estimates: { inputs: { landCapexCr: 2, waterCapexLakh: 20, floodMitigation: false } },
-}, { best: { mode: 'cascade', marginKg: 20, ...r }, routes: [], basis: 'test' });
-const val = (F, label) => F.find(f => f.label.startsWith(label)).value;
-
-test('8.5 Location cost uses calibrated p10/p90 scales (flat factors listed)', () => {
-  for (const key of ['feedstockInrPerKg', 'deliveryGrossInrPerKg', 'powerInrPerKg', 'siteWorksInrPerKg', 'fomCreditInrPerKg']) {
-    assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p10), key);
-    assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p90), key);
+test('9.0 Running cost uses net-all-in p10/p90 scales', () => {
+  for (const key of ['netAllInInrPerKg']) {
+    assert.ok(SITE_SCORE_SCALES[key], key);
+    assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p10));
+    assert.ok(Number.isFinite(SITE_SCORE_SCALES[key].p90));
   }
-  assert.ok(SITE_SCORE_SCALES.deliveryGrossInrPerKg.p10 < SITE_SCORE_SCALES.deliveryGrossInrPerKg.p90);
-  assert.ok(SITE_SCORE_SCALES.powerInrPerKg.p10 < SITE_SCORE_SCALES.powerInrPerKg.p90);
   assert.ok(SITE_SCORE_SCALES.excludedFactors?.includes('feedstockInrPerKg'));
+  assert.ok(SITE_SCORE_SCALES.excludedFactors?.includes('deliveryGrossInrPerKg'));
+  assert.ok(SITE_SCORE_SCALES.excludedFactors?.includes('powerInrPerKg'));
 });
 
-test('8.5 Location cost has five factors; flat ones dropped (weight 0)', () => {
-  const F = factors({ feedKg: 28, deliveryGrossKg: 2, powerKg: 10 });
-  assert.deepEqual(F.map(f => f.label), ['Delivered feedstock ₹/kg', 'Delivery ₹/kg (gross)', 'Power ₹/kg', 'Site works ₹/kg', 'FOM credit ₹/kg']);
-  assert.ok(F.filter(f => f.dropped).length >= 1);
-  assert.equal(F.filter(f => !f.dropped).reduce((sum, f) => sum + f.weight, 0), 45); // delivery 30 + power 15
-  assert.ok(!F.some(f => /margin/i.test(f.label)));
-});
-
-test('lower ₹/kg costs score higher under 8.5 (spanning factors)', () => {
-  const low = factors({ feedKg: 25, deliveryGrossKg: 1, powerKg: 8 });
-  const high = factors({ feedKg: 38, deliveryGrossKg: 5, powerKg: 16 });
-  for (const label of ['Delivery', 'Power']) {
-    assert.ok(val(low, label) > val(high, label), label);
-  }
-  assert.equal(low.find(f => f.label.startsWith('Delivered feedstock')).dropped, true);
+test('9.0 Running cost has a single net-all-in factor', () => {
+  const F = economicsFactors({
+    tpd: 15,
+    economics: { costs: { feedstock: 30, power: 14, capital: 22 }, costKg: 70 },
+    routes: [{ mode: 'trunk', marginKg: 40, costKg: 70, deliveryKg: 2, deliveryGrossKg: 4, creditKg: 2, feedKg: 30, powerKg: 14, capitalKg: 22 }],
+    deliveryMode: 'trunk',
+  });
+  assert.equal(F.length, 1);
+  assert.match(F[0].label, /Net all-in/i);
 });

@@ -169,12 +169,13 @@ export function delivery(raw,N=needs(raw)) {
   const trips=I.cascadePayloadKg>0 ? Math.ceil(dayKg/I.cascadePayloadKg) : null;
   const cascadeKnown=trips!=null && I.roadKm>0 && (I.truckKmRate>0||I.tripFixedCost>0);
   const credit=routeCredits(I);
-  // Haul and fleet cost before compression energy and payments; per one-way km it is the average cost of distance.
-  // Workbook logistics hire (1.5 + 0.08×km); truck-by-truck build-up stays in the detail view only.
+  // Model 9.0: live cascade fleet/cascades when estimation attached a logistics block; else workbook hire 1.5+0.08×km.
   const cascadeHaulTruckKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
-  const cascadeHaulKg=I.roadKm>0 ? cascadeLogisticsInrPerKg(I.roadKm) : cascadeHaulTruckKg;
+  const cascadeHaulKg=Number.isFinite(I.cascadeLogisticsGrossKg) ? I.cascadeLogisticsGrossKg
+    : (I.cascadeLogistics?.grossInrPerKg != null ? I.cascadeLogistics.grossInrPerKg
+      : (I.roadKm>0 ? cascadeLogisticsInrPerKg(I.roadKm) : cascadeHaulTruckKg));
   const compressionEnergyKg=I.compressionKwhKg*I.tariff;
-  // Gross cost-to-serve before GAIL payments (Model 8.5 Location cost delivery factor).
+  // Gross cost-to-serve before GAIL payments. Model 9.0 cascade haul already includes fleet energy/tolls; compression energy is plant power.
   const cascadeGrossKg=cascadeHaulKg!=null ? cascadeHaulKg+compressionEnergyKg : null;
   const cascade=cascadeGrossKg!=null ? cascadeGrossKg-credit.cascade : null;
   // Handbook connectivity aid applies to the CGD spur pipe (not the skid). Standalone trunk only when trunkStandaloneAid is true.

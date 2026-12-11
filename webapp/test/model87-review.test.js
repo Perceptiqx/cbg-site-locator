@@ -121,18 +121,17 @@ test('8.7 review: post-tax IRR ≤ pre-tax and > 0 for Pin A when pre-tax > 0', 
   for (let m = M; m < B.equity.length; m++) assert.ok(B.equityPostTax[m] <= B.equity[m] + 1e-6, `ops tax m=${m}`);
 });
 
-test('8.7 review: flat p10=p90 location-cost factors are dropped', () => {
+test('9.0 review: Running cost is a single net-all-in factor (legacy flat multi-factors removed)', () => {
   const I = {
     tpd: 15, deliveryMode: 'trunk',
-    economics: { costs: { feedstock: 30.225, power: 14 }, complete: true, marginKg: 20, downsideMargin: 5 },
+    economics: { costs: { feedstock: 30.225, power: 14, capital: 20 }, costKg: 65, complete: true, marginKg: 20, downsideMargin: 5 },
     roadAccessKm: 0.5,
   };
   const factors = economicsFactors(I, {
-    best: { mode: 'trunk', marginKg: 20, downsideMargin: 5, feedKg: 30.225, powerKg: 14, deliveryGrossKg: 5, deliveryKg: 3, creditKg: 2 },
+    best: { mode: 'trunk', marginKg: 20, downsideMargin: 5, feedKg: 30.225, powerKg: 14, capitalKg: 20, deliveryGrossKg: 5, deliveryKg: 3, creditKg: 2, costKg: 65 },
     routes: [],
   });
-  const dropped = factors.filter(f => f.dropped);
-  assert.ok(dropped.length >= 1, 'at least one flat factor dropped');
-  assert.ok(factors._dropped?.length >= 1);
-  assert.ok(dropped.every(f => f.weight === 0));
+  assert.equal(factors.length, 1);
+  assert.match(factors[0].label, /Net all-in/i);
+  assert.equal(factors[0].weight, 100);
 });

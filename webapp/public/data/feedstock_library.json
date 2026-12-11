@@ -595,16 +595,10 @@
         "water": 12,
         "power": 8,
         "location_cost": {
-          "feedstock": 35,
-          "delivery": 30,
-          "power": 15,
-          "siteWorks": 10,
-          "fomCredit": 10
+          "netAllIn": 100
         },
         "offtake_factors": {
-          "injectionDistance": 65,
-          "routeFeasible": 20,
-          "capacityHeadroom": 15
+          "certainty": 100
         },
         "feedstock_factors": {
           "coverage": 29.75,
@@ -629,21 +623,25 @@
       "confidence": "medium",
       "status": "estimated",
       "asOf": "2026-12-11",
-      "source": "Model 8.9: feedstock sub-weights add Liquid manure land 15%; other Napier factors scaled ×0.85 so the part still sums to 100%. Competition scale 0%→100, ≥50%→0."
+      "source": "Model 9.0: Running cost is a single net-all-in ₹/kg factor; offtake is offtake certainty. Feedstock sub-weights keep Model 8.9 LFOM land 15%."
     },
     "site_score_scales": {
       "value": {
         "minSpan": {
+          "netAllInInrPerKg": 15,
           "deliveryGrossInrPerKg": 6,
           "powerInrPerKg": 4
         },
         "excludedFactors": [
           "feedstockInrPerKg",
           "siteWorksInrPerKg",
-          "fomCreditInrPerKg"
+          "fomCreditInrPerKg",
+          "deliveryGrossInrPerKg",
+          "powerInrPerKg"
         ],
         "byTpd": {
           "lte8": {
+            "netAllInInrPerKg": { "p10": 55, "p90": 85 },
             "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
             "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
             "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -651,6 +649,7 @@
             "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           },
           "mid8to20": {
+            "netAllInInrPerKg": { "p10": 55, "p90": 85 },
             "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
             "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
             "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -658,6 +657,7 @@
             "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           },
           "gt20": {
+            "netAllInInrPerKg": { "p10": 55, "p90": 85 },
             "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
             "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
             "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -665,6 +665,7 @@
             "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           }
         },
+        "netAllInInrPerKg": { "p10": 55, "p90": 85 },
         "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
         "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
         "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },

@@ -52,7 +52,7 @@ test('Phase 10: reference-site brief snapshot — investment, gates, power unres
     live,
   });
 
-  assert.match(md, /modelVersion 8.9/);
+  assert.match(md, /modelVersion 9.0/);
   assert.match(md, /## Investment case/);
   assert.match(md, /Equity IRR \(base\)/);
   assert.match(md, /## Evidence that triggered gates/);
@@ -64,5 +64,5 @@ test('Phase 10: reference-site brief snapshot — investment, gates, power unres
   assert.match(md, /Power access score: Unresolved \(planning 5–95\)/);
   // Stable header for snapshot-ish regression
   assert.match(md, /Location: Subbayagudem \(16\.88336, 80\.25026\)/);
-  assert.match(md, /Generated: 2026-12-08T12:00:00\+05:30 · modelVersion 8.9/);
+  assert.match(md, /Generated: 2026-12-08T12:00:00\+05:30 · modelVersion 9.0/);
 });

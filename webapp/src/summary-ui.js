@@ -38,6 +38,7 @@ const PATH_LABEL = {
   cascade: 'Cascade',
   cgd: 'CGD network (DC unit)',
   trunk: 'Trunk pipeline',
+  blend: 'Pipeline + cascade blend',
   portfolio: 'Route portfolio',
 };
 
