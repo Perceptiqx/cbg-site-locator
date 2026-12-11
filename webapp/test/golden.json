@@ -1,6 +1,6 @@
 {
-  "_about": "Model 8.8.2 golden pins with numeric expected values (±2%). Tap-off distances: A 0.8, Shaligouraram 5.6, Kadiri 120, Korutla 88 km. Kadiri = landcover water fail. TG pins load real snapshot power tiles. Cash-flow: line opex escalation + ACP flat to 2036-03-31 then +3%/yr.",
-  "model": "8.8.2",
+  "_about": "Model 8.9 golden pins with numeric expected values (±2%). Tap-off distances: A 0.8, Shaligouraram 5.6, Kadiri 120, Korutla 88 km. Kadiri = landcover water fail. TG pins load real snapshot power tiles. Cash-flow: line opex escalation + ACP flat to 2036-03-31 then +3%/yr. LFOM share on Pin A.",
+  "model": "8.9",
   "asOf": "2026-12-11",
   "tpd": 15,
   "tolerance": 0.02,
@@ -80,7 +80,8 @@
       "year3CfadsCr": 19.755,
       "year3DebtServiceCr": 9.779,
       "verdict": "FEASIBLE WITH CONDITIONS",
-      "landUse": "pass"
+      "landUse": "pass",
+      "lfomShare25": 0.22983079060074826
     },
     "Shaligouraram": {
       "marginKg": 15.692,
@@ -128,31 +129,119 @@
   "beforeAfter87": {
     "_note": "8.7 → 8.7.1 cash-flow (fixture path; 8.7 from merged #14 golden)",
     "A": {
-      "equityIrr": [0.201, 0.316],
-      "equityIrrPostTax": [0.125, 0.257],
-      "minDscr": [null, 1.779]
+      "equityIrr": [
+        0.201,
+        0.316
+      ],
+      "equityIrrPostTax": [
+        0.125,
+        0.257
+      ],
+      "minDscr": [
+        null,
+        1.779
+      ]
     },
     "Shaligouraram": {
-      "equityIrr": [null, 0.159],
-      "equityIrrPostTax": [null, 0.137],
-      "minDscr": [null, 1.272]
+      "equityIrr": [
+        null,
+        0.159
+      ],
+      "equityIrrPostTax": [
+        null,
+        0.137
+      ],
+      "minDscr": [
+        null,
+        1.272
+      ]
     },
     "Kadiri": {
-      "equityIrr": [null, -0.258],
-      "equityIrrPostTax": [null, -0.258],
-      "minDscr": [null, -0.142]
+      "equityIrr": [
+        null,
+        -0.258
+      ],
+      "equityIrrPostTax": [
+        null,
+        -0.258
+      ],
+      "minDscr": [
+        null,
+        -0.142
+      ]
     },
     "Korutla": {
-      "equityIrr": [null, 0.206],
-      "equityIrrPostTax": [null, 0.175],
-      "minDscr": [null, 1.431]
+      "equityIrr": [
+        null,
+        0.206
+      ],
+      "equityIrrPostTax": [
+        null,
+        0.175
+      ],
+      "minDscr": [
+        null,
+        1.431
+      ]
     }
   },
   "beforeAfter86": {
     "_note": "8.6 → 8.7 screening (fixture path; 8.6 from ship handoff)",
-    "A": { "marginKg": [20.0, 24.0], "downsideMargin": [-2.6, 10.4], "equityIrr": [0.577, 0.201] },
-    "Shaligouraram": { "marginKg": [18.9, 15.7], "downsideMargin": [-9.2, 1.8], "equityIrr": [0.588, null] },
-    "Kadiri": { "marginKg": [-3.9, 1.7], "downsideMargin": [-34.9, -15.3], "equityIrr": [0.122, null] },
-    "Korutla": { "marginKg": [18.9, 18.3], "downsideMargin": [-9.2, 4.6], "equityIrr": [0.588, null] }
+    "A": {
+      "marginKg": [
+        20.0,
+        24.0
+      ],
+      "downsideMargin": [
+        -2.6,
+        10.4
+      ],
+      "equityIrr": [
+        0.577,
+        0.201
+      ]
+    },
+    "Shaligouraram": {
+      "marginKg": [
+        18.9,
+        15.7
+      ],
+      "downsideMargin": [
+        -9.2,
+        1.8
+      ],
+      "equityIrr": [
+        0.588,
+        null
+      ]
+    },
+    "Kadiri": {
+      "marginKg": [
+        -3.9,
+        1.7
+      ],
+      "downsideMargin": [
+        -34.9,
+        -15.3
+      ],
+      "equityIrr": [
+        0.122,
+        null
+      ]
+    },
+    "Korutla": {
+      "marginKg": [
+        18.9,
+        18.3
+      ],
+      "downsideMargin": [
+        -9.2,
+        4.6
+      ],
+      "equityIrr": [
+        0.588,
+        null
+      ]
+    }
   }
 }

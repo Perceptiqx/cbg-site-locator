@@ -52,11 +52,50 @@ export function landSourcesHTML(place={}){
 export function competitionHTML(C,I){
  if(!C)return '';
  const feeds=Object.keys(C.byFeed),name=id=>FEEDSTOCKS.find(f=>f.id===id)?.name||id,pct=v=>v==null?'Not calculable':`${n(v,1)}%`;
- const rows=C.plants.slice(0,40).map(p=>`<tr><th>${esc(p.name)}<small>${esc(p.id)}</small></th><td>${n(p.d,1)}</td><td>${n(p.tpd,1)}</td><td>${esc(p.status||'unknown')} <small>×${n(p.rows[0]?.statusWeight,1)}</small></td><td>${esc(p.feedstock||'not stated')}<small>${p.rows.map(r=>`${esc(name(r.feedId))}: ${r.match}`).join(' · ')}</small></td><td>${n(100*(p.rows[0]?.overlap||0))}%</td><td>${n(p.rows.reduce((s,r)=>s+r.tonnes,0))}</td></tr>`).join('');
- return `<h4>Competing plants</h4><p>Registered GOBARdhan plants whose assumed ${C.competitorRadiusKm} km buying area overlaps the ${C.radiusKm} km supply radius. Tonnes = TPD × feed per TPD × operating days × status weight × feed match × overlap. Your own registration is excluded once selected under Evidence → Confirmations and quotes.</p>
- ${rows?`<div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Plant</th><th>km</th><th>TPD</th><th>Status</th><th>Feed match</th><th>Overlap</th><th>t/yr</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="hint">No registered plant overlaps the supply radius.</p>'}
- <table class="fields">${feeds.map(id=>{const x=C.byFeed[id];return `<tr><th>${esc(name(id))}</th><td>${n(x.competingT)} t/yr of ${x.grossT==null?'unquantified':n(x.grossT)+' t/yr'} gross → automatic ${pct(x.autoPct)}; applied ${C.applied?.[id]==null?`global ${n(I.competingSupplyPct,1)}%`:`${n(C.applied[id],1)}%`}</td></tr>`;}).join('')}${C.userPct>0?`<tr><th>Your entry</th><td>${n(C.userPct,1)}%: used where it is larger than the automatic value</td></tr>`:''}</table>
- <p class="hint">Portal feedstock codes are coarse: OTHERS and MIXED count as 0.5 (unknown); AGR RES competes for crop residues, not Napier. The same plants raise GAIL cluster potential in Gas offtake, so they count both ways. Capped at ${C.maxPct}% of gross supply.</p>`;
+ const napierRows=(C.byFeed.napier?.rows||[]).slice().sort((a,b)=>b.tonnes-a.tonnes);
+ const rows=(napierRows.length?napierRows:C.plants).slice(0,60).map(p=>{
+  const r=p.rows?p.rows.find(x=>x.feedId==='napier')||p.rows[0]:p;
+  const excluded=r.excluded||p.excluded,counted=r.counted!==false&&!excluded;
+  const tonnes=counted?(r.tonnes??p.countedT??0):0;
+  return `<tr class="${excluded?'muted own-project':''}"><th>${esc(p.name||r.name)}<small>${esc(p.id||r.id)}</small>${excluded?' <em>not counted</em>':''}</th>
+   <td>${n(r.d??p.d,1)}</td><td>${n(r.tpd??p.tpd,1)}</td><td>${esc(r.status||p.status||'unknown')} <small>×${n(r.statusWeight,1)}</small></td>
+   <td>${esc(r.feedstock||p.feedstock||'not stated')}<small>overlap ×${n(r.overlap??r.match,1)}</small></td>
+   <td>${n(tonnes)}</td>
+   <td><label class="m88-check"><input type="checkbox" data-m88-own-project="${esc(p.id||r.id)}" ${excluded?'checked':''}> This is our project</label></td></tr>`;
+ }).join('');
+ const radius=C.competitionRadiusKm||C.competitorRadiusKm||100;
+ return `<h4 id="m88-detail-competition">Competing plants within ${n(radius,0)} km</h4><p>Model 8.9: counted Napier demand = TPD × ${n(I.napierRatio||28.6,1)} × days × status × feed overlap × (1 − km/${n(radius,0)}). Own projects stay listed and greyed as not counted. Sort by counted t/yr.</p>
+ ${rows?`<div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Plant</th><th>km</th><th>TPD</th><th>Status</th><th>Feed</th><th>Counted t/yr</th><th>Own project</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="hint">No registered plants within range.</p>'}
+ <table class="fields">${feeds.map(id=>{const x=C.byFeed[id];return `<tr><th>${esc(name(id))}</th><td>${n(x.competingT)} t/yr of ${x.grossT==null?'unquantified':n(x.grossT)+' t/yr'} usable supply → automatic ${pct(x.autoPct)}; applied ${C.applied?.[id]==null?`global ${n(I.competingSupplyPct,1)}%`:`${n(C.applied[id],1)}%`}</td></tr>`;}).join('')}${C.userPct>0?`<tr><th>Your entry</th><td>${n(C.userPct,1)}%: used where it is larger than the automatic value</td></tr>`:''}</table>
+ <p class="hint">Napier/energy grass overlap 1.0 · crop residue 0.3 · mixed/unknown 0.5 · dung, press mud, MSW, industrial 0. Capped at ${C.maxPct}% of usable supply.</p>`;
+}
+
+/** Model 8.9 LFOM mass-balance and ICAR land-need table for Workings / Everything we checked. */
+export function lfomHTML(L,I){
+ if(!L)return '';
+ const n1=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('en-IN',{maximumFractionDigits:d}):'—';
+ return `<h4 id="m88-detail-lfom">Liquid manure (LFOM) mass balance</h4>
+ <p class="hint">Wet digestate = fresh feed − raw biogas mass. Liquid = digestate − solid FOM (${n1(3.2,1)} kg per kg CBG). Surplus after recycle share goes to land at the ICAR dose.</p>
+ <table class="cmp mini"><thead><tr><th>Step</th><th>Value</th></tr></thead><tbody>
+ <tr><th>Fresh feed</th><td>${n1(L.feedTDay,1)} t/day</td></tr>
+ <tr><th>Raw biogas</th><td>${n1(L.rawNm3Day,0)} Nm³/day at ${n1(L.ch4Share*100,0)}% CH₄ (density ${n1(L.densityKgNm3,3)} kg/Nm³) → ${n1(L.biogasTDay,2)} t/day</td></tr>
+ <tr><th>Wet digestate</th><td>${n1(L.wetDigestateTDay,1)} t/day</td></tr>
+ <tr><th>Solid FOM</th><td>${n1(L.solidFomTDay,1)} t/day</td></tr>
+ <tr><th>Liquid fraction</th><td>${n1(L.liquidTDay,1)} t/day</td></tr>
+ <tr><th>Recycled as dilution</th><td>${n1(L.recycledTDay,1)} t/day (${n1(L.recycleShare*100,0)}% · editable below)</td></tr>
+ <tr><th>Surplus LFOM</th><td>${n1(L.surplusM3Yr,0)} m³/year</td></tr>
+ </tbody></table>
+ <h4>ICAR land need</h4>
+ <table class="cmp mini"><thead><tr><th>Input</th><th>Value</th></tr></thead><tbody>
+ <tr><th>Dose</th><td>${n1(L.doseLHa,0)} L/ha per application</td></tr>
+ <tr><th>Applications per crop</th><td>${n1(L.appsPerCrop,1)}</td></tr>
+ <tr><th>Crops per year</th><td>${n1(L.cropsPerYear,0)}</td></tr>
+ <tr><th>Annual dose</th><td>${n1(L.m3PerHaYr,2)} m³/ha/yr</td></tr>
+ <tr><th>Land needed</th><td>${n1(L.landNeededHa,0)} ha (${n1(L.landNeededAcres,0)} acres)</td></tr>
+ <tr><th>Share of cultivated land</th><td>${n1((L.share25||0)*100,1)}% within 25 km · ${n1((L.share50||0)*100,1)}% within 50 km</td></tr>
+ </tbody></table>
+ <p class="hint">${esc(L.source||'ICAR package of practices')}</p>
+ <label class="inp"><span>Recycle share (0–1)</span><input type="number" data-k="lfomRecycleShare" min="0" max="1" step="0.05" value="${n1(L.recycleShare,2)}"></label>`;
 }
 
 /** Model 8.1 land accounting inside the catchment radius: what is removed and what is left as cultivated or procurable land. */

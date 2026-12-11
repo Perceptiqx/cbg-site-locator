@@ -161,7 +161,40 @@
       "confidence": "low",
       "status": "estimated",
       "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 B1: assumed procurement radius of each registered CBG plant (same as the default supply radius)"
+      "source": "Legacy lens-overlap competitor buying radius (non-Napier feeds). Model 8.9 Napier competition uses competition_radius_km instead."
+    },
+    "competition_radius_km": {
+      "value": 100,
+      "unit": "km",
+      "confidence": "medium",
+      "status": "estimated",
+      "asOf": "2026-12-11",
+      "source": "Model 8.9: registered GOBARdhan plants within 100 km; distance weight = 1 − km/100"
+    },
+    "own_project_ids": {
+      "value": ["P-HAPL-TS-0001"],
+      "unit": "GOBARdhan plant id",
+      "confidence": "high",
+      "status": "user-confirmed",
+      "asOf": "2026-12-11",
+      "source": "Model 8.9: Harivi BioEnergy default own-project exclusion; per-pin toggle can add or re-include rows"
+    },
+    "lfom": {
+      "value": {
+        "ch4DensityKgNm3": 0.717,
+        "co2DensityKgNm3": 1.977,
+        "recycleShare": 0.5,
+        "doseLHa": 500,
+        "appsPerCrop": 2.5,
+        "cropsPerYear": 2,
+        "scoreScale": { "good": 0.10, "bad": 0.60 },
+        "source": "ICAR package of practices: 500 L/ha per application × 2.5 applications per crop × 2 crops/yr = 2.5 m³/ha/yr"
+      },
+      "unit": "kg/Nm³; share; L/ha; applications; crops/yr; share anchors",
+      "confidence": "low",
+      "status": "estimated",
+      "asOf": "2026-12-11",
+      "source": "Model 8.9 LFOM land factor: biogas mass at CH4/CO2 density, wet digestate = feed − biogas, liquid = digestate − solid FOM (3.2 kg/kg CBG), surplus after recycleShare"
     },
     "max_competition_pct": {
       "value": 60,
@@ -178,13 +211,13 @@
         "under_construction": 0.7,
         "planned": 0.3,
         "registered": 0.3,
-        "unknown": 0.3
+        "unknown": 0.5
       },
       "unit": "share of registered TPD expected to buy feedstock",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Scoring review 7.3 B1: many GOBARdhan registrations do not proceed; weights are judgement, not observed completion rates"
+      "asOf": "2026-12-11",
+      "source": "Model 8.9: operational 1.0 · under construction 0.7 · planned 0.3 · unknown 0.5"
     },
     "competitor_feed_keywords": {
       "value": {
@@ -200,11 +233,17 @@
         "msw_organic": "municipal|msw|solid waste"
       },
       "generic_codes": "^(others?|mixed)$",
+      "napier_overlap": {
+        "napier": "napier|energy.?grass|energy crop",
+        "residue": "paddy|straw|agri.?res|agr.?res|maize|stover|cane|crop.?residue|residue",
+        "zero": "dung|cattle|gobar|manure|press.?mud|municipal|msw|solid waste|ind.?effl|industrial|poultry|litter|palm|pome|efb",
+        "mixed": "^(others?|mixed)$"
+      },
       "unit": "case-insensitive regular expressions on the GOBARdhan feedstock field",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "GOBARdhan locator feedstock codes (AGR RES, OTHERS, MIXED, PRESS MUD, MUNICIPAL WASTE, IND EFFL). Match = 1, text present but no match = 0, missing or generic OTHERS/MIXED = 0.5 (unknown). Napier projects such as Harivi are registered as OTHERS"
+      "asOf": "2026-12-11",
+      "source": "Model 8.9 Napier overlap: Napier/energy grass 1.0 · crop residue/paddy straw 0.3 · mixed/unknown 0.5 · dung, press mud, MSW, industrial 0. Legacy per-feed keywords retained for non-Napier feeds."
     },
     "dairy_fodder_competition": {
       "value": {
@@ -568,11 +607,12 @@
           "capacityHeadroom": 15
         },
         "feedstock_factors": {
-          "coverage": 35,
-          "irrigation": 25,
-          "yield": 15,
-          "haulKm": 15,
-          "competition": 10
+          "coverage": 29.75,
+          "irrigation": 21.25,
+          "yield": 12.75,
+          "haulKm": 12.75,
+          "competition": 8.5,
+          "liquidManure": 15
         },
         "power_factors": {
           "routeKm": 60,
@@ -588,8 +628,8 @@
       "unit": "percent of parent part (parts sum 100; factor weights sum 100 within each part)",
       "confidence": "medium",
       "status": "estimated",
-      "asOf": "2026-12-10",
-      "source": "Model 8.7: Location cost 30 / Gas offtake 25 / Feedstock 25 / Water 12 / Power 8. Interim cascade depth factor removed."
+      "asOf": "2026-12-11",
+      "source": "Model 8.9: feedstock sub-weights add Liquid manure land 15%; other Napier factors scaled ×0.85 so the part still sums to 100%. Competition scale 0%→100, ≥50%→0."
     },
     "site_score_scales": {
       "value": {
@@ -656,7 +696,7 @@
         },
         "competitionShare": {
           "good": 0,
-          "bad": 0.4
+          "bad": 0.5
         },
         "powerRouteKm": {
           "good": 1,

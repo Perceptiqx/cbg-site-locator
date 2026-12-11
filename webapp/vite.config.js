@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version || '1.0.0'),
       __GIT_SHA__: JSON.stringify(gitSha()),
-      __MODEL_LABEL__: JSON.stringify('8.8.2'),
+      __MODEL_LABEL__: JSON.stringify('8.9'),
     },
   };
 });

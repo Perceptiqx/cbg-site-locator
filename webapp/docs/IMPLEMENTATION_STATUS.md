@@ -2,6 +2,17 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 8.9 — LFOM land + competition 100 km — 11 December 2026
+
+Branch `cursor/model-8.9-score-factors-db7b` → base **`dev`** (after #18 / #19 @ `48cd5c0`). Spec: Project store `docs/model-8.9-spec.md`. Scope: two feedstock score factors only.
+
+| § | Change |
+| --- | --- |
+| A | LFOM mass balance (biogas density CH₄/CO₂, wet digestate, solid 3.2 kg/kg, recycle share default 0.5) → ICAR land need 2.5 m³/ha/yr → share of cultivated land at 25/50 km. Factor **Liquid manure land** 15%; other Napier sub-weights ×0.85. Scale ≤10%→100, ≥60%→0. Napier card tile + Workings table + SITE to-do when Watch/Problem |
+| B | Competition to **100 km**: demand = TPD × 28.6 × days × status × Napier feed-overlap × (1−km/100). `ownProjectIds` default `P-HAPL-TS-0001` + per-row toggle. Replaces 0.5 prior when registry loaded. Competition scale 0%→100, ≥50%→0. Napier card tile + Everything-we-checked / Workings table |
+
+**Goldens:** A / Shaligouraram / Kadiri / Korutla; `lfomShare25` on Pin A in `golden.json`. Suite: `webapp/test/model89-factors.test.js` + existing golden suite.
+
 ## Model 8.7.1 — cash flow only — 11 December 2026
 
 Branch `cursor/model-8.7.1-cashflow-3d97` → base **`dev`** (after #14 / Model 8.7). Spec: Project store `docs/model-8.7.1-spec.md`. Scoring / estimation unchanged from 8.7 except version labels.

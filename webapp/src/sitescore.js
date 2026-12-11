@@ -25,7 +25,7 @@ export const SITE_WEIGHTS = {
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Location cost', offtake: 'Gas offtake', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline', portfolio: 'Route portfolio' };
-export const SCORE_MODEL_VERSION = 'screening-8.8.2';
+export const SCORE_MODEL_VERSION = 'screening-8.9';
 export { MODEL_85_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
@@ -304,14 +304,14 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   ];
 }
 
-/** Model 8.5 feedstock factors (availability/reliability — no ₹/kg). */
+/** Model 8.9 feedstock factors (availability/reliability — no ₹/kg). Liquid manure land 15%; others scaled ×0.85. */
 export function feedstockFactors85(I, P, F, X, otherFeed = []) {
-  const W = SITE_SCORE_WEIGHTS.feedstock_factors || { coverage: 35, irrigation: 25, yield: 15, haulKm: 15, competition: 10 };
+  const W = SITE_SCORE_WEIGHTS.feedstock_factors || { coverage: 29.75, irrigation: 21.25, yield: 12.75, haulKm: 12.75, competition: 8.5, liquidManure: 15 };
   const Sc = SITE_SCORE_SCALES;
   const covScale = Sc.napierCoverage || { good: 2, bad: 1 };
   const yieldScale = Sc.napierYieldTAcre || { good: 160, bad: 90 };
   const haulScale = Sc.haulRoadKm || { good: 8, bad: 30 };
-  const compScale = Sc.competitionShare || { good: 0, bad: 0.4 };
+  const compScale = Sc.competitionShare || { good: 0, bad: 0.5 };
   const napierW = F.napierFraction > 0 ? 1 : 0;
   const landRaw = I.landDataStep ?? X.coverage?.land;
   const landStep = landRaw === true ? 'live' : landRaw === false ? 'estimate' : landRaw;
@@ -337,9 +337,16 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const haulKm = fin(P.averageRoadKm) ? P.averageRoadKm : null;
   const regionalHaul = { value: 18, low: 12, high: 28 };
   const haulScore = lin(fin(haulKm) ? haulKm : regionalHaul.value, haulScale.good, haulScale.bad);
-  const compPct = fin(I.competingByFeed?.napier) ? I.competingByFeed.napier / 100
-    : (fin(I.competingSupplyPct) ? I.competingSupplyPct / 100 : null);
+  // Competing % lives on estimate.inputs (and optionally scoreInputs).
+  const SI = X.inputs || I;
+  // Model 8.9: when the GOBARdhan registry was loaded, competition is known (no 0.5 prior).
+  const registryLoaded = X.competition?.registryLoaded === true
+    || Array.isArray(I.analysis?.cascadePlants) || Array.isArray(I.analysis?.plants75)
+    || Array.isArray(X.competition?.plants);
+  const compPct = fin(SI.competingByFeed?.napier) ? SI.competingByFeed.napier / 100
+    : (fin(SI.competingSupplyPct) ? SI.competingSupplyPct / 100 : (registryLoaded ? 0 : null));
   const compScore = fin(compPct) ? lin(compPct, compScale.good, compScale.bad) : 0.5;
+  const L = X.lfom;
   const rows = [];
   if (napierW) {
     rows.push(
@@ -352,8 +359,11 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         ? { label: 'Average haul road km', weight: W.haulKm, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km cost-weighted farm-to-plant (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
         : { label: 'Average haul road km', weight: W.haulKm, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km); no routed farm haul available.` },
       fin(compPct)
-        ? { label: 'Competition share', weight: W.competition, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% competingSupplyPct overlapping registered-plant demand (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
-        : { label: 'Competition share', weight: W.competition, value: 0.5, known: false, basis: 'competingSupplyPct not set — unresolved 0.5 midpoint (no regional prior).' },
+        ? { label: 'Competition share', weight: W.competition, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% competing Napier demand within 100 km (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
+        : { label: 'Competition share', weight: W.competition, value: 0.5, known: false, basis: 'GOBARdhan registry not loaded — unresolved 0.5 midpoint.' },
+      L && fin(L.score)
+        ? { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: L.score, known: true, basis: `Surplus LFOM ${Math.round(L.surplusM3Yr).toLocaleString('en-IN')} m³/yr needs ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres (${Math.round(L.share25 * 100)}% of cultivated within 25 km). ≤10% → 100, ≥60% → 0.` }
+        : { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: 0.5, known: false, basis: 'LFOM land share unresolved.' },
     );
   }
   // Re-weight other feeds into remaining share so Napier factors keep their relative weights.
@@ -423,7 +433,7 @@ export function siteScore(I) {
         unresolvedWeight: Math.min(100, Math.round(share * 100 + landW)), status: E.feedstock ? 'confirmed' : share >= 0.5 || !P.observed ? 'unknown' : 'modelled',
         short: `₹${Math.round(P.deliveredPerT)}/t delivered; ${P.coverage.toFixed(1)}× screened Napier supply`,
         factors: feedFactors,
-        note: 'Model 8.5 feedstock: Napier coverage × 35%, irrigation reliability 25%, yield 15%, average haul road km 15%, competition share 10%. Delivered ₹/t is scored only in Location cost.',
+        note: 'Model 8.9 feedstock: Napier coverage × 29.75%, irrigation 21.25%, yield 12.75%, haul km 12.75%, competition 8.5%, liquid manure land 15%. Delivered ₹/t is scored only in Location cost.',
       };
     }
     const W = X.water;

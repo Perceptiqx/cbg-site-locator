@@ -1,24 +1,25 @@
-// Model 8.8.2 — single scoring model. Stored 7.3k–8.8.1 preferences force-migrate to 8.8.2.
+// Model 8.9 — single scoring model. Stored 7.3k–8.8.2 preferences force-migrate to 8.9.
 // Saved assessment snapshots keep their own modelVersion label for "Older model — reassess".
 import { store } from '../lib/store.js';
 
-export const MODEL_85_VERSION = '8.8.2';
-export const DEFAULT_SCORING_MODEL = '8.8.2';
+export const MODEL_85_VERSION = '8.9';
+export const DEFAULT_SCORING_MODEL = '8.9';
 export const SCORING_MODELS = {
-  '8.8.2': { id: '8.8.2', label: '8.8.2', version: MODEL_85_VERSION },
-  '8.8.1': { id: '8.8.2', label: '8.8.2', version: MODEL_85_VERSION },
-  '8.8': { id: '8.8.2', label: '8.8.2', version: MODEL_85_VERSION },
-  '8.7.1': { id: '8.8.2', label: '8.8.2', version: MODEL_85_VERSION },
-  '8.7': { id: '8.8.2', label: '8.8.2', version: MODEL_85_VERSION },
-  '8.5': { id: '8.8.2', label: '8.8.2', version: MODEL_85_VERSION },
+  '8.9': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
+  '8.8.2': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
+  '8.8.1': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
+  '8.8': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
+  '8.7.1': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
+  '8.7': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
+  '8.5': { id: '8.9', label: '8.9', version: MODEL_85_VERSION },
 };
 
 let overrideMode = null;
 
-/** Map any store/URL/radio value to 8.8.2 (force-migrate legacy prefs). */
+/** Map any store/URL/radio value to 8.9 (force-migrate legacy prefs). */
 export function normaliseScoringModel(mode) {
   void mode;
-  return '8.8.2';
+  return '8.9';
 }
 
 export function getScoringModel() {

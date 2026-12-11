@@ -124,7 +124,7 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
     plants75,
     plants75Tpd: plants75.reduce((a, x) => a + (x.f.properties.tpd || 0), 0),
     // All registered plants (for cascade outlet competition within 75 km of each station).
-    cascadePlants: IDX.plants.map(f => { const c = coords(f); return { id: f.properties.id, name: f.properties.name, tpd: +f.properties.tpd || 0, status: f.properties.status, lon: c[0], lat: c[1], d: +km(pt, c).toFixed(2) }; }),
+    cascadePlants: IDX.plants.map(f => { const c = coords(f); return { id: f.properties.id, name: f.properties.name, tpd: +f.properties.tpd || 0, status: f.properties.status, feedstock: f.properties.feedstock, lon: c[0], lat: c[1], d: +km(pt, c).toFixed(2) }; }),
     tapCluster: { radiusKm: TAP_CLUSTER_KM, plants: tapPlants.length, tpd: tapPlants.reduce((a, x) => a + (x.f.properties.tpd || 0), 0) },
   };
 }

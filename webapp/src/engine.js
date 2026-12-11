@@ -20,7 +20,8 @@ export const DEFAULTS = {
   tpd: 15, napierShare: 100, napierRatio: NAPIER_T_PER_T_CBG ?? NAPIER_BOOK.ratioTPerTCbg ?? 28.6, napierYield: MARGA_15TPD?.napier?.yieldTPerAcreYr ?? 150, days: 330, loss: 0, radius: 25,
   conv: {40: 5, 30: 30, 20: 20, 60: 10}, setbackKm: HABITATION_SETBACK.km ?? 1.5, priceScheme: DEFAULT_PRICE_SCHEME,
   priceMmbtu: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES[DEFAULT_PRICE_SCHEME].mmbtuPerKg, plantState: '', offtakeArrangement: 'none', fomAgriAcres: 0, availableEquityCr: 0, machineryCapexCr: 0,
-  ownPlantId:'', plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
+  ownPlantId:'', ownProjectIds: undefined, ownProjectExtraIds: [], ownProjectIncludeIds: [],
+  lfomRecycleShare: undefined, plantParcel:null, priceBasis: 'Unconfirmed scheme / contract', kwhPerKg: 0.9, tariff: 7, waterPerTpd: 10,
   mix: {napier: 100}, feedstockRates: {}, supply: {}, safetyFactor: 1.5,
   pipelineTarget:'trunk',deliveryMode: 'cascade', roadKm: 0, roadVerified: false, cascadePayloadKg: 0, cascadeCycleHours: 0,
   truckKmRate: 0, tripFixedCost: 0, cascadeAnnualCost: 0, compressionKwhKg: 0, deliveryCreditKg: 0,
@@ -53,6 +54,11 @@ export function normaliseInputs(raw = {}) {
   I.supply = Object.fromEntries(FEEDSTOCKS.map(f=>{const q=raw.supply?.[f.id];return [f.id,q&&typeof q==='object'?{...q,...(Array.isArray(q.months)?{months:[...new Set(q.months.map(Number).filter(m=>Number.isInteger(m)&&m>=1&&m<=12))].sort((a,b)=>a-b)}:{}),...(Array.isArray(q.monthlyWeights)&&q.monthlyWeights.length===12?{monthlyWeights:q.monthlyWeights.map(v=>Number.isFinite(+v)?Math.max(0,+v):0)}:{})}:{}];}));
   I.farmParcels = Array.isArray(raw.farmParcels) ? raw.farmParcels.slice(0,30).filter(p=>Number.isFinite(+p.lat)&&Number.isFinite(+p.lon)&&Math.abs(+p.lat)<=90&&Math.abs(+p.lon)<=180).map(p=>({...p,acres:Math.max(0,+p.acres||0),irrigableAcres:Math.max(0,Math.min(+p.acres||0,+p.irrigableAcres||0))})) : [];
   I.competingByFeed = raw.competingByFeed && typeof raw.competingByFeed === 'object' ? Object.fromEntries(Object.entries(raw.competingByFeed).filter(([,v]) => Number.isFinite(+v)).map(([k,v]) => [k, Math.max(0, Math.min(100, +v))])) : {};
+  I.ownProjectIds = Array.isArray(raw.ownProjectIds) ? raw.ownProjectIds.filter(Boolean).map(String) : undefined;
+  I.ownProjectExtraIds = Array.isArray(raw.ownProjectExtraIds) ? raw.ownProjectExtraIds.filter(Boolean).map(String) : [];
+  I.ownProjectIncludeIds = Array.isArray(raw.ownProjectIncludeIds) ? raw.ownProjectIncludeIds.filter(Boolean).map(String) : [];
+  if (Number.isFinite(+raw.lfomRecycleShare)) I.lfomRecycleShare = Math.max(0, Math.min(1, +raw.lfomRecycleShare));
+  else if (Number.isFinite(+raw.lfomRecycleSharePct)) I.lfomRecycleShare = Math.max(0, Math.min(1, +raw.lfomRecycleSharePct / 100));
   I.canalMonths = Array.isArray(raw.canalMonths) ? raw.canalMonths.filter(x=>Number.isInteger(+x)&&+x>=1&&+x<=12).map(Number) : [];
   I.powerConfirmed = raw.powerConfirmed === true;
   I.waterLevelKnown = raw.waterLevelKnown === true;
