@@ -1,6 +1,10 @@
 import {powerCandidates,assessPower,connectionOptions,tariffFor} from './power-model.js';
 import {processLoad} from './power-load.js';
 import {CONNECTION_COSTS, contractedKva} from './config/utility-rules.js';
+import {preMonsoonTheilSen} from './lib/theil-sen.js';
+import {nearest33kvSubstation, connectionCost33kv, setSubstationsCatalog} from './power-substations.js';
+import {gwCategoryAt, setGwCategoryData} from './gw-category.js';
+export {setSubstationsCatalog, setGwCategoryData};
 // Explainable screening model. No trained ML or calibrated probability claims.
 // Predictions are planning ranges, never field measurements or sanctioned capacity.
 import {normaliseInputs, needs, economics, supplyPlan, FEEDSTOCKS, competingPct} from './engine.js';
@@ -13,7 +17,7 @@ import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_COMPETITION} from './delivery-model.js';
 import {cascadeLogistics, CASCADE_PRIORS_90} from './logistics/cascade.js';
 import {PIPELINE_PRIORS_90} from './logistics/pipeline.js';
-import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,COMPETITION_RADIUS_KM,OWN_PROJECT_IDS,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,MARGA_15TPD,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD} from './config/model-config.js';
+import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,COMPETITION_RADIUS_KM,OWN_PROJECT_IDS,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,MARGA_15TPD,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD,SITE_SCORE_WEIGHTS} from './config/model-config.js';
 import {MODEL_85_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {featureStatus,normaliseInjectionStatus} from './injection-status.js';
 import {landAccount,landAreaAt} from './land-accounts.js';
@@ -50,10 +54,9 @@ const sourceURL=u=>{try {return /^https?:$/.test(new URL(u).protocol);}catch{ret
 const weightedQuantile=(rows,q)=>{const a=[...rows].sort((a,b)=>a.v-b.v),total=a.reduce((s,r)=>s+r.w,0);let sum=0;for(const r of a){sum+=r.w;if(sum>=total*q)return r.v;}return a.at(-1)?.v;};
 
 export function groundwaterEstimate(gw) {
+  // Wells within 10 km for trend; depth still uses up to 50 km neighbourhood.
   const all=(gw?.stations||[]).filter(s=>!s.qc&&Number.isFinite(s.latest?.depth)&&s.latest.depth>=0&&Number.isFinite(s.d)&&s.d<=50&&(s.age_days??999)<=240).sort((a,b)=>a.d-b.d);
   const wells=all.slice(0,8).map(s=>({...s,w:1/((1+s.d)**1.5*(1+(s.age_days??240)/90))}));
-  // Local distance-weighted k-nearest-neighbour median regression, fitted per pin.
-  // Leave-one-well-out error is diagnostic spatial validation, not future-yield accuracy.
   const spatial=all.filter(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)).slice(0,40);
   const errors=spatial.length>=5?spatial.map(test=>{
     const train=spatial.filter(s=>s!==test).map(s=>({s,d:km([test.lon,test.lat],[s.lon,s.lat])})).sort((a,b)=>a.d-b.d).slice(0,8);
@@ -67,39 +70,115 @@ export function groundwaterEstimate(gw) {
   const age=wells.length?wells.reduce((s,x)=>s+x.w*(x.age_days??240),0)/wells.reduce((s,x)=>s+x.w,0):240;
   const error=Math.max(4,spread*.6,validation?.maeM||0)+nearest*.35+age/60;
   const boreRows=wells.filter(s=>/bore|tube|drill/i.test(s.well_type||'')&&Number.isFinite(s.well_depth_m)&&s.well_depth_m>Math.max(40,depth)).map(s=>({v:s.well_depth_m,w:s.w}));
-  // Monitoring well construction is only an analogue; it is not a drilling target.
   const bore=boreRows.length?weightedQuantile(boreRows,.5):120;
   const category=String(gw?.category?.category||'unknown').toLowerCase().replace(/\s+/g,'-');
   const stress={'safe':.8,'semi-critical':.6,'critical':.4,'over-exploited':.2,'saline':.15}[category]??.45;
   const summer=wells.length?Math.max(depth,weightedQuantile(wells.map(s=>({v:Math.max(s.latest.depth,s.dry_est??s.latest.depth,s.deepest?.depth??0),w:s.w})),.5)):depth+10;
   const v=clamp(.65*stress+.35*(1-clamp(summer/60)));
-  // Year-on-year change at wells with a same-season reading; positive = deeper (declining water table).
-  const trendRows=wells.filter(s=>Number.isFinite(s.last_year?.depth)).map(s=>({v:s.latest.depth-s.last_year.depth,w:s.w}));
-  const trend=trendRows.length>=2?round(weightedQuantile(trendRows,.5)):null;
-  return {depth:round(depth),trendMYr:trend,trendN:trendRows.length,stress,low:round(Math.max(0,depth-error)),high:round(depth+error),summer:round(summer),bore:round(bore),boreAnalogueN:boreRows.length,boreLow:round(Math.min(bore,Math.max(depth+5,bore*.5))),boreHigh:round(Math.max(depth+50,bore*2)),
-    score:v,scoreLow:clamp(v-(wells.length?.15:.3)),scoreHigh:clamp(v+(wells.length?.12:.25)),category,nearestKm:nearest,n:wells.length,
-    confidence:wells.length>=3&&nearest<10&&age<120?'Medium':'Low',validation,
+  // Model 9.0: Theil–Sen slope on same-season (pre-monsoon Apr–Jun) levels, last 10 years, ≥5 years required.
+  // Wells beyond 10 km are excluded from the trend pool. Single-year YoY comparison removed.
+  const trendPool=(gw?.stations||[]).filter(s=>!s.qc&&Number.isFinite(s.d)&&s.d<=10);
+  const trendSlopes=[];
+  let trendYearsMax=0;
+  for(const s of trendPool){
+    const readings=s.raw||s.readings_series||s.history||[];
+    // Prefer explicit multi-year series; fall back to monthly stamps when present.
+    const series=Array.isArray(readings)&&readings.length
+      ?readings.map(r=>({t:r.t||r.date,depth:r.depth}))
+      :(s.monthly||[]).map(m=>({t:`${m.m}-05`,depth:m.depth}));
+    if(s.premonsoon_series?.length){
+      for(const p of s.premonsoon_series) series.push({t:`${p.year}-05-15`,depth:p.depth});
+    }
+    const ts=preMonsoonTheilSen(series);
+    trendYearsMax=Math.max(trendYearsMax,ts.years||0);
+    if(ts.slopeMYr!=null) trendSlopes.push({v:ts.slopeMYr,w:1/(1+s.d)});
+  }
+  const trend=trendSlopes.length?round(weightedQuantile(trendSlopes,.5)):null;
+  const trendKnown=trend!=null&&trendYearsMax>=5;
+  const trendDir=trend>0?'Declining':'Rising';
+  return {
+    depth:round(depth),
+    trendMYr:trendKnown?trend:null,
+    trendN:trendSlopes.length,
+    trendYears:trendYearsMax,
+    trendKnown,
+    trendLabel:trendKnown?`${trendDir} ${Math.abs(trend)} m/yr (Theil-Sen, pre-monsoon)`:'trend unknown',
+    stress,
+    low:round(Math.max(0,depth-error)),
+    high:round(depth+error),
+    summer:round(summer),
+    bore:round(bore),
+    boreAnalogueN:boreRows.length,
+    boreLow:round(Math.min(bore,Math.max(depth+5,bore*.5))),
+    boreHigh:round(Math.max(depth+50,bore*2)),
+    score:v,
+    scoreLow:clamp(v-(wells.length?0.15:0.3)),
+    scoreHigh:clamp(v+(wells.length?0.12:0.25)),
+    category,
+    nearestKm:nearest,
+    n:wells.length,
+    confidence:wells.length>=3&&nearest<10&&age<120?'Medium':'Low',
+    validation,
     wells:wells.map(s=>({name:s.name,d:s.d,depth:s.latest.depth,date:s.latest.t,age_days:s.age_days,source:s.source_url||s.source||s.src||'Government monitoring API'})),
-    method:wells.length?'Local weighted k-nearest-neighbour median (up to 8 wells); spread + validation error + distance + age allowance':'Broad planning prior; no usable recent well observations',
-    note:'Groundwater level and drilled depth differ. Bore construction analogue and discharge prior do not establish a productive fracture, water quality or sustainable supply.'};
+    method:wells.length
+      ?'Local weighted k-nearest-neighbour median (up to 8 wells); Theil-Sen pre-monsoon trend within 10 km'
+      :'Broad planning prior; no usable recent well observations',
+    note:'Groundwater level and drilled depth differ. Bore construction analogue and discharge prior do not establish a productive fracture, water quality or sustainable supply.',
+  };
 }
 
-// Plant water suitability: extraction category 40%, dry-season depth 25%, year-on-year trend 15%,
-// plant demand share of the assessed unused resource 20%. Missing factors stay unresolved (0–1 band).
+/**
+ * Model 9.0 plant water: category 50%, trend 30%, need-vs-source 20%.
+ * Trend unknown (<5 pre-monsoon years) → its weight moves to category.
+ * Need vs source: borewell if Safe/Semi-critical; else canal/river within 2 km (permission to-do).
+ */
 export function waterAssessment(G,category,plantHamYr,I={}) {
   if(I.evidence?.water){const v=clamp((I.waterSupplyM3Day||0)/Math.max(1,I.tpd*I.waterPerTpd));return {value:v,low:v,high:v,status:'confirmed',factors:[{label:'Tested supply / demand',weight:100,value:v,basis:'User-confirmed tested supply at the pin'}]};}
-  const known=!!G.category&&G.category!=='unknown'&&Number.isFinite(G.stress),unused=Number.isFinite(category?.available_ham)&&Number.isFinite(category?.draft_ham)?category.available_ham-category.draft_ham:null;
-  const demandShare=unused>0&&Number.isFinite(plantHamYr)?plantHamYr/unused:null;
+  const W=SITE_WATER_FACTORS();
+  const knownCat=!!G.category&&G.category!=='unknown'&&Number.isFinite(G.stress);
+  const trendKnown=G.trendKnown===true&&G.trendMYr!=null;
+  // Fresh make-up after digestate liquid recycle (mass-balance waterPerTpd already reflects plant make-up).
+  const freshM3Day=Number.isFinite(I.waterM3Day)?I.waterM3Day:(I.tpd||15)*(I.waterPerTpd||10);
+  const catSafe=/^(safe|semi-critical)$/i.test(String(G.category||'').replace(/\s+/g,'-'));
+  const surfaceKm=I.surfaceWaterKm??I.estimates?.surfaceWaterKm??null;
+  const surfaceOk=Number.isFinite(surfaceKm)&&surfaceKm<=2;
+  let needValue=0.5,needKnown=false,needBasis='Need vs source unresolved';
+  if(catSafe&&knownCat){
+    needValue=1; needKnown=true;
+    needBasis=`Fresh make-up ~${Math.round(freshM3Day)} m³/day from borewell (${G.category}); Safe/Semi-critical allows groundwater source.`;
+  } else if(knownCat&&!catSafe){
+    needKnown=true;
+    if(surfaceOk){
+      needValue=0.7;
+      needBasis=`Category ${G.category}: borewell not preferred. Canal/river ${surfaceKm.toFixed(1)} km — permission needed (to-do).`;
+    } else {
+      needValue=0.25;
+      needBasis=`Category ${G.category}: no canal/river within 2 km. Surface permission + source required.`;
+    }
+  }
+  const trendValue=trendKnown?clamp(.5-G.trendMYr/2):null;
+  // When trend unknown, move its weight onto category.
+  const catW=trendKnown?W.category:(W.category+W.trend);
+  const trendW=trendKnown?W.trend:0;
   const f=[
-    {label:'Extraction category',weight:40,value:G.stress,known,basis:known?`${G.category} (${category?.from_district?'district fallback':'assessment unit'}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15`:'Category unavailable'},
-    {label:'Dry-season depth',weight:25,value:1-clamp(G.summer/60),known:G.n>0&&Number.isFinite(G.summer),basis:G.n?`${G.summer} m weighted dry-season level from ${G.n} wells; 0 at 60 m`:'No usable wells'},
-    {label:'Year-on-year trend',weight:15,value:G.trendMYr==null?.5:clamp(.5-G.trendMYr/2),known:G.trendMYr!=null,basis:G.trendMYr==null?'Fewer than two wells with a same-season reading last year':`${G.trendMYr>0?'Deeper':'Shallower'} by ${Math.abs(G.trendMYr)} m year-on-year (weighted median of ${G.trendN} wells); 1 m/yr decline scores 0`},
-    {label:'Demand vs assessed unused resource',weight:20,value:demandShare==null?.5:clamp(1-demandShare/.1),known:demandShare!=null,basis:demandShare==null?'Assessment resource figures unavailable':`Plant ${round(plantHamYr)} ham/yr is ${round(demandShare*100)}% of ${round(unused)} ham/yr unused in the ${category?.from_district?'district':'assessment unit'}; 10% scores 0. Not an allocation`},
-  ];
+    {label:'Extraction category',weight:catW,value:G.stress,known:knownCat,basis:knownCat?`${G.category} (${category?.from_static?'GWRA-2025 static':(category?.from_district?'district fallback':'assessment unit')}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15${trendKnown?'':'; trend weight folded here'}`:'Category unavailable'},
+    {label:'Pre-monsoon trend (Theil–Sen)',weight:trendW,value:trendValue??0.5,known:trendKnown,basis:trendKnown?`${G.trendLabel}; 1 m/yr decline → 0`:'trend unknown (<5 same-season years within 10 km); weight moved to category'},
+    {label:'Need vs source',weight:W.needVsSource,value:needValue,known:needKnown,basis:needBasis},
+  ].filter(x=>x.weight>0);
   const sum=side=>f.reduce((s,x)=>s+x.weight/100*(x.known?clamp(x.value+(side==='low'?-.12:side==='high'?.1:0)):side==='low'?0:side==='high'?1:.5),0);
   const unresolved=f.filter(x=>!x.known).reduce((s,x)=>s+x.weight,0);
   const only=k=>f.reduce((s,x)=>s+x.weight/100*(x.known?clamp(x.value):k),0);
-  return {value:clamp(sum('mid')),low:clamp(sum('low')),high:clamp(sum('high')),ulow:clamp(only(0)),uhigh:clamp(only(1)),status:!(G.n>0)&&!known?'unknown':'modelled',unresolvedWeight:unresolved,factors:f,quality:'Water quality (TDS, hardness, fluoride, iron) is unmeasured and not scored.'};
+  return {
+    value:clamp(sum('mid')),low:clamp(sum('low')),high:clamp(sum('high')),ulow:clamp(only(0)),uhigh:clamp(only(1)),
+    status:!(G.n>0)&&!knownCat?'unknown':'modelled',unresolvedWeight:unresolved,factors:f,
+    freshM3Day,source:catSafe?'borewell':(surfaceOk?'canal/river':'unresolved'),
+    permissionTodo:!catSafe&&surfaceOk?['Obtain surface-water drawal permission for canal/river within 2 km']:(!catSafe?['Identify canal/river within 2 km and obtain permission']:[]),
+    quality:'Water quality (TDS, hardness, fluoride, iron) is unmeasured and not scored.',
+  };
+}
+function SITE_WATER_FACTORS(){
+  const w=SITE_SCORE_WEIGHTS?.water_factors||{};
+  return {category:w.category??w.extraction??50,trend:w.trend??30,needVsSource:w.needVsSource??w.demand??20};
 }
 
 // Only explicitly cited, current, local, bounded engineering estimates may prefill.
@@ -131,7 +210,18 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     records[field]={field,value:read(I,field),low:manual?read(I,field):round(low),high:manual?read(I,field):round(high),unit,method:manual?'User override':basis,source:manual?'User-entered value':source,confidence:manual?'User entered; verify':confidence,manual};
   };
   for(const [k,v] of Object.entries(FARM_DEFAULTS))put(k,v,k==='salesDeductionPct'?0:v*.6,k==='salesDeductionPct'?8:v*1.7,k.toLowerCase().includes('pct')?'percent':k.includes('Days')?'days':k.includes('Acre')?'INR/acre/year':k==='farmPayloadT'?'t':k.includes('Months')?'months':k==='farmTruckKmRate'?'INR/vehicle-km':k==='farmStorageTMonth'?'INR/t/month':'INR/t',FARM_SOURCES[k]||'Versioned procurement/sales planning allowance, not a local quote');
+  const pinLL=analysis.pt
+    ||(Number.isFinite(raw.lon)&&Number.isFinite(raw.lat)?[raw.lon,raw.lat]:null)
+    ||(Number.isFinite(live.place?.lon)&&Number.isFinite(live.place?.lat)?[live.place.lon,live.place.lat]:null);
+  // Prefer static GWRA-2025 category (point-in-polygon) when pack is loaded.
+  if(pinLL){
+    const staticCat=gwCategoryAt(pinLL[0],pinLL[1],{live:live.gw?.category||null});
+    if(staticCat?.category) live.gw={...(live.gw||{}),category:staticCat};
+  }
+  // Surface water lead within 2 km (OSM waterway) for need-vs-source.
+  const surfaceLead=(live.osm?.water||[]).filter(w=>Number.isFinite(w.d)&&/canal|river|stream|drain/i.test(`${w.kind||''} ${w.name||''}`)).sort((a,b)=>a.d-b.d)[0];
   const G=groundwaterEstimate(live.gw);
+  I.surfaceWaterKm=surfaceLead?.d??null;
   put('pinWaterLevelM',G.depth,G.low,G.high,'m below ground',G.method,G.n?'groundwater':'assumptions',G.confidence);
   put('boreDepthM',G.bore,G.boreLow,G.boreHigh,'m','Bore/tubewell construction analogue where available; otherwise 120 m planning prior',G.boreAnalogueN?'groundwater':'assumptions');
   put('boreYieldLpm',100,25,250,'L/min','Untested discharge scenario, not predicted productive yield');
@@ -170,19 +260,41 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const ck=contractedKva(I.tpd);
   const demandKva=I.contractedKva>0?I.contractedKva:ck.kva;
   const supplyKv=ck.kv;
-  const candidates=powerCandidates(live),options=connectionOptions(candidates,demandKva,plantState),option=options.selected;
+  // Model 9.0: nearest ≥33 kV from static catalog (road = straight × 1.35).
+  const catalogLead=pinLL?nearest33kvSubstation(pinLL,{maxKm:15}):null;
+  const catalogRows=(catalogLead?[catalogLead]:[]).concat(
+    (live.substationsCatalog||[]).filter(x=>x!==catalogLead)
+  );
+  const candidates=powerCandidates({...live,substationsCatalog:catalogRows});
+  const options=connectionOptions(candidates,demandKva,plantState);
+  let option=options.selected;
+  // Prefer catalog ≥33 kV lead when connectionOptions found nothing closer.
+  if(!option&&catalogLead){
+    const synth={d:catalogLead.straightKm,roadKm:catalogLead.roadKm,name:catalogLead.name,kind:'substation',
+      voltage_kv:catalogLead.voltageKv,voltages_kv:catalogLead.voltages_kv,source:catalogLead.source,
+      offeredKv:[catalogLead.voltageKv].filter(v=>v>=33),connectionVoltageKv:33,assetType:'substation',
+      evidence:{value:0.75,label:'Catalog ≥33 kV substation'}};
+    const fromCat=connectionOptions({eligible:[synth],crossBorder:[],unknownVoltage:[],excluded:[]},demandKva,plantState);
+    option=fromCat.selected;
+    if(option) Object.assign(options,fromCat);
+  }
   const industry=(live.osm?.industries||[]).filter(x=>Number.isFinite(x.d)&&x.d<=12).sort((a,b)=>a.d-b.d)[0];
-  const Ckv=CONNECTION_COSTS[supplyKv]||CONNECTION_COSTS[11];
-  const fallbackFixed=Ckv.lineTapLakh[0]+Ckv.consumerFixedLakh+demandKva*Ckv.consumerPerKvaLakh+CONNECTION_COSTS.depositPerKvaInr[0]*demandKva/1e5;
-  if(option){
-    const K=CONNECTION_COSTS[option.kv];
-    put('connectionKm',option.routeKm,Math.max(.1,option.straightKm),option.routeKm*1.7,'km',`${option.name}: ${option.assetType}, ${option.kv} kV, straight-line ${round(option.straightKm)} km × ${CONNECTION_COSTS.routeFactor} route allowance; unsurveyed`,option.sourceUrl||'osm','Medium');
-    put('lineLakhKm',K.overheadLakhKm[0],K.overheadLakhKm[1],K.overheadLakhKm[2],'lakh INR/km',`${option.kv} kV overhead-line planning allowance${K.status==='unverified'?' (unverified)':''}; ${K.source||'not a DISCOM estimate'}`,'power');
-    put('powerFixedLakh',option.fixedLakh,option.lowLakh-option.lineLakh*.6,option.highLakh-option.lineLakh,'lakh INR','Bay/tap + consumer substation sized to kVA + deposit allowance + crossings; reinforcement excluded from base');
+  const Ckv=CONNECTION_COSTS[33]||CONNECTION_COSTS[supplyKv]||CONNECTION_COSTS[11];
+  const cost33=connectionCost33kv(catalogLead?.roadKm??option?.routeKm);
+  const fallbackFixed=Ckv.substationBayLakh[0]+Ckv.consumerFixedLakh+demandKva*Ckv.consumerPerKvaLakh+CONNECTION_COSTS.depositPerKvaInr[0]*demandKva/1e5;
+  if(option||catalogLead){
+    const road=option?.routeKm??catalogLead.roadKm;
+    const straight=option?.straightKm??catalogLead.straightKm;
+    const kv=option?.kv||33;
+    const K=CONNECTION_COSTS[kv]||Ckv;
+    put('connectionKm',road,Math.max(.1,straight),road*1.7,'km',`${option?.name||catalogLead.name}: ≥33 kV substation, straight ${round(straight)} km × ${CONNECTION_COSTS.routeFactor} road allowance; unsurveyed`,option?.sourceUrl||catalogLead?.source||'substations_ap_tg','Medium');
+    put('lineLakhKm',K.overheadLakhKm[0],K.overheadLakhKm[1],K.overheadLakhKm[2],'lakh INR/km',`33 kV overhead-line planning allowance${K.status==='unverified'?' (unverified)':''}; ${K.source||'not a DISCOM estimate'}`,'power');
+    put('powerFixedLakh',option?.fixedLakh??(cost33.bayLakh+fallbackFixed-Ckv.substationBayLakh[0]),cost33.bayLakh*.7,(option?.highLakh-option?.lineLakh)||cost33.bayLakh*2,'lakh INR','Bay charges (input, unverified) + consumer substation sized to kVA + deposit allowance; reinforcement excluded');
   } else {
-    put('connectionKm',5,.5,15,'km',industry?`No eligible voltage-tagged utility; 5 km budget scenario at ${supplyKv} kV (${Math.round(demandKva)} kVA). Nearby industry is a research lead only, never a connection point`:`Unmapped-network planning scenario at ${supplyKv} kV (${Math.round(demandKva)} kVA); no local line asserted`);
-    put('lineLakhKm',Ckv.overheadLakhKm[0],Ckv.overheadLakhKm[1],Ckv.overheadLakhKm[2],'lakh INR/km',`${supplyKv} kV overhead planning allowance${Ckv.status==='unverified'?' (unverified)':''}; ${Ckv.source||'not a DISCOM estimate'}`,'power');
-    put('powerFixedLakh',fallbackFixed,fallbackFixed*.7,fallbackFixed*2.2,'lakh INR',`${supplyKv} kV tap + consumer substation sized to ${Math.round(demandKva)} kVA + deposit allowance; voltage and reinforcement unconfirmed`);
+    // Planning fallback for economics; Site-score power part stays "Power unknown" (no ≥33 kV within 15 km).
+    put('connectionKm',5,.5,15,'km',industry?`Power unknown (≥33 kV): 5 km budget scenario at 33 kV (${Math.round(demandKva)} kVA). Nearby industry is a research lead only`:`Power unknown: unmapped ≥33 kV within 15 km road; 5 km planning scenario at 33 kV`);
+    put('lineLakhKm',Ckv.overheadLakhKm[0],Ckv.overheadLakhKm[1],Ckv.overheadLakhKm[2],'lakh INR/km',`33 kV overhead planning allowance (unverified); not a DISCOM estimate`,'power');
+    put('powerFixedLakh',fallbackFixed,fallbackFixed*.7,fallbackFixed*2.2,'lakh INR','Bay + consumer SS planning allowance; voltage and route unconfirmed — Power unknown');
   }
   const tariff=tariffFor(plantState,option?.kv||supplyKv);
   if(tariff?.energy!=null){
@@ -419,7 +531,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const inventoryDays=dailyIntake>0?inventory.openingStockT/dailyIntake:0;
   put('seasonalBufferDays',Math.max(30,Math.ceil(inventoryDays)),Math.max(30,Math.ceil(inventoryDays*.8)),Math.min(365,Math.max(45,Math.ceil(inventoryDays*1.3))),'operating days','Seasonal opening stock / nameplate daily intake, with a 30-day working-stock minimum');
   I.inventorySummary={openingStockT:inventory.openingStockT,peakStockT:inventory.peakStockT,annualShortfallT:inventory.annualShortfallT,stockDays:inventoryDays};
-  const powerAssessment=assessPower(I,{option,options,industry,candidates});
+  const powerAssessment=assessPower(I,{option,options,industry,candidates,catalogLead});
   const napierFraction=I.napierShare/100;
   // Unquantified non-Napier supply is unresolved (0–1 band), never scored as zero or as available.
   const others=FEEDSTOCKS.filter(f=>f.id!=='napier'&&(I.mix[f.id]||0)>0).map(f=>{

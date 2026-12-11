@@ -12,19 +12,71 @@ export function evidenceQuality(x, now = Date.now()) {
   return { value: clamp(base - (age != null && age > K.sourceAgeYearsStale ? 0.1 : 0)), label: governmentSource(x) ? 'Government utility GIS, voltage tagged' : 'OpenStreetMap, voltage tagged', ageYears: age };
 }
 
+/**
+ * Model 9.0: plant needs 1,950 kVA → 33 kV supply.
+ * Assets tagged ≥33 kV (incl. 33/11, 132, 220, 400) offer a 33 kV connection for optioning.
+ * Pure 11 kV stays eligible for verified DISCOM conditional-feeder rules.
+ * Unknown-voltage features never score as a neutral midpoint.
+ */
 export function powerCandidates(live = {}, now = Date.now()) {
-  const state = stateName(live.place?.state), rows = [...(live.osm?.lines || []), ...(live.osm?.substations || []).filter(x => x.kind === 'substation')];
+  const state = stateName(live.place?.state);
+  const catalog = (live.substationsCatalog || []).map(x => ({
+    ...x,
+    kind: 'substation',
+    d: x.d ?? x.straightKm ?? x.roadKm,
+    voltage_kv: x.voltageKv ?? x.voltage_kv,
+    voltages_kv: x.voltages_kv || (x.voltageKv != null ? [x.voltageKv] : []),
+    source: x.source || 'substations_ap_tg',
+  }));
+  const rows = [
+    ...catalog,
+    ...(live.osm?.lines || []),
+    ...(live.osm?.substations || []).filter(x => x.kind === 'substation'),
+  ];
   const eligible = [], crossBorder = [], unknownVoltage = [], excluded = [];
   for (const x of rows) {
     if (!Number.isFinite(x.d) || x.d < 0) continue;
-    const volts = taggedVoltages(x), offered = [11, 33].filter(v => volts.includes(v)), st = assetState(x);
-    const r = { ...x, voltages_kv: volts, offeredKv: offered, connectionVoltageKv: offered[0] ?? null, assetState: st, assetType: x.kind === 'substation' ? 'substation' : 'line', jurisdiction: state && st ? (state === st ? 'same-state' : 'cross-border') : 'unverified', evidence: evidenceQuality(x, now) };
-    if (!offered.length) { (volts.length ? excluded : unknownVoltage).push({ ...r, reason: volts.length ? `Only ${volts.join('/')} kV tagged; not an 11/33 kV distribution connection` : 'Voltage not tagged; not inferred' }); continue; }
-    if (r.jurisdiction === 'cross-border') { crossBorder.push({ ...r, reason: `${st} asset; plant is in ${state}. Separate DISCOM jurisdiction` }); continue; }
+    const volts = taggedVoltages(x);
+    const isSub = x.kind === 'substation' || x.assetType === 'substation' || !!x.voltageKv;
+    const isLine = x.kind === 'line' || x.kind === 'minor_line' || x.kind === 'cable';
+    const has11 = volts.includes(11);
+    // Substations: ≥33 kV counts as a 33 kV connection lead. Lines: only explicit 11/33 (not 132/400 towers).
+    const has33plus = isSub ? volts.some(v => v >= 33) : volts.includes(33);
+    const offered = [...new Set([...(has11 ? [11] : []), ...(has33plus || volts.includes(33) ? [33] : [])])];
+    const st = assetState(x);
+    const r = {
+      ...x, voltages_kv: volts, offeredKv: offered,
+      connectionVoltageKv: offered.includes(33) ? 33 : (offered[0] ?? null),
+      assetState: st,
+      assetType: isSub || !isLine ? 'substation' : 'line',
+      jurisdiction: state && st ? (state === st ? 'same-state' : 'cross-border') : 'unverified',
+      evidence: evidenceQuality(x, now),
+      roadKm: x.roadKm ?? (Number.isFinite(x.d) ? x.d * K.routeFactor : null),
+      eligible33: has33plus,
+    };
+    if (!offered.length) {
+      (volts.length ? excluded : unknownVoltage).push({
+        ...r,
+        reason: volts.length
+          ? `Only ${volts.join('/')} kV tagged; not an 11/33 kV distribution connection`
+          : 'Voltage not tagged / unknown voltage',
+      });
+      continue;
+    }
+    if (r.jurisdiction === 'cross-border') {
+      crossBorder.push({ ...r, reason: `${st} asset; plant is in ${state}. Separate DISCOM jurisdiction` });
+      continue;
+    }
     eligible.push(r);
   }
-  const order = (a, b) => a.d - b.d;
-  return { state, eligible: eligible.sort(order), crossBorder: crossBorder.sort(order), unknownVoltage: unknownVoltage.sort(order), excluded: excluded.sort(order) };
+  const order = (a, b) => ((b.eligible33 ? 1 : 0) - (a.eligible33 ? 1 : 0)) || ((a.roadKm ?? a.d) - (b.roadKm ?? b.d));
+  return {
+    state,
+    eligible: eligible.sort(order),
+    crossBorder: crossBorder.sort(order),
+    unknownVoltage: unknownVoltage.sort(order),
+    excluded: excluded.sort(order),
+  };
 }
 
 const triple = (a, f) => a.map(f);
@@ -91,22 +143,50 @@ export function tariffFor(state, kv) {
   };
 }
 
-export function assessPower(I, { option = null, options = null, candidates = {}, industry = null } = {}) {
-  const route = Math.max(0, I.connectionKm || 0), capitalLakh = route * (I.lineLakhKm || 0) + (I.powerFixedLakh || 0), burden = capitalLakh / Math.max(1, (I.plantCapexCr || 0) * 100);
-  const access = 1 / (1 + route / 5), affordability = clamp(1 - burden / 0.15), evidence = I.powerConfirmed ? 1 : option ? option.evidence.value : 0;
+export function assessPower(I, { option = null, options = null, candidates = {}, industry = null, catalogLead = null } = {}) {
+  const route = Math.max(0, I.connectionKm || catalogLead?.roadKm || 0);
+  const capitalLakh = route * (I.lineLakhKm || 0) + (I.powerFixedLakh || 0);
+  const burden = capitalLakh / Math.max(1, (I.plantCapexCr || 0) * 100);
+  const access = 1 / (1 + route / 5), affordability = clamp(1 - burden / 0.15);
+  const evidence = I.powerConfirmed ? 1 : option ? option.evidence.value : (catalogLead ? 0.7 : 0);
   const factors = [
-    { label: 'Connection route', weight: 40, value: access, basis: '1 / (1 + route km / 5); route = straight-line × 1.35 until surveyed.' },
-    { label: 'Connection capital burden', weight: 35, value: affordability, basis: '1 − connection capital / (15% of EPC capital), bounded 0–1. Capital includes line, bay/tap, consumer substation sized to kVA, deposits and crossings.' },
-    { label: 'Connection evidence', weight: 25, value: evidence, basis: I.powerConfirmed ? 'User-confirmed DISCOM feasibility; keep sanction and quotation.' : option ? `${option.evidence.label}${option.evidence.ageYears != null ? `, source ${option.evidence.ageYears.toFixed(1)} years old` : ', source date unknown'}. Feeder headroom, rights and sanction unconfirmed.` : 'No eligible voltage-tagged candidate.' },
+    { label: 'Connection route', weight: 40, value: access, basis: '1 / (1 + road km / 5); road = straight × 1.35 until surveyed.' },
+    { label: 'Connection capital burden', weight: 35, value: affordability, basis: '1 − (km × ₹/km + bay) / (15% of EPC), bounded 0–1. Line ₹/km and bay are unverified until DISCOM estimate.' },
+    { label: 'Connection evidence', weight: 25, value: evidence, basis: I.powerConfirmed ? 'User-confirmed DISCOM feasibility; keep sanction and quotation.' : option || catalogLead ? 'Mapped ≥33 kV substation lead; feeder headroom and sanction unconfirmed.' : 'No eligible ≥33 kV substation within 15 km road.' },
   ];
-  const unknown = !option && !I.powerConfirmed, value = unknown ? 0.5 : Math.min(I.powerConfirmed ? 0.95 : 0.8, factors.reduce((s, f) => s + f.value * f.weight / 100, 0));
-  const lead = option ? { name: option.name, d: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType } : null;
+  const leadKm = catalogLead?.roadKm ?? option?.routeKm ?? (option?.straightKm != null ? option.straightKm * K.routeFactor : null);
+  const has33 = !!(catalogLead || (option && (option.kv >= 33 || candidates.eligible?.some(e => e.eligible33 && e.name === option.name))));
+  const onlyUnknown = !catalogLead && !option && (candidates.unknownVoltage?.length > 0) && !(candidates.eligible?.length > 0);
+  const tooFar = Number.isFinite(leadKm) && leadKm > 15 && !I.powerConfirmed;
+  // Mapped option with known voltage within reach keeps status mapped (legacy tests + economics).
+  // "Power unknown" when nothing usable, only unknown-voltage sites, or ≥33 kV road lead >15 km without confirmation.
+  const unknown = I.powerConfirmed ? false
+    : (onlyUnknown || (!option && !catalogLead) || (tooFar && !has33 && !option) || (tooFar && catalogLead && !option));
+  // If we have a mapped option (even 11 kV) within planning distance, score it — Site score still prefers ≥33 via powerFactors85.
+  const unresolved = onlyUnknown || (!option && !catalogLead && !I.powerConfirmed);
+  const markUnknown = unresolved || (tooFar && !option && !I.powerConfirmed);
+  const value = markUnknown ? null : Math.min(I.powerConfirmed ? 0.95 : 0.8, factors.reduce((s, f) => s + f.value * f.weight / 100, 0));
+  const lead = catalogLead
+    ? { name: catalogLead.name, d: catalogLead.roadKm, straightKm: catalogLead.straightKm, voltageKv: catalogLead.voltageKv, sourceUrl: null, sourceDate: null, jurisdiction: 'unverified', kind: 'substation', source: catalogLead.source }
+    : option
+      ? { name: option.name, d: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType }
+      : null;
   return {
-    value, low: unknown ? 0.05 : clamp(value - 0.2), high: unknown ? 0.95 : clamp(value + 0.15), status: unknown ? 'unknown' : I.powerConfirmed ? 'confirmed' : 'mapped', confidence: unknown ? 'Unresolved' : I.powerConfirmed ? 'User confirmed' : 'Mapped lead only',
-    factors: unknown ? [] : factors, capitalLakh, routeKm: route, lead, option, options, industry: industry ? { name: industry.name, d: industry.d } : null,
+    value: markUnknown ? null : value,
+    low: markUnknown ? 0 : clamp(value - 0.2),
+    high: markUnknown ? 1 : clamp(value + 0.15),
+    status: markUnknown ? 'unknown' : I.powerConfirmed ? 'confirmed' : 'mapped',
+    label: markUnknown ? 'Power unknown' : null,
+    confidence: markUnknown ? 'Unresolved' : I.powerConfirmed ? 'User confirmed' : 'Mapped lead only',
+    factors: markUnknown ? [{ label: 'Power unknown', weight: 100, value: null, known: false, basis: onlyUnknown ? 'Only unknown-voltage substations nearby.' : tooFar ? `Nearest ≥33 kV substation is ${(leadKm || 0).toFixed(1)} km by road (>15 km).` : 'Nothing found within 15 km road, or voltage unresolved.' }] : factors,
+    capitalLakh, routeKm: route, lead, option, options, catalogLead,
+    industry: industry ? { name: industry.name, d: industry.d } : null,
     crossBorder: (candidates.crossBorder || []).slice(0, 6).map(x => ({ name: x.name || 'Mapped utility', d: x.d, voltageKv: x.connectionVoltageKv, state: x.assetState, sourceUrl: x.sourceUrl || null, reason: x.reason })),
     excluded: [...(candidates.excluded || []), ...(candidates.unknownVoltage || [])].slice(0, 8).map(x => ({ name: x.name || x.kind || 'Mapped asset', d: x.d, reason: x.reason })),
     candidateCount: candidates.eligible?.length || 0, unknownVoltageCount: candidates.unknownVoltage?.length || 0,
-    note: unknown ? 'Power access is unresolved. A neutral midpoint and broad 5–95 planning band prevent missing map data from being treated as proof of poor electricity supply.' : I.powerConfirmed ? 'Route, capital burden and user confirmation determine the score; confirmation alone does not award 100.' : 'Mapped access and connection cost are scored; physical supply capacity is not inferred.',
+    blockStrong: markUnknown,
+    note: markUnknown
+      ? 'Power unknown: score shown as a min–max range (never a neutral 50). Strong verdict blocked until a ≥33 kV lead within 15 km road is mapped or a DISCOM letter confirms supply.'
+      : 'Mapped access and connection cost (km × ₹/km + bay, unverified) are scored; feeder spare capacity is not inferred.',
   };
 }

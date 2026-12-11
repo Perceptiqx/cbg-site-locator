@@ -28,7 +28,7 @@ test('a known AP utility is not silently used as a Telangana connection candidat
 test('unknown voltage is never guessed from a nearby factory or high-voltage tower',()=>{
  const c=powerCandidates({osm:{lines:[{d:.01,voltage_kv:null},{d:.02,voltage_kv:400}],industries:[{name:'Steel works',d:.01}]}});
  assert.equal(c.eligible.length,0);const p=assessPower(budget,{candidates:c,industry:{name:'Steel works',d:.01}});
- assert.equal(p.status,'unknown');assert.equal(p.value,.5);assert.deepEqual([p.low,p.high],[.05,.95]);assert.equal(p.factors.length,0);
+ assert.equal(p.status,'unknown');assert.equal(p.value,null);assert.deepEqual([p.low,p.high],[0,1]);assert.equal(p.label,'Power unknown');
 });
 test('secondary connection voltage is retained instead of scoring a 132 kV terminal as 33 kV',()=>{
  const c=powerCandidates({osm:{substations:[{name:'132/33 kV',kind:'substation',d:1,voltage_kv:132,voltages_kv:[132,33]}]}});

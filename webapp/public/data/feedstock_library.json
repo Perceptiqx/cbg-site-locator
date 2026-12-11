@@ -613,17 +613,16 @@
           "voltage": 40
         },
         "water_factors": {
-          "extraction": 40,
-          "depth": 25,
-          "trend": 15,
-          "demand": 20
+          "category": 50,
+          "trend": 30,
+          "needVsSource": 20
         }
       },
       "unit": "percent of parent part (parts sum 100; factor weights sum 100 within each part)",
       "confidence": "medium",
       "status": "estimated",
-      "asOf": "2026-12-11",
-      "source": "Model 9.0: Running cost is a single net-all-in ₹/kg factor; offtake is offtake certainty. Feedstock sub-weights keep Model 8.9 LFOM land 15%."
+      "asOf": "2026-12-12",
+      "source": "Model 9.0 Part 2: water category 50% / Theil–Sen trend 30% / need-vs-source 20%; power road km to ≥33 kV + voltage. Legacy extraction/depth/demand keys removed."
     },
     "site_score_scales": {
       "value": {

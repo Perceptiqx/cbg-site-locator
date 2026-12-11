@@ -322,7 +322,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const paybackYears = V.scenarios?.base?.paybackYears ?? K.paybackYears ?? null;
   const W = S.weights || SITE_WEIGHTS;
   const score = S.score;
-  const band = scoreBand(score);
+  const band = scoreBand(score, { blockStrong: !!S.blockStrong || fin(S.bandCap), bandCap: S.bandCap });
   const margin = C.marginKg;
   const mBand = moneyBand(margin);
   const p2p = priceToProfitRows(C, I);
