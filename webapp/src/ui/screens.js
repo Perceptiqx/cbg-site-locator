@@ -70,7 +70,8 @@ export function shellTopBarHTML(vm, opts = {}) {
   const named = s.placeName || (opts.title && !titleLooksLikeCoords(opts.title) ? opts.title : null);
   const coords = valid ? `${num(pt[1], 4)}, ${num(pt[0], 4)}` : '';
   const placeLine = named ? (coords ? `${esc(named)} · ${coords}` : esc(named)) : (coords ? `Pinned site · ${coords}` : 'Pinned site');
-  const placeShort = named ? esc(named) : (coords ? `Pinned site · ${coords}` : 'Pinned site');
+  // Sticky mini-bar: name only (or "Pinned site") — coords stay once in the main place line.
+  const placeShort = named ? esc(named) : 'Pinned site';
   const district = s.district && (/\bdistrict$/i.test(s.district) ? s.district : `${s.district} district`);
   const geo = [district, s.state].filter(Boolean).join(', ');
   const area = s.gasAreaName ? `${s.gasAreaName} gas area` : s.gasArea ? `Gas area ${s.gasArea}` : '';
@@ -84,7 +85,7 @@ export function shellTopBarHTML(vm, opts = {}) {
   const tpd = s.tpd ?? 15;
   return `<header class="m88-card m88-topbar" data-feature="shell-top-bar">
     <div class="m88-topbar-row m88-topbar-id">
-      <div class="m88-place" title="${placeLine}">${placeLine}</div>
+      <div class="m88-place"${named ? ` title="${esc(named)}"` : ''}>${placeLine}</div>
       ${scoreChip}
       <span class="m88-mini-verdict" hidden>${esc(bandWord(b))}</span>
     </div>
@@ -279,11 +280,24 @@ function bankHTML(vm) {
     ].filter(Boolean).join(' ')));
 }
 
+export function bestSizeHTML(vm) {
+  const best = vm.money.bestSize;
+  // Loading and ready states share #m88-money-best-size so workbench refresh can replace the card.
+  if (!vm.money.sizes) return section('money-best-size', hint('Comparing plant sizes for this route…'));
+  if (!best?.tpd) return section('money-best-size', heading('Best size for this site')
+    + `<p>${esc(best?.bindingLimit || 'No compared size clears the grass, power, water and bad-year checks together.')}</p>`);
+  const yours = best.tpd === vm.shell.tpd;
+  return section('money-best-size', heading('Best size for this site')
+    + `<p class="m88-best-size"><span class="m88-num">${num(best.tpd)} t/day</span> · ${esc(best.bindingLimit)}</p>`
+    + `<p class="m88-hint">Largest size with supply cover ≥ 2×, contract kVA that fits the mapped voltage, plant water ≤ 10% of spare groundwater, and bad-year profit ≥ ₹5/kg.</p>`
+    + `<div class="m88-actions">${yours ? hint('This is already your plant size.') : button(`Use this size (${num(best.tpd)} t/day)`, `data-apply-scenario="${esc(best.scenarioId)}" data-m88-best-size`, true)}</div>`);
+}
+
 // May also be called after the asynchronous capacity workbench finishes.
 export function sizesHTML(vm) {
   const m = vm.money, size = vm.shell.tpd, rows = m.sizes;
   if (!rows) return hint('Comparing plant sizes for this route…');
-  const labels = ['Size', 'Profit /kg', 'Bad year /kg', 'To build', 'Grass cover'];
+  const labels = ['Size', 'Profit /kg', 'Bad year /kg', 'To build', 'Supply cover'];
   const items = rows.map(r => {
     const title = `${num(r.tpd)} t/day${r.tpd === size ? ' (yours)' : ''}`;
     const cells = [
@@ -311,6 +325,7 @@ export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
   ];
   const fundItems = lines.map(([l, v]) => ({ title: l, cells: [v] }));
   return screen('Money', `${priceToProfitHTML(vm)}${whatIfHTML(vm, whatIfState || {})}${bankHTML(vm)}
+    ${bestSizeHTML(vm)}
     <div class="m88-pair">${section('money-funding', heading('Money in and out, once') + table(['Item', 'Amount'], fundItems.map(it => tr(it.title, it.cells)).join(''), '', '', fundItems))}
     ${section('money-plant-size', heading('Which plant size?') + `<div data-m88-sizes>${sizesHTML(vm)}</div>` + (detailBags.workbench || ''))}</div>
     <details class="m88-card m88-disclosure" data-feature="money-assumptions"><summary>Change an assumption (EPC quote, interest, loan years, staff, power tariff…)</summary>
@@ -323,6 +338,18 @@ const DETAILS = {
   water: 'wells, rain, flood, soil', power: 'load, substations, connection cost',
   plot: 'land cover, groundwater, surface water, soil, ownership',
 };
+/** Mini TOC from subsection anchors inside an "Everything we checked" bag. */
+function detailToc(bag) {
+  if (!bag) return '';
+  const items = [];
+  const re = /id="(m88-detail-[^"]+)"[^>]*>\s*<summary[^>]*>\s*(?:<span class="sec-t">)?([^<]+)/gi;
+  let m;
+  while ((m = re.exec(bag))) items.push({ id: m[1], label: m[2].trim() });
+  if (!items.length) return '';
+  return `<nav class="m88-toc" aria-label="Sections we checked">${items.map(i =>
+    `<a href="#${esc(i.id)}">${esc(i.label)}</a>`).join('')}</nav>`;
+}
+
 function siteCard(card, bag) {
   const { id, band: b, facts, score100: v } = card;
   const title = `${card.label} · ${b.label}${id === 'plot' && v ? ` · ${many(v, 'thing')} to check on the ground` : ''}`;
@@ -330,15 +357,18 @@ function siteCard(card, bag) {
     const b = scoreBand(f.score100);
     return `<div style="${theme(b)}"><i></i><span>${esc(f.label)}</span>${rated(num(f.score100), b)}</div>`;
   }).join('')}</div>` : '';
+  const coverNote = id === 'grass' && card.coverDefinition
+    ? `<p class="m88-hint m88-cover-def" data-feature="site-grass-cover-def">${esc(card.coverDefinition)}${fin(card.landHeadroom) ? ` · Land headroom (procurable ÷ need) ${num(card.landHeadroom, 1)}×` : ''}</p>`
+    : '';
   return `<section id="m88-site-${id}" class="m88-card m88-section m88-site-card" data-feature="site-${id}">
     <div class="m88-site-head"><span class="m88-num m88-score-chip" style="${theme(b)}">${num(v)}</span><div><h2>${esc(title)}</h2><p>${esc(card.note)}</p></div></div>
-    <div class="m88-facts${id === 'plot' ? ' m88-plot-facts' : ''}">${facts.map(f => {
+    <div class="m88-facts${id === 'plot' ? ' m88-plot-facts' : ''}${id === 'grass' ? ' m88-grass-facts' : ''}">${facts.map(f => {
       const tone = f.band || (f.warn ? scoreBand(50) : null);
       return `<div class="m88-fact${f.warn ? ' m88-warn' : ''}"${tone ? ` style="${theme(tone)}"` : ''}><b>${esc(f.value)}</b><span>${tone ? `<strong>${tone.label}</strong> · ` : ''}${esc(f.label)}</span></div>`;
-    }).join('')}</div>${factorBars}
+    }).join('')}</div>${coverNote}${factorBars}
     <details class="m88-more m88-subsheet" data-feature="site-${id}-detail"><summary>${id === 'plot' ? 'Land checklist' : 'Everything we checked'} (${DETAILS[id]})</summary>
     <div class="m88-subsheet-bar"><button type="button" class="m88-btn m88-subsheet-back" data-m88-subsheet-back aria-label="Back">← Back</button><span>${id === 'plot' ? 'Land checklist' : 'Everything we checked'}</span></div>
-    <div class="m88-detail-body">${bag || hint('No detailed checks available yet.')}</div></details></section>`;
+    <div class="m88-detail-body">${detailToc(bag)}${bag || hint('No detailed checks available yet.')}</div></details></section>`;
 }
 export function siteHTML(vm, A, detailBags = {}) {
   const { radiusKm: km, cards } = vm.site;

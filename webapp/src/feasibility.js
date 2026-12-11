@@ -1,7 +1,7 @@
 import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js';
 import {viewFor,applyAnalysisView} from './analysis-views.js';
 import {analysisViewModel} from './ui/view-model.js';
-import {shellTopBarHTML,tabsHTML,peekSummaryHTML,decisionHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,whatIfHTML} from './ui/screens.js';
+import {shellTopBarHTML,tabsHTML,peekSummaryHTML,decisionHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,bestSizeHTML,whatIfHTML} from './ui/screens.js';
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
 import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
@@ -40,7 +40,7 @@ import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explore
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
-import {procurementHTML,landSourcesHTML,competitionHTML,bookRows} from './procurement-ui.js';
+import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,bookRows} from './procurement-ui.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
@@ -101,7 +101,13 @@ export function mountFeasibility(el, pt, opts = {}) {
   let selectedView='decision', vm, shocks={};
   let unwireResponsive=null;
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
-  const industryFilter={category:'all',role:'all'};
+  const industryFilter={category:'all',role:'all',sort:'km',dir:'asc'};
+  /** Turn nested <details> into static blocks so Site/Workings fold depth stays ≤2. */
+  const flattenFolds = html => String(html || '')
+    .replace(/<details(\s[^>]*)?>/gi, '<div class="m88-unpacked"$1>')
+    .replace(/<\/details>/gi, '</div>')
+    .replace(/<summary(\s[^>]*)?>/gi, '<h4 class="m88-unpacked-title"$1>')
+    .replace(/<\/summary>/gi, '</h4>');
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
   const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, place: null, err: {} };
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
@@ -134,7 +140,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
-    const sec = (id, title, badgeHTML, body) => `<details class="sec" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${body}</div></details>`;
+    const sec = (id, title, badgeHTML, body) => `<details class="sec m88-subfold" id="m88-detail-${id}" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${flattenFolds(body)}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     const basisC=A.basisEconomics||A.economics;
     vm=analysisViewModel(A,{place:live.place,progress:progress.snapshot(),history,workbenchRows});
@@ -153,7 +159,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     };
     const estimated=estimationHTML(estimates,S,I,history);
     const workings={
-      assumptions: estimated.assumptions
+      assumptions: flattenFolds(estimated.assumptions)
+        +sec('legacy-napier','Legacy Napier suitability (not used in the score)','',legacyNapierScoreHTML(estimates,I))
         +sec('cost-inputs','Project cost, margin and risk','',economicsHTML(I))
         +sec('revenue','Revenue and assumptions','',revenueAssumptionsHTML(N))
         +sec('verdict-detail','Detailed verdict, checks and score factors','',verdictHTML(S,D,A)+decisionSummaryHTML(A,{pending:!vm.shell.sourceProgress.complete})+decisionBriefHTML(A,{pending:!vm.shell.sourceProgress.complete})+tilesHTML(S)+overviewMetrics(A)),
@@ -165,7 +172,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       monitoring: estimated.monitoring,
       confirmations: sec('evidence','Verification records','',evidenceHTML(I))+sec('decision-checks','Decision checks','',verifyHTML(D)),
       ai: aiCtaHTML()+sec('ai','Research findings and sources','','<div data-ai-box>'+researchHTML(pt,I.tpd,live.place,aiErr)+'</div>'),
-      sources:`<div data-analysis-progress>${progressHTML(vm.shell.sourceProgress)}</div>`+landSourcesHTML(live.place||{}),
+      sources:`<div data-analysis-progress>${progressHTML(vm.shell.sourceProgress)}</div>`+flattenFolds(landSourcesHTML(live.place||{})),
     };
     const exportMenuHTML=`<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
       <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>
@@ -287,13 +294,13 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   function feedHTML(N) {
-    return `<details><summary>Optional Napier assumptions</summary><div class="inputs">
+    return `<div class="m88-unpacked"><h4 class="m88-unpacked-title">Optional Napier assumptions</h4><div class="inputs">
         ${inp('tpd', 'Plant size, TPD CBG', I.tpd, 1, 1, 100)}
         <p class="hint">Napier contributes ${I.napierShare}% of gas output. Edit all shares in Feedstock mix.</p>
         ${inp('napierYield', 'Napier yield, t/acre/yr', I.napierYield, 5, 20, 250)}
         ${inp('napierRatio', 'Napier t per TPD', I.napierRatio, 1, 10, 40)}
       </div>
-      </details><div class="need">
+      </div><div class="need">
         <div><b>${n0(N.tDay)} t/day</b><small>Napier needed</small></div>
         <div><b>${n0(N.tYr)} t/yr</b><small>${I.days} operating days</small></div>
         <div><b>${n0(N.acres)} acres</b><small>incl. ${I.loss}% storage loss</small></div>
@@ -347,7 +354,7 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   function landHTML(N) {
     let status=live.land?`<p class="hint">Observed land source: ${esc(live.land.source)} · imagery ${esc(live.land.year||'2021')} · ${live.land.stale?'cached last-good data':'source checked'} ${esc(live.land.checked_at||'this session')}. Class statistics identify cover, not legal parcel boundaries.</p>`:`<p class="hint">${live.err.land?'Land observations could not be refreshed; the catchment calculation below uses conservative, labelled priors.':'Loading annual land statistics; a conservative catchment estimate is already calculated.'}</p>`;
-    if(live.err.land||live.land?.providerFailures?.length)status+=`<details><summary>Land-source diagnostics and retry</summary><p>${esc(live.err.land||(live.land.providerFailures||[]).join('; '))}</p><button class="chip" data-retry-land>Retry land sources</button></details>`;
+    if(live.err.land||live.land?.providerFailures?.length)status+=`<div class="m88-unpacked"><h4 class="m88-unpacked-title">Land-source diagnostics and retry</h4><p>${esc(live.err.land||(live.land.providerFailures||[]).join('; '))}</p><button class="chip" data-retry-land>Retry land sources</button></div>`;
     return status+procurementHTML(estimates,I)+competitionHTML(estimates.competition,I);
   }
 
@@ -647,6 +654,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-retry-land')) {delete live.err.land;RETRY.land();render();}
     else if (b.dataset.retrySource&&RETRY[b.dataset.retrySource]) {delete live.err[b.dataset.retrySource];RETRY[b.dataset.retrySource]();paintProgress();}
     else if (b.hasAttribute('data-cancel-sources')) cancelSources();
+    else     if (b.hasAttribute('data-industry-sort')) {
+      industryFilter.sort = b.dataset.industrySort || 'km';
+      industryFilter.dir = b.dataset.industryDir || 'asc';
+      render(); return;
+    }
     else if (b.hasAttribute('data-industry-map')) { toggleFocusMaster('focusIndustry', true); toast('Pin industries overlay on — toggle from Map layers'); }
     else if (b.hasAttribute('data-industry-refresh')) {loadIndustries(true);loadUtilities(true);}
     else if (b.hasAttribute('data-industry-export')) {const rows=currentIndustryRows(live,pt,I.radius).map(r=>({name:r.name,category:r.profile.label,role:r.profile.role,lat:r.point?.[1],lon:r.point?.[0],distance_km:r.distanceKm,status:r.status,activity:r.activity,potential_residues:r.profile.residues,source:r.sourceUrl,source_date:r.sourceDate,location_precision:r.locationPrecision}));downloadCSV('industry-leads.csv',toCSV(rows,['name','category','role','lat','lon','distance_km','status','activity','potential_residues','source','source_date','location_precision']));}
@@ -749,8 +761,9 @@ export function mountFeasibility(el, pt, opts = {}) {
         const box=el.querySelector('[data-workbench]');if(box)box.innerHTML=scenarioTable(rows);
         vm=analysisViewModel(lastA,{place:live.place,progress:progress.snapshot(),history,workbenchRows});
         const sizes=el.querySelector('[data-m88-sizes]');if(sizes)sizes.innerHTML=sizesHTML(vm);
+        const best=el.querySelector('#m88-money-best-size');if(best)best.outerHTML=bestSizeHTML(vm);
         if(el._scenario?.snapshot)el._scenario.snapshot.scenarios={assessedAt:new Date().toISOString(),model:estimates.version,rows:scenarioSummaries(rows)};
-      }catch(e){if(isActive()&&epoch===workbenchEpoch){for(const box of el.querySelectorAll?.('[data-workbench], [data-m88-sizes]')||[])box.innerHTML=`<p class="err">${esc(e.message)}</p>`;}}
+      }catch(e){if(isActive()&&epoch===workbenchEpoch){for(const box of el.querySelectorAll?.('[data-workbench], [data-m88-sizes], #m88-money-best-size')||[])box.innerHTML=`<p class="err">${esc(e.message)}</p>`;}}
     },200);
   }
   function scheduleRoutes(){

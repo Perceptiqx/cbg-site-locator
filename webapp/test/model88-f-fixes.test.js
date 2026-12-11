@@ -33,7 +33,7 @@ test('8.8.1 F: tap-off verify is commercial terms only; no status confirm check'
     ga: { code: '5.06', residual_tpd: 27 }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40 }, live, an, null, {});
   const verify = A.decision.verify || [];
   assert.equal(verify.some(v => v.k === 'tapoff'), false, 'no tapoff status confirm check');
   const offtake = verify.find(v => v.k === 'offtake');
@@ -62,15 +62,15 @@ test('8.8.1 F: Decision and Money share one cash payback from build start', () =
     ga: { code: '5.06', residual_tpd: 27 }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: [],
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.1', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.8.2', pinLandClass: 40 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   const basePayback = A.investment?.scenarios?.base?.paybackYears;
   assert.equal(vm.decision.keyNumbers.paybackYears, vm.money.paybackYears);
   assert.equal(vm.decision.keyNumbers.paybackYears, basePayback);
 });
 
-test('8.8.1 version label is 8.8.1', () => {
-  assert.equal(MODEL_85_VERSION, '8.8.1');
-  assert.equal(normaliseScoringModel('8.8.1'), '8.8.1');
-  assert.equal(normaliseScoringModel('7.3k'), '8.8.1');
+test('8.8.1 version label is 8.8.2', () => {
+  assert.equal(MODEL_85_VERSION, '8.8.2');
+  assert.equal(normaliseScoringModel('8.8.1'), '8.8.2');
+  assert.equal(normaliseScoringModel('7.3k'), '8.8.2');
 });

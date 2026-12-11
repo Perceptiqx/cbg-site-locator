@@ -7,9 +7,13 @@ import { SITE_WEIGHTS } from '../sitescore.js';
 import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
 import { SCENARIOS } from '../cashflow.js';
 import { crf, economics } from '../engine.js';
+import { contractedKva, requiredVoltage } from '../config/utility-rules.js';
 import { moneyBand, scoreBand } from './score-band.js';
 
 const fin = v => Number.isFinite(v);
+const ACRES_PER_KM2 = 247.10538;
+/** Visible Site copy: supply cover after water and competing plants. */
+export const SUPPLY_COVER_DEFINITION = 'Supply cover = usable grass supply after water and competing plants ÷ your need';
 const PART_KEYS = ['economics', 'offtake', 'feedstock', 'water', 'power'];
 const PART_PLAIN = {
   economics: { label: 'Running cost here', go: 'money' },
@@ -129,6 +133,86 @@ export function todoItems(A, { includeDone = false, confirmations = {} } = {}) {
   return out;
 }
 
+/** Spare groundwater (ham/yr) from the CGWB assessment figures, when both sides are known. */
+export function spareGroundwaterHam(category) {
+  const available = category?.available_ham, draft = category?.draft_ham;
+  if (!fin(available) || !fin(draft)) return null;
+  return available - draft;
+}
+
+/** Whether contract kVA fits a mapped connection voltage (including verified rule alternatives). */
+export function voltageFitsLoad(tpd, state, power = {}) {
+  const ck = contractedKva(tpd);
+  const rule = requiredVoltage(state, ck.kva);
+  const need = rule ? [rule.kv, ...(rule.alternatives || [])] : [ck.kv];
+  const selected = power.options?.selected?.kv;
+  if (fin(selected) && need.includes(selected)) return true;
+  const lead = power.lead;
+  const offered = [
+    ...(Array.isArray(lead?.voltages_kv) ? lead.voltages_kv : []),
+    lead?.voltageKv, power.option?.kv,
+  ].filter(fin);
+  if (!offered.length) return false;
+  return need.some(kv => offered.includes(kv));
+}
+
+/**
+ * Largest compared TPD that clears supply cover ≥2×, voltage fit, water ≤10% of spare GW,
+ * and bad-year profit ≥ ₹5/kg. Binding limit is the constraint that stops the next size up
+ * (or the tightest constraint at the top compared size).
+ */
+export function bestSizeForSite(rows, { mode, state, category, days = 330, power = {} } = {}) {
+  const list = (rows || []).filter(r => r.mode === mode).sort((a, b) => a.tpd - b.tpd);
+  if (!list.length) return null;
+  const spare = spareGroundwaterHam(category);
+  const checks = r => {
+    const bad = r.badYearMarginKg ?? r.downsideMargin;
+    const plantHam = fin(r.waterM3Day) ? r.waterM3Day * days / 1e4 : null;
+    const waterShare = spare > 0 && fin(plantHam) ? plantHam / spare : null;
+    const grass = fin(r.feedCoverage) && r.feedCoverage >= 2;
+    const profit = fin(bad) && bad >= 5;
+    const water = waterShare != null && waterShare <= 0.1;
+    const voltage = voltageFitsLoad(r.tpd, state, power);
+    return {
+      grass, profit, water, voltage,
+      ok: grass && profit && water && voltage,
+      cover: r.feedCoverage, bad, waterShare, spare,
+    };
+  };
+  const scored = list.map(r => ({ row: r, ...checks(r) }));
+  const pass = scored.filter(s => s.ok);
+  const best = pass.length ? pass[pass.length - 1] : null;
+  if (!best) return { tpd: null, scenarioId: null, bindingLimit: 'No compared size clears grass, power, water and bad-year profit together.', checks: scored };
+  const next = scored.find(s => s.row.tpd > best.row.tpd);
+  const nameFail = s => {
+    if (!s.grass) return 'Grass';
+    if (!s.voltage) return 'Power';
+    if (!s.water) return 'Water';
+    if (!s.profit) return 'Profit';
+    return null;
+  };
+  let binding;
+  if (next && !next.ok) binding = nameFail(next);
+  else {
+    // Tightest headroom among the four gates at the recommended size.
+    const head = [
+      { id: 'Grass', v: fin(best.cover) ? best.cover / 2 : 0 },
+      { id: 'Water', v: best.waterShare != null ? 0.1 / Math.max(best.waterShare, 1e-9) : 0 },
+      { id: 'Profit', v: fin(best.bad) ? best.bad / 5 : 0 },
+      { id: 'Power', v: best.voltage ? 2 : 0 },
+    ].sort((a, b) => a.v - b.v);
+    binding = head[0].id;
+  }
+  return {
+    tpd: best.row.tpd,
+    scenarioId: best.row.id,
+    bindingLimit: `${binding} limits you to ${fmt(best.row.tpd)} t/day`,
+    binding,
+    cover: best.cover,
+    checks: scored,
+  };
+}
+
 function siteFields(A, I, C, parts, plots) {
   const X = A?.estimate || {}, SI = A?.scoreInputs || {}, L = SI.analysis || {}, N = A?.basisNeeds || A?.needs || {};
   const book = X.procurement?.selected || {}, land = X.procurement?.landAccounting || {}, G = X.groundwater || {};
@@ -149,11 +233,30 @@ function siteFields(A, I, C, parts, plots) {
     f(`${rs(C.deliveryCreditKg)} / kg`, truck ? 'GAIL delivery payment' : 'GAIL compression payment'),
     truck ? f(fmt(I.cascadePlan?.outletsUsed), 'outlets serving the plant') : f(mode === 'trunk' && fin(I.tapRoadKm) && I.tapRoadKm <= 20 ? 'Day 1' : 'Pipeline', 'planned delivery route'),
   ]);
+  const cultivated = land.cultivatedAcres || {}, procurable = land.interestedAcres || {};
+  const openKm2 = land.groups?.unused;
+  const openAcres = fin(openKm2) ? openKm2 * ACRES_PER_KM2 : null;
+  const landHeadroom = fin(procurable.base) && fin(N.acres) && N.acres > 0 ? procurable.base / N.acres : null;
+  const rangeLine = (base, low, high, unit = '') => fin(base)
+    ? `${fmt(base)}${unit}${fin(low) && fin(high) ? ` (${fmt(low)}–${fmt(high)}${unit})` : ''}`
+    : '—';
   const grass = card('grass', 'feedstock', 'Napier grass', (I.napierShare === 0) ? 'This plant uses other feeds instead of Napier.'
-    : `You need ${fmt(N.acres)} acres of Napier${land.observed ? `; there are ${fmt(land.cultivatedAcres?.base)} acres of farmland within ${fmt(I.radius)} km.` : '. Check the available farmland with local growers.'}`, [
-    f(`${fmt(book.coverage, 1)}×`, 'local supply compared with need'), f(`${fmt(N.tDay)} t / day`, 'fresh grass to the plant'),
-    f(`${rs(book.deliveredPerT, 0)} / t`, `delivered, ${fmt(book.averageRoadKm, 1)} km average haul`), f(`${fmt(book.yieldT)} t / acre`, 'expected yield a year'),
+    : `You need ${fmt(N.acres)} acres of Napier${land.observed && fin(cultivated.base) ? `; there are ${fmt(cultivated.base)} acres of cultivated land within ${fmt(I.radius)} km.` : '. Check cultivated land with local growers.'}`, [
+    f(fin(N.acres) ? `${fmt(N.acres)} acres` : '—', 'Napier land needed for this plant size'),
+    f(rangeLine(cultivated.base, cultivated.low, cultivated.high, ' acres'), 'cultivated land in the catchment (base, pessimistic–optimistic)'),
+    f(rangeLine(procurable.base, procurable.low, procurable.high, ' acres'), `procurable land (${fmt((land.interestedShare ?? 0.05) * 100)}% of cultivated)`),
+    f(fin(openAcres) ? `${fmt(openAcres)} acres` : '—', 'grass, scrub and fallow (convertible open land)'),
+    f(fin(book.coverage) ? `${fmt(book.coverage, 1)}×` : '—', 'supply cover after water and competing plants'),
+    f(fin(book.deliveredPerT) ? `${rs(book.deliveredPerT, 0)} / t` : '—', `delivered at the gate${fin(book.averageRoadKm) ? `, ${fmt(book.averageRoadKm, 1)} km average haul` : ''}`),
   ]);
+  grass.supplyCover = book.coverage ?? null;
+  grass.landHeadroom = landHeadroom;
+  grass.cultivatedAcres = cultivated;
+  grass.procurableAcres = procurable;
+  grass.openAcres = openAcres;
+  grass.landNeededAcres = N.acres ?? null;
+  grass.deliveredPerT = book.deliveredPerT ?? null;
+  grass.coverDefinition = SUPPLY_COVER_DEFINITION;
   const factorLabels = { 'Napier coverage ×': 'Land available', 'Irrigation reliability': 'Irrigation', 'Average haul road km': 'Haul distance', 'Napier yield': 'Yield', 'Competition share': 'Competition' };
   grass.factorBars = Object.entries(factorLabels).flatMap(([key, label]) => {
     const fac = by.feedstock.factors.find(x => x.label === key);
@@ -288,6 +391,16 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   };
   const mode = A?.basisRoute === 'portfolio' ? I.deliveryMode : (A?.basisRoute || I.deliveryMode);
   const sizes = workbenchRows ?? A?.workbenchRows;
+  const sized = sizes?.filter(r => r.mode === mode).sort((a, b) => a.tpd - b.tpd).map(r => ({
+    ...r, badYearMarginKg: r.badYearMarginKg ?? (r.inputs && economics(r.inputs, { computeBreakEven: false }).downside?.badYear?.marginKg),
+  })) ?? null;
+  const bestSize = bestSizeForSite(sized, {
+    mode,
+    state: place?.state || L.state || I.plantState,
+    category: SI.gwCat || null,
+    days: I.days,
+    power: A?.estimate?.power || {},
+  });
   const yearlyProfitCr = fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : K.yearlyProfitCr ?? null;
   return {
     shell: {
@@ -343,9 +456,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       grantDelay: C.aidSchedule?.at(-1)?.monthFromCod, base, loanCover, grassPrice: P.deliveredPerT,
       escalation: CASHFLOW.escalation, fixedUntil: CASHFLOW.acpFixedUntil, afterFixedPct: CASHFLOW.priceEscalationAfterAcpPct,
       scenarios: Object.entries(scenarioNames).filter(([id]) => V.scenarios?.[id]).map(([id, label]) => ({ id, label, run: V.scenarios[id] })),
-      sizes: sizes?.filter(r => r.mode === mode).sort((a, b) => a.tpd - b.tpd).map(r => ({
-        ...r, badYearMarginKg: r.badYearMarginKg ?? (r.inputs && economics(r.inputs, { computeBreakEven: false }).downside?.badYear?.marginKg),
-      })) ?? null,
+      sizes: sized,
+      bestSize,
+      coverDefinition: SUPPLY_COVER_DEFINITION,
       movers: (A?.sensitivity?.rows || []).map(r => MOVERS[r.path] || r.label),
       band: mBand,
       priceToProfit: p2p,

@@ -12,12 +12,29 @@ import { resetFocus } from './sitemap.js';
 import {jumpToAnalysis} from './panel-navigation.js';
 import { closeInspect } from './site-inspect.js';
 import { openSheet } from './ui/responsive-shell.js';
+import { store } from './lib/store.js';
 
 let pin = null;
 const FLOAT_RADII = [10, 15, 20, 25, 30, 40, 50];
+const PANEL_EXPAND_KEY = 'panelExpanded';
 const panel = () => $('#panel');
 const body = () => $('#panel-body');
 const siteFloat = () => document.getElementById('site-float');
+
+/** Desktop (≥1200) expands by default; remembered choice wins once the user toggles. */
+function preferredExpanded() {
+  const saved = store.get(PANEL_EXPAND_KEY, null);
+  if (typeof saved === 'boolean') return saved;
+  return typeof window !== 'undefined' && window.matchMedia('(min-width: 1200px)').matches;
+}
+function setExpanded(on) {
+  panel().classList.toggle('expanded', !!on);
+  const btn = document.getElementById('panel-expand');
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!!on));
+    btn.setAttribute('aria-label', on ? 'Collapse analysis' : 'Expand analysis');
+  }
+}
 
 function siteTitle() {
   return panel().querySelector('.m88-place, .card-head h2')?.textContent?.trim() || 'Current site';
@@ -61,7 +78,14 @@ export function initPanel() {
   document.getElementById('panel-top').onclick=()=>jumpToAnalysis('overview');
   panel().querySelector('.panel-nav').addEventListener('click',e=>{const b=e.target.closest('[data-panel-jump]');if(!b)return;const detail={section:b.dataset.panelJump,tab:true};body().dispatchEvent(new CustomEvent('analysis-navigate',{bubbles:true,detail}));if(detail.restored)return;const view=body().querySelector('[data-analysis-view]:not([hidden])');const top=b.dataset.panelJump==='overview'?0:view?body().scrollTop+view.getBoundingClientRect().top-body().getBoundingClientRect().top-12:0;body().scrollTo({top:Math.max(0,top),behavior:'instant'});});
   panel().querySelector('.panel-nav').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const items=[...panel().querySelectorAll('.panel-nav button')],i=items.indexOf(e.target);if(i<0)return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowRight'?1:-1)+items.length)%items.length;items[next].click();items[next].focus();});
-  document.getElementById('panel-expand').onclick=()=>{panel().classList.remove('minimized');document.body.classList.remove('site-map-workspace');siteFloat() && (siteFloat().hidden = true);const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));document.getElementById('panel-expand').setAttribute('aria-label',on?'Collapse analysis':'Expand analysis');};
+  document.getElementById('panel-expand').onclick=()=>{
+    panel().classList.remove('minimized');
+    document.body.classList.remove('site-map-workspace');
+    if (siteFloat()) siteFloat().hidden = true;
+    const on = !panel().classList.contains('expanded');
+    setExpanded(on);
+    store.set(PANEL_EXPAND_KEY, on);
+  };
   document.getElementById('panel-minimize')?.addEventListener('click', minimizePanel);
   siteFloat()?.addEventListener('click', e => {
     const b = e.target.closest('[data-float-restore],[data-float-rad]');
@@ -107,6 +131,7 @@ function open(html) {
   panel().classList.add('open');
   panel().classList.remove('minimized');
   document.body.classList.remove('site-map-workspace');
+  setExpanded(preferredExpanded());
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
   const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
