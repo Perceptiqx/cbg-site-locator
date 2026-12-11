@@ -1,35 +1,89 @@
 {
-  "asOf": "2026-12-11T20:25:54.985Z",
+  "asOf": "2026-12-11T22:09:02.253Z",
   "pins": [
     {
       "id": "A",
       "file": "A.json",
-      "lat": 16.883371,
-      "lon": 80.249547
+      "lat": 16.875506,
+      "lon": 80.222448
     },
     {
       "id": "Khammam",
       "file": "Khammam.json",
-      "lat": 17.2473,
-      "lon": 80.1514
+      "lat": 17.207435,
+      "lon": 80.092168
     },
     {
       "id": "Tiruvuru",
       "file": "Tiruvuru.json",
-      "lat": 17.0956,
-      "lon": 80.61
+      "lat": 17.119735,
+      "lon": 80.590803
     },
     {
       "id": "Suryapet",
       "file": "Suryapet.json",
-      "lat": 17.1405,
-      "lon": 79.62
+      "lat": 17.196635,
+      "lon": 79.608772
     },
     {
       "id": "Kondapalli",
       "file": "Kondapalli.json",
-      "lat": 16.62,
-      "lon": 80.54
+      "lat": 16.668135,
+      "lon": 80.544983
+    },
+    {
+      "id": "Anantapur",
+      "file": "Anantapur.json",
+      "lat": 14.658035,
+      "lon": 77.542317
+    },
+    {
+      "id": "Adilabad",
+      "file": "Adilabad.json",
+      "lat": 19.680235,
+      "lon": 78.575677
+    },
+    {
+      "id": "Guntur",
+      "file": "Guntur.json",
+      "lat": 16.346835,
+      "lon": 80.465608
+    },
+    {
+      "id": "Shaligouraram",
+      "file": "Shaligouraram.json",
+      "lat": 17.324535,
+      "lon": 79.43092
+    },
+    {
+      "id": "Kadiri",
+      "file": "Kadiri.json",
+      "lat": 14.119735,
+      "lon": 78.130096
+    },
+    {
+      "id": "Korutla",
+      "file": "Korutla.json",
+      "lat": 18.846035,
+      "lon": 78.683964
+    },
+    {
+      "id": "Madhira",
+      "file": "Madhira.json",
+      "lat": 16.880135,
+      "lon": 80.374899
+    },
+    {
+      "id": "Nellore",
+      "file": "Nellore.json",
+      "lat": 14.434735,
+      "lon": 80.040293
+    },
+    {
+      "id": "Tandur",
+      "file": "Tandur.json",
+      "lat": 17.233135,
+      "lon": 77.605757
     },
     {
       "id": "Kolleru",
@@ -38,58 +92,10 @@
       "lon": 81.2
     },
     {
-      "id": "Anantapur",
-      "file": "Anantapur.json",
-      "lat": 14.6819,
-      "lon": 77.6006
-    },
-    {
-      "id": "Adilabad",
-      "file": "Adilabad.json",
-      "lat": 19.6641,
-      "lon": 78.532
-    },
-    {
-      "id": "Guntur",
-      "file": "Guntur.json",
+      "id": "Guntur_centre",
+      "file": "Guntur_centre.json",
       "lat": 16.3067,
       "lon": 80.4365
-    },
-    {
-      "id": "Shaligouraram",
-      "file": "Shaligouraram.json",
-      "lat": 17.2924,
-      "lon": 79.4022
-    },
-    {
-      "id": "Kadiri",
-      "file": "Kadiri.json",
-      "lat": 14.1716,
-      "lon": 78.1722
-    },
-    {
-      "id": "Korutla",
-      "file": "Korutla.json",
-      "lat": 18.8219,
-      "lon": 78.7119
-    },
-    {
-      "id": "Madhira",
-      "file": "Madhira.json",
-      "lat": 16.92,
-      "lon": 80.37
-    },
-    {
-      "id": "Nellore",
-      "file": "Nellore.json",
-      "lat": 14.4426,
-      "lon": 79.9865
-    },
-    {
-      "id": "Shamshabad",
-      "file": "Shamshabad.json",
-      "lat": 17.2543,
-      "lon": 78.4041
     }
   ]
 }

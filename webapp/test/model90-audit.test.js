@@ -1,5 +1,5 @@
 /**
- * Model 9.0.1 — audit golden set (real fixtures), Spearman, road/setback/bankability/verdict/loading.
+ * Model 9.0.2 — farmland golden pins, building setback, Spearman, road/bankability/verdict/loading.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,11 +84,14 @@ describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading 
     assert.ok(g.km <= 2);
   });
 
-  it('CPCB setback: 300 m dwelling / 100 m watercourse fail; 1.5 km advisory only', () => {
+  it('CPCB setback: 300 m dwelling fail; place-only amber; 1.5 km advisory only', () => {
     assert.equal(HABITATION_SETBACK.regulatoryKm, 0.3);
     assert.equal(HABITATION_SETBACK.watercourseKm, 0.1);
     const fail = setbackGate({ km: 0.2, basis: 'building' }, HABITATION_SETBACK);
     assert.equal(fail.status, 'fail');
+    const placeAmber = setbackGate({ km: 0.2, basis: 'place' }, HABITATION_SETBACK);
+    assert.equal(placeAmber.status, 'review');
+    assert.match(placeAmber.text, /settlement marker nearby/);
     const advisory = setbackGate({ km: 1.2, basis: 'place' }, HABITATION_SETBACK);
     assert.equal(advisory.status, 'pass');
     assert.equal(advisory.advisory, true);
@@ -204,11 +207,11 @@ describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading 
   });
 });
 
-describe('Model 9.0.1 — golden audit CI (fixtures)', () => {
-  it('prints pin table and enforces Spearman / band / resolution / Kolleru land-use', () => {
+describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
+  it('prints pin table and enforces Spearman / band / resolution / Kolleru / Guntur_centre / ≥10 pass', () => {
     const rows = [];
     for (const p of PINS) {
-      const { A, live, cat } = evalPin(p);
+      const { A, live, cat, fix } = evalPin(p);
       const power = nearest33kvSubstation([p.lon, p.lat], { maxKm: 15 });
       const plan = A.scoreInputs?.routePlan;
       const chosen = plan?.chosen;
@@ -218,26 +221,35 @@ describe('Model 9.0.1 — golden audit CI (fixtures)', () => {
       const verdict = A.decision?.feasibility?.outcome || A.decision?.title || null;
       const route = chosen?.mode || A.basisRoute || A.score?.strategy?.bestRoute || null;
       const landGate = A.score?.gates?.find(g => g.kind === 'landUse');
+      const setbackGateRow = A.score?.gates?.find(g => g.kind === 'setback');
       const gateFail = !!(A.score?.gates?.some(g => g.ok === false || g.status === 'fail')
         || verdict === 'Not feasible' || verdict === 'NOT FEASIBLE');
       const pSrc = powerSourceLabel(power, live.osm);
       const wMatch = waterMatchLabel(cat);
+      const setbackSource = A.scoreInputs?.habitation?.basis || fix.setbackSource || live.openBuildings?.[0] && 'open_buildings' || null;
       rows.push({
-        id: p.id, score, marginKg: margin, verdict, route,
+        id: p.id, lat: p.lat, lon: p.lon, score, marginKg: margin, verdict, route,
         runnerUp: runner?.mode || null, runnerUpGapKg: runner?.gapKg ?? null,
         cascadeStations: chosen?.cascadeStations ?? null,
         cascadeTrucks: plan?.cascadeDetail?.fleet?.trucks ?? null,
         powerSource: pSrc, waterMatch: wMatch,
         powerResolved: !!power, waterResolved: !!cat?.category, gateFail,
         landUseStatus: landGate?.status || null,
+        setbackStatus: setbackGateRow?.status || null,
+        setbackSource,
+        setbackKm: A.scoreInputs?.habitation?.km ?? fix.setbackKm ?? null,
         flipsIf: plan?.flipsIf || null,
       });
-      console.log(`GOLDEN\t${p.id}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\trunner=${runner?.mode || '—'}\tgap=${runner?.gapKg?.toFixed?.(2) ?? '—'}\tcascade=${chosen?.cascadeStations ?? '—'}/${plan?.cascadeDetail?.fleet?.trucks ?? '—'}\tpower=${pSrc}\twater=${wMatch}`);
+      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}`);
     }
 
     const kolleru = rows.find(r => r.id === 'Kolleru');
     assert.ok(kolleru, 'Kolleru pin missing');
     assert.equal(kolleru.landUseStatus, 'fail', `Kolleru must fail land-use gate, got ${kolleru.landUseStatus}`);
+
+    const gunturCentre = rows.find(r => r.id === 'Guntur_centre');
+    assert.ok(gunturCentre, 'Guntur_centre pin missing');
+    assert.equal(gunturCentre.setbackStatus, 'fail', `Guntur_centre must fail setback, got ${gunturCentre.setbackStatus}`);
 
     const powerOk = rows.filter(r => r.powerResolved).length;
     const waterOk = rows.filter(r => r.waterResolved).length;
@@ -255,11 +267,11 @@ describe('Model 9.0.1 — golden audit CI (fixtures)', () => {
     }
 
     const passing = rows.filter(r => !r.gateFail && Number.isFinite(r.score) && Number.isFinite(r.marginKg));
+    assert.ok(passing.length >= 10, `need ≥10 gate-passing pins for Spearman, got ${passing.length}`);
     const rho = spearman(passing.map(r => r.score), passing.map(r => r.marginKg));
     console.log(`GOLDEN_SPEARMAN\tn=${passing.length}\trho=${rho}`);
     assert.ok(rho != null && rho >= 0.6, `Spearman ${rho} < 0.6 over ${passing.length} gate-passing pins`);
 
-    // Print Pin A flips-if for PR body capture
     const pinA = rows.find(r => r.id === 'A');
     if (pinA?.flipsIf) {
       for (const f of pinA.flipsIf) {
@@ -267,7 +279,6 @@ describe('Model 9.0.1 — golden audit CI (fixtures)', () => {
       }
     }
 
-    // TG golden pins: print power source
     for (const id of ['Khammam', 'Suryapet', 'Adilabad', 'Shaligouraram', 'Korutla', 'Madhira', 'Shamshabad']) {
       const r = rows.find(x => x.id === id);
       if (r) console.log(`TG_POWER\t${id}\t${r.powerSource}`);

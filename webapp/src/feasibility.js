@@ -365,7 +365,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     const sb = I.setbackKm;
     const H = lastA?.scoreInputs?.habitation || lastA?.habitation;
     if (H?.km != null) {
-      const label = H.basis === 'building' ? 'Building footprint' : H.basis === 'residential' ? 'Residential polygon' : 'Place node';
+      const label = H.basis === 'building' ? 'Building footprint'
+        : H.basis === 'residential' ? 'Residential polygon'
+          : H.basis === 'open_buildings' ? 'Open Buildings footprint'
+            : H.basis === 'habitation_grid' ? 'Habitation cell'
+              : 'Place node';
       out.push(`<p>${badge(H.km >= sb ? true : null, H.km >= sb ? 'Outside judgement buffer' : 'Review — material')} Nearest habitation (${esc(label)}): <b>${esc(H.name || 'Habitation')}</b> at ${fmtKm(H.km)}; judgement setback ≥ ${sb} km${HABITATION_SETBACK.regulatoryKm != null ? `; regulatory ${HABITATION_SETBACK.regulatoryKm} km` : ' (no regulatory km entered)'}.</p>`);
     }
     if (live.osm) {

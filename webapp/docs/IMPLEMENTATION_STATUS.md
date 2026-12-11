@@ -2,6 +2,19 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.0.2 — farmland pins + building setback — 12 December 2026
+
+Branch `cursor/model-9.0-audit-tests-db7b` (PR #24) on `dev`. Accuracy only; do not merge until asked.
+
+| § | Change |
+| --- | --- |
+| 1 | **Pins**: cropland (class 40) 3–8 km from each town centre, ≥500 m from buildings/residential, ≤2 km paved road; keep Kolleru; add `Guntur_centre` setback fail |
+| 2 | **Setback**: dwelling = OSM `building=*` + `landuse=residential` + Google Open Buildings (conf ≥ 0.75); fail &lt;300 m; place node alone &lt;300 m → amber (`settlement marker nearby - check on the ground`) |
+| 3 | **Fixtures**: re-record with Open Buildings neighbourhood tiles; 8.9 before + 9.0.2 after; CI requires ≥10 gate-passing pins |
+| 4 | **PR body**: before/after, chosen coords, setback source per pin |
+
+**Tests:** `webapp/test/model90-audit.test.js`; suite green.
+
 ## Model 9.0.1 — real golden set — 12 December 2026
 
 Branch `cursor/model-9.0-audit-tests-db7b` (PR #24) on `dev`. Accuracy only; do not merge until asked.

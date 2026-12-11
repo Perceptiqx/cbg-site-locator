@@ -1,7 +1,8 @@
 /**
- * Model 9.0.1 — record live golden fixtures for the 15 audit pins.
+ * Model 9.0.2 — record live golden fixtures for the audit pins.
  * Calls the same API handlers the app uses (place, landcover, groundwater, osm, flood)
- * and builds offtake analysis from public GeoJSON layers.
+ * and builds offtake analysis from public GeoJSON layers. Attaches Open Buildings
+ * from precomputed neighbourhood tiles when present.
  *
  * Usage (from webapp/): npm run golden:record
  * Re-record only via this explicit script — CI never hits live sources.
@@ -15,6 +16,8 @@ import { GET as placeGET } from '../api/place.js';
 import { GET as landGET } from '../api/landcover.js';
 import { GET as gwGET } from '../api/groundwater.js';
 import { GET as osmGET } from '../api/osm.js';
+import { loadOpenBuildingsNear } from './lib/open-buildings-tiles.mjs';
+import { habitationDistance } from '../src/habitation.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -95,11 +98,16 @@ function trimOsm(osm) {
     villages: (osm.places || osm.villages || []).slice(0, 40).map(v => ({
       d: v.d, name: v.name, kind: v.place || v.kind, at: v.at || v.c,
     })),
-    residential: osm.residential ? {
-      d: osm.residential.d, at: osm.residential.at, name: osm.residential.name, basis: osm.residential.basis,
-    } : (osm.habitation ? {
-      d: osm.habitation.d, at: osm.habitation.at, name: osm.habitation.name, basis: osm.habitation.basis,
-    } : null),
+    buildings: (osm.buildings || []).slice(0, 40).map(b => ({
+      d: b.d, name: b.name, at: b.at || b.c, areaM2: b.areaM2 ?? null,
+      building: b.building || null, source: b.source || 'OSM building=*', step: b.step || 'live',
+    })),
+    residential: osm.residential && osm.residential.basis !== 'habitation_grid' ? {
+      d: osm.residential.d, at: osm.residential.at, name: osm.residential.name,
+      basis: osm.residential.basis || 'residential',
+    } : null,
+    habitation: Array.isArray(osm.habitation) ? osm.habitation.slice(0, 80) : null,
+    habitationNearest: osm.habitationNearest || null,
     substations: (osm.substations || []).slice(0, 30).map(s => ({
       d: s.d, name: s.name, voltage_kv: s.voltage_kv, voltages_kv: s.voltages_kv,
       kind: 'substation', at: s.at || s.c,
@@ -215,10 +223,15 @@ async function recordPin(p, app) {
   const landOk = land && !land.error ? trimLand(land) : null;
   const pinClass = await pinLandClass(lat, lon, land && !land.error ? land : null);
   const osmOk = osm && !osm.error ? trimOsm(osm) : null;
-  // Normalise villages for habitationDistance
-  if (osmOk && !osmOk.villages?.length && osmOk.places?.length) {
-    osmOk.villages = osmOk.places.map(v => ({ d: v.d, name: v.name, kind: v.place || v.kind, at: v.at }));
+  // Normalise villages for habitationDistance — prefer real place=* nodes.
+  if (osmOk) {
+    const placeNodes = (osmOk.places || []).filter(v =>
+      /^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$/.test(v.place || v.kind || ''));
+    osmOk.villages = placeNodes.length
+      ? placeNodes.map(v => ({ d: v.d, name: v.name, kind: v.place || v.kind, at: v.at }))
+      : (osmOk.places || []).map(v => ({ d: v.d, name: v.name, kind: v.place || v.kind, at: v.at }));
   }
+  const openBuildings = loadOpenBuildingsNear(lon, lat, { maxKm: 2 });
 
   const gaHint = place && !place.error ? gaFromPlace(place, [lon, lat]) : null;
   const an = analyse([lon, lat], gaHint?.code, gaHint?.how);
@@ -228,6 +241,8 @@ async function recordPin(p, app) {
     gw: gw && !gw.error ? trimGw(gw) : null,
     flood: flood && !flood.error ? trimFlood(flood) : null,
     osm: osmOk,
+    openBuildings,
+    buildings: { nearest: openBuildings },
     landcoverAtPin: pinClass != null ? { class: pinClass, label: String(pinClass) } : null,
     err: {
       place: place?.error || null,
@@ -237,17 +252,25 @@ async function recordPin(p, app) {
       flood: flood?.error || null,
     },
   };
+  const setback = habitationDistance([lon, lat], live);
 
   return {
     id: p.id,
     lat, lon,
     label: p.label || p.id,
+    rule: p.rule || null,
+    townLat: p.townLat ?? null,
+    townLon: p.townLon ?? null,
+    setbackSource: setback.basis || null,
+    setbackKm: setback.km ?? null,
+    setbackName: setback.name || null,
     recordedAt: new Date().toISOString(),
     sources: {
       place: 'Nominatim via /api/place',
       land: 'Esri Sentinel-2 annual land cover via /api/landcover',
       groundwater: 'CGWB / India-WRIS / NWDP / APWRIMS via /api/groundwater',
-      osm: 'OSM snapshots + Overpass via /api/osm',
+      osm: 'OSM snapshots + Overpass via /api/osm (buildings + residential + places)',
+      openBuildings: 'Google Open Buildings v3 (precomputed neighbourhood tiles, conf ≥ 0.75)',
       flood: 'JRC / DEM via /api/landcover?kind=flood',
       offtake: 'webapp/public/data/{ipsv,cng,cgs,mother,plants,ga}.json',
     },

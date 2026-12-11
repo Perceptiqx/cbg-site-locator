@@ -79,7 +79,9 @@ export function isAllWeatherRoad(r, G = ROAD_ACCESS_GATE) {
 
 /** Nearest all-weather OSM highway / paved district road distance (km). */
 export function nearestAllWeatherKm(osm, classes = ROAD_ACCESS_GATE.classes) {
-  const roads = osm?.roads || osm?.highways || [];
+  const raw = osm?.roads || osm?.highways || [];
+  // Live /api/osm returns [{ label, nearest: { d, class, ... } }]; fixtures flatten to { d, class }.
+  const roads = raw.flatMap(r => (r?.nearest ? [r.nearest] : [r]));
   const G = { ...ROAD_ACCESS_GATE, classes: classes || ROAD_ACCESS_GATE.classes };
   const hits = roads.filter(r => fin(r.d) && isAllWeatherRoad(r, G));
   if (hits.length) return Math.min(...hits.map(r => r.d));

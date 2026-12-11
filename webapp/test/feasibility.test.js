@@ -31,12 +31,14 @@ test('GA residual 0 vs 100 changes only the information flags',()=>{
  assert.equal(b.d.flags.some(f => /Mapped GA residual/.test(f.text)), false);
 });
 test('a failed setback remains a constraint even when the score is low',()=>{
- // Phase 6: judgement-only breach is review; regulatory breach stays critical.
- const i={...base,analysis:{score:5},napierAble25:50,villageKm:1,setbackKm:1.5,regulatorySetbackKm:1.2,habitation:{km:1,basis:'place'}};
+ // Model 9.0.2: dwelling (building) under CPCB 300 m is critical fail; place-only is amber.
+ const i={...base,analysis:{score:5},napierAble25:50,villageKm:0.2,setbackKm:1.5,habitation:{km:0.2,basis:'building'}};
  assert.equal(decide(siteScore(i),i).title,'Not feasible');
  assert.equal(decide(siteScore(i),i).feasibility.outcome,'Not feasible');
- const pass=siteScore({...i,setbackKm:0.5,regulatorySetbackKm:null,habitation:{km:1,basis:'place'}});
+ const pass=siteScore({...i,habitation:{km:1,basis:'place'}});
  assert.equal(pass.gates.find(g=>g.kind==='setback').ok,true);
+ const placeAmber=siteScore({...i,habitation:{km:0.15,basis:'place'}});
+ assert.equal(placeAmber.gates.find(g=>g.kind==='setback').status,'review');
 });
 test('nearby groundwater depth is not substituted for pin water supply',()=>{
  const s=siteScore({...base,waterSupplyM3Day:0,gw:{latest:{depth:2},d:0.5}});assert.equal(s.parts.water,undefined);assert.equal(s.score,null);

@@ -1,20 +1,20 @@
 {
-  "asOf": "2026-12-11T20:28:29.748Z",
+  "asOf": "2026-12-11T22:12:04.806Z",
   "model": "9.0",
   "note": "Replayed from webapp/test/golden/fixtures — not live network",
   "rows": [
     {
       "id": "A",
-      "lat": 16.883371,
-      "lon": 80.249547,
+      "lat": 16.875506,
+      "lon": 80.222448,
       "label": "MLV-7 / Pin A",
-      "score": 86,
-      "marginKg": 24.468678716587767,
+      "score": 85,
+      "marginKg": 23.822135290601004,
       "verdict": "Strong",
       "route": "blend",
       "runnerUp": "blend",
-      "runnerUpGapKg": -0.6747098404892427,
-      "cascadeStations": 8,
+      "runnerUpGapKg": -0.445560895051635,
+      "cascadeStations": 9,
       "cascadeTrucks": 4,
       "powerSource": "APIIC",
       "waterMatch": "default",
@@ -28,7 +28,7 @@
           "wins": "nearest listed trunk tap-off",
           "mode": "trunk",
           "id": "trunk",
-          "marginKg": 33.57321959878314,
+          "marginKg": 32.87017312192352,
           "flips": true
         },
         {
@@ -36,56 +36,56 @@
           "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
           "mode": "blend",
           "id": "blend-trunk-k1",
-          "marginKg": 32.33926040153311,
+          "marginKg": 31.686102851390793,
           "flips": true
         }
       ]
     },
     {
       "id": "Khammam",
-      "lat": 17.2473,
-      "lon": 80.1514,
+      "lat": 17.207435,
+      "lon": 80.092168,
       "label": "Khammam",
-      "score": 85,
-      "marginKg": 11.748346109126587,
-      "verdict": "Not feasible",
+      "score": 84,
+      "marginKg": 13.265240902723647,
+      "verdict": "Strong",
       "route": "blend",
       "runnerUp": "cascade",
-      "runnerUpGapKg": -0.3097797033829153,
+      "runnerUpGapKg": -0.2588576416331847,
       "cascadeStations": 13,
       "cascadeTrucks": 3,
       "powerSource": "unresolved",
       "waterMatch": "default",
       "powerResolved": false,
       "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "review",
+      "gateFail": false,
+      "landUseStatus": "pass",
       "flipsIf": [
         {
           "if": "station uptake 500 kg/day",
           "wins": "Blend nearest city gate (network lead only) + 19-station cascade",
           "mode": "blend",
           "id": "blend-cgd-k19",
-          "marginKg": 29.14337997577431,
+          "marginKg": 29.3934929956457,
           "flips": true
         },
         {
           "if": "GAIL compression pay ₹0/kg",
-          "wins": "Blend nearest city gate (network lead only) + 6-station cascade",
+          "wins": "Blend nearest city gate (network lead only) + 4-station cascade",
           "mode": "blend",
-          "id": "blend-cgd-k6",
-          "marginKg": 25.37039022339019,
+          "id": "blend-cgd-k4",
+          "marginKg": 25.854091748426953,
           "flips": true
         }
       ]
     },
     {
       "id": "Tiruvuru",
-      "lat": 17.0956,
-      "lon": 80.61,
+      "lat": 17.119735,
+      "lon": 80.590803,
       "label": "Tiruvuru",
       "score": 84,
-      "marginKg": 25.764123376400583,
+      "marginKg": 25.894905534257028,
       "verdict": "Strong",
       "route": "cascade",
       "runnerUp": null,
@@ -104,7 +104,7 @@
           "wins": "Cascade only",
           "mode": "cascade",
           "id": "cascade",
-          "marginKg": 32.24001780550633,
+          "marginKg": 32.302571102970234,
           "flips": false
         },
         {
@@ -112,75 +112,37 @@
           "wins": "Cascade only",
           "mode": "cascade",
           "id": "cascade",
-          "marginKg": 25.6866046373666,
+          "marginKg": 25.787289647793457,
           "flips": false
         }
       ]
     },
     {
       "id": "Suryapet",
-      "lat": 17.1405,
-      "lon": 79.62,
+      "lat": 17.196635,
+      "lon": 79.608772,
       "label": "Suryapet",
-      "score": 83,
-      "marginKg": 15.116158976468057,
-      "verdict": "Not feasible",
+      "score": 80,
+      "marginKg": 14.93473857130786,
+      "verdict": "Strong",
       "route": "blend",
-      "runnerUp": "blend",
-      "runnerUpGapKg": -0.6087711333520502,
+      "runnerUp": "cascade",
+      "runnerUpGapKg": -0.5652509429556787,
       "cascadeStations": 11,
       "cascadeTrucks": 4,
       "powerSource": "OSM tagged",
       "waterMatch": "default",
       "powerResolved": true,
       "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "review",
+      "gateFail": false,
+      "landUseStatus": "pass",
       "flipsIf": [
         {
           "if": "station uptake 500 kg/day",
-          "wins": "Blend nearest listed trunk tap-off + 19-station cascade",
+          "wins": "Blend nearest listed trunk tap-off + 15-station cascade",
           "mode": "blend",
-          "id": "blend-trunk-k19",
-          "marginKg": 29.776978937381372,
-          "flips": true
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Blend nearest city gate (network lead only) + 1-station cascade",
-          "mode": "blend",
-          "id": "blend-cgd-k1",
-          "marginKg": 27.277065932004135,
-          "flips": true
-        }
-      ]
-    },
-    {
-      "id": "Kondapalli",
-      "lat": 16.62,
-      "lon": 80.54,
-      "label": "Kondapalli",
-      "score": 86,
-      "marginKg": 21.9297227852828,
-      "verdict": "Not feasible",
-      "route": "blend",
-      "runnerUp": "cascade",
-      "runnerUpGapKg": -0.23511348083073358,
-      "cascadeStations": 13,
-      "cascadeTrucks": 2,
-      "powerSource": "APIIC",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "review",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Blend nearest listed trunk tap-off + 24-station cascade",
-          "mode": "blend",
-          "id": "blend-trunk-k24",
-          "marginKg": 34.77755530786732,
+          "id": "blend-trunk-k15",
+          "marginKg": 29.161526685910644,
           "flips": true
         },
         {
@@ -188,8 +150,388 @@
           "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
           "mode": "blend",
           "id": "blend-trunk-k1",
-          "marginKg": 29.952841601715164,
+          "marginKg": 26.3579791774077,
           "flips": true
+        }
+      ]
+    },
+    {
+      "id": "Kondapalli",
+      "lat": 16.668135,
+      "lon": 80.544983,
+      "label": "Kondapalli",
+      "score": 86,
+      "marginKg": 22.699012440027637,
+      "verdict": "Strong",
+      "route": "blend",
+      "runnerUp": "cascade",
+      "runnerUpGapKg": -0.6451964936791654,
+      "cascadeStations": 12,
+      "cascadeTrucks": 2,
+      "powerSource": "APIIC",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Blend nearest listed trunk tap-off + 21-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k21",
+          "marginKg": 34.016599842717326,
+          "flips": true
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k1",
+          "marginKg": 30.756935833670532,
+          "flips": true
+        }
+      ]
+    },
+    {
+      "id": "Anantapur",
+      "lat": 14.658035,
+      "lon": 77.542317,
+      "label": "Anantapur",
+      "score": 40,
+      "marginKg": 14.143774658185515,
+      "verdict": "Possible but weak",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 1,
+      "cascadeTrucks": 1,
+      "powerSource": "APIIC",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        }
+      ]
+    },
+    {
+      "id": "Adilabad",
+      "lat": 19.680235,
+      "lon": 78.575677,
+      "label": "Adilabad",
+      "score": 40,
+      "marginKg": 7.119872461466528,
+      "verdict": "Possible but weak",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 1,
+      "cascadeTrucks": 1,
+      "powerSource": "TGTRANSCO seed",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        }
+      ]
+    },
+    {
+      "id": "Guntur",
+      "lat": 16.346835,
+      "lon": 80.465608,
+      "label": "Guntur",
+      "score": 85,
+      "marginKg": 27.62247014941817,
+      "verdict": "Strong",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 14,
+      "cascadeTrucks": 3,
+      "powerSource": "APIIC",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": 33.20041341622411,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": 26.73451188002882,
+          "flips": false
+        }
+      ]
+    },
+    {
+      "id": "Shaligouraram",
+      "lat": 17.324535,
+      "lon": 79.43092,
+      "label": "Shaligouraram",
+      "score": 82,
+      "marginKg": 16.575678578405018,
+      "verdict": "Strong",
+      "route": "blend",
+      "runnerUp": "cascade",
+      "runnerUpGapKg": -0.266079358323978,
+      "cascadeStations": 11,
+      "cascadeTrucks": 4,
+      "powerSource": "OSM tagged",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Blend nearest listed trunk tap-off + 8-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k8",
+          "marginKg": 29.373604683992625,
+          "flips": true
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k1",
+          "marginKg": 28.003521676576796,
+          "flips": true
+        }
+      ]
+    },
+    {
+      "id": "Kadiri",
+      "lat": 14.119735,
+      "lon": 78.130096,
+      "label": "Kadiri",
+      "score": 39,
+      "marginKg": 15.102313050341303,
+      "verdict": "Not recommended",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 1,
+      "cascadeTrucks": 1,
+      "powerSource": "APIIC",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        }
+      ]
+    },
+    {
+      "id": "Korutla",
+      "lat": 18.846035,
+      "lon": 78.683964,
+      "label": "Korutla",
+      "score": 57,
+      "marginKg": 17.994752147333983,
+      "verdict": "Possible but weak",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 9,
+      "cascadeTrucks": 4,
+      "powerSource": "TGTRANSCO seed",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        }
+      ]
+    },
+    {
+      "id": "Madhira",
+      "lat": 16.880135,
+      "lon": 80.374899,
+      "label": "Madhira",
+      "score": 80,
+      "marginKg": 14.905157184626248,
+      "verdict": "Strong",
+      "route": "blend",
+      "runnerUp": "cascade",
+      "runnerUpGapKg": -0.599999409948687,
+      "cascadeStations": 11,
+      "cascadeTrucks": 4,
+      "powerSource": "APIIC",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Blend nearest listed trunk tap-off + 22-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k22",
+          "marginKg": 29.46650340885934,
+          "flips": true
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k1",
+          "marginKg": 26.11327614294227,
+          "flips": true
+        }
+      ]
+    },
+    {
+      "id": "Nellore",
+      "lat": 14.434735,
+      "lon": 80.040293,
+      "label": "Nellore",
+      "score": 46,
+      "marginKg": 20.443028394328287,
+      "verdict": "Possible but weak",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 2,
+      "cascadeTrucks": 1,
+      "powerSource": "APIIC",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        }
+      ]
+    },
+    {
+      "id": "Tandur",
+      "lat": 17.233135,
+      "lon": 77.605757,
+      "label": "Tandur (Shamshabad corridor)",
+      "score": 81,
+      "marginKg": 18.721680786813494,
+      "verdict": "Strong",
+      "route": "cascade",
+      "runnerUp": null,
+      "runnerUpGapKg": null,
+      "cascadeStations": 14,
+      "cascadeTrucks": 5,
+      "powerSource": "OSM tagged",
+      "waterMatch": "default",
+      "powerResolved": true,
+      "waterResolved": true,
+      "gateFail": false,
+      "landUseStatus": "pass",
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": 22.936986289588106,
+          "flips": false
         }
       ]
     },
@@ -232,86 +574,10 @@
       ]
     },
     {
-      "id": "Anantapur",
-      "lat": 14.6819,
-      "lon": 77.6006,
-      "label": "Anantapur",
-      "score": 41,
-      "marginKg": 14.379848981139157,
-      "verdict": "Not feasible",
-      "route": "cascade",
-      "runnerUp": null,
-      "runnerUpGapKg": null,
-      "cascadeStations": 1,
-      "cascadeTrucks": 1,
-      "powerSource": "APIIC",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "review",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        }
-      ]
-    },
-    {
-      "id": "Adilabad",
-      "lat": 19.6641,
-      "lon": 78.532,
-      "label": "Adilabad",
-      "score": 33,
-      "marginKg": 7.327404875829586,
-      "verdict": "Not recommended",
-      "route": "cascade",
-      "runnerUp": null,
-      "runnerUpGapKg": null,
-      "cascadeStations": 1,
-      "cascadeTrucks": 1,
-      "powerSource": "TGTRANSCO seed",
-      "waterMatch": "annexure",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": false,
-      "landUseStatus": "review",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        }
-      ]
-    },
-    {
-      "id": "Guntur",
+      "id": "Guntur_centre",
       "lat": 16.3067,
       "lon": 80.4365,
-      "label": "Guntur",
+      "label": "Guntur town centre (setback fail)",
       "score": 85,
       "marginKg": 27.083355566376447,
       "verdict": "Not feasible",
@@ -341,234 +607,6 @@
           "mode": "cascade",
           "id": "cascade",
           "marginKg": 26.192751455453845,
-          "flips": false
-        }
-      ]
-    },
-    {
-      "id": "Shaligouraram",
-      "lat": 17.2924,
-      "lon": 79.4022,
-      "label": "Shaligouraram",
-      "score": 85,
-      "marginKg": 17.683865138828025,
-      "verdict": "Strong",
-      "route": "blend",
-      "runnerUp": "blend",
-      "runnerUpGapKg": -0.41870728692543935,
-      "cascadeStations": 9,
-      "cascadeTrucks": 4,
-      "powerSource": "OSM tagged",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": false,
-      "landUseStatus": "pass",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "nearest listed trunk tap-off",
-          "mode": "trunk",
-          "id": "trunk",
-          "marginKg": 30.01028700064154,
-          "flips": true
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
-          "mode": "blend",
-          "id": "blend-trunk-k1",
-          "marginKg": 28.82499110610378,
-          "flips": true
-        }
-      ]
-    },
-    {
-      "id": "Kadiri",
-      "lat": 14.1716,
-      "lon": 78.1722,
-      "label": "Kadiri",
-      "score": 38,
-      "marginKg": 14.07394746286989,
-      "verdict": "Not feasible",
-      "route": "cascade",
-      "runnerUp": null,
-      "runnerUpGapKg": null,
-      "cascadeStations": 1,
-      "cascadeTrucks": 1,
-      "powerSource": "APIIC",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "fail",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        }
-      ]
-    },
-    {
-      "id": "Korutla",
-      "lat": 18.8219,
-      "lon": 78.7119,
-      "label": "Korutla",
-      "score": 59,
-      "marginKg": 18.01592129850573,
-      "verdict": "Not feasible",
-      "route": "cascade",
-      "runnerUp": null,
-      "runnerUpGapKg": null,
-      "cascadeStations": 9,
-      "cascadeTrucks": 4,
-      "powerSource": "TGTRANSCO seed",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "review",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        }
-      ]
-    },
-    {
-      "id": "Madhira",
-      "lat": 16.92,
-      "lon": 80.37,
-      "label": "Madhira",
-      "score": 79,
-      "marginKg": 15.317024199651172,
-      "verdict": "Feasible with conditions",
-      "route": "blend",
-      "runnerUp": "cascade",
-      "runnerUpGapKg": -0.1346901326510377,
-      "cascadeStations": 12,
-      "cascadeTrucks": 4,
-      "powerSource": "APIIC",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": false,
-      "landUseStatus": "review",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Blend nearest listed trunk tap-off + 21-station cascade",
-          "mode": "blend",
-          "id": "blend-trunk-k21",
-          "marginKg": 29.853719244879997,
-          "flips": true
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
-          "mode": "blend",
-          "id": "blend-trunk-k1",
-          "marginKg": 26.546404252002404,
-          "flips": true
-        }
-      ]
-    },
-    {
-      "id": "Nellore",
-      "lat": 14.4426,
-      "lon": 79.9865,
-      "label": "Nellore",
-      "score": 47,
-      "marginKg": 20.913865670492065,
-      "verdict": "Not feasible",
-      "route": "cascade",
-      "runnerUp": null,
-      "runnerUpGapKg": null,
-      "cascadeStations": 2,
-      "cascadeTrucks": 1,
-      "powerSource": "APIIC",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": true,
-      "landUseStatus": "review",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": null,
-          "flips": false
-        }
-      ]
-    },
-    {
-      "id": "Shamshabad",
-      "lat": 17.2543,
-      "lon": 78.4041,
-      "label": "Shamshabad",
-      "score": 79,
-      "marginKg": 19.895139959261414,
-      "verdict": "Feasible with conditions",
-      "route": "cascade",
-      "runnerUp": null,
-      "runnerUpGapKg": null,
-      "cascadeStations": 14,
-      "cascadeTrucks": 2,
-      "powerSource": "TGTRANSCO seed",
-      "waterMatch": "default",
-      "powerResolved": true,
-      "waterResolved": true,
-      "gateFail": false,
-      "landUseStatus": "pass",
-      "flipsIf": [
-        {
-          "if": "station uptake 500 kg/day",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": 30.468128045175263,
-          "flips": false
-        },
-        {
-          "if": "GAIL compression pay ₹0/kg",
-          "wins": "Cascade only",
-          "mode": "cascade",
-          "id": "cascade",
-          "marginKg": 24.146418696479984,
           "flips": false
         }
       ]

@@ -1069,12 +1069,12 @@
       "source": "GOBARdhan Handbook 2026 cl. 5.2.1-5.2.5 (minimum intake = 50% of preceding-quarter average CNG-T + PNG-D, so total consumption \u2248 2 x minIntake); station absorption clamped to [300, 3000] kg/day with 1000 kg/day fallback"
     },
     "buildings_min_confidence": {
-      "value": 0.7,
+      "value": 0.75,
       "unit": "building polygon confidence threshold (0-1)",
       "confidence": "medium",
-      "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Google Open Buildings v3 quality filter (Model 8.1 B1)"
+      "status": "verified",
+      "asOf": "2026-12-12",
+      "source": "Model 9.0.2: Google Open Buildings v3 dwelling setback uses confidence ≥ 0.75"
     },
     "cropland_ndvi_threshold": {
       "value": 0.45,

@@ -45,6 +45,15 @@ test('Model 9.0: below CPCB 300 m dwelling is critical fail', () => {
   assert.equal(g.severity, 'critical');
 });
 
+test('Model 9.0.2: place node alone within 300 m is amber, not fail', () => {
+  const g = setbackGate({ km: 0.15, basis: 'place', name: 'Guntur' }, HABITATION_SETBACK);
+  assert.equal(g.status, 'review');
+  assert.equal(g.ok, null);
+  assert.match(g.text, /settlement marker nearby - check on the ground/);
+  const open = setbackGate({ km: 0.15, basis: 'open_buildings' }, HABITATION_SETBACK);
+  assert.equal(open.status, 'fail');
+});
+
 test('Phase 6: unknown distance is pending', () => {
   const g = setbackGate({ km: null, basis: null });
   assert.equal(g.status, 'pending');
