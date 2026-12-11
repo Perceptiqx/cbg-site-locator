@@ -27,6 +27,64 @@ export function normName(s) {
 }
 
 /**
+ * Annexure unit → geoBoundaries ADM3 mandal name (spelling / rename aliases).
+ * Used until AP Safe ≈ 88.5% and TG Safe ≈ 76.3% of CGWB 2025.
+ */
+export const MANDAL_ALIASES = [
+  ['Gudi Palle', 'Gudupalle', 'Andhra Pradesh'],
+  ['Achampeta', 'Atchampet', 'Andhra Pradesh'],
+  ['Giddaluru', 'Giddalur', 'Andhra Pradesh'],
+  ['Akiveedu', 'Akividu', 'Andhra Pradesh'],
+  ['Bheemavaram', 'Bhimavaram', 'Andhra Pradesh'],
+  ['Palakoderu', 'Palacoderu', 'Andhra Pradesh'],
+  ['Mudinapalle', 'Mudinepalle', 'Andhra Pradesh'],
+  ['Gudur (Krishna)', 'Gudur', 'Andhra Pradesh'],
+  ['Chittoor Mandal', 'Chittoor', 'Andhra Pradesh'],
+  ['Chunchupally', 'Chunchupalli', 'Telangana'],
+  ['Bheemadevarapalle', 'Bheemadevarpalli', 'Telangana'],
+  ['Maredpally', 'Marredpally', 'Telangana'],
+  ['Golkonda', 'Golconda', 'Telangana'],
+  ['Ammerpet', 'Ameerpet', 'Telangana'],
+  ['Jangaon', 'Jangoan', 'Telangana'],
+  ['Palvancha', 'Palvoncha', 'Telangana'],
+  ['Bhiknur', 'Bhiknoor', 'Telangana'],
+  ['Thirumalayapalem', 'Tirumalayapalem', 'Telangana'],
+  ['Chinna_Chintha_Kunta', 'Chinnachintakunta', 'Telangana'],
+  ['Devarkadara', 'Devarakadra', 'Telangana'],
+  ['Tupran', 'Toopran', 'Telangana'],
+  ['Medchel', 'Medchal', 'Telangana'],
+  ['Bachpalle', 'Bachupally', 'Telangana'],
+  ['Quthbullapur', 'Qutballapur', 'Telangana'],
+  ['Chityala', 'Chityal', 'Telangana'],
+  ['Chinthapalle', 'Chinthapally', 'Telangana'],
+  ['Kattangoor', 'Kattangur', 'Telangana'],
+  ['Jakranpalle', 'Jakranpally', 'Telangana'],
+  ['Mortad', 'Morthad', 'Telangana'],
+  ['Armur', 'Armoor', 'Telangana'],
+  ['Thangallapalle', 'Thangallapalli', 'Telangana'],
+  ['Konaraopeta', 'Konaraopet', 'Telangana'],
+  ['Gambhiraopeta', 'Gambhiraopet', 'Telangana'],
+  ['Yellareddypeta', 'Yellareddipet', 'Telangana'],
+  ['Sirsilla', 'Sircilla', 'Telangana'],
+  ['Talakondapalle', 'Thalakondapally', 'Telangana'],
+  ['Patancheruvu', 'Patancheru', 'Telangana'],
+  ['Ameenapur', 'Ameenpur', 'Telangana'],
+  ['Cheriyal', 'Cherial', 'Telangana'],
+  ['Komaravelly', 'Komuravelli', 'Telangana'],
+  ['Thungathurthi', 'Thungaturthy', 'Telangana'],
+  ['Mootakondur', 'Motakonduru', 'Telangana'],
+  ['Rajapet', 'Rajapeta', 'Telangana'],
+  ['Narayanapur', 'Narayanpur', 'Telangana'],
+  ['Bhongiri', 'Bhongir', 'Telangana'],
+  ['Addagudur', 'Adda Guduru', 'Telangana'],
+  ['Turkapalle_M', 'Thurkapally', 'Telangana'],
+  ['Nanganur', 'Nangnoor', 'Telangana'],
+  ['Chowdergudem', 'Jilled Chowdergudem', 'Telangana'],
+];
+
+const CGWB_SAFE_TARGET = { 'Andhra Pradesh': 88.5, Telangana: 76.3 };
+
+/**
  * Stressed assessment units from National Compilation GWRA-2025 Annexure IV(A)
  * (Over-exploited / Critical / Semi-critical) + saline list for AP coastal mandals.
  * Format: [state, district, unit, category]
@@ -250,6 +308,15 @@ function buildStressedIndex() {
     // Also index without state for fallback name match within AP/TG set.
     if (!byKey.has(row.key)) byKey.set(row.key, row);
   }
+  // Alias: index geoBoundaries mandal name → annexure row
+  for (const [annexure, mandal, state] of MANDAL_ALIASES) {
+    const row = byKey.get(`${normName(state)}|${normName(annexure)}`)
+      || byKey.get(normName(annexure));
+    if (!row) continue;
+    const aliased = { ...row, unit: annexure, aliasOf: annexure, key: normName(mandal) };
+    byKey.set(`${normName(state)}|${normName(mandal)}`, aliased);
+    if (!byKey.has(normName(mandal))) byKey.set(normName(mandal), aliased);
+  }
   return byKey;
 }
 
@@ -261,11 +328,38 @@ export function categoryForMandal(mandal, state, index = buildStressedIndex()) {
     const scoped = index.get(k1) || hit;
     if (state && normName(scoped.state) !== normName(state) && index.has(k1) === false) {
       // name collision across states — leave Safe unless state matches
-      if (normName(hit.state) !== normName(state)) return { category: 'Safe', match: 'default' };
+      if (normName(hit.state) !== normName(state)) {
+        return { category: 'Safe', match: 'default', listed: false };
+      }
     }
-    return { category: scoped.category, district: scoped.district, match: 'annexure', unit: scoped.unit };
+    return {
+      category: scoped.category,
+      district: scoped.district,
+      match: scoped.aliasOf ? 'alias' : 'annexure',
+      unit: scoped.unit,
+      listed: true,
+    };
   }
-  return { category: 'Safe', match: 'default' };
+  // Unlisted mandal: Safe default, but flag so UI can say "not listed — verify".
+  return { category: 'Safe', match: 'default', listed: false };
+}
+
+/** Annexure units that did not join any mandal polygon (after aliases). */
+export function unmatchedAnnexureUnits(mandals, index = buildStressedIndex()) {
+  const matched = new Set();
+  for (const f of mandals.features || []) {
+    const c = categoryForMandal(f.properties.name, f.properties.state, index);
+    if (c.match === 'annexure' || c.match === 'alias') {
+      matched.add(`${normName(f.properties.state)}|${normName(c.unit)}`);
+    }
+  }
+  const out = [];
+  for (const [state, district, unit, category] of GWRA_2025_STRESSED) {
+    if (!matched.has(`${normName(state)}|${normName(unit)}`)) {
+      out.push({ state, district, unit, category });
+    }
+  }
+  return out;
 }
 
 /** Point-in-polygon helper for runtime lookups. */
@@ -322,10 +416,28 @@ function main() {
       district: cat.district || null,
       category: cat.category,
       match: cat.match,
+      listed: cat.listed !== false,
       annexure_unit: cat.unit || null,
       shapeID: f.properties.shapeID,
       bbox: [minLon, minLat, maxLon, maxLat],
     });
+  }
+
+  const unmatched = unmatchedAnnexureUnits(mandals, index);
+  for (const u of unmatched) {
+    console.warn(`UNMATCHED annexure unit: ${u.state} | ${u.district} | ${u.unit} | ${u.category}`);
+  }
+
+  const byState = {};
+  for (const u of units) {
+    byState[u.state] ||= { n: 0, Safe: 0 };
+    byState[u.state].n += 1;
+    if (u.category === 'Safe') byState[u.state].Safe += 1;
+  }
+  for (const [st, c] of Object.entries(byState)) {
+    const pct = 100 * c.Safe / c.n;
+    const target = CGWB_SAFE_TARGET[st];
+    console.log(`Safe share ${st}: ${pct.toFixed(2)}% (target ${target}%, Δ ${(pct - target).toFixed(2)})`);
   }
 
   const payload = {
@@ -333,7 +445,10 @@ function main() {
     source: 'CGWB Dynamic Ground Water Resources of India 2025 (IN-GRES / National Compilation Annexure IV(A))',
     source_url: 'https://cgwb.gov.in/en/ground-water-resource-assessment-0',
     mandals_file: 'data/mandals_ap_tg.geojson',
-    note: 'Stressed units from Annexure IV(A); remaining AP/TG mandals default Safe. Join at runtime by point-in-polygon on mandals_ap_tg.geojson.',
+    note: 'Stressed units from Annexure IV(A) + alias table; remaining AP/TG mandals default Safe (not listed — verify). Join at runtime by point-in-polygon on mandals_ap_tg.geojson.',
+    safe_targets: CGWB_SAFE_TARGET,
+    aliases: MANDAL_ALIASES.map(([annexure, mandal, state]) => ({ annexure, mandal, state })),
+    unmatched_annexure: unmatched,
     counts,
     units,
   };
@@ -341,7 +456,7 @@ function main() {
   fs.writeFileSync(OUT, JSON.stringify(payload, null, 2));
   fs.mkdirSync(path.dirname(PUBLIC), { recursive: true });
   fs.writeFileSync(PUBLIC, JSON.stringify(payload));
-  console.log('Wrote', OUT, counts, 'units', units.length);
+  console.log('Wrote', OUT, counts, 'units', units.length, 'unmatched', unmatched.length);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

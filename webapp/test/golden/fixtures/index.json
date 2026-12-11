@@ -1,0 +1,95 @@
+{
+  "asOf": "2026-12-11T20:25:54.985Z",
+  "pins": [
+    {
+      "id": "A",
+      "file": "A.json",
+      "lat": 16.883371,
+      "lon": 80.249547
+    },
+    {
+      "id": "Khammam",
+      "file": "Khammam.json",
+      "lat": 17.2473,
+      "lon": 80.1514
+    },
+    {
+      "id": "Tiruvuru",
+      "file": "Tiruvuru.json",
+      "lat": 17.0956,
+      "lon": 80.61
+    },
+    {
+      "id": "Suryapet",
+      "file": "Suryapet.json",
+      "lat": 17.1405,
+      "lon": 79.62
+    },
+    {
+      "id": "Kondapalli",
+      "file": "Kondapalli.json",
+      "lat": 16.62,
+      "lon": 80.54
+    },
+    {
+      "id": "Kolleru",
+      "file": "Kolleru.json",
+      "lat": 16.62,
+      "lon": 81.2
+    },
+    {
+      "id": "Anantapur",
+      "file": "Anantapur.json",
+      "lat": 14.6819,
+      "lon": 77.6006
+    },
+    {
+      "id": "Adilabad",
+      "file": "Adilabad.json",
+      "lat": 19.6641,
+      "lon": 78.532
+    },
+    {
+      "id": "Guntur",
+      "file": "Guntur.json",
+      "lat": 16.3067,
+      "lon": 80.4365
+    },
+    {
+      "id": "Shaligouraram",
+      "file": "Shaligouraram.json",
+      "lat": 17.2924,
+      "lon": 79.4022
+    },
+    {
+      "id": "Kadiri",
+      "file": "Kadiri.json",
+      "lat": 14.1716,
+      "lon": 78.1722
+    },
+    {
+      "id": "Korutla",
+      "file": "Korutla.json",
+      "lat": 18.8219,
+      "lon": 78.7119
+    },
+    {
+      "id": "Madhira",
+      "file": "Madhira.json",
+      "lat": 16.92,
+      "lon": 80.37
+    },
+    {
+      "id": "Nellore",
+      "file": "Nellore.json",
+      "lat": 14.4426,
+      "lon": 79.9865
+    },
+    {
+      "id": "Shamshabad",
+      "file": "Shamshabad.json",
+      "lat": 17.2543,
+      "lon": 78.4041
+    }
+  ]
+}

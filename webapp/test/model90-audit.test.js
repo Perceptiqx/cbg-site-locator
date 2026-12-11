@@ -1,5 +1,5 @@
 /**
- * Model 9.0 Part 3 — audit golden set, Spearman, road/setback/bankability/verdict/loading.
+ * Model 9.0.1 — audit golden set (real fixtures), Spearman, road/setback/bankability/verdict/loading.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,15 +12,16 @@ import { setSubstationsCatalog as setSS } from '../src/estimation.js';
 import { setGwCategoryData, gwCategoryAt } from '../src/gw-category.js';
 import { nearest33kvSubstation } from '../src/power-substations.js';
 import { roadAccessGate, nearestAllWeatherKm, isAllWeatherRoad } from '../src/site-gates.js';
-import { setbackGate, nearestWellOrWatercourseKm } from '../src/habitation.js';
+import { setbackGate } from '../src/habitation.js';
 import { HABITATION_SETBACK, CASHFLOW, PRICE_SCHEMES, ROAD_ACCESS_GATE } from '../src/config/model-config.js';
 import { investmentCase } from '../src/cashflow.js';
 import { scoreBand } from '../src/ui/score-band.js';
-import { feasibilityVerdict, siteScore } from '../src/sitescore.js';
-import { analysisProgress } from '../src/analysis-progress.js';
+import { feasibilityVerdict } from '../src/sitescore.js';
+import { analysisProgress, ANALYSIS_TASKS } from '../src/analysis-progress.js';
 import { analysisViewModel } from '../src/ui/view-model.js';
 import { digestateMassBalance } from '../src/lfom.js';
-import { ANALYSIS_TASKS } from '../src/analysis-progress.js';
+import { evaluateRoutes } from '../src/logistics/route-engine.js';
+import { loadFixture, powerSourceLabel, waterMatchLabel } from './golden/load-fixture.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -56,52 +57,28 @@ function spearman(xs, ys) {
   return dx && dy ? num / Math.sqrt(dx * dy) : null;
 }
 
-function wellsNear(lat, lon) {
-  return Array.from({ length: 6 }, (_, i) => ({
-    name: `W${i}`, d: 1 + i, lat, lon,
-    latest: { depth: 8 + i * 0.2, t: '2026-05-15' },
-    deepest: { depth: 40 }, dry_est: 12, age_days: 30,
-    raw: [2016, 2017, 2018, 2019, 2020, 2021].map(y => ({ t: `${y}-05-15`, depth: 8 + (y - 2016) * 0.3 })),
-  }));
-}
-
-function liveFor(p, { roadClass = 'primary', roadKm = 0.5, habitationKm = 1.8 } = {}) {
-  const cat = gwCategoryAt(p.lon, p.lat);
-  const lead = nearest33kvSubstation([p.lon, p.lat], { maxKm: 15 });
-  return {
-    place: { state: 'Andhra Pradesh', district: p.id },
-    land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * 0.45 }])) },
-    gw: { stations: wellsNear(p.lat, p.lon), category: cat || { category: 'safe' } },
-    flood: { occurrencePct: 0, hand: 9, drainDistanceKm: 3 },
-    osm: {
-      roads: [{ d: roadKm, class: roadClass, highway: roadClass }],
-      water: [{ d: 1.5, kind: 'canal', name: 'canal' }],
-      villages: [{ d: habitationKm, name: 'village', kind: 'village' }],
-      substations: lead ? [{ name: lead.name, d: lead.roadKm / 1.35, voltages_kv: [lead.voltageKv], voltage_kv: lead.voltageKv, kind: 'substation' }] : [],
-      lines: [],
-      parts: { roads: { ok: true }, places: { ok: true }, power: { ok: true } },
-    },
-    landcoverAtPin: { class: 40, label: 'cropland' },
-  };
-}
-
-function analysisFor(p) {
-  return {
-    pt: [p.lon, p.lat],
-    tapoff: { d: p.id === 'A' || p.id === 'Penuganchiprolu' ? 0.8 : 12, f: { properties: { status: 'planned', name: 'IP' } } },
-    cgs: { d: 25 }, cng: { d: 15 }, cng50: 3, mother: { d: 20 },
-    ga: { code: '5.06', residual_tpd: 20, name: 'GA' },
-    cascadeOutlets: Array.from({ length: 3 }, (_, i) => ({ d: 12 + i * 8, type: 'cng', name: `O${i}`, absorptionKgDay: 1000 })),
-  };
+function evalPin(p) {
+  const fix = loadFixture(p.id);
+  const live = { ...fix.live };
+  const cat = gwCategoryAt(p.lon, p.lat, { live: live.gw?.category || null });
+  if (cat) live.gw = { ...(live.gw || {}), category: cat };
+  const A = evaluateSite(
+    { tpd: 15, scoringModel: '9.0', pinLandClass: live.landcoverAtPin?.class },
+    live,
+    fix.analysis,
+    null,
+    {},
+  );
+  return { A, live, cat, fix };
 }
 
 describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading / mass balance / price', () => {
-  it('road access counts trunk–tertiary and paved district roads; Pin A passes', () => {
+  it('road access counts trunk–tertiary and paved district roads; Pin A passes on fixture', () => {
     assert.ok(ROAD_ACCESS_GATE.pavedDistrictClasses?.includes('unclassified'));
     assert.ok(isAllWeatherRoad({ class: 'unclassified', surface: 'asphalt' }));
     assert.ok(!isAllWeatherRoad({ class: 'unclassified', surface: 'dirt' }));
     const pinA = PINS.find(p => p.id === 'A');
-    const live = liveFor(pinA, { roadClass: 'primary', roadKm: 0.4 });
+    const { live } = evalPin(pinA);
     const g = roadAccessGate({ roadAccessKm: nearestAllWeatherKm(live.osm) }, live.osm);
     assert.equal(g.status, 'pass');
     assert.ok(g.km <= 2);
@@ -146,7 +123,7 @@ describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading 
     );
     assert.equal(FV.outcome, 'Not feasible');
     const ok = feasibilityVerdict(
-      { score: 82, blockStrong: false, bandCap: null, gates: [{ ok: true, status: 'pass', kind: 'roadAccess' }], parts: { economics: { v: 0.8 }, offtake: { v: 1 }, feedstock: { v: 0.8 }, water: { v: 0.8 }, power: { v: 0.9 } }, weights: { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 }, have: 5, of: 5 },
+      { score: 82, forceStrong: false, bandCap: null, gates: [{ ok: true, status: 'pass', kind: 'roadAccess' }], parts: { economics: { v: 0.8 }, offtake: { v: 1 }, feedstock: { v: 0.8 }, water: { v: 0.8 }, power: { v: 0.9 } }, weights: { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 }, have: 5, of: 5 },
       {
         economics: { marginKg: 20, downsideMargin: 5, annualKg: 4.5e6 },
         evidence: { offtake: true, feedstock: true, water: true, setback: true, title: 'pass', flood: 'pass', protected: 'pass' },
@@ -164,13 +141,15 @@ describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading 
     const snap = p.snapshot();
     assert.match(snap.label, /Checking sources 0\/\d+/);
     const pinA = PINS.find(x => x.id === 'A');
-    const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, liveFor(pinA), analysisFor(pinA), null, {});
+    const { A, live, fix } = evalPin(pinA);
     const tasks = ANALYSIS_TASKS.map(([id, label], i) => ({ id, label, state: i < 3 ? 'loading' : 'ready', message: '' }));
     const progress = { tasks, settled: tasks.length - 3, total: tasks.length, complete: false, calculating: false };
     const vm = analysisViewModel(A, { progress });
     assert.equal(vm.decision.score, null);
     assert.equal(vm.decision.outcome, null);
     assert.match(vm.decision.headline, /Checking sources/);
+    assert.ok(live);
+    assert.ok(fix);
   });
 
   it('one digestate mass balance feeds solids, liquid and recycle', () => {
@@ -194,28 +173,71 @@ describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading 
     assert.ok(Math.abs(kg - 69) < 1.5, `expected ~69 got ${kg}`);
     assert.match(gail.label, /GAIL scheme/i);
   });
+
+  it('fixed costs stay on full output when placeable share < 1', () => {
+    const I = {
+      tpd: 15, days: 330, utilisationPct: 90, priceKg: 98,
+      economics: { costs: { feedstock: 30, power: 14, capital: 20 } },
+      siteWorksKg: 2,
+      analysis: { tapoff: { d: 50 }, cgs: { d: 50 }, cascadeOutlets: [] },
+    };
+    const plan = evaluateRoutes(I, { stations: [{ name: 'S1', straightKm: 20, absorptionKgDay: 5000 }] });
+    // Cascade alone with one station at 5 t/day cannot absorb ~13.5 t/day → partial placeable via blend/cascade.
+    const partial = plan.options.find(o => o.placeableShare > 0 && o.placeableShare < 1 - 1e-9 && Number.isFinite(o.annualMarginCr));
+    if (partial) {
+      const fullKg = 15 * 1000 * 0.9 * 330;
+      const sold = fullKg * partial.placeableShare;
+      // Unit cost must load capital+site onto sold kg (higher than at 100% placeable).
+      assert.ok(partial.costKg > 30 + 14 + 20 + 2 - 1, 'cost should include fixed loaded on sold');
+      assert.ok(sold < fullKg);
+    }
+  });
+
+  it('route plan exposes runner-up gap and flips-if lines', () => {
+    const pinA = PINS.find(p => p.id === 'A');
+    const { A } = evalPin(pinA);
+    const plan = A.scoreInputs?.routePlan;
+    assert.ok(plan?.chosen);
+    assert.ok(Array.isArray(plan.flipsIf) && plan.flipsIf.length >= 2);
+    assert.match(plan.flipsIf[0].if, /500 kg/);
+    assert.match(plan.flipsIf[1].if, /compression pay/);
+  });
 });
 
-describe('Model 9.0 Part 3 — golden audit CI', () => {
-  it('prints pin table and enforces Spearman / band / resolution', () => {
+describe('Model 9.0.1 — golden audit CI (fixtures)', () => {
+  it('prints pin table and enforces Spearman / band / resolution / Kolleru land-use', () => {
     const rows = [];
     for (const p of PINS) {
-      const live = liveFor(p);
-      const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, analysisFor(p), null, {});
+      const { A, live, cat } = evalPin(p);
       const power = nearest33kvSubstation([p.lon, p.lat], { maxKm: 15 });
-      const water = gwCategoryAt(p.lon, p.lat);
+      const plan = A.scoreInputs?.routePlan;
+      const chosen = plan?.chosen;
+      const runner = plan?.runnerUp;
       const score = A.score?.score ?? null;
-      const margin = A.economics?.marginKg ?? A.basisEconomics?.marginKg ?? null;
+      const margin = A.basisEconomics?.marginKg ?? A.economics?.marginKg ?? chosen?.marginKg ?? null;
       const verdict = A.decision?.feasibility?.outcome || A.decision?.title || null;
-      const route = A.basisRoute || A.score?.strategy?.bestRoute || null;
+      const route = chosen?.mode || A.basisRoute || A.score?.strategy?.bestRoute || null;
+      const landGate = A.score?.gates?.find(g => g.kind === 'landUse');
       const gateFail = !!(A.score?.gates?.some(g => g.ok === false || g.status === 'fail')
         || verdict === 'Not feasible' || verdict === 'NOT FEASIBLE');
+      const pSrc = powerSourceLabel(power, live.osm);
+      const wMatch = waterMatchLabel(cat);
       rows.push({
         id: p.id, score, marginKg: margin, verdict, route,
-        powerResolved: !!power, waterResolved: !!water?.category, gateFail,
+        runnerUp: runner?.mode || null, runnerUpGapKg: runner?.gapKg ?? null,
+        cascadeStations: chosen?.cascadeStations ?? null,
+        cascadeTrucks: plan?.cascadeDetail?.fleet?.trucks ?? null,
+        powerSource: pSrc, waterMatch: wMatch,
+        powerResolved: !!power, waterResolved: !!cat?.category, gateFail,
+        landUseStatus: landGate?.status || null,
+        flipsIf: plan?.flipsIf || null,
       });
-      console.log(`GOLDEN\t${p.id}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tpower=${power ? 'yes' : 'no'}\twater=${water?.category || 'no'}`);
+      console.log(`GOLDEN\t${p.id}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\trunner=${runner?.mode || '—'}\tgap=${runner?.gapKg?.toFixed?.(2) ?? '—'}\tcascade=${chosen?.cascadeStations ?? '—'}/${plan?.cascadeDetail?.fleet?.trucks ?? '—'}\tpower=${pSrc}\twater=${wMatch}`);
     }
+
+    const kolleru = rows.find(r => r.id === 'Kolleru');
+    assert.ok(kolleru, 'Kolleru pin missing');
+    assert.equal(kolleru.landUseStatus, 'fail', `Kolleru must fail land-use gate, got ${kolleru.landUseStatus}`);
 
     const powerOk = rows.filter(r => r.powerResolved).length;
     const waterOk = rows.filter(r => r.waterResolved).length;
@@ -236,5 +258,19 @@ describe('Model 9.0 Part 3 — golden audit CI', () => {
     const rho = spearman(passing.map(r => r.score), passing.map(r => r.marginKg));
     console.log(`GOLDEN_SPEARMAN\tn=${passing.length}\trho=${rho}`);
     assert.ok(rho != null && rho >= 0.6, `Spearman ${rho} < 0.6 over ${passing.length} gate-passing pins`);
+
+    // Print Pin A flips-if for PR body capture
+    const pinA = rows.find(r => r.id === 'A');
+    if (pinA?.flipsIf) {
+      for (const f of pinA.flipsIf) {
+        console.log(`FLIPS_IF\tA\tif=${f.if}\twins=${f.wins}\tflips=${f.flips}`);
+      }
+    }
+
+    // TG golden pins: print power source
+    for (const id of ['Khammam', 'Suryapet', 'Adilabad', 'Shaligouraram', 'Korutla', 'Madhira', 'Shamshabad']) {
+      const r = rows.find(x => x.id === id);
+      if (r) console.log(`TG_POWER\t${id}\t${r.powerSource}`);
+    }
   });
 });

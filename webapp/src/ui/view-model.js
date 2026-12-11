@@ -226,7 +226,10 @@ function siteFields(A, I, C, parts, plots) {
   const lead = X.power?.lead, mode = A?.basisRoute || I.deliveryMode, truck = mode === 'cascade';
   const tap = mode === 'cgd' ? L.cgs : L.tapoff, km = truck ? I.roadKm : tap?.d;
   const route = SI.routes?.find(r => r.mode === mode);
-  const gwCat = SI.gwCat || {}, cat = G.category && G.category !== 'unknown' ? G.category : null, trend = G.trendMYr;
+  const gwCat = SI.gwCat || {};
+  const catRaw = G.category && G.category !== 'unknown' ? G.category : null;
+  const cat = gwCat.displayCategory || catRaw;
+  const trend = G.trendMYr;
   const dry = G.n > 0 ? G.summer : null;
   const f = (value, label, warn = false) => ({ value, label, warn });
   const by = Object.fromEntries(parts.map(p => [p.id, p]));
@@ -287,7 +290,7 @@ function siteFields(A, I, C, parts, plots) {
   });
   const water = card('water', 'water', 'Water', `${cat ? `Groundwater is classified as ${cat}. ` : 'Local groundwater conditions still need checking. '}${trend > 0 ? 'Levels are falling. ' : ''}Plan a test bore.`, [
     f(fin(dry) ? `${fmt(dry, 1)} m` : 'Not measured', 'below ground in dry season'),
-    f(cat ? cat[0].toUpperCase() + cat.slice(1) : 'Not checked', fin(gwCat.stage_pct) ? `${fmt(gwCat.stage_pct)}% of groundwater used in the ${gwCat.from_district ? 'district' : 'mandal'}` : 'groundwater category'),
+    f(cat || 'Not checked', fin(gwCat.stage_pct) ? `${fmt(gwCat.stage_pct)}% of groundwater used in the ${gwCat.from_district ? 'district' : 'mandal'}` : 'groundwater category'),
     f(fin(trend) ? trend === 0 ? 'No change' : `${fmt(Math.abs(trend), 1)} m ${trend > 0 ? 'lower' : 'higher'}` : 'Not measured', 'than this time last year', trend > 0),
     f(`${fmt(N.waterM3Day)} m³ / day`, 'water needed at the plant'),
   ]);

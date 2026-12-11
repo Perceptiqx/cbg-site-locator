@@ -1,77 +1,118 @@
 {
-  "asOf": "2026-12-11T19:38:35.388Z",
+  "asOf": "2026-12-11T20:29:06.966Z",
   "rows": [
     {
       "id": "A",
-      "label": "Pin A / MLV-7",
+      "label": "MLV-7 / Pin A",
       "lat": 16.883371,
       "lon": 80.249547,
-      "score": 81,
+      "score": 86,
       "verdict": "Strong",
-      "basisRoute": "trunk",
-      "marginKg": 22.6976166896438,
-      "deliveryGrossKg": 6.911193667443667,
-      "deliveryCreditKg": 9.89,
-      "deliveryNetKg": -0.1821790509245651,
-      "cascadeKm": 81.11,
-      "powerKg": 13.090149494949495,
-      "feedstockKg": 29.563111112941094,
-      "capitalKg": 20.979291088417398,
-      "digestate": {
-        "wetTDay": 385.4165123966942,
-        "totalSolidsTDay": 48,
-        "liquidM3Day": 337.4165123966942,
-        "recycledM3Day": 168.7082561983471
+      "basisRoute": "blend",
+      "marginKg": 24.468678716587767,
+      "runnerUp": {
+        "id": "blend-trunk-k12",
+        "option": "Blend nearest listed trunk tap-off + 12-station cascade",
+        "mode": "blend",
+        "label": "Blend nearest listed trunk tap-off + cascade (12 nearest)",
+        "marginKg": 35.260629921317104,
+        "annualMarginCr": 15.708610629946769,
+        "gapKg": -0.6747098404892427
       },
-      "confirmInWriting": "GAIL compression and transport payments — confirm in writing until signed offtake letter"
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "nearest listed trunk tap-off",
+          "mode": "trunk",
+          "id": "trunk",
+          "marginKg": 33.57321959878314,
+          "flips": true
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Blend nearest listed trunk tap-off + 1-station cascade",
+          "mode": "blend",
+          "id": "blend-trunk-k1",
+          "marginKg": 32.33926040153311,
+          "flips": true
+        }
+      ],
+      "cascadeStations": 8,
+      "cascadeTrucks": 4,
+      "deliveryNetKg": -1.4789782746936246,
+      "powerKg": 13.090149494949495,
+      "feedstockKg": 27.825790320204764,
+      "capitalKg": 20.024494287309746
     },
     {
       "id": "Tiruvuru",
       "label": "Tiruvuru",
-      "lat": 17.05,
-      "lon": 80.55,
-      "score": 77,
-      "verdict": "Feasible with conditions",
-      "basisRoute": "cgd",
-      "marginKg": 16.650145689038617,
-      "deliveryGrossKg": 6.911193667443667,
-      "deliveryCreditKg": 9.89,
-      "deliveryNetKg": 6.239522095455893,
-      "cascadeKm": 81.11,
-      "powerKg": 13.090149494949495,
-      "feedstockKg": 29.563111112941094,
-      "capitalKg": 25.524629653556797,
-      "digestate": {
-        "wetTDay": 385.4165123966942,
-        "totalSolidsTDay": 48,
-        "liquidM3Day": 337.4165123966942,
-        "recycledM3Day": 168.7082561983471
-      },
-      "confirmInWriting": "GAIL compression and transport payments — confirm in writing until signed offtake letter"
+      "lat": 17.0956,
+      "lon": 80.61,
+      "score": 84,
+      "verdict": "Strong",
+      "basisRoute": "cascade",
+      "marginKg": 25.764123376400583,
+      "runnerUp": null,
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": 32.24001780550633,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": 25.6866046373666,
+          "flips": false
+        }
+      ],
+      "cascadeStations": 14,
+      "cascadeTrucks": 5,
+      "deliveryNetKg": -1.0499974501964093,
+      "powerKg": 13.582949494949496,
+      "feedstockKg": 27.716364556171353,
+      "capitalKg": 19.900117438338395
     },
     {
       "id": "Anantapur",
       "label": "Anantapur",
       "lat": 14.6819,
       "lon": 77.6006,
-      "score": 77,
-      "verdict": "Feasible with conditions",
-      "basisRoute": "cgd",
-      "marginKg": 16.75747875566075,
-      "deliveryGrossKg": 6.911193667443667,
-      "deliveryCreditKg": 9.89,
-      "deliveryNetKg": 6.239522095455893,
-      "cascadeKm": 81.11,
-      "powerKg": 13.090149494949495,
-      "feedstockKg": 29.563111112941094,
-      "capitalKg": 25.417296586934665,
-      "digestate": {
-        "wetTDay": 385.4165123966942,
-        "totalSolidsTDay": 48,
-        "liquidM3Day": 337.4165123966942,
-        "recycledM3Day": 168.7082561983471
-      },
-      "confirmInWriting": "GAIL compression and transport payments — confirm in writing until signed offtake letter"
+      "score": 41,
+      "verdict": "Not feasible",
+      "basisRoute": "cascade",
+      "marginKg": 14.379848981139157,
+      "runnerUp": null,
+      "flipsIf": [
+        {
+          "if": "station uptake 500 kg/day",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        },
+        {
+          "if": "GAIL compression pay ₹0/kg",
+          "wins": "Cascade only",
+          "mode": "cascade",
+          "id": "cascade",
+          "marginKg": null,
+          "flips": false
+        }
+      ],
+      "cascadeStations": 1,
+      "cascadeTrucks": 1,
+      "deliveryNetKg": 9.588841950757576,
+      "powerKg": 13.582949494949496,
+      "feedstockKg": 28.109980374497862,
+      "capitalKg": 19.542381275481702
     }
   ]
 }

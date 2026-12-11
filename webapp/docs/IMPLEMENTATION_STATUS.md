@@ -2,6 +2,22 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.0.1 — real golden set — 12 December 2026
+
+Branch `cursor/model-9.0-audit-tests-db7b` (PR #24) on `dev`. Accuracy only; do not merge until asked.
+
+| § | Change |
+| --- | --- |
+| 1 | **Pins**: 15 real audit coordinates in `webapp/tests/golden/pins.json` (synthetic ROAD/C/Wyra/etc. removed) |
+| 2 | **Fixtures**: `npm run golden:record` → `webapp/test/golden/fixtures/<id>.json` from live APIs + public offtake layers; CI replays fixtures only |
+| 3 | **Before**: `before-snapshot.json` from Model 8.9 @ `24fc360` replaying the same fixtures (not relabelled 9.0) |
+| 4 | **CI table**: score, margin, verdict, route, runner-up + ₹/kg gap, cascade stations/trucks, power source, water match; Kolleru must fail land-use |
+| 5 | **Route**: fixed capital+site on full output when placeable &lt; 1; runner-up + `route flips if` (uptake 500 kg/day; compression pay ₹0) |
+| 6 | **Water**: annexure unmatched printed; mandal alias table; UI `Safe (not listed - verify)` for defaults |
+| 7 | **TG power**: `data/power/tgtransco_seed.csv` filled (132/220 kV) and rebuilt into substations catalog |
+
+**Tests:** `webapp/test/model90-audit.test.js`; suite green.
+
 ## Model 9.0 Part 3 — audit fixes + golden CI — 12 December 2026
 
 Branch `cursor/model-9.0-audit-tests-db7b` stacked on Part 2 (`cursor/model-9.0-power-water-db7b` / #22). Accuracy only.

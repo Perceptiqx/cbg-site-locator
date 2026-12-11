@@ -43,12 +43,19 @@ export function gwCategoryAt(lon, lat, { pack = _pack, mandals = _mandals, live 
     const row = pack.units.find(u => u.mandal === name && u.state === state)
       || pack.units.find(u => u.mandal === name);
     if (row) {
+      const listed = row.listed !== false && row.match !== 'default';
+      const category = row.category;
+      const displayCategory = !listed && /^safe$/i.test(category)
+        ? 'Safe (not listed - verify)'
+        : category;
       return {
         year: +(pack.asOf) || 2025,
         unit: row.mandal,
         district: row.district,
         state: row.state,
-        category: row.category,
+        category,
+        displayCategory,
+        listed,
         source: pack.source,
         source_url: pack.source_url,
         from_static: true,

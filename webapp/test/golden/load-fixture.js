@@ -1,0 +1,62 @@
+/**
+ * Load a recorded golden fixture and return { live, analysis } for evaluateSite.
+ * CI must use fixtures only — never call live APIs.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURES = path.join(HERE, 'fixtures');
+
+export function fixturePath(id) {
+  return path.join(FIXTURES, `${id}.json`);
+}
+
+export function loadFixture(id) {
+  const p = fixturePath(id);
+  if (!fs.existsSync(p)) throw new Error(`Missing golden fixture ${p} — run npm run golden:record`);
+  const fix = JSON.parse(fs.readFileSync(p, 'utf8'));
+  const analysis = { ...(fix.analysis || { pt: [fix.lon, fix.lat] }) };
+  // Normalise shapes competition.js expects (arrays, not counts).
+  if (!Array.isArray(analysis.cascadePlants)) analysis.cascadePlants = [];
+  if (!Array.isArray(analysis.plants75)) analysis.plants75 = [];
+  if (!Array.isArray(analysis.cascadeOutlets)) analysis.cascadeOutlets = [];
+  if (!Array.isArray(analysis.gaOptions)) analysis.gaOptions = analysis.gaOptions ? [analysis.gaOptions].flat() : [];
+  return {
+    id: fix.id,
+    lat: fix.lat,
+    lon: fix.lon,
+    label: fix.label,
+    live: fix.live || {},
+    analysis,
+    recordedAt: fix.recordedAt,
+  };
+}
+
+export function listFixtureIds() {
+  const index = path.join(FIXTURES, 'index.json');
+  if (fs.existsSync(index)) {
+    return JSON.parse(fs.readFileSync(index, 'utf8')).pins.map(p => p.id);
+  }
+  return fs.readdirSync(FIXTURES).filter(f => f.endsWith('.json') && f !== 'index.json').map(f => f.replace(/\.json$/, ''));
+}
+
+/** Power source label for CI table. */
+export function powerSourceLabel(lead, osm) {
+  if (!lead) return 'unresolved';
+  const src = String(lead.source || '');
+  if (/APIIC|APTRANSCO|APCPDCL|APSPDCL|APEPDCL/i.test(src)) return 'APIIC';
+  if (/Curated list|TGTRANSCO|TGSPDCL|TGNPDCL/i.test(src)) return 'TGTRANSCO seed';
+  if (lead.voltage_inferred) return 'inferred';
+  if (/OpenStreetMap/i.test(src) || osm?.substations?.some(s => s.name === lead.name)) return 'OSM tagged';
+  return lead.voltage_inferred ? 'inferred' : 'OSM tagged';
+}
+
+/** Water match label for CI table. */
+export function waterMatchLabel(cat) {
+  if (!cat?.category) return 'unresolved';
+  if (cat.match === 'annexure' || cat.match === 'alias') return 'annexure';
+  if (cat.match === 'default' || cat.listed === false) return 'default';
+  return cat.from_static ? 'annexure' : 'live';
+}

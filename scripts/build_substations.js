@@ -224,7 +224,7 @@ async function fetchOverpassSubstitions() {
   return [];
 }
 
-/** Geocode curated CSV rows: name,village,mandal,state,voltage,operator */
+/** Geocode curated CSV rows: name,village,mandal,state,voltage,operator[,lat,lon] */
 async function geocodeLists() {
   if (!fs.existsSync(LISTS_DIR)) return [];
   const files = fs.readdirSync(LISTS_DIR).filter(f => f.endsWith('.csv'));
@@ -234,29 +234,36 @@ async function geocodeLists() {
     const lines = text.trim().split(/\r?\n/).slice(1);
     for (const line of lines) {
       if (!line.trim() || line.startsWith('#')) continue;
-      const [name, village, mandal, state, voltage, operator] = line.split(',').map(s => (s || '').trim());
+      const cols = line.split(',').map(s => (s || '').trim());
+      const [name, village, mandal, state, voltage, operator, latCol, lonCol] = cols;
       if (!name) continue;
-      const q = [name.replace(/substation/i, '').trim(), village, mandal, state, 'India'].filter(Boolean).join(', ');
+      const seededLat = latCol != null && latCol !== '' ? +latCol : NaN;
+      const seededLon = lonCol != null && lonCol !== '' ? +lonCol : NaN;
       try {
-        await new Promise(r => setTimeout(r, 1100));
-        const url = `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: 'json', limit: '1' })}`;
-        const r = await fetch(url, { headers: { 'User-Agent': 'cbg-site-locator/9.0 (research; substations build)' } });
-        const j = await r.json();
-        if (!j?.[0]) { console.warn('No geocode for', name); continue; }
-        const lon = +j[0].lon, lat = +j[0].lat;
-        // Village check: geocode village alone; drop if >3 km.
-        let confidence = 'medium';
-        if (village) {
-          const vq = `${village}, ${mandal || ''}, ${state || ''}, India`;
+        let lon, lat, confidence = 'medium';
+        if (Number.isFinite(seededLat) && Number.isFinite(seededLon)) {
+          lon = seededLon; lat = seededLat; confidence = 'high';
+        } else {
+          const q = [name.replace(/substation/i, '').trim(), village, mandal, state, 'India'].filter(Boolean).join(', ');
           await new Promise(r => setTimeout(r, 1100));
-          const vr = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: vq, format: 'json', limit: '1' })}`,
-            { headers: { 'User-Agent': 'cbg-site-locator/9.0 (research; substations build)' } });
-          const vj = await vr.json();
-          if (vj?.[0]) {
-            const d = haversineKm([lon, lat], [+vj[0].lon, +vj[0].lat]);
-            if (d > 3) { console.warn(`Drop ${name}: ${d.toFixed(1)} km from village ${village}`); continue; }
-            confidence = d <= 1 ? 'high' : 'medium';
-          } else confidence = 'low';
+          const url = `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: 'json', limit: '1' })}`;
+          const r = await fetch(url, { headers: { 'User-Agent': 'cbg-site-locator/9.0 (research; substations build)' } });
+          const j = await r.json();
+          if (!j?.[0]) { console.warn('No geocode for', name); continue; }
+          lon = +j[0].lon; lat = +j[0].lat;
+          // Village check: geocode village alone; drop if >3 km.
+          if (village) {
+            const vq = `${village}, ${mandal || ''}, ${state || ''}, India`;
+            await new Promise(r => setTimeout(r, 1100));
+            const vr = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: vq, format: 'json', limit: '1' })}`,
+              { headers: { 'User-Agent': 'cbg-site-locator/9.0 (research; substations build)' } });
+            const vj = await vr.json();
+            if (vj?.[0]) {
+              const d = haversineKm([lon, lat], [+vj[0].lon, +vj[0].lat]);
+              if (d > 3) { console.warn(`Drop ${name}: ${d.toFixed(1)} km from village ${village}`); continue; }
+              confidence = d <= 1 ? 'high' : 'medium';
+            } else confidence = 'low';
+          }
         }
         const volts = parseVoltages(voltage, name);
         const inf = volts.length ? null : inferVoltageFromName(name);

@@ -1,3 +1,258 @@
-name,village,mandal,state,voltage,operator
-# Seed TG TRANSCO / DISCOM names for geocoding. Add rows as official lists are confirmed.
-# Columns: name,village,mandal,state,voltage,operator
+name,village,mandal,state,voltage,operator,lat,lon
+132 kV SS,,,Telangana,132,TGTRANSCO,17.032886,80.006322
+132/33  kV Gunj,,,Telangana,132,TGTRANSCO,19.854821,77.726745
+132/33 Kv Substation,,,Telangana,132,TGTRANSCO,16.413988,79.720901
+132/33 kV Umarkhed,,,Telangana,132,TGTRANSCO,19.586541,77.686651
+132/66 kV Ashti s/s,,,Telangana,132,TGTRANSCO,19.665361,79.798809
+132KV/32KV Sub Station Narsapur,,,Telangana,132,TGTRANSCO,17.734120,78.288430
+220 kV SS,,,Telangana,220,TGTRANSCO,16.935381,81.722598
+220/132/33 kV Pusad,,,Telangana,220,TGTRANSCO,19.896261,77.551932
+220/132/33 kV Virur s/s,,,Telangana,220,TGTRANSCO,19.643939,79.422324
+220/33 kV Ballarshah s/s,,,Telangana,220,TGTRANSCO,19.875684,79.341873
+220/66/33kV Gadchandur,,,Telangana,220,TGTRANSCO,19.737230,79.158035
+220kV Purushotamapattinam,,,Telangana,220,APTRANSCO,17.252281,81.661822
+Akiveedu Sub Station,,,Telangana,220,TGTRANSCO,16.565814,81.383171
+Akkaram,,,Telangana,220,TGTRANSCO,17.834367,78.728337
+Akonduru,,,Telangana,220,TGTRANSCO,16.938835,80.653432
+Amarchinta,,,Telangana,132,TGTRANSCO,16.383508,77.770589
+Ammavaripet,,,Telangana,220,TGTRANSCO,17.939410,79.559761
+Andhrapradesh Southern Power Distribution Corporation Limited,,,Telangana,132,TGTRANSCO,16.238548,80.634010
+Annaram pump house substation,,,Telangana,220,TGTRANSCO,18.718241,79.608877
+ARDHAPUR SS 132 KV,,,Telangana,132,TGTRANSCO,19.277781,77.374389
+Ashti,,,Telangana,132,TGTRANSCO,19.666076,79.795092
+Ashwaraopet Sub Station,,,Telangana,220,TGTRANSCO,17.246415,81.115893
+Asifabad,,,Telangana,132,TGTRANSCO,19.409326,79.290088
+Asupaka,,,Telangana,220,TSTRANSCO,17.385529,81.122507
+Banaswada,,,Telangana,220,TGTRANSCO,18.406001,77.844210
+Barsur Sub Station,,,Telangana,220,TGTRANSCO,19.136965,81.392502
+Basmat,,,Telangana,132,TGTRANSCO,19.322701,77.141715
+BG Kothuru Sub Station,,,Telangana,220,TGTRANSCO,17.802732,80.819444
+BhadradriTPS,,,Telangana,220,TSGENCO,18.025083,80.733880
+Bheemgal Sub Station,,,Telangana,220,TGTRANSCO,18.715407,78.442214
+Bhimadole Sub Station,,,Telangana,220,TGTRANSCO,16.824889,81.259589
+Bhimavaram Sub Station,,,Telangana,220,TGTRANSCO,16.580019,81.478472
+Bhimganapur Sub Station,,,Telangana,220,TGTRANSCO,18.436686,80.042446
+Bhokar MSETCL ss,,,Telangana,220,TGTRANSCO,19.199676,77.662439
+Bhongir Sub Station,,,Telangana,220,TGTRANSCO,17.542682,78.856941
+Bhumpally Sub station,,,Telangana,132,TGTRANSCO,18.417373,78.211597
+Bidar,,,Telangana,220,PGCIL,18.313387,77.297674
+Bommakal,,,Telangana,220,TGTRANSCO,18.439950,79.200392
+Bongulur Sub station,,,Telangana,220,TGTRANSCO,17.232627,78.552587
+Bowrampet,,,Telangana,220,TGTRANSCO,17.555198,78.401965
+Brahmankotkur Sub Station,,,Telangana,220,TGTRANSCO,15.823179,78.189770
+Chalakurthy Sub Station,,,Telangana,220,TGTRANSCO,16.676816,79.268831
+Chanchalaguda,,,Telangana,220,TGTRANSCO,17.364217,78.501934
+Chandanvalli Sub Station,,,Telangana,220,TGTRANSCO,17.221233,78.192894
+Chandlapur,,,Telangana,220,TSTRANSCO,18.165153,78.874224
+Chandrayanagutta Sub Station,,,Telangana,220,TGTRANSCO,17.335943,78.518563
+Chegunta,,,Telangana,132,TGTRANSCO,17.982422,78.460110
+Chegur Sub Station,,,Telangana,220,TGTRANSCO,17.177083,78.249059
+Chilakaluripeta Substation,,,Telangana,220,Power Grid Corporation of India Limited,16.213009,79.944885
+Chillakallu Sub Station,,,Telangana,220,TGTRANSCO,16.899995,80.134389
+Chinnamaroor,,,Telangana,132,TGTRANSCO,16.050969,78.165163
+Chintur,,,Telangana,220,TGTRANSCO,17.751682,81.411154
+Choutuppal Sub Station,,,Telangana,220,TGTRANSCO,17.205421,78.994480
+Cleanmax,,,Telangana,220,Cleanmax,17.110298,77.239573
+CSPDCL,,,Telangana,132,TGTRANSCO,18.398863,81.660550
+Degloor,,,Telangana,132,TGTRANSCO,18.607111,77.570161
+Devannapet Sub Station,,,Telangana,220,TGTRANSCO,18.023772,79.484164
+Dichpalli,,,Telangana,220,TSTRANSCO,18.634322,78.238487
+Dichpalli Sub Station,,,Telangana,220,TGTRANSCO,18.598343,78.220017
+Dindi,,,Telangana,220,TSTRANSCO,16.613840,78.667554
+Domalapenta Sub Station,,,Telangana,220,TGTRANSCO,16.100835,78.901084
+Durshed,,,Telangana,220,TGTRANSCO,18.454289,79.177808
+Duva Sub Station,,,Telangana,220,TGTRANSCO,16.760189,81.635041
+Erragadda Sub Station,,,Telangana,220,TGTRANSCO,17.443808,78.425540
+Fabcity Sub Station,,,Telangana,220,TGTRANSCO,17.198618,78.489628
+Gachibowli Sub Station,,,Telangana,220,TGTRANSCO,17.469566,78.326491
+Gajwel,,,Telangana,220,TGTRANSCO,17.872096,78.774471
+Gangaram Sub Station,,,Telangana,220,TGTRANSCO,18.588678,80.350619
+Ghanapur,,,Telangana,220,PGCIL,17.431089,78.681919
+Gopavaram,,,Telangana,220,TGTRANSCO,16.541312,81.233190
+Guddigudem Substation,,,Telangana,220,APTRANSCO,17.147470,81.523634
+Gudipalygattu,,,Telangana,132,TGTRANSCO,16.384176,78.309956
+Gudivada,,,Telangana,220,TGTRANSCO,16.356439,80.937145
+Gudivada Sub Station,,,Telangana,220,TGTRANSCO,16.470704,81.010611
+Gunadala Sub Station,,,Telangana,220,TGTRANSCO,16.523639,80.673141
+Gunrock,,,Telangana,220,APSEB,17.471938,78.503084
+Halbarga,,,Telangana,220,KPTCL,17.911634,77.368011
+Hayath Nagar,,,Telangana,220,TGTRANSCO,17.336854,78.576440
+Heavy Water Plant Sub Station,,,Telangana,220,TGTRANSCO,17.875246,80.848190
+Hingoli,,,Telangana,132,TGTRANSCO,19.733351,77.153076
+Humnabad,,,Telangana,220,KPTCL,17.762174,77.100686
+Huzurabad Sub Station,,,Telangana,220,TGTRANSCO,18.181410,79.400760
+Huzurnagar Sub Station,,,Telangana,220,TGTRANSCO,16.898451,79.825901
+Ieeza,,,Telangana,132,TGTRANSCO,16.011302,77.653505
+Imlibun,,,Telangana,220,TGTRANSCO,17.376739,78.482969
+Jagtial Sub Station,,,Telangana,220,TGTRANSCO,18.853589,78.934311
+Jalkot,,,Telangana,220,TGTRANSCO,18.590912,77.209557
+Jangaon,,,Telangana,220,TSTRANSCO,17.759541,79.117972
+Jangoan Sub Station,,,Telangana,220,TGTRANSCO,17.749738,79.145263
+Jonnala Bogda,,,Telangana,132,TGTRANSCO,16.255283,78.314922
+Julurupadu,,,Telangana,220,TGTRANSCO,17.434544,80.528145
+Jurala,,,Telangana,220,TGTRANSCO,16.330602,77.705608
+Jurala Switching Station,,,Telangana,220,TGTRANSCO,16.321556,77.708142
+Kakatiya TPP,,,Telangana,220,TGTRANSCO,18.382185,79.824567
+Kalimela,,,Telangana,220,TGTRANSCO,18.083549,81.753448
+Kallur,,,Telangana,220,TGTRANSCO,17.202256,80.611536
+Kalwakurthy Substation,,,Telangana,220,TGTRANSCO,16.673268,78.487098
+Kamalpuram,,,Telangana,220,TSTRANSCO,17.439408,80.805184
+Kamareddy Sub Station,,,Telangana,220,TGTRANSCO,18.291947,78.363595
+Kamavarapukota Sub Station,,,Telangana,220,TGTRANSCO,16.998254,81.204633
+Kandahar,,,Telangana,132,TGTRANSCO,18.875990,77.177887
+Kethireddypally Sub Station,,,Telangana,220,TGTRANSCO,17.283691,78.224935
+Khammam,,,Telangana,220,Power Grid Corporation of India Limited,17.362320,80.236807
+Kinwat,,,Telangana,132,TGTRANSCO,19.606161,78.206912
+Koilsagar Stage I,,,Telangana,132,TGTRANSCO,16.465378,77.737396
+Kondamallepally Sub Station,,,Telangana,220,TGTRANSCO,16.763113,78.919524
+Kondapakka,,,Telangana,220,TGTRANSCO,17.977128,78.881765
+Kondapalli CCPP,,,Telangana,220,TGTRANSCO,16.641043,80.551878
+Kosigi Sub Station,,,Telangana,220,TGTRANSCO,16.981163,77.635234
+Kothagudem TPS,,,Telangana,220,TGTRANSCO,17.624592,80.691678
+KTPS Stage VI,,,Telangana,220,TGTRANSCO,17.625919,80.705981
+KTPS Stage VII,,,Telangana,220,TGTRANSCO,17.608413,80.696459
+Kumbhargaon,,,Telangana,220,TGTRANSCO,19.019575,77.409036
+Kundalwadi,,,Telangana,132,TGTRANSCO,18.818680,77.777420
+Kurunda,,,Telangana,220,TGTRANSCO,19.408600,77.217080
+Kushanoor,,,Telangana,220,TGTRANSCO,18.927174,77.501957
+Lower Jurala HPP,,,Telangana,220,TGTRANSCO,16.313153,77.779841
+Machumarri Sub Station,,,Telangana,220,TGTRANSCO,15.975240,78.302931
+Madgula Sub Station,,,Telangana,220,TGTRANSCO,16.867025,78.681822
+Mahabubabad Sub Station,,,Telangana,220,TGTRANSCO,17.582214,80.020004
+Mahabubnagar Sub Station,,,Telangana,220,TGTRANSCO,16.716245,78.024130
+Maheshwaram,,,Telangana,220,Power Grid Corporation of India Limited,17.050155,78.536915
+Malkaram,,,Telangana,220,TSTRANSCO,17.537175,78.580353
+Mallaram,,,Telangana,220,TGTRANSCO,18.162502,78.984233
+Malyala Sub Station,,,Telangana,220,TGTRANSCO,15.895662,78.231733
+Mamidapalli,,,Telangana,220,TSTRANSCO,17.230493,78.480662
+Manchippa,,,Telangana,220,TGTRANSCO,18.529750,78.121405
+Mandamarri,,,Telangana,220,TGTRANSCO,18.985963,79.458816
+Manthani Sub Station,,,Telangana,220,TGTRANSCO,18.635457,79.690328
+Manuguru Sub Station,,,Telangana,220,TGTRANSCO,17.943114,80.825037
+Medaram,,,Telangana,220,TSTRANSCO,18.715110,79.233294
+Medaram Sub Station,,,Telangana,220,TGTRANSCO,18.705414,79.219167
+Medchal Sub Station,,,Telangana,220,TGTRANSCO,17.595802,78.500097
+Medigadda pump house substation,,,Telangana,220,TGTRANSCO,18.784694,79.924505
+Meenajipet Sub Station,,,Telangana,220,TGTRANSCO,17.675298,78.365749
+Mekaguda,,,Telangana,220,TGTRANSCO,17.086685,78.280524
+Mentrajpalli,,,Telangana,220,TGTRANSCO,18.663232,78.196919
+Minpur Sub Station,,,Telangana,220,TGTRANSCO,18.050533,78.107838
+Miryalaguda Sub Station,,,Telangana,220,TGTRANSCO,16.836671,79.546293
+Miyapur Sub Station,,,Telangana,220,TGTRANSCO,17.504071,78.374986
+Moula-Ali Sub Station,,,Telangana,220,TGTRANSCO,17.457272,78.580955
+Mukhed,,,Telangana,132,TGTRANSCO,18.721704,77.390566
+Mupkal Sub Station,,,Telangana,220,TGTRANSCO,18.913376,78.346020
+Nagar Kurnool,,,Telangana,220,TGTRANSCO,16.470515,78.352211
+Nagarjuna Sagar,,,Telangana,220,PGCIL,16.512747,79.389293
+Nagarjunasagar PSP,,,Telangana,220,TGTRANSCO,16.581536,79.314890
+Nagole,,,Telangana,220,TGTRANSCO,17.391343,78.554151
+Nagram Sub Station,,,Telangana,220,TGTRANSCO,18.115820,79.574082
+Nanded,,,Telangana,220,TGTRANSCO,19.096653,77.321814
+Narasaraopet Sub Station,,,Telangana,220,TGTRANSCO,16.241248,80.079320
+Narayanpur,,,Telangana,220,TGTRANSCO,19.700638,81.333778
+Narkatpalli Sub station,,,Telangana,220,Tstransco,17.199009,79.218855
+Narlapur Sub Station,,,Telangana,220,TGTRANSCO,16.116118,78.377854
+Narsapur,,,Telangana,220,TSTRANSCO,17.760383,78.388374
+Narsapuram,,,Telangana,132,TGTRANSCO,16.434342,81.688014
+Narsi New (Dropped 220 KV),,,Telangana,132,TGTRANSCO,18.807722,77.527292
+Narsi old,,,Telangana,132,TGTRANSCO,18.759044,77.565524
+NBEIL TPP,,,Telangana,220,TGTRANSCO,17.576390,80.665607
+Nettampad Stage I,,,Telangana,220,TGTRANSCO,16.289567,77.666695
+Nettampad Stage II,,,Telangana,220,TGTRANSCO,16.211751,77.646912
+Nidadavolu Sub-station,,,Telangana,220,TGTRANSCO,16.929487,81.678036
+Nirmal,,,Telangana,220,TGTRANSCO,19.079721,78.384013
+Nirmal Sub Station,,,Telangana,220,TGTRANSCO,19.041800,78.401927
+Nizamabad,,,Telangana,220,Power Grid Corporation of India Limited,18.606369,78.268106
+Nuzvidu substation,,,Telangana,220,TGTRANSCO,16.787150,80.861326
+Orient Cement,,,Telangana,220,TGTRANSCO,17.105476,77.135079
+Osmania University,,,Telangana,220,TGTRANSCO,17.422942,78.527694
+Pallantla Substation,,,Telangana,220,AP TRANSCO,16.997475,81.559502
+Parchuru Sub Station,,,Telangana,220,TGTRANSCO,15.988461,80.268154
+Pargi Sub Station,,,Telangana,220,TGTRANSCO,17.186484,77.904669
+Parthipadu,,,Telangana,220,TGTRANSCO,16.172249,80.346810
+Pattiseema Substation,,,Telangana,220,AP TRANSCO,17.227281,81.634975
+Peddagopathi,,,Telangana,220,TGTRANSCO,17.258266,80.266267
+Piduguralla,,,Telangana,220,TGTRANSCO,16.464531,79.916326
+Pulichintala HPP,,,Telangana,220,TGTRANSCO,16.774162,80.052217
+Pulkurthi Sub Station,,,Telangana,220,TGTRANSCO,18.116896,79.646618
+Purna,,,Telangana,132,TGTRANSCO,19.175818,77.041976
+Puttamgandi Sub Station,,,Telangana,220,TGTRANSCO,16.612278,79.117618
+Raichur,,,Telangana,220,KPTCL,16.209306,77.341442
+Raichur Thermal Power Station,,,Telangana,220,KPCL,16.353467,77.339658
+Raidurg GIS Sub station,,,Telangana,220,TGTRANSCO,17.434777,78.375829
+Rajeshwar Rao Pet Sub Station,,,Telangana,220,TGTRANSCO,18.819632,78.577848
+Ramadugu,,,Telangana,220,TSTRANSCO,18.606930,79.106694
+Ramagundam,,,Telangana,220,TGTRANSCO,18.754019,79.460196
+Ramasamudra Sub Station,,,Telangana,220,KPTCL,16.787259,77.204652
+Ramayampet,,,Telangana,132,TGTRANSCO,18.114720,78.427940
+Rampachodavaram Sub Station,,,Telangana,220,TGTRANSCO,17.432023,81.788177
+Rampur Sub station,,,Telangana,220,TGTRANSCO,18.734296,78.880761
+Reddypet Sub Station,,,Telangana,132,TGTRANSCO,18.407485,78.408630
+Regumanugadda Sub Station,,,Telangana,220,TGTRANSCO,16.115292,78.384088
+Renew Dichpalli,,,Telangana,220,TGTRANSCO,18.381698,78.243870
+Renjal Sub Station,,,Telangana,220,TGTRANSCO,18.757073,77.936541
+Rentachintala Sub Station,,,Telangana,220,TGTRANSCO,16.565703,79.517679
+RFCL,,,Telangana,220,TGTRANSCO,18.721931,79.516318
+Sadashivpet Sub station,,,Telangana,220,TGTRANSCO,17.631917,77.902771
+Salivagu Sub Station,,,Telangana,220,TGTRANSCO,18.157238,79.749236
+Santhpur,,,Telangana,220,KPTCL,18.143471,77.408034
+Sarangapur,,,Telangana,220,TGTRANSCO,18.694670,78.039472
+Saraswathi pump house,,,Telangana,220,TGTRANSCO,18.837410,79.405745
+Sattenapalle,,,Telangana,220,TGTRANSCO,16.400272,80.132719
+Sedam,,,Telangana,220,KPTCL,17.147614,77.291081
+Shadnagar Sub Station,,,Telangana,220,TGTRANSCO,17.094658,78.210048
+Shamshabad Substation,,,Telangana,220,TGTRANSCO,17.214217,78.388167
+Shankarpalli Sub station,,,Telangana,220,TSTRANSCO,17.456474,78.150207
+Shapurnagar Sub station,,,Telangana,220,TGTRANSCO,17.525615,78.441321
+Shivrampally TS Transco Sub station,,,Telangana,220,TGTRANSCO,17.327908,78.425262
+Shree Cement,,,Telangana,220,TGTRANSCO,17.042043,77.227062
+Siddipet Sub Station,,,Telangana,220,TGTRANSCO,18.108115,78.835296
+Sileru,,,Telangana,220,TGTRANSCO,17.867655,81.658464
+Sileru Static Inverter Plant,,,Telangana,220,TGTRANSCO,17.866981,81.657230
+Singaneri TPP,,,Telangana,132,TGTRANSCO,18.827488,79.569157
+Singotam,,,Telangana,220,TGTRANSCO,16.173251,78.261510
+Sircilla Sub Station,,,Telangana,220,TGTRANSCO,18.371345,78.769305
+Sirpur,,,Telangana,132,TGTRANSCO,19.355786,79.504831
+Sitapuram Sub Station,,,Telangana,220,TGTRANSCO,16.835621,80.045981
+Sitarampatnam,,,Telangana,220,TGTRANSCO,17.600419,80.683699
+Srisailam Left Bank,,,Telangana,220,TGTRANSCO,16.094714,78.902929
+Srisailam Right Bank HPP,,,Telangana,220,TGTRANSCO,16.088165,78.904786
+Sub Station 11KV/433V,,,Telangana,220,South Central Railway,18.116990,78.888146
+Suryapet,,,Telangana,220,TSTRANSCO,17.160636,79.695507
+Tadikonda,,,Telangana,220,TGTRANSCO,16.401551,80.421574
+Tamsa,,,Telangana,132,TGTRANSCO,19.378983,77.606397
+Telangana STPP,,,Telangana,220,TGTRANSCO,18.748728,79.475918
+Tendur Sub Station,,,Telangana,220,TGTRANSCO,17.260800,77.614895
+TGTRANSCO 400 KV Substation Damercherla,,,Telangana,220,TGTRANSCO,16.709697,79.548778
+THALLAYAPALEM,,,Telangana,220,APTRANSCO,16.534261,80.532030
+Thimmajipet Sub Station,,,Telangana,220,TGTRANSCO,16.698721,78.177965
+Thirumalaipally Sub Station,,,Telangana,132,TGTRANSCO,16.366637,77.902593
+Thukkapur,,,Telangana,220,TSTRANSCO,18.016454,78.753892
+Tippapur,,,Telangana,220,TSTRANSCO,18.289184,78.919036
+Tsspdcl palakurthy,,,Telangana,132,TGTRANSCO,17.659539,79.416433
+Udayasamudram Sub Station,,,Telangana,220,TGTRANSCO,17.191523,79.220528
+UltraTech,,,Telangana,220,TGTRANSCO,19.789519,79.148738
+Umri,,,Telangana,132,TGTRANSCO,19.047004,77.653493
+Utnoor Sub Station,,,Telangana,220,TGTRANSCO,19.419612,78.725130
+Vattem,,,Telangana,220,TSTRANSCO,16.574327,78.277408
+Veltoor,,,Telangana,220,TSTRANSCO,16.464139,77.931720
+Vemnoor Sub Station,,,Telangana,220,TGTRANSCO,18.785181,79.301335
+Vepakoya Ramavaram Sub Station,,,Telangana,220,TSTRANSCO,17.540997,80.775749
+Vijayawada Power Grid,,,Telangana,220,TGTRANSCO,16.567011,80.683829
+Vijayawada Substation,,,Telangana,132,TGTRANSCO,16.510100,80.611563
+Vijayawada TPS,,,Telangana,220,TGTRANSCO,16.593989,80.545453
+Virur TSS,,,Telangana,220,TGTRANSCO,19.636380,79.429001
+Waddekothapally Sub Station,,,Telangana,220,TGTRANSCO,17.525803,79.554275
+Wanaparthy,,,Telangana,220,TGTRANSCO,16.370645,78.082153
+Warangal,,,Telangana,220,TGTRANSCO,17.813710,79.423745
+Warangal Sub Station,,,Telangana,220,TGTRANSCO,18.003489,79.587192
+Yadadri TPS,,,Telangana,220,TGGENCO,16.702088,79.576689
+Yeddumailaram Sub Station,,,Telangana,220,TGTRANSCO,17.508943,78.149552
+Yedulla,,,Telangana,220,TSTRANSCO,16.319423,78.297916
+Yellur Sub Station,,,Telangana,220,TGTRANSCO,16.129439,78.356170
+Yermarus Thermal Power Station,,,Telangana,220,KPCL,16.293505,77.354523
+Adilabad 132/33 kV SS,,,Telangana,132,TGTRANSCO,19.675945,78.533990
+Utnoor 132 kV SS,,,Telangana,132,TGTRANSCO,19.374008,78.778800
+Nirmal 132 kV SS,,,Telangana,132,TGTRANSCO,19.091521,78.396609
+Koratla 132 kV SS,,,Telangana,132,TGTRANSCO,18.823632,78.717897
+Metpalli 132 kV SS,,,Telangana,132,TGTRANSCO,18.848821,78.625890
