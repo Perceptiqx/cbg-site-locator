@@ -11,6 +11,7 @@ import { mountFeasibility } from './feasibility.js';
 import { resetFocus } from './sitemap.js';
 import {jumpToAnalysis} from './panel-navigation.js';
 import { closeInspect } from './site-inspect.js';
+import { openSheet } from './ui/responsive-shell.js';
 import { store } from './lib/store.js';
 
 let pin = null;
@@ -137,6 +138,7 @@ function open(html) {
   document.getElementById('layers')?.classList.remove('open');
   document.getElementById('btn-layers')?.classList.remove('active');
   document.dispatchEvent(new CustomEvent('analysis-opened'));
+  openSheet(panel());
 }
 
 function dropPin(pt) {

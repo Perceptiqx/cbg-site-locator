@@ -36,39 +36,92 @@ const section = (feature, inner, classes = '') => `<section id="m88-${feature}" 
 const screen = (label, html) => `<section class="m88-screen" aria-label="${label}">${html}</section>`;
 const heading = (title, aside = '', main = false) => `<div class="m88-heading"><h${main ? '1' : '2'}>${esc(title)}</h${main ? '1' : '2'}>${aside}</div>`;
 const tr = (label, cells) => `<tr><th scope="row">${esc(label)}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
-const table = (labels, rows, cls = '', foot = '') => `<div class="m88-scroll"><table class="m88-table ${cls}"><thead><tr>${labels.map(l => `<th scope="col">${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>${foot}</table></div>`;
+/** Table + phone cards. `rowItems` optional: [{ title, cells, style?, bandGrid? }]. */
+const table = (labels, rows, cls = '', foot = '', rowItems = null) => {
+  const scroll = `<div class="m88-scroll"><table class="m88-table ${cls}"><thead><tr>${labels.map(l => `<th scope="col">${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>${foot}</table><span class="m88-scroll-cue" hidden>Scroll →</span></div>`;
+  if (!rowItems?.length) return scroll;
+  const cards = rowItems.map(r => {
+    const pairs = r.cells.map((c, i) => `<div class="m88-kv"><span class="m88-lbl">${esc(labels[i + 1] || '')}</span><div class="m88-kv-val">${c}</div></div>`).join('');
+    const grid = r.bandGrid ? ' m88-kv-grid' : '';
+    return `<article class="m88-data-card"${r.style ? ` style="${r.style}"` : ''}><h3>${esc(r.title)}</h3><div class="m88-kv-list${grid}">${pairs}</div></article>`;
+  }).join('');
+  return `${scroll}<div class="m88-table-cards" data-feature="table-cards">${cards}</div>`;
+};
 const tabLink = (tab, jump = '') => `href="#m88-${jump || tab}" data-m88-tab="${tab}"${jump ? ` data-m88-jump="${jump}"` : ''}`;
 const coverBand = x => scoreBand(!fin(x) ? null : x >= 1.3 ? 100 : x >= 1 ? 50 : 0);
 const returnBand = (r, target, calculated) => scoreBand(!calculated ? null : !fin(r) || r <= 0 ? 0 : r * 100 >= target ? 100 : 50);
 const cover = (x, d = 2) => rated(unit(x, '×', d), coverBand(x));
 const safePoint = p => Array.isArray(p) && p.length === 2 && p.every(fin);
+const decisionBand = d => (d.gateFail || d.outcome === 'NOT FEASIBLE') ? scoreBand(0) : scoreBand(d.score);
+
+/** Peek chrome for phone/tablet sheet: score chip, verdict, profit/kg. */
+export function peekSummaryHTML(vm) {
+  const d = vm.decision, k = d.keyNumbers, b = decisionBand(d);
+  return `<div class="m88-peek" data-feature="shell-peek" style="${theme(b)}">
+    ${chip(bandWord(b), b)}
+    <span class="m88-peek-verdict">${esc(d.headline)}</span>
+    <span class="m88-peek-profit m88-num">${rs(k.profitBase)}<small>/kg</small></span>
+  </div>`;
+}
 
 export function shellTopBarHTML(vm, opts = {}) {
-  const { shell: s } = vm, pt = opts.pt || s.coords, valid = safePoint(pt);
+  const { shell: s, decision: d } = vm, pt = opts.pt || s.coords, valid = safePoint(pt);
   // Place name if reverse-geocode (or a real saved name) resolves; else "Pinned site · lat, lon" once.
   const named = s.placeName || (opts.title && !titleLooksLikeCoords(opts.title) ? opts.title : null);
   const coords = valid ? `${num(pt[1], 4)}, ${num(pt[0], 4)}` : '';
   const placeLine = named ? (coords ? `${esc(named)} · ${coords}` : esc(named)) : (coords ? `Pinned site · ${coords}` : 'Pinned site');
+  // Sticky mini-bar: name only (or "Pinned site") — coords stay once in the main place line.
+  const placeShort = named ? esc(named) : 'Pinned site';
   const district = s.district && (/\bdistrict$/i.test(s.district) ? s.district : `${s.district} district`);
   const geo = [district, s.state].filter(Boolean).join(', ');
   const area = s.gasAreaName ? `${s.gasAreaName} gas area` : s.gasArea ? `Gas area ${s.gasArea}` : '';
-  const mapLink = (label, href, action) => valid ? `<a class="m88-btn" data-m88-action="${action}" href="${esc(href(pt))}" target="_blank" rel="noopener">${label}</a>` : button(label, 'disabled');
+  const b = decisionBand(d);
+  const scoreChip = `<span class="m88-chip m88-top-score" style="${theme(b)}" title="${esc(bandWord(b))}">${num(d.score)}</span>`;
+  const mapLink = (label, href, action) => valid
+    ? `<a class="m88-menu-item" data-m88-action="${action}" href="${esc(href(pt))}" target="_blank" rel="noopener">${label}</a>`
+    : `<button type="button" class="m88-menu-item" disabled>${esc(label)}</button>`;
   const exportItems = opts.exportMenuHTML || `<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
     <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>`;
+  const tpd = s.tpd ?? 15;
   return `<header class="m88-card m88-topbar" data-feature="shell-top-bar">
-    <div class="m88-topbar-id"><div class="m88-place">${placeLine}</div>
-    ${hint([geo, area, 'drag the pin to compare nearby spots'].filter(Boolean).join(' · '))}</div>
-    <div class="m88-actions"><label class="m88-size">Plant size <input type="number" min="1" max="100" step="1" data-k="tpd" aria-label="Plant size in tonnes of gas per day" value="${esc(s.tpd)}"> tonnes gas / day</label>
-    ${mapLink('Directions', gdir, 'directions')}${mapLink('Street View', gstreet, 'street-view')}
-    ${button('Copy link', 'data-m88-action="copy-link"')}
-    <details class="m88-export-menu"><summary class="m88-btn">Export report</summary><div class="m88-menu" role="menu">${exportItems}</div></details>
-    ${button(opts.saved ? 'Save changes' : 'Save to shortlist', 'data-m88-action="save"', true)}</div></header>`;
+    <div class="m88-topbar-row m88-topbar-id">
+      <div class="m88-place"${named ? ` title="${esc(named)}"` : ''}>${placeLine}</div>
+      ${scoreChip}
+      <span class="m88-mini-verdict" hidden>${esc(bandWord(b))}</span>
+    </div>
+    <div class="m88-topbar-meta">${hint([geo, area, 'drag the pin to compare nearby spots'].filter(Boolean).join(' · '))}</div>
+    <div class="m88-topbar-row m88-actions">
+      <div class="m88-size" role="group" aria-label="Plant size in tonnes of gas per day">
+        <button type="button" class="m88-btn m88-step" data-m88-tpd-step="-1" aria-label="Decrease plant size">−</button>
+        <input type="number" min="1" max="100" step="1" data-k="tpd" aria-label="Plant size in tonnes of gas per day" value="${esc(tpd)}">
+        <button type="button" class="m88-btn m88-step" data-m88-tpd-step="1" aria-label="Increase plant size">+</button>
+        <span class="m88-size-unit">tonnes gas / day</span>
+      </div>
+      ${button(opts.saved ? 'Save changes' : 'Save', 'data-m88-action="save"', true)}
+      <details class="m88-export-menu m88-more-menu"><summary class="m88-btn" aria-label="More actions">More ⋯</summary>
+        <div class="m88-menu" role="menu">
+          ${mapLink('Directions', gdir, 'directions')}
+          ${mapLink('Street View', gstreet, 'street-view')}
+          <button type="button" class="m88-menu-item" data-m88-action="copy-link">Copy link</button>
+          <div class="m88-menu-label">Export report</div>
+          ${exportItems}
+        </div>
+      </details>
+    </div>
+    <div class="m88-mini-bar" hidden aria-hidden="true"><span class="m88-place-mini">${placeShort}</span>${scoreChip}<span class="m88-mini-verdict">${esc(bandWord(b))}</span></div>
+  </header>`;
 }
 
 export function tabsHTML(active = 'decision', openTodoCount = 0) {
-  const tabs = { decision: 'Decision', money: 'Money', site: 'Site checks', todo: 'To-do', workings: 'Show workings (analysts)' };
-  return `<nav class="m88-tabs" aria-label="Analysis sections" data-feature="shell-tabs">${Object.entries(tabs).map(([id, label]) =>
-    `<button type="button" class="m88-tab" data-m88-tab="${id}"${active === id ? ' aria-current="page"' : ''}>${label}${id === 'todo' ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
+  const tabs = {
+    decision: ['Decision', 'Decision'],
+    money: ['Money', 'Money'],
+    site: ['Site checks', 'Site checks'],
+    todo: ['To-do', 'To-do'],
+    workings: ['Show workings (analysts)', 'Workings'],
+  };
+  return `<nav class="m88-tabs" aria-label="Analysis sections" data-feature="shell-tabs">${Object.entries(tabs).map(([id, [full, short]]) =>
+    `<button type="button" class="m88-tab" data-m88-tab="${id}"${active === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'todo' ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
 }
 
 function decisionTiles(vm) {
@@ -168,7 +221,7 @@ export function whatIfHTML(vm, state) {
   const changed = values.price !== 0 || values.grass !== 0 || values.power !== 0 || values.out !== m.output || values.inc !== m.incentiveOn;
   const result = state.result || (Object.hasOwn(state, 'marginKg') ? state : !changed ? m : {});
   const band = moneyBand(result.marginKg);
-  const slider = (k, label, min, max, step, extra = '') => `<label class="m88-slider"><span><b>${label}</b><span>${k === 'out' ? num(values[k]) : signed(values[k])}%${esc(extra)}</span></span><input type="range" min="${min}" max="${max}" step="${step}" value="${esc(values[k])}" data-m88-whatif="${k}"></label>`;
+  const slider = (k, label, min, max, step, extra = '') => `<label class="m88-slider"><span class="m88-slider-value"><b>${label}</b><span>${k === 'out' ? num(values[k]) : signed(values[k])}%${esc(extra)}</span></span><input type="range" min="${min}" max="${max}" step="${step}" value="${esc(values[k])}" data-m88-whatif="${k}" aria-valuetext="${k === 'out' ? num(values[k]) : signed(values[k])} percent"></label>`;
   const verbs = { strong: 'Comfortable profit even before upside.', good: 'Profitable, but less room for surprises.', watch: 'One more bad turn and the plant loses money.', problem: 'Sales would not cover all costs.', unknown: 'Waiting for the new figures.' };
   return section('money-what-if', heading('What if things change?', `<div class="m88-actions">${button('Bad year', 'data-m88-preset="bad-year"')}${button('Gas price −10%', 'data-m88-preset="price-drop"')}${button('Back to base case', 'data-m88-preset="base"', true)}</div>`)
     + `<div class="m88-whatif-grid"><div class="m88-sliders">
@@ -176,24 +229,49 @@ export function whatIfHTML(vm, state) {
     ${slider('grass', 'Napier grass cost', -20, 40, 5, fin(result.grassPrice) ? ` · ${rs(result.grassPrice, 0)}/t` : '')}
     ${slider('power', 'Electricity cost', -10, 30, 5)}${slider('out', 'Plant output (share of capacity)', Math.min(60, m.output), 100, 1)}
     <label class="m88-check"><input type="checkbox" data-m88-whatif="inc" ${values.inc && m.isAP ? 'checked' : ''} ${m.isAP ? '' : 'disabled'}>Count the AP state incentive (${m.isAP ? 'not yet confirmed' : 'not applicable here'})</label></div>
-    <div class="m88-result" data-feature="money-what-if-result" aria-live="polite" style="${theme(band)}"><div class="m88-lbl">Profit per kg</div><strong class="m88-num">${rs(result.marginKg)}</strong><b>${cr(result.yearlyProfitCr)} a year</b><p>${band.word === '—' ? '' : band.word + '. '}${verbs[band.id]}</p></div></div>
+    <div class="m88-result m88-result-sticky" data-feature="money-what-if-result" aria-live="polite" style="${theme(band)}"><div class="m88-lbl">Profit per kg</div><strong class="m88-num">${rs(result.marginKg)}</strong><b>${cr(result.yearlyProfitCr)} a year</b><p>${band.word === '—' ? '' : band.word + '. '}${verbs[band.id]}</p></div></div>
     ${hint(`Biggest movers, in order: ${m.movers.join(' · ') || 'not yet compared'}.`)}`);
 }
 
 function bankHTML(vm) {
   const m = vm.money, V = m.investment || {}, B = V.breakEven || {}, r = m.base;
   const headline = V.ok ? `${V.bankable ? 'Bankable' : 'Not yet bankable'}: worst case cover ${unit(m.loanCover, '×', 2)} after year one, banks want ${unit(V.minDscrRequired, '×', 1)}` : 'Loan cover not available';
+  const labels = ['Situation', 'Your return, after tax', 'Whole-project return', 'Loan cover (lowest year)', `Value today at ${num(V.discountRatePct)}%`, 'Cash back in'];
   // Base case cash-back uses the shared F.4 payback (investmentCase base); other rows keep their own run.
-  const body = m.scenarios.map(({ id, label, run }) => run.ok ? tr(label, [
-    rated(fin(run.equityIrrPostTax) ? pct(run.equityIrrPostTax) : 'Loss', returnBand(run.equityIrrPostTax, V.discountRatePct, true)), esc(fin(run.projectIrr) ? pct(run.projectIrr) : 'Loss'),
-    cover(run.minDscr), esc(cr(run.equityNpvCr)), (() => {
-      const y = id === 'base' ? (m.paybackYears ?? run.paybackYears) : run.paybackYears;
-      return fin(y) ? unit(y, ' yrs', 1) : 'Not within term';
-    })(),
-  ]) : `<tr><th scope="row">${esc(label)}</th><td colspan="5">Not available</td></tr>`).join('');
+  const items = m.scenarios.map(({ id, label, run }) => {
+    if (!run.ok) return { title: label, cells: ['Not available', '—', '—', '—', '—'], style: '', bandGrid: true };
+    const y = id === 'base' ? (m.paybackYears ?? run.paybackYears) : run.paybackYears;
+    const retBand = returnBand(run.equityIrrPostTax, V.discountRatePct, true);
+    const cells = [
+      rated(fin(run.equityIrrPostTax) ? pct(run.equityIrrPostTax) : 'Loss', retBand),
+      esc(fin(run.projectIrr) ? pct(run.projectIrr) : 'Loss'),
+      cover(run.minDscr),
+      esc(cr(run.equityNpvCr)),
+      fin(y) ? unit(y, ' yrs', 1) : 'Not within term',
+    ];
+    // Phone cards: 2×2 of return after tax, loan cover, value today, cash back (project return kept as 5th).
+    const cardCells = [cells[0], cells[2], cells[3], cells[4], cells[1]];
+    const cardLabels = [labels[1], labels[3], labels[4], labels[5], labels[2]];
+    return { title: label, cells, cardCells, cardLabels, style: theme(retBand), bandGrid: true };
+  });
+  const body = items.map(it => it.cells.every((c, i) => i > 0 && c === '—') && it.cells[0] === 'Not available'
+    ? `<tr><th scope="row">${esc(it.title)}</th><td colspan="5">Not available</td></tr>`
+    : tr(it.title, it.cells)).join('');
+  const cardItems = items.map(it => ({
+    title: it.title,
+    style: it.style,
+    bandGrid: true,
+    cells: it.cardCells || it.cells,
+  }));
+  // Card labels for the 2×2 (+ project return): override via custom card render
+  const cardLabels = ['Situation', 'Your return, after tax', 'Loan cover (lowest year)', `Value today at ${num(V.discountRatePct)}%`, 'Cash back in', 'Whole-project return'];
   const date = m.fixedUntil ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m.fixedUntil)) : null;
   return section('money-bank', heading('Will a bank lend? Return in each situation', chip(headline, scoreBand(V.ok ? (V.bankable ? 100 : 50) : null)))
-    + table(['Situation', 'Your return, after tax', 'Whole-project return', 'Loan cover (lowest year)', `Value today at ${num(V.discountRatePct)}%`, 'Cash back in'], body, 'm88-wide')
+    + table(labels, body, 'm88-wide', '', null)
+    + `<div class="m88-table-cards m88-bank-cards" data-feature="table-cards">${cardItems.map(r => {
+      const pairs = r.cells.map((c, i) => `<div class="m88-kv"><span class="m88-lbl">${esc(cardLabels[i + 1] || '')}</span><div class="m88-kv-val">${c}</div></div>`).join('');
+      return `<article class="m88-data-card"${r.style ? ` style="${r.style}"` : ''}><h3>${esc(r.title)}</h3><div class="m88-kv-list m88-kv-grid">${pairs}</div></article>`;
+    }).join('')}</div>`
     + hint(['Loan cover = cash left each year ÷ loan repayment.',
       fin(r.year3CfadsCr) && `In year 3 the plant earns ${cr(r.year3CfadsCr)} against ${cr(r.year3DebtServiceCr)} of repayments.`,
       fin(B.feedPriceInrT) && `Break-even grass price: ${rs(B.feedPriceInrT, 0)}/t (today ${rs(B.avgFeedPriceInrT, 0)}).`,
@@ -219,9 +297,16 @@ export function bestSizeHTML(vm) {
 export function sizesHTML(vm) {
   const m = vm.money, size = vm.shell.tpd, rows = m.sizes;
   if (!rows) return hint('Comparing plant sizes for this route…');
-  return table(['Size', 'Profit /kg', 'Bad year /kg', 'To build', 'Supply cover'], rows.map(r => tr(`${num(r.tpd)} t/day${r.tpd === size ? ' (yours)' : ''}`, [
-    rated(rs(r.marginKg), moneyBand(r.marginKg)), esc(rs(r.badYearMarginKg ?? r.downsideMargin)), esc(cr(r.upfrontCr)), unit(r.feedCoverage, '×', 1),
-  ])).join('')) + `<div class="m88-actions">${rows.filter(r => r.tpd !== size).map(r => button(`Use ${num(r.tpd)} t/day`, `data-apply-scenario="${esc(r.id)}"`)).join('')}${button('Download comparison (CSV)', 'data-export-scenarios')}</div>`;
+  const labels = ['Size', 'Profit /kg', 'Bad year /kg', 'To build', 'Supply cover'];
+  const items = rows.map(r => {
+    const title = `${num(r.tpd)} t/day${r.tpd === size ? ' (yours)' : ''}`;
+    const cells = [
+      rated(rs(r.marginKg), moneyBand(r.marginKg)), esc(rs(r.badYearMarginKg ?? r.downsideMargin)), esc(cr(r.upfrontCr)), unit(r.feedCoverage, '×', 1),
+    ];
+    return { title, cells, style: theme(moneyBand(r.marginKg)), bandGrid: true };
+  });
+  return table(labels, items.map(it => tr(it.title, it.cells)).join(''), '', '', items)
+    + `<div class="m88-actions">${rows.filter(r => r.tpd !== size).map(r => button(`Use ${num(r.tpd)} t/day`, `data-apply-scenario="${esc(r.id)}"`)).join('')}${button('Download comparison (CSV)', 'data-export-scenarios')}</div>`;
 }
 
 const ASSUMPTIONS = [
@@ -238,9 +323,10 @@ export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
     [`Central grant (GOBARdhan)${fin(m.grantDelay) ? `, paid ${num(m.grantDelay)} months after start` : ''}`, fin(m.grantCr) ? cr(-m.grantCr) : '—'],
     ['Your equity, at peak', cr(m.equityCr)], ['Sales a year', cr(m.cashInCr)],
   ];
+  const fundItems = lines.map(([l, v]) => ({ title: l, cells: [v] }));
   return screen('Money', `${priceToProfitHTML(vm)}${whatIfHTML(vm, whatIfState || {})}${bankHTML(vm)}
     ${bestSizeHTML(vm)}
-    <div class="m88-pair">${section('money-funding', heading('Money in and out, once') + table(['Item', 'Amount'], lines.map(([l, v]) => tr(l, [v])).join('')))}
+    <div class="m88-pair">${section('money-funding', heading('Money in and out, once') + table(['Item', 'Amount'], fundItems.map(it => tr(it.title, it.cells)).join(''), '', '', fundItems))}
     ${section('money-plant-size', heading('Which plant size?') + `<div data-m88-sizes>${sizesHTML(vm)}</div>` + (detailBags.workbench || ''))}</div>
     <details class="m88-card m88-disclosure" data-feature="money-assumptions"><summary>Change an assumption (EPC quote, interest, loan years, staff, power tariff…)</summary>
     <div class="m88-input-grid">${ASSUMPTIONS.map(([key, label, min, step, max]) => `<label>${label}<input type="number" min="${min}" ${max ? `max="${max}"` : ''} step="${step}" data-k="${key}" value="${esc(key === 'grantsCr' && !I.manualOverrides?.grantsCr && !I[key] ? '' : I[key])}"${key === 'grantsCr' ? ` placeholder="${esc(cr(m.grantCr))}"` : ''}></label>`).join('')}</div>
@@ -280,7 +366,8 @@ function siteCard(card, bag) {
       const tone = f.band || (f.warn ? scoreBand(50) : null);
       return `<div class="m88-fact${f.warn ? ' m88-warn' : ''}"${tone ? ` style="${theme(tone)}"` : ''}><b>${esc(f.value)}</b><span>${tone ? `<strong>${tone.label}</strong> · ` : ''}${esc(f.label)}</span></div>`;
     }).join('')}</div>${coverNote}${factorBars}
-    <details class="m88-more" data-feature="site-${id}-detail"><summary>${id === 'plot' ? 'Land checklist' : 'Everything we checked'} (${DETAILS[id]})</summary>
+    <details class="m88-more m88-subsheet" data-feature="site-${id}-detail"><summary>${id === 'plot' ? 'Land checklist' : 'Everything we checked'} (${DETAILS[id]})</summary>
+    <div class="m88-subsheet-bar"><button type="button" class="m88-btn m88-subsheet-back" data-m88-subsheet-back aria-label="Back">← Back</button><span>${id === 'plot' ? 'Land checklist' : 'Everything we checked'}</span></div>
     <div class="m88-detail-body">${detailToc(bag)}${bag || hint('No detailed checks available yet.')}</div></details></section>`;
 }
 export function siteHTML(vm, A, detailBags = {}) {
@@ -325,11 +412,17 @@ function sourceLink(key) {
     ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
 }
 function inputTable(records) {
-  return table(['Input', 'Value', 'Range', 'Basis', 'Source'], records.map(r => tr(r.field, [
-    `${esc(fin(r.value) ? String(r.value) : r.value ?? '—')} ${esc(r.unit)}`,
-    r.low === r.high && r.low != null ? 'Fixed' : `${esc(r.low ?? '—')}–${esc(r.high ?? '—')}`,
-    `${r.manual ? 'Entered' : esc(r.confidence || '—')}<br>${esc(r.method)}`, sourceLink(r.source) + (r.dataDate ? `<br>${esc(r.dataDate)}` : ''),
-  ])).join(''));
+  const labels = ['Input', 'Value', 'Range', 'Basis', 'Source'];
+  const items = records.map(r => ({
+    title: r.field,
+    cells: [
+      `${esc(fin(r.value) ? String(r.value) : r.value ?? '—')} ${esc(r.unit)}`,
+      r.low === r.high && r.low != null ? 'Fixed' : `${esc(r.low ?? '—')}–${esc(r.high ?? '—')}`,
+      `${r.manual ? 'Entered' : esc(r.confidence || '—')}<br>${esc(r.method)}`,
+      sourceLink(r.source) + (r.dataDate ? `<br>${esc(r.dataDate)}` : ''),
+    ],
+  }));
+  return table(labels, items.map(it => tr(it.title, it.cells)).join(''), 'm88-wide', '', items);
 }
 /** Workings slots: inputs, assumptions, monitoring, confirmations, ai, sources.
  * The owner can also pass pricing and strategy (nested with calculated assumptions).
@@ -346,18 +439,23 @@ export function workingsHTML(vm, A, detailBags = {}) {
       return `<li><span class="m88-factor-plain">${esc(plain)}</span>${scale ? `<span class="m88-scale">${esc(scale)}</span>` : ''}</li>`;
     }).join('')}</ul>`
     : '—';
-  const build = w.scoreBuild.map(r => tr(r.label, [unit(r.weightPct, '%'), rated(num(r.score100), scoreBand(r.score100)), num(r.adds, 1),
-    factorList(r.factors),
-  ])).join('');
+  const scoreLabels = ['Part', 'Weight', 'Score', 'Adds', 'Factors'];
+  const scoreItems = w.scoreBuild.map(r => ({
+    title: r.label,
+    cells: [unit(r.weightPct, '%'), rated(num(r.score100), scoreBand(r.score100)), num(r.adds, 1), factorList(r.factors)],
+    style: theme(scoreBand(r.score100)),
+  }));
+  const build = scoreItems.map(it => tr(it.title, it.cells)).join('');
   const foot = `<tfoot>${tr('Total', [unit(w.scoreBuild.reduce((acc, p) => acc + (p.weightPct || 0), 0), '%'), '', rated(num(w.scoreTotal), scoreBand(w.scoreTotal)), range ? `Planning range ${num(range[0])}–${num(range[1])} as quotes replace estimates` : 'Planning range pending'])}</tfoot>`;
   const monitor = `${w.wells.map(x => `<p>${esc(x.name || 'Monitoring well')} · ${unit(x.d, ' km', 1)} · ${unit(x.depth, ' m below ground', 1)} · ${esc(x.date || 'date unavailable')}</p>`).join('')}
     ${w.history.map(h => `<p>${esc(h.at)} · ${num(h.score)}/100 · ${esc(h.reason)}</p>`).join('')}`;
+  const sourceItems = (p?.tasks || []).map(t => ({ title: t.label, cells: [esc(t.state), esc(t.message)] }));
   return screen('Show workings', `${progress}
-    ${section('workings-score-build', heading(`How the score of ${num(w.scoreTotal)} is built`, '', true) + table(['Part', 'Weight', 'Score', 'Adds', 'Factors'], build, 'm88-build', foot))}
+    ${section('workings-score-build', heading(`How the score of ${num(w.scoreTotal)} is built`, '', true) + table(scoreLabels, build, 'm88-build', foot, scoreItems))}
     ${detail('inputs', `Every input, range, calculation and source (${w.records.length})`, (b.inputs || inputTable(w.records)) + `<div class="m88-actions">${button('Restore automatic values', 'data-auto-reset')}${button('Download all inputs (CSV)', 'data-m88-action="export-inputs"')}</div>`, true)}
     ${detail('assumptions', 'Calculated assumptions and utility estimates', [b.assumptions, b.pricing, b.strategy].filter(Boolean).join('') || hint('No additional calculations available.'))}
     ${detail('monitoring', `Monitoring evidence (${w.wells.length}) and score history (${w.history.length})`, b.monitoring || monitor.trim() || hint('No monitoring readings or score history yet.'))}
     ${detail('confirmations', 'Confirmations and quotes', b.confirmations || hint('No confirmation documents available.'))}
     ${detail('ai', 'AI research findings', b.ai || hint('No field research findings yet.'))}
-    ${detail('sources', 'Data sources and freshness', b.sources || (p?.tasks?.length ? table(['Source', 'Status', 'Notes'], p.tasks.map(t => tr(t.label, [esc(t.state), esc(t.message)])).join('')) : hint('No source status available yet.')))}`);
+    ${detail('sources', 'Data sources and freshness', b.sources || (sourceItems.length ? table(['Source', 'Status', 'Notes'], sourceItems.map(it => tr(it.title, it.cells)).join(''), '', '', sourceItems) : hint('No source status available yet.')))}`);
 }
