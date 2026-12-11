@@ -75,10 +75,10 @@ function analysisFor(pin, id) {
 }
 
 test('8.9 version labels', () => {
-  assert.equal(MODEL_LABEL, '8.9');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.9');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.9');
-  assert.equal(MODEL_85_VERSION, '8.9');
+  assert.equal(MODEL_LABEL, '9.0');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-9.0');
+  assert.equal(ESTIMATION_VERSION, 'screening-9.0');
+  assert.equal(MODEL_85_VERSION, '9.0');
   assert.equal(COMPETITION_RADIUS_KM, 100);
   assert.deepEqual(OWN_PROJECT_IDS, ['P-HAPL-TS-0001']);
 });
@@ -96,7 +96,7 @@ test('LFOM mass balance closes: feed = biogas + solid + liquid within 0.5%', () 
 
 test('Pin A LFOM share stored in golden and land acres exact', () => {
   const pin = GOLDEN.pins.A;
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40 }, liveFor(pin), analysisFor(pin, 'A'));
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, liveFor(pin), analysisFor(pin, 'A'));
   const L = A.estimate.lfom;
   assert.ok(L, 'lfom present');
   close(L.landNeededAcres, L.surplusM3Yr / 2.5 * 2.471, 1e-6);
@@ -151,7 +151,7 @@ test('Napier feed overlap weights', () => {
 test('No not-yet-known competition on Pin A, Shaligouraram, Korutla', () => {
   for (const id of ['A', 'Shaligouraram', 'Korutla']) {
     const pin = GOLDEN.pins[id];
-    const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: id === 'Korutla' ? 50 : 40, plantState: /telangana/i.test(pin.state) ? 'TG' : 'AP' }, liveFor(pin, id === 'Korutla' ? 0.4 : 0.55), analysisFor(pin, id));
+    const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: id === 'Korutla' ? 50 : 40, plantState: /telangana/i.test(pin.state) ? 'TG' : 'AP' }, liveFor(pin, id === 'Korutla' ? 0.4 : 0.55), analysisFor(pin, id));
     const fac = A.score.parts.feedstock.factors.find(f => f.label === 'Competition share');
     assert.ok(fac, `${id} competition factor`);
     assert.notEqual(fac.known, false, `${id} competition must be known`);
@@ -163,7 +163,7 @@ test('No not-yet-known competition on Pin A, Shaligouraram, Korutla', () => {
 
 test('Feedstock weights include liquid manure 15% and sum to 100', () => {
   const pin = GOLDEN.pins.A;
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40 }, liveFor(pin), analysisFor(pin, 'A'));
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, liveFor(pin), analysisFor(pin, 'A'));
   const factors = A.score.parts.feedstock.factors;
   const w = factors.reduce((s, f) => s + f.weight, 0);
   close(w, 100, 0.05);
@@ -174,7 +174,7 @@ test('LFOM Watch/Problem adds SITE to-do', () => {
   // Force a high share by shrinking cultivated land (tiny crop fraction).
   const pin = GOLDEN.pins.A;
   const live = liveFor(pin, 0.02);
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40 }, live, analysisFor(pin, 'A'));
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, analysisFor(pin, 'A'));
   assert.ok(A.estimate.lfom.share25 >= 0.30, `share ${A.estimate.lfom.share25}`);
   const todos = todoItems(A, { includeDone: true });
   assert.ok(todos.some(t => t.id === 'verify:lfom' && t.type === 'SITE'), JSON.stringify(todos.map(t => t.id)));

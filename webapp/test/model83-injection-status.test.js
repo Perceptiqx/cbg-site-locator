@@ -31,25 +31,24 @@ test('Model 8.5 normalises listed injection statuses for informational checks', 
   assert.equal(featureStatus({ status: 'Operational' }), 'Operational');
 });
 
-test('Model 8.5 offtake is distance only — status does not change the score', () => {
+test('Model 9.0 offtake certainty — status does not change the score', () => {
   const access = status => offtakeFactors({
-    tpd: 15, scoringModel: '8.5',
+    tpd: 15, scoringModel: '9.0',
     analysis: { tapoff: { d: 1, f: { properties: { status } } }, cgs: { d: 50 }, tapCluster: { radiusKm: 25, plants: 0, tpd: 0 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 6, weightedKm: 20, shortfallPct: 0 } } },
-  }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Injection distance').value;
+  }, { best: { mode: 'trunk', leadMonths: 9 } }).find(f => f.label === 'Offtake certainty').value;
 
-  assert.equal(access('commissioned'), 1);
-  assert.equal(access('under construction'), 1);
-  assert.equal(access('planned'), 1);
-  assert.equal(access(undefined), 1);
+  assert.equal(access('commissioned'), access('under construction'));
+  assert.equal(access('planned'), access(undefined));
+  assert.ok(access('commissioned') >= 0.8);
 });
 
-test('Model 8.7 keeps status informational and uses three-factor offtake', () => {
-  const planned = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, analysis('planned'), null, {});
-  const liveIp = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, analysis('commissioned'), null, {});
+test('Model 9.0 keeps status informational and uses offtake certainty', () => {
+  const planned = evaluateSite({ tpd: 15, scoringModel: '9.0' }, live, analysis('planned'), null, {});
+  const liveIp = evaluateSite({ tpd: 15, scoringModel: '9.0' }, live, analysis('commissioned'), null, {});
   assert.equal(planned.inputs.deliveryMode, liveIp.inputs.deliveryMode);
   assert.equal(planned.inputs.interimDays, liveIp.inputs.interimDays);
   const F = planned.score.parts.offtake.factors;
-  assert.equal(F.length, 3);
-  assert.deepEqual(F.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
+  assert.equal(F.length, 1);
+  assert.deepEqual(F.map(f => f.label), ['Offtake certainty']);
 });

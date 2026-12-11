@@ -2,6 +2,20 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.0 Part 1 — route engine / offtake / running cost — 11 December 2026
+
+Branch `cursor/model-9.0-route-engine-db7b` → base **`dev`** (after #20 @ `24fc360`). Accuracy only; no UI redesign. Parts 2–3 follow.
+
+| § | Change |
+| --- | --- |
+| 1 | **Cascade logistics** (`src/logistics/cascade.js`): live fleet/cascades/GAIL slabs for the pin. Replaces 1.5+0.08×km hire. Priors editable + `unverified` until quoted. Stations: `data/cgd_stations.json` + `public/data/cgd_stations.json`. Sanity: 15×1,000 kg/day @ 40 km ≈ ₹6.9/kg gross; @ 80 km ≈ ₹11/kg |
+| 2 | **Pipeline** (`src/logistics/pipeline.js`): spur+skid CRF, O&M, GAIL tie-in pay, ready year (default 1). Route-specific compression kWh/kg at pin tariff |
+| 3 | **Route engine** (`src/logistics/route-engine.js`): A pipeline alone · B cascade alone if 100% absorbed · C blend pipeline + nearest k stations. Winner = highest annual net margin ₹ cr/yr; tie within 2% → pipeline. Phasing when ready year >1 |
+| 4 | **Offtake 25 pts**: certainty of selling all output. Pipeline confirmed entry = 1.0; cascade share = 0.8. Score = 25 × Σ(share × certainty). Gate amber &lt;100% placeable, red &lt;60% (on offtake part) |
+| 5 | **Running cost 30 pts**: single net all-in ₹/kg on chosen route (delivery net of GAIL + power + feedstock + capital + site works). Separate delivery/power ₹/kg factors removed |
+
+**Tests:** `webapp/test/model90-cascade.test.js`, `model90-route.test.js`; suite green. Version labels **9.0**.
+
 ## Model 8.9 — LFOM land + competition 100 km — 11 December 2026
 
 Branch `cursor/model-8.9-score-factors-db7b` → base **`dev`** (after #18 / #19 @ `48cd5c0`). Spec: Project store `docs/model-8.9-spec.md`. Scope: two feedstock score factors only.

@@ -10,7 +10,9 @@ import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {km} from './lib/geo.js';
-import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,cascadeFleet,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_WATER_LITRES,USABLE_KG_PER_WATER_LITRE,CASCADE_COMPETITION} from './delivery-model.js';
+import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_COMPETITION} from './delivery-model.js';
+import {cascadeLogistics, CASCADE_PRIORS_90} from './logistics/cascade.js';
+import {PIPELINE_PRIORS_90} from './logistics/pipeline.js';
 import {CAPEX_CR_PER_TPD,MACHINERY_SHARE,COMPETITION,COMPETITION_RADIUS_KM,OWN_PROJECT_IDS,DAIRY_FODDER,FOM_MARKET,FOM_CROPLAND_PRIOR,AVAILABLE_EQUITY,OPEX,OPEX_RANGE,PROJECT_COST,PROJECT_COST_RANGE,INTERIM_INJECTION_81,OFFTAKE_COSTING_81,GAIL_OFFTAKE,OPERATING_BASE,NAPIER_BOOK,MARGA_15TPD,FLOOD_MITIGATION,GAIL_SYNCHRO_CGD} from './config/model-config.js';
 import {MODEL_85_VERSION,activeModelVersion} from './config/scoring-mode.js';
 import {featureStatus,normaliseInjectionStatus} from './injection-status.js';
@@ -19,7 +21,7 @@ import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
 import {regionalCascadeKm} from './missing-data.js';
 import {landValueAssessment} from './land-values.js';
-export const ESTIMATION_VERSION = 'screening-8.9';
+export const ESTIMATION_VERSION = 'screening-9.0';
 export {MODEL_85_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD with the Marga scale on Napier EPC. */
 export function plantCapexPrior(I) {
@@ -256,7 +258,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const roadLow=Math.max(.1,allocLow?.weightedKm??regionalRoad?.low??road/1.35);
   const roadHigh=Math.max(road,allocHigh?.weightedKm??regionalRoad?.high??road*1.5);
   const roadBasis=alloc
-    ? `Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}; BGL FY25 context ${CASCADE_COMPETITION.absorptionNoteKgDay} kg/day); straight line × ${detour.toFixed(2)} ${detourNote}${compNote}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km and is costed at ${Math.round(alloc.farthestKm??alloc.maxKm)}+ km`:''}. Excel check ~₹${OFFTAKE_COSTING_81.cascadeLogisticsInrPerKgAt40Km}/kg haul at 40 km. Buyer acceptance unconfirmed`
+    ? `Volume-weighted one-way road distance to ${alloc.outletsUsed} nearest operational outlets at ${OUTLET_ABSORPTION_KG_DAY.cng.base.toLocaleString('en-IN')} kg/day per CNG station and ${OUTLET_ABSORPTION_KG_DAY.mother.base.toLocaleString('en-IN')} kg/day per mother station (range ${OUTLET_ABSORPTION_KG_DAY.cng.low}–${OUTLET_ABSORPTION_KG_DAY.cng.high}; BGL FY25 context ${CASCADE_COMPETITION.absorptionNoteKgDay} kg/day); straight line × ${detour.toFixed(2)} ${detourNote}${compNote}${alloc.shortfallKgDay>0?`; ${Math.round(alloc.shortfallPct)}% of output has no outlet within ${alloc.maxKm} km`:''}. Model 9.0 cascade fleet replaces 1.5+0.08×km hire. Buyer acceptance unconfirmed`
     : regionalRoad
       ? `${regionalRoad.source}. No cascade outlet list or injection point is in reach; buyer acceptance unconfirmed.`
       : 'Nearest operational CNG/mother straight-line × 1.35; no outlet list available; buyer acceptance unconfirmed';
@@ -265,21 +267,45 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   // Credit transport pay per outlet distance band; mean-distance slab is a labelled comparison only.
   I.cascadeTransportPayKg=alloc&&!overrides.roadKm?round(alloc.transportPayKg):null;
   I.cascadeMeanSlabPayKg=alloc?.meanSlabPayKg!=null?round(alloc.meanSlabPayKg):null;
-  const payload=CASCADE_WATER_LITRES.base*USABLE_KG_PER_WATER_LITRE.base;
-  put('cascadePayloadKg',payload,400,CASCADE_WATER_LITRES.high*USABLE_KG_PER_WATER_LITRE.high,'kg/trip',`${CASCADE_WATER_LITRES.base.toLocaleString('en-IN')} water-litre Type-I cascade × ${USABLE_KG_PER_WATER_LITRE.base} kg/L usable (methane 250 bar fill to ~20 bar booster residual); MGL reports ~400 kg actual, vendors 510 kg; 4,500 L ≈ 720 kg, Type-IV 9,360 L ≈ 1,450 kg`);
-  put('cascadeCycleHours',2*I.roadKm/30+2,2*I.roadKm/36+1.5,2*I.roadKm/25+5,'hours','Round trip at 30 km/h rural average (25–36) + 2 h connect/fill/swap with a drop-and-swap cascade; waiting for a 3.5–4 h decant is the high case');
-  put('truckKmRate',15,12,25,'INR/km','LCV running cost: fuel ≈ ₹9.4, tyres ₹1.0, maintenance ₹0.5, tolls ≈ ₹2 per km (Tata 712 LPT TCO, 2025); crew and finance are in the fleet cost. Marga Excel cascade logistics ~₹4.7/kg at 40 km is the order-of-magnitude check');
-  put('tripFixedCost',300,100,800,'INR/trip','Handling, permits and station coordination allowance');
-  const fleet=cascadeFleet({dayKg,payloadKg:I.cascadePayloadKg,oneWayKm:I.roadKm,speedKmh:2*I.roadKm/Math.max(.1,I.cascadeCycleHours-2),handlingHours:2});
-  const vehicles=fleet?.vehicles??Math.max(1,Math.ceil(dayKg/Math.max(1,I.cascadePayloadKg)*I.cascadeCycleHours/20*1.1));
-  put('cascadeAnnualCost',vehicles*14e5,Math.max(1,vehicles-1)*10e5,(vehicles+1)*18e5,'INR/year',`${vehicles} vehicles (trips × cycle hours ÷ 20 working hours + 10% spare) × ₹14 lakh/year: LCV ₹15 lakh + two 3,000 L Type-I cascades at ₹12.3 lakh each (HPCL GeM) annualised, two-shift crew and insurance; km running cost charged separately`);
+  // Model 9.0 cascade logistics (fleet / cascades / GAIL slabs) — editable priors stay unverified until quoted.
+  const cascadeStations=(outlets||[]).map(o=>({
+    name:o.name,operator:o.operator,ga:o.ga,lat:o.lat,lon:o.lon,type:o.type,
+    straightKm:o.d,roadKm:Number.isFinite(o.roadKm)?o.roadKm:o.d*detour,
+    absorptionKgDay:o.absorptionKgDay,kgDay:o.kgDay||o.absorptionKgDay,
+  }));
+  I.cascadeStations=cascadeStations;
+  const C90=cascadeStations.length?cascadeLogistics({
+    stations:cascadeStations,dayKg,
+    opts:{operatingDays:I.days||330,detour},
+  }):null;
+  const P90=CASCADE_PRIORS_90;
+  put('cascadePayloadKg',P90.usableKgTypeI.value,400,P90.usableKgTypeI.value*1.2,'kg/trip',`Model 9.0: usable kg per 4,500 WL Type I cascade (${P90.usableKgTypeI.source}). Status ${P90.usableKgTypeI.status}`);
+  put('cascadeCycleHours',2*I.roadKm/P90.speedKmh.value+P90.swapHours.value+P90.fillBufferHours.value,2*I.roadKm/40+0.75,2*I.roadKm/25+2,'hours',`Model 9.0: 2×km/${P90.speedKmh.value} km/h + swap ${P90.swapHours.value} h + fill buffer ${P90.fillBufferHours.value} h`);
+  put('truckKmRate',P90.dieselInrPerL.value/P90.kmPerLitre.value+P90.tollsInrPerKm.value,8,25,'INR/km',`Model 9.0 diesel ₹${P90.dieselInrPerL.value}/L ÷ ${P90.kmPerLitre.value} km/L + tolls ₹${P90.tollsInrPerKm.value}/km (${P90.dieselInrPerL.status})`);
+  put('tripFixedCost',0,0,0,'INR/trip','Model 9.0: trip fixed cost folded into fleet capital recovery, drivers and panel');
+  const vehicles=C90?.fleet?.trucks??1;
+  put('cascadeAnnualCost',C90?Math.round(C90.cost.annualInr):(vehicles*14e5),0,0,'INR/year',C90
+    ? `Model 9.0 cascade: ${C90.fleet.trucks} trucks + ${C90.fleet.cascades} cascades + ${C90.fleet.drivers} drivers; capital recovery ${P90.capitalRecovery.value}; gross ₹${C90.cost.grossInrPerKg!=null?C90.cost.grossInrPerKg.toFixed(2):'—'}/kg before GAIL payments (${P90.capitalRecovery.status})`
+    : 'No cascade stations within 100 km');
+  I.cascadeLogistics=C90?{
+    version:'9.0',grossInrPerKg:C90.cost.grossInrPerKg,netInrPerKg:C90.cost.netInrPerKg,
+    gailPayInrPerKg:C90.cost.gailPayInrPerKg,annualInr:C90.cost.annualInr,capexCr:C90.cost.capexCr,
+    trucks:C90.fleet.trucks,cascades:C90.fleet.cascades,drivers:C90.fleet.drivers,
+    stationsUsed:C90.alloc.stationsUsed,placeableShare:C90.placeableShare,absorbsAll:C90.absorbsAll,
+    weightedRoadKm:C90.alloc.weightedRoadKm,rows:C90.alloc.rows.slice(0,25),lines:C90.cost.lines,
+    gailPayNote:C90.cost.gailPayNote,priors:P90,
+  }:null;
+  I.cascadeLogisticsGrossKg=C90?.cost?.grossInrPerKg??null;
+  I.cascadeLogisticsNetKg=C90?.cost?.netInrPerKg??null;
   const ladderRaw=outlets.length?cascadeRadiusLadder(outlets,dayKg,allocOpts):null;
   const ladder=ladderRaw?.map(row=>{
-    const trips=I.cascadePayloadKg>0?Math.ceil(dayKg/I.cascadePayloadKg):0;
-    const haul=row.weightedKm!=null&&trips? (trips*(2*row.weightedKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/(dayKg*I.days) : null;
-    return {...row,grossHaulKg:haul==null?null:round(haul)};
+    const sub=cascadeStations.length?cascadeLogistics({
+      stations:cascadeStations.filter(s=>(s.roadKm??s.straightKm*detour)<=row.radiusKm),
+      dayKg,opts:{operatingDays:I.days||330,detour,maxOneWayKm:row.radiusKm},
+    }):null;
+    return {...row,grossHaulKg:sub?.cost?.grossInrPerKg!=null?round(sub.cost.grossInrPerKg):null};
   })||null;
-  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,outletsNeeded:alloc.outletsNeeded,weightedKm:alloc.weightedKm,weightedKmNoCompetition:alloc.weightedKmNoCompetition,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,freeCapacityKgDay:alloc.freeCapacityKgDay,competitorsConsidered:alloc.competitorsConsidered,detour,detourRouted:Number.isFinite(gasRoute?.roadKm)&&dist(analysis.cng)>0.5,detourShrink:true,transportPayKg:alloc.transportPayKg,meanSlabPayKg:alloc.meanSlabPayKg,bands:alloc.bands,perOutletPay:true,crossStateOutlets:alloc.crossStateOutlets||0,ineligibleSkipped:alloc.ineligibleSkipped||0,concentration:alloc.concentration||null,vehicles,trips:fleet?.trips??null,rows:alloc.rows.slice(0,25),ladder}:null;
+  I.cascadePlan=alloc?{outletsUsed:alloc.outletsUsed,outletsNeeded:alloc.outletsNeeded,weightedKm:alloc.weightedKm,weightedKmNoCompetition:alloc.weightedKmNoCompetition,nearestKm:alloc.nearestKm,farthestKm:alloc.farthestKm,shortfallPct:alloc.shortfallPct,freeCapacityKgDay:alloc.freeCapacityKgDay,competitorsConsidered:alloc.competitorsConsidered,detour,detourRouted:Number.isFinite(gasRoute?.roadKm)&&dist(analysis.cng)>0.5,detourShrink:true,transportPayKg:alloc.transportPayKg,meanSlabPayKg:alloc.meanSlabPayKg,bands:alloc.bands,perOutletPay:true,crossStateOutlets:alloc.crossStateOutlets||0,ineligibleSkipped:alloc.ineligibleSkipped||0,concentration:alloc.concentration||null,vehicles,trips:C90?.alloc?.rows?.reduce((s,r)=>s+r.trips,0)??null,rows:alloc.rows.slice(0,25),ladder,model90:I.cascadeLogistics}:null;
   const pipeOpts={trunk:pipelineOption('trunk',dist(analysis.tapoff)),cgd:pipelineOption('cgd',dist(analysis.cgs))},PO=pipeOpts[pipelineTarget];
   I.pipelineOptions=pipeOpts;
   put('pipelineKm',PO.km,PO.kmLow,PO.kmHigh,'km',`${PO.label[0].toUpperCase()+PO.label.slice(1)}${PO.straightKm==null?' unavailable; 25 km fallback':` ${PO.straightKm.toFixed(1)} km straight`} × ${PIPELINE.routeFactor.base} route factor (${PIPELINE.routeFactor.low}–${PIPELINE.routeFactor.high}); operator route, pressure and eligibility unconfirmed`,PO.straightKm==null?'assumptions':'Network dataset');
@@ -291,6 +317,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   put('pipelineLeadMonths',0,0,0,'months',trunkOk
     ? `Model 8.7: PIL tap-off ${Number.isFinite(tapRoad)?tapRoad.toFixed(1)+' km road':''} ≤ ${reach.trunk??20} km — pipeline injection from COD (full capacity); no interim cascade`
     : 'Model 8.7: tap-off beyond 20 km road — cascade basis; no pipeline lead scored');
+  put('pipelineReadyYear',PIPELINE_PRIORS_90.readyYear.value,1,5,'project year',`Model 9.0: ${PIPELINE_PRIORS_90.readyYear.source}. Status ${PIPELINE_PRIORS_90.readyYear.status}`);
   const capex=plantCapexPrior(I);
   put('plantCapexCr',capex.value,capex.low,capex.high,'crore INR',`${I.tpd} TPD × ₹${round(capex.crPerTpd)} crore/TPD (Model 8.7 EPC 5.3 cr/TPD linear; machinery inside EPC). ${capex.basis}; range ×${CAPEX_CR_PER_TPD.low}–×${CAPEX_CR_PER_TPD.high}. No vendor quotation`,'assumptions','Medium');
   {

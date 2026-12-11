@@ -12,6 +12,8 @@ import {nearestAllWeatherKm,autoFloodPlatform} from './site-gates.js';
 import {coverAt} from './land-intelligence.js';
 import {FLOOD_GATE} from './config/model-config.js';
 import {normaliseLivePayload} from './missing-data.js';
+import {evaluateRoutes} from './logistics/route-engine.js';
+import {siteWorksInrPerKg} from './location-cost.js';
 export const ROUTES=['cascade','cgd','trunk'];
 /** Full economics on each delivery route. Model 8.7: no interim; hide routes >150 km. */
 export function routeEconomics(I,C=economics(I,{computeBreakEven:false})){
@@ -80,10 +82,18 @@ export function evaluateSite(raw,live={},analysis={},research=null,{withSensitiv
  I.habitationKm=Number.isFinite(habitat)?habitat:null;
  I.habitationBasis=habitatInfo.basis||null;
  I.tapRoadKm=I.tapRoadKm??estimate.inputs?.tapRoadKm;
+ // Model 9.0 route engine (pipeline / cascade / blend) — needs economics + analysis on the inputs bag.
+ const worksForPlan=siteWorksInrPerKg({...I,economics:C},{roadAccessKm,floodReview:false});
+ const routePlan=evaluateRoutes({
+  ...I,analysis,economics:C,priceKg:C.priceKg,siteWorksKg:worksForPlan.inrPerKg,
+  cascadeStations:I.cascadeStations||estimate.inputs?.cascadeStations,
+  pipelineReadyYear:I.pipelineReadyYear??estimate.inputs?.pipelineReadyYear,
+ });
+ I.routePlan=routePlan;
  const scoreInputs={analysis,estimates:estimate,landDataStep:I.landDataStep,scoringModel:I.scoringModel,routeWeights:I.routeWeights,tpd:I.tpd,days:I.days,deliveryMode:I.deliveryMode,pipelineTarget:I.pipelineTarget,pipelineLeadMonths:I.pipelineLeadMonths,interimDays:0,ownPlantId:I.ownPlantId,ownProjectIds:I.ownProjectIds,competingSupplyPct:I.competingSupplyPct,competingByFeed:I.competingByFeed,needAcres:N.acres,napierAble25:estimate.potentialAcres,gw:nearestGW(live.gw),gwCat:live.gw?.category,waterM3Day:N.waterM3Day,waterSupplyM3Day:W.available,
-  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,habitationKm:I.habitationKm,habitationBasis:I.habitationBasis,tapRoadKm:I.tapRoadKm,mixValid:F.valid,economics:C,routes,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
+  villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,habitationKm:I.habitationKm,habitationBasis:I.habitationBasis,tapRoadKm:I.tapRoadKm,mixValid:F.valid,economics:C,routes,routePlan,deliveryCostKg:delivery(I).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,W.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,floodMitigation:I.floodMitigation===true,
-  flood,land:live.land||null,osm:live.osm||null,roadAccessKm,pinLandClass,hflSafe:raw?.hflSafe===true,interestPct:I.interestPct,years:I.years};
+  flood,land:live.land||null,osm:live.osm||null,roadAccessKm,pinLandClass,hflSafe:raw?.hflSafe===true,interestPct:I.interestPct,years:I.years,siteWorksKg:worksForPlan.inrPerKg};
  const score=siteScore(scoreInputs);
  const basisRoute=score.strategy?.bestRoute||I.deliveryMode||null;
  const basisInputs=basisInputsOf(I,score);

@@ -40,10 +40,10 @@ test('8.7 nearby tap uses trunk basis (no interim route)', () => {
   assert.ok(!routes.interim, 'interim route removed in 8.7');
 });
 
-test('8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penalty)', () => {
+test('9.0 offtake: 0.8 km tap-off any status → high certainty (no status penalty)', () => {
   for (const status of ['planned', 'commissioned', 'under construction', 'unknown']) {
     const factors = offtakeFactors({
-      scoringModel: '8.5', tpd: 15,
+      scoringModel: '9.0', tpd: 15,
       analysis: {
         tapoff: { d: 0.8, f: { properties: { status } } },
         cgs: { d: 50 },
@@ -52,35 +52,36 @@ test('8.5 offtake: 0.8 km tap-off any status → ≈99 distance (no status penal
       },
       estimates: { inputs: { cascadePlan: { outletsUsed: 4, weightedKm: 82, shortfallPct: 0 } } },
     }, { best: { mode: 'trunk' } });
-    assert.equal(factors.length, 3, status);
-    assert.deepEqual(factors.map(f => f.label), ['Injection distance', 'Route feasible', 'Capacity headroom']);
-    const inj = factors.find(f => f.label === 'Injection distance');
-    assert.equal(inj.weight, 65, status);
-    assert.ok(inj.value >= 0.99, `${status} offtake ${inj.value}`);
+    assert.equal(factors.length, 1, status);
+    assert.deepEqual(factors.map(f => f.label), ['Offtake certainty']);
+    const inj = factors.find(f => f.label === 'Offtake certainty');
+    assert.equal(inj.weight, 100, status);
+    assert.ok(inj.value >= 0.8, `${status} offtake ${inj.value}`);
   }
 });
 
-test('8.5 offtake: no injection in reach → cascade km on injection-distance factor', () => {
+test('9.0 offtake: no injection in reach → cascade certainty 0.8', () => {
   const factors = offtakeFactors({
-    scoringModel: '8.5', tpd: 15,
+    scoringModel: '9.0', tpd: 15,
     analysis: { tapoff: { d: 60 }, cgs: { d: 80 }, tapCluster: { plants: 0, tpd: 0 }, ga: { residual_tpd: 5 } },
     estimates: { inputs: { cascadePlan: { outletsUsed: 8, weightedKm: 15, shortfallPct: 0 } } },
   }, { best: { mode: 'cascade' } });
-  assert.equal(factors.length, 3);
-  const inj = factors.find(f => f.label === 'Injection distance');
-  assert.equal(inj.weight, 65);
-  assert.ok(inj.value >= 0.99, `15 km cascade → ${inj.value}`);
-  assert.match(inj.basis, /cascade/i);
+  assert.equal(factors.length, 1);
+  const inj = factors.find(f => f.label === 'Offtake certainty');
+  assert.equal(inj.weight, 100);
+  assert.ok(inj.value >= 0.7, `cascade certainty → ${inj.value}`);
+  assert.match(inj.basis, /cascade|certainty/i);
 });
 
-test('8.5 keeps downside scale for verdict but excludes margins from Location cost', () => {
+test('9.0 keeps downside scale for verdict but Running cost excludes margins', () => {
   assert.deepEqual(ECONOMICS_SCALE.downside, [0.15, -0.10]);
   assert.ok(!GLOBALS.economics_scale.calibration_note, '8.3 sync-cap recalibration note removed');
   const F = economicsFactors(
-    { scoringModel: '8.5', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15 },
-    { best: { mode: 'trunk', marginKg: 20, downsideMargin: -5, feedKg: 28, deliveryGrossKg: 2, powerKg: 10 } },
+    { scoringModel: '9.0', tpd: 15, days: 330, utilisationPct: 90, interestPct: 10, years: 15,
+      economics: { costs: { feedstock: 28, power: 10, capital: 20 }, costKg: 60 } },
+    { best: { mode: 'trunk', marginKg: 20, downsideMargin: -5, feedKg: 28, deliveryGrossKg: 2, powerKg: 10, capitalKg: 20, costKg: 60 } },
   );
-  assert.equal(F.length, 5);
+  assert.equal(F.length, 1);
   assert.ok(!F.some(f => /margin/i.test(f.label)));
 });
 

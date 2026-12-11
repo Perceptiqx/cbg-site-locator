@@ -38,7 +38,7 @@ test('8.7 defaults to trunk from COD when tap is nearby', () => {
   assert.equal(A.inputs.interimDays, 0);
   assert.ok(byMode(A).trunk, 'trunk economics are on the route table');
   assert.ok(!byMode(A).interim, 'interim route removed');
-  assert.equal(A.score.version ?? A.score.modelVersion, '8.9');
+  assert.equal(A.score.version ?? A.score.modelVersion, '9.0');
 });
 
 test('custom routeWeights still open the what-if portfolio under 8.5', () => {
@@ -62,11 +62,11 @@ test('8.5 offtake route credit is uncapped by GA residual', () => {
   assert.equal(small.score.parts.offtake.gail.credit, 1);
 });
 
-test('8.5 injection distance uses the closer reachable point', () => {
-  const A = site(0.8, 30, 13.92, { scoringModel: '8.5' });
-  const distance = A.score.parts.offtake.factors.find(x => x.label === 'Injection distance');
-  assert.equal(distance.value, 1);
-  assert.match(distance.basis, /0\.8 km/);
+test('9.0 offtake certainty is high when trunk entry is in reach', () => {
+  const A = site(0.8, 30, 13.92, { scoringModel: '9.0' });
+  const certainty = A.score.parts.offtake.factors.find(x => x.label === 'Offtake certainty');
+  assert.ok(certainty.value >= 0.8);
+  assert.match(certainty.basis, /certainty|pipeline|cascade|placeable/i);
 });
 
 test('a confirmed delivery route still overrides the phased path', () => {

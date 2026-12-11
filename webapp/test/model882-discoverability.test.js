@@ -83,16 +83,16 @@ function maxDetailsDepth(html) {
 }
 
 test('8.8.2 version labels', () => {
-  assert.equal(MODEL_85_VERSION, '8.9');
-  assert.equal(DEFAULT_SCORING_MODEL, '8.9');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-8.9');
-  assert.equal(ESTIMATION_VERSION, 'screening-8.9');
-  assert.equal(normaliseScoringModel('8.8.1'), '8.9');
+  assert.equal(MODEL_85_VERSION, '9.0');
+  assert.equal(DEFAULT_SCORING_MODEL, '9.0');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-9.0');
+  assert.equal(ESTIMATION_VERSION, 'screening-9.0');
+  assert.equal(normaliseScoringModel('8.8.1'), '9.0');
 });
 
 test('8.8.2 grass card facts match land accounting', () => {
   const live = pinALive(), an = pinAAnalysis();
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   const grass = vm.site.grass;
   const land = A.estimate.procurement.landAccounting;
@@ -118,8 +118,8 @@ test('8.8.2 grass card facts match land accounting', () => {
 
 test('8.8.2 Pin A best size names binding limit', async () => {
   const live = pinALive(), an = pinAAnalysis();
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
-  const rows = await buildScenarioRows({ tpd: 15, scoringModel: '8.9', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const rows = await buildScenarioRows({ tpd: 15, scoringModel: '9.0', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place, workbenchRows: rows });
   const best = vm.money.bestSize;
   assert.ok(best?.tpd, 'expected a recommended TPD');
@@ -135,7 +135,7 @@ test('8.8.2 Pin A best size names binding limit', async () => {
 
 test('8.8.2 best-size loading wrapper is replaceable when workbench rows arrive', async () => {
   const live = pinALive(), an = pinAAnalysis();
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
   const loadingVm = analysisViewModel(A, { place: live.place, workbenchRows: null });
   assert.equal(loadingVm.money.sizes, null);
   const loading = bestSizeHTML(loadingVm);
@@ -144,7 +144,7 @@ test('8.8.2 best-size loading wrapper is replaceable when workbench rows arrive'
 
   // Same path feasibility.js uses: find #m88-money-best-size and replace outerHTML.
   const host = { innerHTML: `<div>${loading}<div data-m88-sizes></div></div>` };
-  const rows = await buildScenarioRows({ tpd: 15, scoringModel: '8.9', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
+  const rows = await buildScenarioRows({ tpd: 15, scoringModel: '9.0', pinLandClass: 40, deliveryMode: 'trunk' }, live, an, null, {});
   const readyVm = analysisViewModel(A, { place: live.place, workbenchRows: rows });
   const found = /id="m88-money-best-size"/.test(host.innerHTML);
   assert.equal(found, true);
@@ -165,7 +165,7 @@ test('8.8.2 top bar: title above controls; buttons/labels nowrap (900 and 1280)'
   assert.doesNotMatch(css, /@container m88-shell \(min-width: 900px\)\s*\{[\s\S]*?\.m88-topbar[\s\S]*?flex-wrap:\s*nowrap/);
 
   const live = pinALive(), an = pinAAnalysis();
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   const bar = shellTopBarHTML(vm, { pt: an.pt });
   assert.match(bar, /m88-topbar-id[\s\S]*m88-actions/);
@@ -205,7 +205,7 @@ test('8.8.2 top bar: title above controls; buttons/labels nowrap (900 and 1280)'
 
 test('8.8.2 fold depth under Site Everything we checked is ≤2', () => {
   const live = pinALive(), an = pinAAnalysis();
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, an, null, {});
   const vm = analysisViewModel(A, { place: live.place });
   // Simulate feasibility bags: outer m88-more + one subfold, bodies already flattened.
   const bag = `<details class="sec m88-subfold" id="m88-detail-feed" data-sec="feed"><summary><span class="sec-t">Napier procurement and land</span></summary><div class="sec-b"><div class="m88-unpacked"><h4 class="m88-unpacked-title">Zones</h4><p>flat</p></div></div></details>`;
@@ -215,7 +215,7 @@ test('8.8.2 fold depth under Site Everything we checked is ≤2', () => {
 
 test('8.8.2 legacy Napier score only in Workings', () => {
   const live = pinALive(), an = pinAAnalysis();
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.9', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, an, null, {});
   const siteProc = procurementHTML(A.estimate, A.inputs);
   assert.doesNotMatch(siteProc, /Napier score scrutiny/);
   assert.doesNotMatch(siteProc, /Legacy Napier suitability \(not used in the score\)/);

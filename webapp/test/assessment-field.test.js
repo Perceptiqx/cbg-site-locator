@@ -90,7 +90,7 @@ test('scaleByPercentiles: p10→100, p90→0; delivery has span; flat FOM is kno
 test('library site_score_weights / scales / gates present', () => {
   assert.equal(SITE_SCORE_WEIGHTS.economics, 30);
   assert.equal(SITE_SCORE_WEIGHTS.offtake, 25);
-  assert.equal(SITE_SCORE_WEIGHTS.location_cost.feedstock, 35);
+  assert.equal(SITE_SCORE_WEIGHTS.location_cost.netAllIn, 100);
   assert.ok(SITE_SCORE_SCALES.deliveryGrossInrPerKg.p10 < SITE_SCORE_SCALES.deliveryGrossInrPerKg.p90);
   assert.ok(SITE_SCORE_SCALES.excludedFactors?.includes('feedstockInrPerKg'));
   assert.ok(LAND_USE_GATE.failClasses.includes(80));
