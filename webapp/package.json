@@ -16,6 +16,8 @@
     "geocode": "node scripts/geocode.mjs",
     "deploy": "npx vercel --prod",
     "test": "node --test test/*.test.js",
+    "test:e2e": "playwright test",
+    "test:e2e:shots": "playwright test e2e/model884-responsive.spec.js --grep '390x844|820x1180|1180x820'",
     "refresh-data": "node scripts/refresh-data.mjs",
     "industry:refresh": "node --env-file-if-exists=.env.local scripts/refresh-industries.mjs"
   },
@@ -24,6 +26,7 @@
     "maplibre-gl": "^5.24.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "vite": "^7.3.8"
   }
 }

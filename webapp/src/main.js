@@ -5,7 +5,9 @@ import './product.css';
 import './clean-workspace.css';
 import './analysis-workspace.css';
 import './ui/model88.css';
+import './ui/model884-responsive.css';
 import {sharedSitePoint} from './panel-navigation.js';
+import { bindSheetDrag } from './ui/responsive-shell.js';
 import {initProduct} from './product.js';
 import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
@@ -73,6 +75,7 @@ async function boot() {
   });
   industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
   initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct(); initInspectCard();
+  bindSheetDrag(document.getElementById('panel'));
   $('#btn-menu').onclick = () => toggleLayers();
   // Search button is wired in initSearch (coordinates first, then places).
   const ready = () => $('#loading').classList.add('done');

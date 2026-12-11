@@ -1,9 +1,10 @@
 import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js';
 import {viewFor,applyAnalysisView} from './analysis-views.js';
 import {analysisViewModel} from './ui/view-model.js';
-import {shellTopBarHTML,tabsHTML,decisionHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,whatIfHTML} from './ui/screens.js';
+import {shellTopBarHTML,tabsHTML,peekSummaryHTML,decisionHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,whatIfHTML} from './ui/screens.js';
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
+import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
 // 10/15/20/25/50 km (live satellite land cover), village setback, power, water, soil,
 // nearby industries (live OSM + researched mills), revenue. Every input is editable and
@@ -98,6 +99,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const history=[];
   const progress=analysisProgress();
   let selectedView='decision', vm, shocks={};
+  let unwireResponsive=null;
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all'};
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
@@ -107,7 +109,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
-  el._dispose=()=>{progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -176,12 +178,16 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${opts.siteTools||''}`;
     const workbench=sec('workbench','Compare all sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>');
     const whatIfState=Object.keys(shocks).length?moneyWhatIf(A,shocks):{};
-    el.innerHTML=`<div class="m88-shell">${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,exportMenuHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
+    el.innerHTML=`<div class="m88-shell">${peekSummaryHTML(vm)}${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,exportMenuHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
       <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm,A)}</section>
       <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench})}</section>
       <section data-analysis-view="site" role="tabpanel" aria-label="Site checks">${siteHTML(vm,A,details)}</section>
       <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
+    unwireResponsive?.();
+    unwireResponsive=wireResponsiveShell(el);
+    if(typeof document?.getElementById==='function')openSheet(document.getElementById('panel'));
+    enhanceTablesToCards(el);
     const basisLoad=A.basisNeeds||A.needs;
     const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:basisLoad.kwhDay??estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:basisLoad.kva??estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,strategy:S.strategy,basisRoute:A.basisRoute||null,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:basisC,planEconomics:A.economics,investment:investmentSummary(A.investment),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
     const liveSnapshots=extractSiteLiveSnapshots(live);
@@ -575,6 +581,18 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(d.dataset.sec==='workbench'&&d.open)scheduleWorkbench();
   }, true);
   el.onclick = e => {
+    const stepBtn = e.target.closest?.('[data-m88-tpd-step]');
+    // Require a real step control (harness stubs often return the same node from closest()).
+    if (stepBtn && stepBtn.dataset?.m88TpdStep != null && stepBtn.dataset.m88TpdStep !== '') {
+      e.preventDefault?.();
+      const delta = Number(stepBtn.dataset.m88TpdStep) || 0;
+      const input = el.querySelector('input[data-k="tpd"]');
+      const next = Math.max(1, Math.min(100, Math.round((Number(input?.value) || I.tpd || 15) + delta)));
+      I = normaliseInputs({ ...I, tpd: next });
+      setDraft(pt, I, el._scenario?.snapshot);
+      render();
+      return;
+    }
     const b = e.target.closest('button, [data-m88-jump], [data-m88-tab]'); if (!b || b.dataset.act) return;
     const {m88Tab:tab,m88Jump:jump,m88Action:action,m88Preset:preset,m88DownloadProof:proofId}=b.dataset;
     if(tab||jump){
