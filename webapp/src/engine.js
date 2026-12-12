@@ -74,6 +74,13 @@ export function normaliseInputs(raw = {}) {
   // Model 8.7: no interim phase — migrate legacy interim → trunk/cgd target.
   if (raw.deliveryMode === 'interim') I.deliveryMode = I.pipelineTarget === 'cgd' ? 'cgd' : 'trunk';
   else I.deliveryMode = ['cascade','cgd','trunk'].includes(raw.deliveryMode) ? raw.deliveryMode : 'cascade';
+  // Model 9.1: I.route = 'best' | route id (trunk|cgd|cascade|blend-<pipe>-k<n>).
+  I.route = raw.route == null || raw.route === '' ? 'best' : String(raw.route);
+  I.routeCost = raw.routeCost && typeof raw.routeCost === 'object' ? { ...raw.routeCost } : null;
+  // Keep routeCost only when I.route names that option (inputsForRoute sets both together).
+  if (I.routeCost && (I.route === 'best' || (I.routeCost.routeId && I.route !== I.routeCost.routeId))) {
+    I.routeCost = null;
+  }
   I.interimDays = 0;
   I.pipelineLeadMonths = 0;
   // Price and energy basis follow the scheme unless entered by the user. A value equal to the scheme it
@@ -170,6 +177,34 @@ export function delivery(raw,N=needs(raw)) {
   const trips=I.cascadePayloadKg>0 ? Math.ceil(dayKg/I.cascadePayloadKg) : null;
   const cascadeKnown=trips!=null && I.roadKm>0 && (I.truckKmRate>0||I.tripFixedCost>0);
   const credit=routeCredits(I);
+  // Model 9.1: shared route-cost lines (trunk / cgd / cascade / blend) override the legacy delivery quote.
+  const RC=I.routeCost;
+  if(RC&&Number.isFinite(RC.deliveryNetKg)){
+    const selectedCapital=Number.isFinite(RC.deliveryCapitalKg)?RC.deliveryCapitalKg:0;
+    const selected=RC.deliveryNetKg;
+    const selectedGross=Number.isFinite(RC.deliveryGrossKg)?RC.deliveryGrossKg:selected+(RC.gailPayKg||0);
+    // Pipe spur/skid only (cascade fleet stays inside delivery ₹/kg).
+    const pipelineCapital=(Number.isFinite(RC.pipelineCapexCr)?RC.pipelineCapexCr:0)*1e7;
+    return {
+      cascade:RC.mode==='cascade'?selected:null,
+      cascadeHaulKg:RC.mode==='cascade'||RC.mode==='blend'?selectedGross-(I.compressionKwhKg*I.tariff||0):null,
+      cascadeGrossKg:RC.mode==='cascade'?selectedGross:null,
+      pipelineAidInr:0,
+      pipeline:RC.mode==='cascade'?null:selected,
+      pipelineGrossKg:RC.mode==='cascade'?null:selectedGross,
+      pipelineCapitalKg:selectedCapital,
+      selected,selectedGross,selectedCapital,
+      selectedCash:selected-selectedCapital,
+      cascadeCash:RC.mode==='cascade'?selected:null,
+      pipelineCash:RC.mode==='cascade'?null:selected-selectedCapital,
+      interimFraction:0,pipelineShare:RC.mode==='cascade'?0:1,
+      credit:{...credit,selected:RC.gailPayKg??credit.selected,pipeline:RC.gailPayKg??credit.pipeline,cascade:RC.gailPayKg??credit.cascade},
+      selectedCredit:RC.gailPayKg??credit.selected,
+      trips,vehicles:trips&&I.cascadeCycleHours>0?Math.ceil(trips*I.cascadeCycleHours/24):null,
+      pipelineCapital,annualKg,dayKg,routeCost:RC,
+      warnings:['Road/pipeline routes and operator acceptance require verification.',!I.roadVerified&&'Road km are unverified.',(RC.mode==='trunk'||RC.pipelineMode==='trunk')&&'Cluster members, pressure, allocation and commissioning date require agreement.'].filter(Boolean),
+    };
+  }
   // Model 9.0: live cascade fleet/cascades when estimation attached a logistics block; else workbook hire 1.5+0.08×km.
   const cascadeHaulTruckKg=cascadeKnown ? (trips*(2*I.roadKm*I.truckKmRate+I.tripFixedCost)*I.days+I.cascadeAnnualCost)/annualKg : null;
   const cascadeHaulKg=Number.isFinite(I.cascadeLogisticsGrossKg) ? I.cascadeLogisticsGrossKg
@@ -308,7 +343,8 @@ export function economics(raw,{computeBreakEven=true}={}) {
       labour:I.labourLakhYr*1e5/kg,maintenance:I.maintenanceLakhYr*1e5/kg,other:I.otherOpexLakhYr*1e5/kg,capital:(recoverablePlant+powerCapital+idcCapital)*factor/kg,
       digestateDisposal:DG.disposalT>0?DG.disposalAnnual/kg:null};
     const known=Object.values(costs).filter(v=>v!=null).reduce((s,v)=>s+v,0);
-    const pipelineFraction=I.deliveryMode==='cascade'?0:1;
+    // Model 9.1: blend/trunk/cgd recover pipe connection; cascade fleet stays inside delivery ₹/kg.
+    const pipelineFraction=I.routeCost?(I.routeCost.mode==='cascade'?0:1):(I.deliveryMode==='cascade'?0:1);
     const pipelineRecovery=D.pipelineCapital*factor*pipelineFraction;
     const capitalAnnual=(recoverablePlant+powerCapital+waterCapital+idcCapital)*factor+pipelineRecovery;
     // One FOM function for Location-cost and margin (workbook rule).
@@ -357,7 +393,11 @@ export function economics(raw,{computeBreakEven=true}={}) {
   if(D.selected==null)gaps.push('delivery quote');if(!I.plantCapexCr)gaps.push('EPC capital');if(!I.powerFixedLakh&&!I.lineLakhKm)gaps.push('power connection quote');
   if(!I.waterPriceM3&&!I.waterCapexLakh)gaps.push('water cost');if(I.ownFarmSharePct>0&&!I.farmCostAcreYr)gaps.push('own farming cost');if(!I.labourLakhYr)gaps.push('labour');if(!I.maintenanceLakhYr)gaps.push('maintenance');
   const complete=!gaps.length,estimated=I.planningEstimate===true,displayable=F.valid&&(complete||estimated);
-  const projectCapital=plantCapital+powerCapital+waterCapital+(I.deliveryMode==='cascade'?0:D.pipelineCapital);
+  // Model 9.1: pipe connection capital on trunk/cgd/blend; cascade fleet is recovered in delivery ₹/kg only.
+  const pipeCapexInr=I.routeCost
+    ?(I.routeCost.mode==='cascade'?0:(Number.isFinite(I.routeCost.pipelineCapexCr)?I.routeCost.pipelineCapexCr:0)*1e7)
+    :(I.deliveryMode==='cascade'?0:D.pipelineCapital);
+  const projectCapital=plantCapital+powerCapital+waterCapital+pipeCapexInr;
   const userGrant=I.manualOverrides?.grantsCr===true||I.grantsCr>0;
   const aidCr=Math.min(projectCapital/1e7,userGrant?I.grantsCr:aid.centralReceived),shareSum=aid.tranches.reduce((s,t)=>s+t.share,0)||1;
   const aidSchedule=aid.tranches.map(t=>({monthFromCod:t.monthFromCod,cr:aidCr*t.share/shareSum}));

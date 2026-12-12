@@ -91,7 +91,7 @@ test('grouped ledger (including displayed paise) reconciles for each route, rout
     const live = pinALive();
     live.place.state = state;
     const input = {
-      deliveryMode: mode, manualOverrides: { deliveryMode: true },
+      deliveryMode: mode, route: portfolio ? 'best' : mode, manualOverrides: { deliveryMode: true },
       routeWeights: portfolio ? { cascade: 1, trunk: 1 } : {}, evidence: { offtake: !portfolio },
     };
     const A = evaluateSite(input, live, pinAAnalysis());

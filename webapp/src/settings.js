@@ -130,7 +130,7 @@ export function showSettings() {
     <p class="hint">Model <b>9.0</b> is the only scoring model. Stored preferences <code>7.3k</code>–<code>8.9</code> force-migrate to 9.0. Saved assessment snapshots keep their own <code>modelVersion</code> label and show "Older model — reassess" when it differs.</p>
     <p class="hint">Active: ${esc(SCORING_MODELS['9.0'].label)} (${esc(SCORING_MODELS['9.0'].version)}).</p>
     <h4>Route weights (9.0)</h4>
-    <p class="hint">Model 9.0 picks the route by highest annual net margin (pipeline / cascade / blend). Portfolio what-if weights remain for sensitivity; Running cost scores net all-in ₹/kg on the chosen route.</p>
+    <p class="hint">Model 9.1 picks the route by highest annual surplus (pipeline / cascade / blend); score and money use the same route. Portfolio what-if weights remain for sensitivity; Running cost scores net all-in ₹/kg on the chosen route.</p>
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>
     <h3>Data &amp; sources</h3><p class="hint">Live site work uses a two-job queue. Precomputed snapshots and 0.25° grid tiles never block pin evaluation; missing snapshots fall back to library defaults (status <b>estimated</b>). <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>

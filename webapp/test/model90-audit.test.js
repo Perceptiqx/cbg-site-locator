@@ -69,7 +69,7 @@ function evalPin(p) {
   const cat = gwCategoryAt(p.lon, p.lat, { live: live.gw?.category || null });
   if (cat) live.gw = { ...(live.gw || {}), category: cat };
   const A = evaluateSite(
-    { tpd: 15, scoringModel: '9.0', pinLandClass: live.landcoverAtPin?.class },
+    { tpd: 15, scoringModel: '9.1', pinLandClass: live.landcoverAtPin?.class },
     live,
     fix.analysis,
     null,
@@ -329,6 +329,30 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
       for (const f of pinA.flipsIf) {
         console.log(`FLIPS_IF\tA\tif=${f.if}\twins=${f.wins}\tflips=${f.flips}`);
       }
+    }
+
+    // Model 9.1 golden table: best route, then trunk-only and cascade-only score & margin.
+    console.log('ROUTE_TABLE\tid\tbest\tbestScore\tbestMargin\ttrunkScore\ttrunkMargin\tcascadeScore\tcascadeMargin');
+    for (const p of PINS) {
+      const { A } = evalPin(p);
+      const best = (A.routes || []).find(r => r.chosen) || null;
+      const trunk = (A.routes || []).find(r => r.id === 'trunk') || null;
+      const cas = (A.routes || []).find(r => r.id === 'cascade') || null;
+      console.log(`ROUTE_TABLE\t${p.id}\t${best?.id || '—'}\t${best?.siteScore ?? '—'}\t${best?.margin?.toFixed?.(2) ?? '—'}\t${trunk?.siteScore ?? '—'}\t${trunk?.margin?.toFixed?.(2) ?? '—'}\t${cas?.siteScore ?? '—'}\t${cas?.margin?.toFixed?.(2) ?? '—'}`);
+    }
+    if (pinA) {
+      const { A } = evalPin(PINS.find(p => p.id === 'A'));
+      const best = A.routes?.find(r => r.chosen);
+      const trunk = A.routes?.find(r => r.id === 'trunk');
+      const cas = A.routes?.find(r => r.id === 'cascade');
+      assert.equal(best?.id, 'blend-trunk-k9', `Pin A best route ${best?.id}`);
+      assert.equal(best?.cascadeStations, 9);
+      assert.ok(Math.abs((best?.siteScore ?? 0) - 88.2) / 88.2 <= 0.025, `Pin A best score ${best?.siteScore}`);
+      assert.ok(Math.abs((trunk?.siteScore ?? 0) - 87.0) / 87.0 <= 0.025, `Pin A trunk score ${trunk?.siteScore}`);
+      assert.ok(Math.abs((cas?.siteScore ?? 0) - 87.2) / 87.2 <= 0.025, `Pin A cascade score ${cas?.siteScore}`);
+      assert.ok(Math.abs((trunk?.margin ?? 0) - 23.82) <= 0.2, `Pin A trunk margin ${trunk?.margin}`);
+      assert.ok(Math.abs((cas?.margin ?? 0) - 25.7) <= 0.25, `Pin A cascade margin ${cas?.margin}`);
+      console.log(`PIN_A_91\tbest=${best?.id}\tscore=${best?.siteScore}\ttrunk=${trunk?.siteScore}/${trunk?.margin?.toFixed(2)}\tcascade=${cas?.siteScore}/${cas?.margin?.toFixed(2)}`);
     }
 
     for (const id of ['Khammam', 'Suryapet', 'Adilabad', 'Shaligouraram', 'Korutla', 'Madhira', 'Shamshabad']) {

@@ -80,16 +80,18 @@ test('A2: each route carries its own credit; a user-entered credit overrides all
 });
 
 test('A2: base margin includes the delivery credit; the downside excludes it', () => {
-  const A = evaluateSite({ scoringModel: '8.7', tpd: 15, deliveryMode: 'trunk' }, live, site(1.5));
-  const zero = economics({ ...A.inputs, deliveryCreditKg: 0, manualOverrides: { ...A.inputs.manualOverrides, deliveryCreditKg: true } });
-  close(A.economics.marginKg - zero.marginKg, A.economics.deliveryCreditKg || 2, 0.05);
-  // Downside excludes compression payment; absolute levels may differ with tornado.
-  assert.ok(A.economics.downsideMargin < A.economics.marginKg);
+  // Model 9.1: credit delta measured on deliveryMode economics (no routeCost overlay).
+  const A = evaluateSite({ scoringModel: '8.7', tpd: 15, deliveryMode: 'trunk', route: 'trunk' }, live, site(1.5));
+  const I = { ...A.inputs, deliveryMode: 'trunk', route: 'trunk', routeCost: null };
+  const C = economics(I, { computeBreakEven: false });
+  const zero = economics({ ...I, deliveryCreditKg: 0, manualOverrides: { ...I.manualOverrides, deliveryCreditKg: true } }, { computeBreakEven: false });
+  close(C.marginKg - zero.marginKg, C.deliveryCreditKg || 2, 0.05);
+  assert.ok(C.downsideMargin < C.marginKg);
 });
 
 test('A2: with payments in the base case, the cascade credit (₹8) can outweigh a short trunk spur (₹2)', () => {
   const A = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5));
-  const R = Object.fromEntries(A.score.strategy.routes.map(r => [r.mode, r]));
+  const R = Object.fromEntries(routeEconomics(A.inputs).map(r => [r.mode, r]));
   assert.ok(R.trunk.deliveryKg + R.trunk.creditKg < R.cascade.deliveryKg + R.cascade.creditKg, 'physical cost: spur is cheaper');
   assert.ok(R.cascade.creditKg - R.trunk.creditKg >= 6);
 });
@@ -131,7 +133,9 @@ test('A4: state incentive by state, cap and minimum size', () => {
 });
 
 test('A4: state credit enters the base margin; central aid deducted before recovery', () => {
-  const A = evaluateSite({ scoringModel: '8.7', tpd: 15, deliveryMode: 'trunk' }, live, site(1.5)), C = A.economics, I = A.inputs;
+  const A = evaluateSite({ scoringModel: '8.7', tpd: 15, deliveryMode: 'trunk', route: 'trunk' }, live, site(1.5));
+  const I = { ...A.inputs, deliveryMode: 'trunk', route: 'trunk', routeCost: null };
+  const C = economics(I, { computeBreakEven: false });
   assert.equal(I.plantState, 'AP');
   const eq = C.capitalAid.stateAnnual * 1e7 * crf(I.interestPct / 100, I.years) / crf(I.interestPct / 100, 5);
   close(C.stateCreditKg, eq / C.annualKg, 1e-9);

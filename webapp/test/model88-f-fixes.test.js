@@ -70,7 +70,7 @@ test('8.8.1 F: Decision and Money share one cash payback from build start', () =
 });
 
 test('8.9 version label', () => {
-  assert.equal(MODEL_85_VERSION, '9.0');
-  assert.equal(normaliseScoringModel('8.8.1'), '9.0');
-  assert.equal(normaliseScoringModel('7.3k'), '9.0');
+  assert.equal(MODEL_85_VERSION, '9.1');
+  assert.equal(normaliseScoringModel('8.8.1'), '9.1');
+  assert.equal(normaliseScoringModel('7.3k'), '9.1');
 });

@@ -47,7 +47,10 @@ test('phased score basis resolves to the trunk delivery path in the summary', ()
   assert.equal(A.score.strategy.bestRoute, 'trunk');
   assert.equal(A.basisRoute, A.score.strategy.bestRoute);
   assert.equal(A.basisRoute, 'trunk');
-  assert.ok(Math.abs(A.basisEconomics.marginKg - A.score.strategy.routes.find(r => r.mode === A.basisRoute).marginKg) < 0.05);
+  // 9.1: basis money follows the chosen option (often a trunk-legged blend), not pure trunk.
+  const chosen = A.routes?.find(r => r.chosen);
+  assert.ok(chosen, 'routes[] includes the chosen option');
+  assert.ok(Math.abs(A.basisEconomics.marginKg - chosen.margin) < 0.05);
   assert.equal(A.basisEconomics.marginKg, A.economics.marginKg);
   assert.equal(deliveryPathMode(A), 'trunk');
   assert.equal(deliveryPathLabel(A), 'Trunk pipeline');

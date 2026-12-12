@@ -28,7 +28,7 @@ import {livestockSupply} from './livestock-sites.js';
 import {tpdScale, napierKgPerKgCbg} from './marga-finmodel.js';
 import {regionalCascadeKm} from './missing-data.js';
 import {landValueAssessment} from './land-values.js';
-export const ESTIMATION_VERSION = 'screening-9.0';
+export const ESTIMATION_VERSION = 'screening-9.1';
 export {MODEL_85_VERSION,activeModelVersion};
 /** Plant EPC prior: capacity × gas-share-weighted ₹ crore/TPD with the Marga scale on Napier EPC. */
 export function plantCapexPrior(I) {
@@ -406,7 +406,7 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
     ? `Model 9.0 cascade: ${C90.fleet.trucks} trucks + ${C90.fleet.cascades} cascades + ${C90.fleet.drivers} drivers; capital recovery ${P90.capitalRecovery.value}; gross ₹${C90.cost.grossInrPerKg!=null?C90.cost.grossInrPerKg.toFixed(2):'—'}/kg before GAIL payments (${P90.capitalRecovery.status})`
     : 'No cascade stations within 100 km');
   I.cascadeLogistics=C90?{
-    version:'9.0',grossInrPerKg:C90.cost.grossInrPerKg,netInrPerKg:C90.cost.netInrPerKg,
+    version:'9.1',grossInrPerKg:C90.cost.grossInrPerKg,netInrPerKg:C90.cost.netInrPerKg,
     gailPayInrPerKg:C90.cost.gailPayInrPerKg,annualInr:C90.cost.annualInr,capexCr:C90.cost.capexCr,
     trucks:C90.fleet.trucks,cascades:C90.fleet.cascades,drivers:C90.fleet.drivers,
     stationsUsed:C90.alloc.stationsUsed,placeableShare:C90.placeableShare,absorbsAll:C90.absorbsAll,

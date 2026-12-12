@@ -2,6 +2,20 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.1 — one route for score and money — 12 December 2026
+
+Branch `cursor/model-9.1-route-money-8a07` → base **`dev`** (after #28). No UI redesign. Do not merge until asked.
+
+| § | Change |
+| --- | --- |
+| 1 | **Money per route**: `economics()` via shared `routeCost` lines for trunk / cgd / cascade / `blend-<pipe>-k<n>`. Fixes blend→trunk money fallback and cascade = trunk money |
+| 2 | **One cost model**: `logistics/route-costs.js` shared by route engine and economics; CI asserts money − route-engine margin is a route-independent constant |
+| 3 | **Route selector**: `I.route = 'best' \| route id`; score, money, cash flow, loan cover, IRR use the selected route; `'best'` = highest annual surplus, within 2% prefer pipeline |
+| 4 | **`evaluateSite.routes[]`**: eligible pure modes + chosen — id, label, kg/day, cost/gas pts, site score, margin, bad-year margin, surplus, total build, loan covers, certainty, flips-if |
+| 5 | **Golden table**: per pin best / trunk-only / cascade-only; Pin A best = trunk+9 stations |
+
+**Tests:** `webapp/test/model91-route-money.test.js` + golden audit table; suite green. Version labels **9.1**.
+
 ## Model 9.0.2 — farmland pins + building setback — 12 December 2026
 
 Branch `cursor/model-9.0-audit-tests-db7b` (PR #24) on `dev`. Accuracy only; do not merge until asked.

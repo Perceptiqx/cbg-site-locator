@@ -49,7 +49,9 @@ export const DELIVERY_SCOPE={
 /** Saved inputs switched to another route: that route's own pipeline distance, costs and lead time, and the
  * compression load for its delivery pressure. User overrides are kept. */
 export function routeInputs(saved,{priceMmbtu=null,deliveryMode=null}={}){
- const I=normaliseInputs({...saved,...(priceMmbtu?{priceMmbtu}:{}),...(deliveryMode?{deliveryMode}:{})});
+ // Switching delivery mode drops Model 9.1 routeCost so economics rebuilds for that mode.
+ const patch={...(priceMmbtu?{priceMmbtu}:{}),...(deliveryMode?{deliveryMode,route:deliveryMode,routeCost:null}:{})};
+ const I=normaliseInputs({...saved,...patch});
  if(!deliveryMode||deliveryMode===saved.deliveryMode)return I;
  const manual=saved.manualOverrides||{},target=deliveryMode==='cgd'?'cgd':deliveryMode==='trunk'?'trunk':I.pipelineTarget,opt=saved.pipelineOptions?.[target];
  if(opt){
