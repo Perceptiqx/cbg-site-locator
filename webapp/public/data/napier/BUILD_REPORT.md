@@ -1,70 +1,70 @@
 # Napier suitability grid — build report
 
-- Built at: 2026-12-12T08:59:22.501248+00:00 (UTC)
+- Built at: 2026-12-12T09:39:49.526594+00:00 (UTC)
 - Elapsed: 0.0 min
-- Parents (res 5): 85
-- Cells (res 8): 23861
+- Parents (res 5): 151
+- Cells (res 8): 43359
 - Config: `webapp/src/config/napier-suitability.json`
 
 ## Class counts
 
 | class | cells |
 | --- | ---: |
-| green | 5916 |
-| amber | 1036 |
-| red | 6257 |
-| grey | 10652 |
+| green | 9050 |
+| amber | 1849 |
+| red | 11825 |
+| grey | 20635 |
 
 ## Soil source mix
 
 - Soil Health Card (SHC): 0 (0.0%)
-- SoilGrids: 23861 (100.0%)
+- SoilGrids: 43359 (100.0%)
 - Note: SHC API is not connected in this environment; all cells use SoilGrids for pH/texture; EC is `unknown` unless the CGWB unit is Saline.
 
 ## Cells per class per district (top 40 districts by cell count)
 
 | district | green | amber | red | grey | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unknown | 65 | 9 | 258 | 876 | 1208 |
-| G.Madugula | 13 | 47 | 104 | 621 | 785 |
-| Gudem Kotha Veedhi | 9 | 15 | 67 | 584 | 675 |
+| Koyyuru | 8 | 62 | 246 | 1166 | 1482 |
+| unknown | 65 | 9 | 298 | 1008 | 1380 |
+| Maredumilli | 0 | 3 | 60 | 1296 | 1359 |
+| Y. Ramavaram | 5 | 29 | 237 | 992 | 1263 |
+| Gudem Kotha Veedhi | 17 | 48 | 169 | 846 | 1080 |
+| Chintur | 0 | 5 | 483 | 529 | 1017 |
+| Ananthagiri | 37 | 58 | 84 | 797 | 976 |
+| G.Madugula | 20 | 48 | 111 | 694 | 873 |
+| East Godavari | 353 | 27 | 200 | 246 | 826 |
+| Chintapalle | 34 | 63 | 122 | 472 | 691 |
+| Rajavommangi | 55 | 19 | 204 | 360 | 638 |
 | Munchingi Puttu | 2 | 20 | 149 | 464 | 635 |
+| Addateegala | 48 | 23 | 131 | 431 | 633 |
 | Peda Bayalu | 2 | 21 | 117 | 491 | 631 |
-| Y. Ramavaram | 2 | 12 | 150 | 425 | 589 |
-| East Godavari | 219 | 11 | 193 | 133 | 556 |
+| Vararamachandrapuram | 0 | 0 | 246 | 351 | 597 |
 | Salur | 104 | 43 | 100 | 306 | 553 |
 | Seethampeta | 32 | 26 | 67 | 420 | 545 |
-| Rajavommangi | 51 | 12 | 165 | 253 | 481 |
-| Addateegala | 44 | 13 | 97 | 303 | 457 |
-| Koyyuru | 2 | 26 | 46 | 365 | 439 |
-| Rowthulapudi | 92 | 24 | 62 | 247 | 425 |
+| Hukumpeta | 4 | 24 | 84 | 396 | 508 |
+| Rampachodavaram | 124 | 7 | 66 | 284 | 481 |
+| Devipatnam | 120 | 5 | 35 | 316 | 476 |
+| Dummugudem | 142 | 7 | 232 | 95 | 476 |
+| Polavaram | 63 | 4 | 45 | 352 | 464 |
+| Nellipaka | 69 | 4 | 306 | 74 | 453 |
+| Rowthulapudi | 92 | 24 | 64 | 259 | 439 |
 | Kurupam | 60 | 59 | 62 | 225 | 406 |
-| Pachipenta | 106 | 10 | 49 | 236 | 401 |
-| Hukumpeta | 0 | 20 | 78 | 292 | 390 |
+| Pachipenta | 106 | 10 | 50 | 237 | 403 |
+| Seethanagaram | 192 | 18 | 87 | 103 | 400 |
+| Araku Valley | 11 | 70 | 114 | 204 | 399 |
+| Kukunoor | 22 | 0 | 171 | 204 | 397 |
+| Nathavaram | 171 | 9 | 16 | 176 | 372 |
+| Srikakulam | 169 | 4 | 104 | 85 | 362 |
+| Paderu | 5 | 21 | 35 | 289 | 350 |
+| Gangavaram | 142 | 3 | 80 | 122 | 347 |
+| Cherla | 112 | 6 | 102 | 120 | 340 |
 | Gummalakshmipuram | 54 | 65 | 59 | 159 | 337 |
-| Paderu | 5 | 21 | 35 | 262 | 323 |
 | Tuni | 126 | 14 | 47 | 129 | 316 |
 | Prathipadu | 106 | 17 | 80 | 108 | 311 |
 | Eluru | 0 | 2 | 4 | 303 | 309 |
 | Komarada | 95 | 19 | 62 | 118 | 294 |
-| Araku Valley | 10 | 59 | 91 | 120 | 280 |
-| Thondangi | 80 | 8 | 133 | 44 | 265 |
-| Dumbriguda | 1 | 16 | 78 | 169 | 264 |
-| Parvathipuram | 132 | 32 | 42 | 55 | 261 |
-| Seethanagaram | 115 | 18 | 70 | 54 | 257 |
-| Bobbili | 62 | 5 | 122 | 68 | 257 |
-| Chintapalle | 7 | 5 | 33 | 209 | 254 |
-| Nakkapalle | 58 | 1 | 91 | 102 | 252 |
-| Kothuru | 47 | 7 | 90 | 96 | 240 |
-| Jaggampeta | 69 | 4 | 131 | 31 | 235 |
-| Rajam | 145 | 4 | 66 | 4 | 219 |
-| Veeraghattam | 119 | 10 | 33 | 55 | 217 |
-| Bhamini | 73 | 10 | 12 | 115 | 210 |
-| Dattirajeru | 33 | 12 | 149 | 16 | 210 |
-| Mentada | 43 | 4 | 99 | 61 | 207 |
-| Jiyyammavalasa | 151 | 2 | 2 | 50 | 205 |
-| Gangavaram | 54 | 1 | 71 | 78 | 204 |
-| Kotauratla | 79 | 6 | 31 | 88 | 204 |
+| Dumbriguda | 1 | 16 | 82 | 186 | 285 |
 
 ## Spot-checks (10 requested; primary 3 + neighbours covered in tiles)
 
@@ -82,7 +82,7 @@
 ## Blockers / data gaps
 
 - Soil Health Card API not connected — SoilGrids only; EC unknown unless saline.
-- Full AP+TG build in progress with --resume.
+- Full AP+TG build in progress (~151 / 1164 parents).
 
 ## How to re-run
 
