@@ -59,6 +59,12 @@ function rs(x) {
 
 /** Official map / GIS → Mapped; model prior / default / unverified → Estimate; on-file proof → Confirmed. */
 function resolveFactorStatus(f, partId, I = {}, evidenceByPart = {}) {
+  const factorId = `${partId}:${f.label}`;
+  // Checks & evidence: per-factor proof overrides any prior status.
+  if (Array.isArray(I.confirmedFactorIds) && I.confirmedFactorIds.includes(factorId)) return 'Confirmed';
+  const proof = I.evidenceFactorProofs?.[factorId];
+  if (proof && (proof.proofId || proof.status === 'Confirmed')) return 'Confirmed';
+
   if (f.status && ['Confirmed', 'Mapped', 'Estimate'].includes(f.status)) return f.status;
   const label = String(f.label || '');
   const step = String(f.step || '').toLowerCase();

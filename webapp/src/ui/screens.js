@@ -140,6 +140,10 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
     ledger: ['Score ledger', 'Ledger'],
     money: ['Money', 'Money'],
     site: ['Delivery & site', 'Delivery'],
+    supply: ['Napier supply', 'Supply'],
+    insights: ['Insights', 'Insights'],
+    checks: ['Checks & evidence', 'Checks'],
+    compare: ['Compare', 'Compare'],
     todo: ['To-do', 'To-do'],
     workings: ['Show workings (analysts)', 'Workings'],
   };
@@ -170,7 +174,7 @@ function decisionTiles(vm) {
     ${tile('Profit per kg', rs(k.profitBase, 2), 'after every cost and paying back the plant', moneyBand(k.profitBase), 'Estimate')}
     ${tile('Profit per year', cr(m.yearlyProfitCr), `at ${num(m.output)}% output, ${unit(fin(m.annualKg) ? m.annualKg / 1e6 : null, ' M kg gas', 2)}`, moneyBand(k.profitBase), 'Estimate')}
     ${tile('In a bad year', `${rs(bad.marginKg)} / kg`, `price ${signed(100 * bad.price)}%, grass ${signed(100 * bad.feed)}%, output ${pct0(bad.outputAbsUtil)}`, moneyBand(bad.marginKg), 'Estimate')}
-    ${tile('Total investment', cr(k.investmentCr), `govt grant ${cr(m.grantCr)} · your equity ${cr(m.equityCr)}`, null, 'Estimate')}
+    ${tile('Total investment', cr(k.investmentCr), `govt grant ${cr(m.grantCr)} · equity at close ${cr(m.equityAtCloseCr ?? m.fundingEquityCr)} · peak equity (until grant) ${cr(m.equityCr)}`, null, 'Estimate')}
     ${tile('Return on your money', b.ok && irr == null ? 'Loss' : pct(irr), `a year, after tax · ${paybackText(payback, b.ok)}`, returnBand(irr, m.investment?.discountRatePct, b.ok), 'Estimate')}
     ${tile('Bank comfort', unit(k.loanCover ?? b.minDscr, '×', 2), 'cash covers loan repayments; banks want 1.3×', coverBand(k.loanCover ?? b.minDscr), 'Estimate')}
     ${tile('Cash back', fin(payback) ? unit(payback, ' yrs', 1) : '—', 'years to recover your equity (base case)', null, 'Estimate')}
@@ -366,7 +370,11 @@ function moneyHeadlineHTML(vm) {
 function priceToProfitHTML(vm, opts = {}) {
   const m = vm.money, p = m.priceToProfit, part = vm.decision.parts.find(x => x.id === 'economics');
   const detailId = opts.detailId || null;
-  const head = heading('Waterfall per kg', `<div class="m88-hint">Selected route · running cost ${rated(num(part?.score100), part?.band)}</div>`, true);
+  const routeName = vm.site?.headlines?.routeLabel
+    || (vm.shell.routes || []).find(r => r.id === vm.shell.selectedRouteId)?.label
+    || (vm.shell.routes || []).find(r => r.chosen)?.label
+    || 'Selected route';
+  const head = heading('Waterfall per kg', `<div class="m88-hint">${esc(routeName)} · running cost ${rated(num(part?.score100), part?.band)}</div>`, true);
   if (!p.rows.length) return section('money-price-to-profit', head + hint('A full price and cost breakdown is not available yet.'));
   let running = 0;
   const bars = p.rows.map(r => {
@@ -434,7 +442,8 @@ function buildFundHTML(vm) {
     ['Total build', cr(f.totalBuild), 'EPC + works'],
     ['Loan incl. build interest', cr(f.loanCr), fin(f.idcCr) ? `includes IDC ${cr(f.idcCr)}` : 'Debt facility'],
     [`Grant${fin(f.grantDelay) ? ` (paid month ${num(f.grantDelay)} from COD)` : ''}`, fin(f.grantCr) ? cr(-f.grantCr) : '—', 'Central GOBARdhan'],
-    ['Peak equity', cr(f.peakEquityCr), 'Promoter equity at peak'],
+    ['Equity at close', cr(f.fundingEquityCr ?? f.equityAtCloseCr), 'Build − loan − grant (at financial close)'],
+    ['Peak equity (until grant)', cr(f.peakEquityCr), 'Promoter cash peak before grant lands'],
   ];
   const items = rows.map(([l, v, note]) => ({ title: l, cells: [v, esc(note)] }));
   return section('money-build-fund', heading('Build & fund', hint(f.sumsToTotal ? 'EPC + works = total build' : 'Check build lines'))
@@ -640,7 +649,7 @@ function deliveryHeadlinesHTML(vm) {
     `<div class="m88-card m88-tile"><div class="m88-lbl">${esc(label)} ${statusChipHTML(status)}</div>
       <div class="m88-num m88-tile-value">${val}</div><div class="m88-hint">${esc(note)}</div></div>`;
   return `<div class="m88-tiles m88-tiles-6" data-feature="delivery-headlines">
-    ${tile('Chosen route', esc((h.routeLabel || '—').slice(0, 42)), 'Selected delivery path', 'Estimate')}
+    ${tile('Selected route', esc((h.routeLabel || '—').slice(0, 42)), 'Delivery path for score and money', 'Estimate')}
     ${tile('Delivery net', rs(h.deliveryNetKg), `GAIL pay ${rs(h.deliveryCreditKg)}/kg`, 'Estimate')}
     ${tile('Offtake certainty', fin(h.certainty) ? num(h.certainty, 2) : '—', 'pipe × 1.0 + cascade × 0.8', 'Estimate')}
     ${tile('Tap-off', unit(h.tapoffKm, ' km', 1), 'to nearest listed IP/SV', 'Mapped')}

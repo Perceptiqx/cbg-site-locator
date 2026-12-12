@@ -1,5 +1,6 @@
 export const ANALYSIS_VIEWS = [
   ['decision', 'Decision'], ['ledger', 'Score ledger'], ['money', 'Money'], ['site', 'Delivery & site'],
+  ['supply', 'Napier supply'], ['insights', 'Insights'], ['checks', 'Checks & evidence'], ['compare', 'Compare'],
   ['todo', 'To-do'], ['workings', 'Show workings'],
 ];
 
@@ -7,7 +8,11 @@ const sections = {
   decision: ['overview', 'summary', 'full-detail'],
   ledger: ['ledger-factors', 'ledger-gates', 'ledger-detail'],
   money: ['economics', 'investment', 'workbench', 'breakdown', 'sensitivity'],
-  site: ['feed', 'dung', 'mix', 'farms', 'sources', 'offtake', 'delivery', 'land-intelligence', 'supply', 'water', 'power', 'checks', 'utilities'],
+  site: ['feed', 'dung', 'mix', 'farms', 'sources', 'offtake', 'delivery', 'land-intelligence', 'water', 'power', 'utilities'],
+  supply: ['supply-headlines', 'supply-map', 'supply-rings', 'supply-farmer', 'supply-villages', 'supply-guarantee'],
+  insights: ['insights-crop', 'crop-insights'],
+  checks: ['checks-summary', 'checks-table'],
+  compare: ['compare-insights', 'compare-table'],
   todo: ['score', 'verify'],
   workings: ['strategy', 'pricestack', 'evidence', 'ai'],
 };

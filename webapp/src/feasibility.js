@@ -2,8 +2,10 @@ import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js'
 import {viewFor,applyAnalysisView} from './analysis-views.js';
 import {analysisViewModel} from './ui/view-model.js';
 import {shellTopBarHTML,tabsHTML,peekSummaryHTML,decisionHTML,ledgerHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,bestSizeHTML,whatIfHTML} from './ui/screens.js';
+import {supplyHTML as napierSupplyHTML,insightsHTML,checksHTML,compareHTML,siteBriefHTML} from './ui/screens-pr3.js';
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
+import {withConfirmedFactors} from './evidence-checks.js';
 import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
 // 10/15/20/25/50 km (live satellite land cover), village setback, power, water, soil,
@@ -103,6 +105,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const progress=analysisProgress();
   let selectedView='decision', vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
   let waterfallDetailId=null, compareLeft=null, compareRight=null;
+  let compareSortKey='score', compareSortDir='desc';
   let unwireResponsive=null;
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all',sort:'km',dir:'asc'};
@@ -139,7 +142,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     const activeInput=document.activeElement, activeKey=activeInput?.dataset?.k;
     const focusIndex=activeKey?[...el.querySelectorAll(`[data-k="${CSS.escape(activeKey)}"]`)].indexOf(activeInput):-1;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
-    const A=evaluateSite({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()},live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;I=A.inputs;progress.calculated();
+    const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
+    const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;
+    // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
+    I={...A.inputs,evidenceFactorProofs:I.evidenceFactorProofs||A.inputs.evidenceFactorProofs||{},confirmedFactorIds:I.confirmedFactorIds||A.inputs.confirmedFactorIds||[]};
+    progress.calculated();
     const N=A.needs,SI=A.scoreInputs,S=A.score,D=A.decision;
     workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
@@ -156,6 +163,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         +sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))
         +sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())
         +sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)),
+      // Crop insights live on the Insights tab (UI 9.2 PR3); keep Site grass for procurement detail.
       water: sec('water','Water at the plant and farms',partBadge('water'),waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+`<div data-wells-strip>${wellsStrip()}</div>`+waterHTML(N)),
       power: sec('power','Power supply and connection',partBadge('power'),loadTableHTML(estimates.load,{kwhKg:I.kwhPerKg,kva:N.kva,kwhDay:N.kwhDay,averageKw:N.averageKw,peakKw:N.peakKw})+'<p class="hint">Energy budget ₹'+n2(N.powerCostCr)+' cr/year plus ₹'+n2(N.powerDemandCostCr)+' cr/year demand charges at '+(estimates.tariffVerified?'the verified tariff order':'planning rates (official tariff not verified here)')+' · '+n2(I.kwhPerKg)+' kWh/kg · '+n0(N.kva)+' kVA (same figures as Money).</p>'+powerHTML()+automaticSection(powerCostsHTML(I),'Connection budgets use eligible voltage-tagged assets or an explicit scenario; no feeder capacity is invented.')),
       plot: sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))
@@ -180,8 +188,11 @@ export function mountFeasibility(el, pt, opts = {}) {
       ai: aiCtaHTML()+sec('ai','Research findings and sources','','<div data-ai-box>'+researchHTML(pt,I.tpd,live.place,aiErr)+'</div>'),
       sources:`<div data-analysis-progress>${progressHTML(vm.shell.sourceProgress)}</div>`+flattenFolds(landSourcesHTML(live.place||{})),
     };
+    const savedSites=store.get('userSites',[])||[];
+    const checkProofs=I.evidenceFactorProofs||{};
     const exportMenuHTML=`<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
       <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>
+      <button type="button" class="m88-menu-item" data-m88-action="export-site-brief-pdf" data-export-site-brief>Site brief (PDF)</button>
       <button type="button" class="m88-menu-item" data-act="analyse" data-pt="${pt}">Analyse pin again</button>
       <button type="button" class="m88-menu-item" data-act="copy" data-txt="${pt[1]}, ${pt[0]}">Copy coordinates</button>
       <button type="button" class="m88-menu-item" data-fit-site>Show radius on map</button>
@@ -196,6 +207,10 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="ledger" role="tabpanel" aria-label="Score ledger">${ledgerHTML(vm,A,{sort:ledgerSort,detailId:ledgerDetailId})}</section>
       <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench})}</section>
       <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${siteHTML(vm,A,details,{compareLeft,compareRight})}</section>
+      <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${napierSupplyHTML(vm,A)}</section>
+      <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${insightsHTML(vm,A)}</section>
+      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs})}</section>
+      <section data-analysis-view="compare" role="tabpanel" aria-label="Compare">${compareHTML(vm,A,{sites:savedSites,sortKey:compareSortKey,sortDir:compareSortDir})}</section>
       <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
     unwireResponsive?.();
@@ -594,6 +609,23 @@ export function mountFeasibility(el, pt, opts = {}) {
       catch{if(isActive())toast('The proof file could not be stored in this browser.');}
       return;
     }
+    if(d.m88CheckProof){
+      const file=t.files?.[0];if(!file)return;
+      const factorId=d.m88CheckProof;
+      try{
+        const ref=await saveProof(file);
+        if(!isActive())return;
+        I.evidenceFactorProofs={
+          ...(I.evidenceFactorProofs||{}),
+          [factorId]:{...ref,status:'Confirmed',addedAt:new Date().toISOString()},
+        };
+        I=withConfirmedFactors(I);
+        setDraft(pt,I,el._scenario?.snapshot);
+        render();
+        toast(`Confirmed ${factorId.split(':').pop()}`);
+      }catch{if(isActive())toast('The proof file could not be stored in this browser.');}
+      return;
+    }
     if(t.hasAttribute('data-industry-category')){industryFilter.category=t.value;render();return;}
     if(t.hasAttribute('data-industry-role')){industryFilter.role=t.value;render();return;}
     if(t.hasAttribute('data-land-mode')){landView.mode=t.value;landView.selected=null;render();return;}
@@ -725,6 +757,39 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if(b.hasAttribute('data-use-actual-yield')){const y=+b.getAttribute('data-use-actual-yield');if(y>0){I.napierYield=y;I.manualOverrides={...I.manualOverrides,napierYield:true};setDraft(pt,I,el._scenario?.snapshot);render();toast(`Using actual yield ${y.toFixed(1)} t/acre`);}}
     else if (b.hasAttribute('data-export-report')) exportReport();
     else if (b.hasAttribute('data-export-brief')) exportBrief();
+    else if (action==='export-site-brief-pdf'||b.hasAttribute('data-export-site-brief')) {
+      if(!lastA||!vm)return;
+      const html=siteBriefHTML(vm,lastA,{proofs:I.evidenceFactorProofs||{}});
+      const w=window.open('','_blank');
+      if(w){w.document.write(html);w.document.close();}
+      else toast('Allow pop-ups to export the site brief');
+      return;
+    }
+    else if (action==='toggle-napier-land') {
+      app.visible._napierLand=!app.visible._napierLand;
+      setNapierLandVisible(!!app.visible._napierLand);
+      toast(app.visible._napierLand?'Napier land on':'Napier land off');
+      return;
+    }
+    else if (b.dataset.m88CompareSort) {
+      const key=b.dataset.m88CompareSort;
+      if(compareSortKey===key)compareSortDir=compareSortDir==='asc'?'desc':'asc';
+      else{compareSortKey=key;compareSortDir=key==='name'?'asc':'desc';}
+      const panel=el.querySelector('[data-analysis-view="compare"]');
+      if(panel&&vm&&lastA)panel.innerHTML=compareHTML(vm,lastA,{sites:store.get('userSites',[])||[],sortKey:compareSortKey,sortDir:compareSortDir});
+      applyAnalysisView(el,'compare');
+      return;
+    }
+    else if (b.dataset.m88DownloadCheckProof) {
+      const id=b.dataset.m88DownloadCheckProof;
+      const ref=I.evidenceFactorProofs?.[id];
+      readProof(ref?.proofId).then(file=>{
+        if(!isActive())return;
+        if(file)download(file.name,file);
+        else toast('This file is not available in this browser.');
+      }).catch(()=>toast('This file is not available in this browser.'));
+      return;
+    }
     else if(b.hasAttribute('data-plant-boundary'))el.querySelector('[data-plant-file]').click();
     else if (b.hasAttribute('data-fit-site')) {showFocus(pt,I.radius,{...live,farms:I.farmParcels,plantParcel:I.plantParcel},{fit:true});}
     else if (b.hasAttribute('data-suggest-mix')) {const result=suggestMix(I);if(result.feasible){I.mix=result.mix;I=normaliseInputs(I);render();}toast(result.reason,6000);}
@@ -904,7 +969,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       if(!isActive())return;
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
       setNapierLandData(g.geojson,g.zoneGeoJSON);
-      if(app.visible._napierLand!==false)setNapierLandVisible(true);
+      // UI 9.2: Napier grid stays off unless the user toggles it; procurement outline can stay on.
+      if(app.visible._napierLand)setNapierLandVisible(true);
       if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
       queueRender();
     }).catch(e=>failed('napierGrid',e));

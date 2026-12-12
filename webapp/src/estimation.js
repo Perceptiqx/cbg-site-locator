@@ -15,6 +15,7 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {analyseNapierGrid} from './napier-grid.js';
 import {farmerEconomicsForZone} from './farmer-economics.js';
+import {cropMixForPin} from './crop-mix.js';
 import {buildGuarantee} from './feedstock-guarantee.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_COMPETITION} from './delivery-model.js';
@@ -166,15 +167,10 @@ export function waterAssessment(G,category,plantHamYr,I={}) {
   // When trend unknown, move its weight onto category.
   const catW=trendKnown?W.category:(W.category+W.trend);
   const trendW=trendKnown?W.trend:0;
-  const listed=category?.listed===true||category?.match==='exact'||category?.match==='listed';
-  const catTitle=category?.category||(G.category?String(G.category).replace(/\b\w/g,c=>c.toUpperCase()):null);
-  const catMeasured=!listed&&catTitle?`${catTitle} (default - mandal not listed)`:(category?.displayCategory||catTitle||null);
   const f=[
-    {label:'Extraction category',weight:catW,value:G.stress,known:knownCat,
-      measured:catMeasured,measuredText:catMeasured,status:listed?'Mapped':'Estimate',
-      basis:knownCat?`${G.category} (${category?.from_static?'GWRA-2025 static':(category?.from_district?'district fallback':'assessment unit')}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15${trendKnown?'':'; trend weight folded here'}`:'Category unavailable'},
+    {label:'Extraction category',weight:catW,value:G.stress,known:knownCat,basis:knownCat?`${G.category} (${category?.from_static?'GWRA-2025 static':(category?.from_district?'district fallback':'assessment unit')}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15${trendKnown?'':'; trend weight folded here'}`:'Category unavailable'},
     {label:'Pre-monsoon trend (Theil–Sen)',weight:trendW,value:trendValue??0.5,known:trendKnown,basis:trendKnown?`${G.trendLabel}; 1 m/yr decline → 0`:'trend unknown (<5 same-season years within 10 km); weight moved to category'},
-    {label:'Need vs source',weight:W.needVsSource,value:needValue,known:needKnown,basis:needBasis,status:'Estimate'},
+    {label:'Need vs source',weight:W.needVsSource,value:needValue,known:needKnown,basis:needBasis},
   ].filter(x=>x.weight>0);
   const sum=side=>f.reduce((s,x)=>s+x.weight/100*(x.known?clamp(x.value+(side==='low'?-.12:side==='high'?.1:0)):side==='low'?0:side==='high'?1:.5),0);
   const unresolved=f.filter(x=>!x.known).reduce((s,x)=>s+x.weight,0);
@@ -568,11 +564,19 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   if(!napierGrid&&I.mix.napier>0&&analysis.pt&&Array.isArray(live.napierCells)){
     napierGrid=analyseNapierGrid(analysis.pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},live.napierCells,analysis);
   }
-  const place=live.place||{};
+  const place={...(live.place||{})};
+  if(analysis.pt){place.lon=analysis.pt[0];place.lat=analysis.pt[1];}
   const partialEst={napierGrid,procurement,competition,lfom};
   const farmerEconomics=I.mix.napier>0?farmerEconomicsForZone(I,partialEst,place):null;
+  const cropMix=I.mix.napier>0&&analysis.pt
+    ?cropMixForPin(analysis.pt,I,{...partialEst,farmerEconomics},place,{
+      napierNetPerAcre:farmerEconomics?.napierNetWeighted
+        ?? farmerEconomics?.zoneNapier?.netPerAcre
+        ?? null,
+    })
+    :null;
   const guarantee=I.mix.napier>0?buildGuarantee(I,{...partialEst},place):null;
-  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,napierGrid,farmerEconomics,guarantee,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,napierGrid,farmerEconomics,cropMix,guarantee,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.verified===true&&tariff?.energy!=null,tariff:tariff||null,plantState,
     water,
