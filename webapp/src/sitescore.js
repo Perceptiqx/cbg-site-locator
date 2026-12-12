@@ -26,7 +26,7 @@ export const SITE_WEIGHTS = {
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Running cost', offtake: 'Gas offtake', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline', portfolio: 'Route portfolio', blend: 'Pipeline + cascade blend' };
-export const SCORE_MODEL_VERSION = 'screening-9.0';
+export const SCORE_MODEL_VERSION = 'screening-9.1';
 export { MODEL_85_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
@@ -82,8 +82,8 @@ function composite(factors, spread = 0.1) {
 const rs = v => `${v < 0 ? '−' : ''}₹${Math.abs(v).toFixed(2)}`;
 const fin = Number.isFinite;
 
-/** Route the strategic score is based on: Model 9.0 route-engine winner (highest annual net margin;
- * tie within 2% → pipeline); confirmed offtake still overrides; custom routeWeights keep the what-if portfolio. */
+/** Route the strategic score is based on: Model 9.1 route-engine winner (highest annual surplus;
+ * tie within 2% → pipeline); I.route can force a route id; confirmed offtake still overrides; custom routeWeights keep the what-if portfolio. */
 export function strategicRoute(I) {
   const routes = (I.routes || []).filter(r => fin(r.marginKg));
   const selected = routes.find(r => r.mode === I.deliveryMode);
@@ -100,16 +100,22 @@ export function strategicRoute(I) {
     const c = plan.chosen;
     // Blends report the pipeline leg as the score-basis mode for delivery-path chips; keep blend on the option id.
     const mode = c.mode === 'blend' ? (c.pipelineMode || 'blend') : c.mode;
+    // Running-cost score uses feed+delivery+power+capital+site (not full economics.costKg,
+    // which also has labour/water/other and sits outside the net-all-in calibration band).
+    const feedKg = I.economics?.costs?.feedstock;
+    const powerKg = I.economics?.costs?.power;
+    const capitalKg = I.economics?.costs?.capital;
+    const deliveryKg = I.economics?.costs?.delivery ?? c.netDeliveryKg;
     const best = {
       mode,
-      marginKg: c.marginKg,
-      downsideMargin: c.marginKg,
+      marginKg: I.economics?.marginKg ?? c.marginKg,
+      downsideMargin: I.economics?.downsideMargin ?? I.economics?.downside?.badYear?.marginKg ?? c.marginKg,
       costKg: c.costKg ?? (fin(I.priceKg) && fin(c.marginKg) ? I.priceKg - c.marginKg : null),
-      deliveryKg: c.netDeliveryKg,
+      deliveryKg,
       deliveryGrossKg: c.grossDeliveryKg,
-      feedKg: I.economics?.costs?.feedstock,
-      powerKg: I.economics?.costs?.power,
-      capitalKg: I.economics?.costs?.capital,
+      feedKg,
+      powerKg,
+      capitalKg,
       leadMonths: c.phasing?.readyYear > 1 ? (c.phasing.readyYear - 1) * 12 : 0,
       distanceKm: null,
       worksCr: c.capexCr,
@@ -117,13 +123,14 @@ export function strategicRoute(I) {
       routeOptionId: c.id,
       placeableShare: c.placeableShare,
       label: c.label,
+      moneyMarginKg: I.economics?.marginKg ?? null,
     };
     return {
       best,
       routes,
       highestMargin: top,
       routePlan: plan,
-      basis: `Model 9.0 route engine: ${c.label || c.option} (highest annual net margin ₹${(c.annualMarginCr ?? 0).toFixed(2)} cr/yr)`,
+      basis: `Model 9.1 route engine: ${c.label || c.option} (highest annual surplus ₹${(c.annualMarginCr ?? 0).toFixed(2)} cr/yr)`,
     };
   }
   const forever = { routes: routes.filter(r => r.mode !== 'interim' && !(fin(r.distanceKm) && r.distanceKm > 150)) };
@@ -157,10 +164,12 @@ export function economicsFactors(I, R = strategicRoute(I)) {
   const capital = r?.capitalKg ?? I.economics?.costs?.capital;
   const deliveryNet = fin(r?.deliveryKg) ? r.deliveryKg
     : (fin(r?.deliveryGrossKg) && fin(r?.creditKg) ? r.deliveryGrossKg - r.creditKg : r?.deliveryGrossKg);
-  const allIn = fin(r?.costKg) ? r.costKg
-    : [feed, deliveryNet, power, capital, works.inrPerKg].every(fin)
-      ? feed + deliveryNet + power + capital + works.inrPerKg
-      : null;
+  // Route-engine costKg is the calibrated net-all-in (feed+power±adj+delivery+capital+site).
+  // Full economics.costKg includes labour/water/other and is money-only — do not use it here.
+  const composed = [feed, deliveryNet, power, capital, works.inrPerKg].every(fin)
+    ? feed + deliveryNet + power + capital + works.inrPerKg
+    : null;
+  const allIn = fin(r?.costKg) ? r.costKg : (fin(composed) ? composed : null);
   const band = locationCostScale(Sc, 'netAllInInrPerKg', tpd) || Sc.netAllInInrPerKg;
   let factor;
   if (band && (band.flat || (fin(band.p10) && fin(band.p90) && band.p10 === band.p90))) {
