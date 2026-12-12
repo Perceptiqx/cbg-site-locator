@@ -195,7 +195,7 @@ def summer_ndvi_stack(parent: str, cache: dict, cache_dir: Path | None = None) -
             )
         except Exception:
             items = []
-            items = sorted(items, key=lambda it: it.properties.get("eo:cloud_cover", 99))[:3]
+        items = sorted(items, key=lambda it: it.properties.get("eo:cloud_cover", 99))[:3]
         ndvis = []
         for it in items:
             try:

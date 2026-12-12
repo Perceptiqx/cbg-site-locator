@@ -80,6 +80,10 @@ SPOT = {
 }
 
 
+class ParentTimeout(Exception):
+    """Wall-clock timeout for one H3 res-5 parent build."""
+
+
 def aptg_polygons():
     g = load_json(STATES)
     parts = []
@@ -491,54 +495,75 @@ def main():
         "blockers": blockers,
     }
 
+    def _record(parent: str, tile: dict, **extra):
+        tiles.append(tile)
+        entry = {
+            "parent": parent,
+            "n_cells": tile.get("n_cells", len(tile.get("cells", []))),
+            "path": f"data/napier/{parent}.json",
+        }
+        entry.update(extra)
+        index["parents"].append(entry)
+        # Keep index flushable after every parent so a kill mid-run stays inspectable
+        dump_json(OUT_DIR / "index.json", index, pretty=True)
+
+    def _trim_s2_memory():
+        # Drop per-parent NDVI arrays; keep the shared STAC client
+        stac = ctx["s2"].get("_stac")
+        ctx["s2"].clear()
+        if stac is not None:
+            ctx["s2"]["_stac"] = stac
+
     for i, parent in enumerate(parents, 1):
         out = OUT_DIR / f"{parent}.json"
         if args.resume and out.exists() and out.stat().st_size > 100:
             try:
                 tile = load_json(out)
-                tiles.append(tile)
-                index["parents"].append(
-                    {
-                        "parent": parent,
-                        "n_cells": tile.get("n_cells", len(tile.get("cells", []))),
-                        "path": f"data/napier/{parent}.json",
-                        "resumed": True,
-                    }
-                )
-                print(f"[{i}/{len(parents)}] {parent} resumed ({tile.get('n_cells')} cells)")
+                _record(parent, tile, resumed=True)
+                print(f"[{i}/{len(parents)}] {parent} resumed ({tile.get('n_cells')} cells)", flush=True)
                 continue
             except Exception:
                 pass
         children = cells_by_parent.get(parent) or set(h3.cell_to_children(parent, 8))
         print(f"[{i}/{len(parents)}] {parent} ({len(children)} cells)…", flush=True)
         try:
-            from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+            import signal
 
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                fut = pool.submit(build_parent, parent, children, cfg, ctx)
-                try:
-                    tile = fut.result(timeout=180)  # 3 min per parent max
-                except FuturesTimeout:
-                    blockers.append(f"Parent {parent} timed out after 180s")
-                    print(f"  TIMEOUT — skipping {parent}", flush=True)
-                    continue
+            def _alarm(_signum, _frame):
+                raise ParentTimeout(f"parent {parent} exceeded wall clock")
+
+            # Unix SIGALRM actually interrupts most C I/O; thread timeouts do not.
+            old = signal.signal(signal.SIGALRM, _alarm)
+            signal.alarm(240)
+            try:
+                tile = build_parent(parent, children, cfg, ctx)
+            finally:
+                signal.alarm(0)
+                signal.signal(signal.SIGALRM, old)
             dump_json(out, tile, pretty=False)
-            tiles.append(tile)
-            index["parents"].append(
-                {
-                    "parent": parent,
-                    "n_cells": tile["n_cells"],
-                    "path": f"data/napier/{parent}.json",
-                }
-            )
-            # Refresh index/report periodically so a long run is inspectable
-            if i % 10 == 0 or i == len(parents):
-                dump_json(OUT_DIR / "index.json", index, pretty=True)
+            _record(parent, tile)
+        except ParentTimeout as e:
+            blockers.append(str(e))
+            print(f"  TIMEOUT — skipping {parent}", flush=True)
+            # Fall back: rebuild this parent without S2 so the tile still lands
+            try:
+                ctx_fast = dict(ctx)
+                ctx_fast["skip_s2"] = True
+                tile = build_parent(parent, children, cfg, ctx_fast)
+                dump_json(out, tile, pretty=False)
+                _record(parent, tile, s2="skipped_after_timeout")
+                print(f"  wrote {parent} without S2 after timeout", flush=True)
+            except Exception as e2:
+                blockers.append(f"Parent {parent} fallback failed: {e2}")
+                print(f"  FALLBACK FAILED: {e2}", flush=True)
         except Exception as e:
             blockers.append(f"Parent {parent} failed: {e}")
             traceback.print_exc()
             print(f"  FAILED: {e}", flush=True)
+        if i % 5 == 0:
+            _trim_s2_memory()
 
+    index["blockers"] = blockers
     dump_json(OUT_DIR / "index.json", index, pretty=True)
     report = write_report(tiles, cfg, blockers, time.time() - t0)
     (OUT_DIR / "BUILD_REPORT.md").write_text(report, encoding="utf-8")
