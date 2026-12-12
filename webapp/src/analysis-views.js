@@ -1,5 +1,5 @@
 export const ANALYSIS_VIEWS = [
-  ['decision', 'Decision'], ['ledger', 'Score ledger'], ['money', 'Money'], ['site', 'Site checks'],
+  ['decision', 'Decision'], ['ledger', 'Score ledger'], ['money', 'Money'], ['site', 'Delivery & site'],
   ['todo', 'To-do'], ['workings', 'Show workings'],
 ];
 

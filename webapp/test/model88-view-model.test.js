@@ -117,13 +117,9 @@ test('five screens keep copy plain, bind real engine output, escape source text 
   assert.match(tabs, /data-m88-tab="money" aria-current="page"/);
   const bags = Object.fromEntries(['gas', 'grass', 'water', 'power', 'plot', 'assumptions', 'monitoring', 'confirmations', 'ai', 'sources'].map(k => [k, `<table data-preserved="${k}"></table>`]));
   const decision = decisionHTML(vm, A), money = moneyHTML(vm, A), site = siteHTML(vm, A, bags), todo = todoHTML(vm, A);
-  for (const html of [money, site, todo]) {
+  // UI 9.2 status chips Confirmed/Mapped/Estimate are allowed on every screen; still ban other jargon.
+  for (const html of [decision, money, site, todo]) {
     const text = html.replace(/<[^>]+>/g, ' ');
-    assert.doesNotMatch(text, /\b(p10|p90|TPD|modelled|estimate|calibration|DSCR|IRR|NaN|undefined)\b|Model 8\.|competingSupplyPct|ham\/yr|never pass|\bGA \d/i);
-  }
-  // Decision may show status chips Confirmed/Mapped/Estimate (UI 9.2) but still bans internal jargon.
-  {
-    const text = decision.replace(/<[^>]+>/g, ' ');
     assert.doesNotMatch(text, /\b(p10|p90|TPD|modelled|calibration|DSCR|IRR|NaN|undefined)\b|Model 8\.|competingSupplyPct|ham\/yr|never pass|\bGA \d/i);
   }
   assert.match(decision, /data-feature="decision-gauges"/);

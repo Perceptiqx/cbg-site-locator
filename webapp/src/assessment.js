@@ -162,6 +162,10 @@ export function buildRouteRows({
       chosen: !!opt.chosen,
       annualMarginCr: opt.annualMarginCr,
       routeEngineMarginKg: opt.marginKg,
+      deliveryNetKg: RI.routeCost?.deliveryNetKg ?? E.costs?.delivery ?? null,
+      gailPayKg: RI.routeCost?.gailPayKg ?? E.deliveryCreditKg ?? null,
+      deliveryGrossKg: RI.routeCost?.deliveryGrossKg ?? null,
+      connectionCapexCr: RI.routeCost?.connectionCapexCr ?? null,
     };
   });
 }
