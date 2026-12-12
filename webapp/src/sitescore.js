@@ -461,7 +461,7 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         ? { label: 'Competition overlap', weight: W.competition ?? 15, value: compScore, known: true, measured: Math.round(compPct * 100), unit: '%', status: (fin(gridComp) || registryLoaded) ? 'Mapped' : 'Estimate', basis: `${Math.round(compPct * 100)}% competing demand / cell overlap within 100 km (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
         : { label: 'Competition overlap', weight: W.competition ?? 15, value: 0.5, known: false, basis: 'GOBARdhan registry not loaded — unresolved 0.5 midpoint.' },
       L && fin(L.score)
-        ? { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: L.score, known: true, measured: Math.round(L.share25 * 100), unit: '%', measuredText: `${Math.round(L.share25 * 100)}% (acres)`, status: 'Mapped', basis: `Surplus LFOM ${Math.round(L.surplusM3Yr).toLocaleString('en-IN')} m³/yr needs ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres (${Math.round(L.share25 * 100)}% of cultivated within 25 km). ≤10% → 100, ≥60% → 0.` }
+        ? { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: L.score, known: true, measured: Math.round(L.share25 * 100), unit: '%', measuredText: `${Math.round(L.share25 * 100)}% · ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres`, status: 'Mapped', basis: `Surplus LFOM ${Math.round(L.surplusM3Yr).toLocaleString('en-IN')} m³/yr needs ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres (${Math.round(L.share25 * 100)}% of cultivated within 25 km). ≤10% → 100, ≥60% → 0.` }
         : { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: 0.5, known: false, basis: 'LFOM land share unresolved.' },
     );
   }

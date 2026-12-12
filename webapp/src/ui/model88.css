@@ -284,3 +284,34 @@
 .m88-ledger-dl > div { display: grid; grid-template-columns: minmax(100px, 140px) 1fr; gap: 8px; }
 .m88-ledger-dl dt { color: var(--m88-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .m88-ledger-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+
+/* UI 9.2 PR2 — Money tornado, loan cover, Delivery */
+.m88-tiles-6 { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+button.m88-flow-row {
+  width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
+  padding: 6px 0; color: inherit; font: inherit;
+}
+button.m88-flow-row:hover, button.m88-flow-row.m88-flow-open { background: var(--m88-track); border-radius: 8px; }
+.m88-loan-bar { display: grid; gap: 6px; margin: 10px 0; }
+.m88-loan-bar-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.m88-loan-track { position: relative; height: 14px; background: var(--m88-track); border-radius: 7px; overflow: hidden; }
+.m88-loan-track i { position: absolute; inset: 0 auto 0 0; background: var(--m88-primary); border-radius: 7px; }
+.m88-loan-track b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--m88-ink); }
+.m88-fixes ul { margin: 8px 0 0; padding-left: 1.2em; font-size: 14px; }
+.m88-tornado { display: grid; gap: 8px; }
+.m88-tornado-row { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) 110px; gap: 10px; align-items: center; font-size: 13px; }
+.m88-tornado-label small { display: block; color: var(--m88-muted); font-size: 11px; }
+.m88-tornado-track { position: relative; display: flex; height: 18px; background: var(--m88-track); border-radius: 4px; overflow: hidden; }
+.m88-tornado-neg { margin-left: auto; background: #C9772B; border-radius: 4px 0 0 4px; }
+.m88-tornado-zero { flex: 0 0 2px; background: var(--m88-ink); }
+.m88-tornado-pos { background: #2E8A57; border-radius: 0 4px 4px 0; }
+.m88-tornado-vals { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.m88-compare-picks { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+.m88-compare-pick { display: flex; flex-direction: column; gap: 4px; font-size: 13px; min-width: min(240px, 100%); }
+.m88-compare-pick select { min-height: 40px; }
+.m88-routes-table { min-width: 1100px; }
+@media (max-width: 720px) {
+  .m88-tornado-row { grid-template-columns: 1fr; gap: 4px; }
+  .m88-tornado-vals { max-width: 200px; }
+  button.m88-flow-row { grid-template-columns: minmax(0, 1fr) auto; }
+}

@@ -9,6 +9,7 @@ import { SCENARIOS } from '../cashflow.js';
 import { crf, economics } from '../engine.js';
 import { contractedKva, requiredVoltage } from '../config/utility-rules.js';
 import { moneyBand, scoreBand } from './score-band.js';
+import { marginTornado, moneyScenarios, buildAndFund } from '../margin-tornado.js';
 
 const fin = v => Number.isFinite(v);
 const ACRES_PER_KM2 = 247.10538;
@@ -35,8 +36,9 @@ const partsNote = (...values) => values.map(v => rs(v)).join(' + ');
 export function priceToProfitRows(C, I = {}) {
   if (!C || !fin(C.priceKg) || !fin(C.marginKg)) return { rows: [], marginKg: null, sumKg: null };
   const { cash = {}, financing = {}, capital = {} } = C.breakdown || {};
-  const row = (id, label, valueKg, note) => ({
-    id, label, valueKg, note, kind: id === 'gasPrice' ? 'price' : valueKg < 0 ? 'cost' : 'credit',
+  const row = (id, label, valueKg, note, status = 'Estimate') => ({
+    id, label, valueKg, note, status,
+    kind: id === 'gasPrice' ? 'price' : valueKg < 0 ? 'cost' : 'credit',
   });
   const price = C.priceStack || {}, truck = (C.basisRoute || I.deliveryMode) === 'cascade';
   // For a user-weighted route mix the engine exposes blended delivery (including
@@ -46,16 +48,16 @@ export function priceToProfitRows(C, I = {}) {
   const delivery = blend ? costs.delivery : cash.delivery;
   const cap = blend ? sum(costs.capital, capital.waterWorks) : sum(...Object.values(capital));
   const rows = [
-    row('gasPrice', 'Gas price you receive', C.priceKg, `${rs(C.grossPriceKg, 0)} before ${fmt(price.salesAllowancePct)}% quality and ${fmt(price.creditLossPct)}% bad-debt allowance`),
-    row('feedstock', I.napierShare < 100 ? 'Feedstock, bought and hauled' : 'Napier grass, bought and hauled', -sum(cash.feedstock),
-      I.napierShare < 100 ? 'Across the selected feeds' : `${fmt(I.napierRatio, 1)} t grass per t gas · ${rs(C.procurement?.deliveredPerT, 0)}/t at the gate`),
-    row('electricity', 'Electricity', -sum(electricity), `Units ${rs(blend ? electricity - cash.powerDemand : cash.powerEnergy)} + connection charge ${rs(cash.powerDemand)}`),
-    row('staff', 'Staff, repairs, chemicals, insurance', -sum(cash.labour, cash.maintenance, cash.other), partsNote(cash.labour, cash.maintenance, cash.other)),
-    row('waterFinance', 'Water, bad debts, stock financing', -sum(cash.water, cash.creditAllowance, financing.procurementWorkingCapital), partsNote(cash.water, cash.creditAllowance, financing.procurementWorkingCapital)),
-    row('delivery', blend ? 'Delivery across routes, net' : truck ? 'Truck delivery, net' : 'Pipeline delivery, net', -sum(delivery), blend ? 'Including pipe works and GAIL delivery payments' : `After GAIL delivery payments of ${rs(C.deliveryCreditKg)} per kg`),
-    row('capital', 'Paying back the plant', -sum(cap), blend ? 'Plant, power and water works; pipe works are counted in delivery' : `${rs(C.upfrontCr, 1)} cr less ${rs(C.aidCr, 1)} cr grant, over ${fmt(I.years)} years at ${fmt(I.interestPct, 1)}%`),
-    row('fomSales', 'Fertiliser (FOM) sales', -sum(cash.fomSales, cash.digestateDisposal), I.manualOverrides?.manureNetLakhYr ? 'After processing and disposal costs' : `${fmt(MARGA_15TPD.fom.kgPerKgCbg, 1)} kg per kg gas, ${fmt(MARGA_15TPD.fom.soldShare * 100)}% sold`),
-    row('stateCredit', 'AP state incentive', sum(C.stateCreditKg), C.stateCreditKg ? `${fmt(STATE_INCENTIVE.AP?.fciShare * 100)}% of plant cost over ${fmt(C.capitalAid?.stateYears)} years · to be confirmed` : 'Not counted here'),
+    row('gasPrice', 'Gas after allowances', C.priceKg, `${rs(C.grossPriceKg, 0)} before ${fmt(price.salesAllowancePct)}% quality and ${fmt(price.creditLossPct)}% bad-debt allowance`, 'Estimate'),
+    row('feedstock', I.napierShare < 100 ? 'Feedstock, bought and hauled' : 'Napier', -sum(cash.feedstock),
+      I.napierShare < 100 ? 'Across the selected feeds' : `${fmt(I.napierRatio, 1)} t grass per t gas · ${rs(C.procurement?.deliveredPerT, 0)}/t at the gate`, 'Estimate'),
+    row('electricity', 'Electricity', -sum(electricity), `Units ${rs(blend ? electricity - cash.powerDemand : cash.powerEnergy)} + connection charge ${rs(cash.powerDemand)}`, 'Estimate'),
+    row('staff', 'Staff / repairs / other', -sum(cash.labour, cash.maintenance, cash.other), partsNote(cash.labour, cash.maintenance, cash.other), 'Estimate'),
+    row('waterFinance', 'Water / credit / stock finance', -sum(cash.water, cash.creditAllowance, financing.procurementWorkingCapital), partsNote(cash.water, cash.creditAllowance, financing.procurementWorkingCapital), 'Estimate'),
+    row('delivery', 'Delivery net of GAIL pay', -sum(delivery), blend ? 'Including pipe works and GAIL delivery payments' : `After GAIL delivery payments of ${rs(C.deliveryCreditKg)} per kg`, 'Estimate'),
+    row('capital', 'Capital recovery', -sum(cap), blend ? 'Plant, power and water works; pipe works are counted in delivery' : `${rs(C.upfrontCr, 1)} cr less ${rs(C.aidCr, 1)} cr grant, over ${fmt(I.years)} years at ${fmt(I.interestPct, 1)}%`, 'Estimate'),
+    row('fomSales', 'Fertiliser', -sum(cash.fomSales, cash.digestateDisposal), I.manualOverrides?.manureNetLakhYr ? 'After processing and disposal costs' : `${fmt(MARGA_15TPD.fom.kgPerKgCbg, 1)} kg per kg gas, ${fmt(MARGA_15TPD.fom.soldShare * 100)}% sold`, 'Estimate'),
+    row('stateCredit', 'AP incentive', sum(C.stateCreditKg), C.stateCreditKg ? `${fmt(STATE_INCENTIVE.AP?.fciShare * 100)}% of plant cost over ${fmt(C.capitalAid?.stateYears)} years · to be confirmed` : 'Not counted here', 'Estimate'),
   ];
   // Round successive balances, not each item independently: visible rupees also add up.
   let sumKg = 0, paisa = 0;
@@ -592,6 +594,16 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       grantDelay: C.aidSchedule?.at(-1)?.monthFromCod, base, loanCover, grassPrice: P.deliveredPerT,
       escalation: CASHFLOW.escalation, fixedUntil: CASHFLOW.acpFixedUntil, afterFixedPct: CASHFLOW.priceEscalationAfterAcpPct,
       scenarios: Object.entries(scenarioNames).filter(([id]) => V.scenarios?.[id]).map(([id, label]) => ({ id, label, run: V.scenarios[id] })),
+      moneyScenarios: moneyScenarios(A),
+      tornado: marginTornado(A),
+      buildFund: buildAndFund(A),
+      baseLoanCover: baseCover,
+      badYearLoanCover: badCover,
+      minDscrRequired: minBase,
+      minDscrBadYear: minBad,
+      bankabilityFixes: V.bankability?.fixes || V.fixes || [],
+      equityIrr: base.equityIrrPostTax ?? null,
+      equityNpvCr: base.equityNpvCr ?? null,
       sizes: sized,
       bestSize,
       coverDefinition: SUPPLY_COVER_DEFINITION,
@@ -606,11 +618,50 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       cashOperatingKg: C.cashOperatingKg ?? null,
       capitalKg: C.capitalKg ?? null,
       financingKg: C.financingKg ?? null,
+      deliveryCreditKg: C.deliveryCreditKg ?? null,
+      deliveryNetKg: C.costs?.delivery ?? null,
     },
     site: {
       ...site, parts,
       gates,
       radiusKm: A?.inputs?.radius ?? null,
+      routes: routeRows,
+      selectedRouteId,
+      chosenRoute,
+      flipsIf: chosenRoute?.flipsIf || A?.routePlan?.flipsIf || [],
+      cascade: {
+        stations: chosenRoute?.cascadeStations ?? A?.routePlan?.cascadeDetail?.stations?.length ?? null,
+        trips: A?.estimate?.inputs?.cascadePlan?.tripsPerDay
+          ?? A?.basisInputs?.cascadeLogistics?.tripsPerDay ?? null,
+        trucks: A?.basisInputs?.cascadeLogistics?.trucks
+          ?? A?.estimate?.inputs?.cascadePlan?.vehicles?.trucks ?? null,
+        cascades: A?.basisInputs?.cascadeLogistics?.cascades
+          ?? A?.estimate?.inputs?.cascadePlan?.vehicles?.cascades ?? null,
+        gailPayKg: A?.basisInputs?.routeCost?.gailPayKg ?? C.deliveryCreditKg ?? null,
+        gailPayStatus: fin(A?.basisInputs?.routeCost?.gailPayKg) || fin(C.deliveryCreditKg) ? 'Estimate' : 'Estimate',
+      },
+      powerWater: {
+        supplyKv: A?.basisNeeds?.supplyKv ?? A?.needs?.supplyKv ?? null,
+        kva: A?.basisNeeds?.kva ?? A?.needs?.kva ?? null,
+        substation: A?.estimate?.power?.lead?.name || null,
+        substationKm: A?.estimate?.power?.lead?.d ?? null,
+        substationStatus: A?.estimate?.power?.status === 'mapped' ? 'Mapped' : 'Estimate',
+        tariff: I.tariff ?? null,
+        lineCostStatus: 'Estimate',
+        gwCategory: SI.gwCat?.displayCategory || SI.gwCat?.category || A?.estimate?.groundwater?.category || null,
+        gwStatus: SI.gwCat?.listed ? 'Mapped' : 'Estimate',
+        gwTrend: A?.estimate?.groundwater?.trendLabel || null,
+        waterMakeupM3Day: A?.basisNeeds?.waterM3Day ?? A?.needs?.waterM3Day ?? null,
+      },
+      headlines: {
+        routeLabel: chosenRoute?.label || null,
+        deliveryNetKg: C.costs?.delivery ?? null,
+        deliveryCreditKg: C.deliveryCreditKg ?? A?.basisInputs?.routeCost?.gailPayKg ?? null,
+        certainty: chosenRoute?.certainty ?? A?.routePlan?.offtake?.certainty ?? null,
+        tapoffKm: L.tapoff?.d ?? K.injectionKm ?? null,
+        kv33Km: A?.estimate?.power?.lead?.d ?? K.substationKm ?? null,
+        waterMakeupM3Day: A?.basisNeeds?.waterM3Day ?? A?.needs?.waterM3Day ?? null,
+      },
     },
     todo: {
       items: todos,

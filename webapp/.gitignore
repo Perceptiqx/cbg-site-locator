@@ -9,3 +9,4 @@ playwright-report/
 test-results/
 blob-report/
 
+.pr2-shots/

@@ -185,7 +185,12 @@ function resolveMeasured(f, partId, I = {}) {
 
   if (/liquid manure/i.test(label)) {
     const share = fin(L?.share25) ? L.share25 : null;
-    if (fin(share)) return { measured: Math.round(share * 100), unit: '%', measuredText: `${Math.round(share * 100)}% (acres)` };
+    const acres = fin(L?.landNeededAcres) ? L.landNeededAcres : null;
+    if (fin(share)) {
+      const pct = Math.round(share * 100);
+      const acresTxt = fin(acres) ? ` · ${Math.round(acres).toLocaleString('en-IN')} acres` : '';
+      return { measured: pct, unit: '%', measuredText: `${pct}%${acresTxt}` };
+    }
   }
 
   if (/extraction category/i.test(label)) {

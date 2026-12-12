@@ -139,7 +139,7 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
     decision: ['Decision', 'Decision'],
     ledger: ['Score ledger', 'Ledger'],
     money: ['Money', 'Money'],
-    site: ['Site checks', 'Site checks'],
+    site: ['Delivery & site', 'Delivery'],
     todo: ['To-do', 'To-do'],
     workings: ['Show workings (analysts)', 'Workings'],
   };
@@ -343,9 +343,30 @@ export function ledgerHTML(vm, A, opts = {}) {
       : hint('No gates on this assessment.')))}`);
 }
 
-function priceToProfitHTML(vm) {
+function moneyHeadlineHTML(vm) {
+  const m = vm.money, k = vm.decision.keyNumbers;
+  const irr = m.equityIrr ?? k.equityIrr;
+  const npv = m.equityNpvCr ?? m.base?.equityNpvCr;
+  const payback = m.paybackYears ?? k.paybackYears;
+  const tile = (label, val, note, band, status = 'Estimate') =>
+    `<div class="m88-card m88-tile"${band ? ` style="${theme(band)}"` : ''} data-feature="money-headline">
+      <div class="m88-lbl">${esc(label)} ${statusChipHTML(status)}</div>
+      <div class="m88-num m88-tile-value">${val}</div>
+      <div class="m88-hint">${esc(note)}</div></div>`;
+  return `<div class="m88-tiles m88-tiles-6" data-feature="money-headlines">
+    ${tile('Base margin', rs(m.marginKg), '₹/kg after every cost', moneyBand(m.marginKg))}
+    ${tile('Bad-year margin', rs(m.downsideMarginKg ?? m.badYear?.marginKg), '₹/kg stressed case', moneyBand(m.downsideMarginKg ?? m.badYear?.marginKg))}
+    ${tile('Annual surplus', cr(m.yearlyProfitCr), '₹ cr / year at base output', moneyBand(m.marginKg))}
+    ${tile('Equity return', m.base?.ok && irr == null ? 'Loss' : pct(irr), 'after tax', returnBand(irr, m.investment?.discountRatePct, m.base?.ok))}
+    ${tile('Value today @ 12%', cr(npv), 'equity value today', moneyBand(fin(npv) ? npv : null))}
+    ${tile('Payback', fin(payback) ? unit(payback, ' yrs', 1) : '—', 'years to recover equity', null)}
+  </div>`;
+}
+
+function priceToProfitHTML(vm, opts = {}) {
   const m = vm.money, p = m.priceToProfit, part = vm.decision.parts.find(x => x.id === 'economics');
-  const head = heading(`Where each ${rs(m.priceKg, 0)} of gas sales goes`, `<div class="m88-hint">Score for running cost: ${rated(num(part.score100), part.band)}</div>`, true);
+  const detailId = opts.detailId || null;
+  const head = heading('Waterfall per kg', `<div class="m88-hint">Selected route · running cost ${rated(num(part?.score100), part?.band)}</div>`, true);
   if (!p.rows.length) return section('money-price-to-profit', head + hint('A full price and cost breakdown is not available yet.'));
   let running = 0;
   const bars = p.rows.map(r => {
@@ -353,21 +374,108 @@ function priceToProfitHTML(vm) {
     running += r.displayKg;
     return { ...r, start, end: running };
   });
-  bars.push({ ...p.total, start: 0, end: p.marginKg, note: `${cr(m.yearlyProfitCr)} a year at ${num(m.output)}% output` });
-  // Use the next whole ten rupees as the gas-price scale (₹94.12 → 94.12%).
-  // Include negative balances and oversized credits, using one origin for every bar.
+  bars.push({ ...p.total, start: 0, end: p.marginKg, note: `${cr(m.yearlyProfitCr)} a year at ${num(m.output)}% output`, status: 'Estimate' });
   const lo = Math.min(0, ...bars.map(r => Math.min(r.start, r.end)));
   const hi = Math.max(10, Math.ceil(Math.max(...bars.map(r => Math.max(r.start, r.end))) / 10) * 10);
   const chart = bars.map(r => {
     const left = 100 * (Math.min(r.start, r.end) - lo) / (hi - lo), width = 100 * Math.abs(r.end - r.start) / (hi - lo);
-    const total = r.kind === 'total', price = r.kind === 'price', band = moneyBand(p.marginKg);
-    const amount = total || price ? rs(r.valueKg, 2) : signed(r.displayKg, 2);
-    return `<div class="m88-flow-row m88-flow-${r.kind}${r.id === 'capital' ? ' m88-flow-capital' : ''}" data-feature="money-row-${r.id}" ${total ? `style="${theme(band)}"` : ''}>
-      <div class="m88-flow-label">${esc(r.label)}<small>${esc(r.note)}</small></div>
+    const total = r.kind === 'total', band = moneyBand(p.marginKg);
+    const amount = total || r.kind === 'price' ? rs(r.valueKg, 2) : signed(r.displayKg, 2);
+    const open = detailId === r.id ? ' aria-expanded="true"' : '';
+    return `<button type="button" class="m88-flow-row m88-flow-${r.kind}${r.id === 'capital' ? ' m88-flow-capital' : ''}${detailId === r.id ? ' m88-flow-open' : ''}" data-feature="money-row-${r.id}" data-m88-money-row="${esc(r.id || '')}"${open}${total ? ` style="${theme(band)}"` : ''}>
+      <div class="m88-flow-label">${esc(r.label)} ${r.status ? statusChipHTML(r.status) : ''}<small>${esc(r.note || '')}</small></div>
       <div class="m88-flow-track" aria-hidden="true"><i style="left:${left}%;width:${width}%"></i></div>
-      <div class="m88-flow-amount m88-num">${esc(amount)}${total ? `<small>${band.word}</small>` : ''}</div></div>`;
+      <div class="m88-flow-amount m88-num">${esc(amount)}${total ? `<small>${band.word}</small>` : ''}</div></button>`;
   }).join('');
-  return section('money-price-to-profit', head + `<div class="m88-flow">${chart}</div>`);
+  const detail = detailId ? bars.find(r => r.id === detailId) : null;
+  const detailHtml = detail ? `<aside class="m88-card m88-ledger-detail" data-feature="money-waterfall-detail">
+    <div class="m88-heading"><h2>${esc(detail.label)}</h2>${statusChipHTML(detail.status || 'Estimate')}</div>
+    <p>${esc(detail.note || '')}</p>
+    <dl class="m88-ledger-dl">
+      <div><dt>Amount</dt><dd class="m88-num">${esc(rs(detail.valueKg, 2))}/kg</dd></div>
+      <div><dt>Formula</dt><dd>${esc(detail.note || 'From selected-route economics')}</dd></div>
+      <div><dt>Source</dt><dd>Route economics model · Estimate</dd></div>
+    </dl>
+    <button type="button" class="m88-btn" data-m88-money-row-close>Close</button>
+  </aside>` : hint('Tap a waterfall line for formula and source.');
+  return section('money-price-to-profit', head + `<div class="m88-flow" data-feature="money-waterfall">${chart}</div>${detailHtml}`);
+}
+
+function loanCoverHTML(vm) {
+  const m = vm.money, V = m.investment || {};
+  const base = m.baseLoanCover ?? V.baseDebtCover;
+  const bad = m.badYearLoanCover ?? m.loanCover;
+  const minBase = m.minDscrRequired ?? V.minDscrRequired ?? 1.3;
+  const minBad = m.minDscrBadYear ?? V.minDscrBadYear ?? 1.0;
+  const bar = (label, value, min) => {
+    const pctFill = fin(value) ? Math.min(100, Math.max(0, (value / Math.max(min * 1.5, 2)) * 100)) : 0;
+    const minPct = Math.min(100, (min / Math.max(min * 1.5, 2)) * 100);
+    const ok = fin(value) && value >= min;
+    return `<div class="m88-loan-bar" data-feature="money-loan-${label}">
+      <div class="m88-loan-bar-head"><span>${esc(label)}</span><strong class="m88-num">${unit(value, '×', 2)}</strong>
+        <span class="m88-hint">min ${unit(min, '×', 2)} ${ok ? '· met' : '· short'}</span></div>
+      <div class="m88-loan-track"><i style="width:${pctFill}%"></i><b style="left:${minPct}%"></b></div>
+    </div>`;
+  };
+  const fixes = (m.bankabilityFixes || []).map(f => {
+    const note = f.id === 'debt_service_reserve' ? 'liquidity support, not cover' : (f.closes || '');
+    return `<li><b>${esc(f.label)}</b>: ${esc(fin(f.value) ? String(f.value) : '—')}${f.unit ? ` ${esc(f.unit)}` : ''}${note ? ` <small>(${esc(note)})</small>` : ''}</li>`;
+  }).join('');
+  return section('money-loan-cover', heading('Loan cover', chip(V.ok ? (V.bankable ? 'Bankable' : 'Not bankable') : 'Not tested', scoreBand(V.ok ? (V.bankable ? 100 : 50) : null)))
+    + bar('Base', base, minBase) + bar('Bad year', bad, minBad)
+    + (fixes ? `<div class="m88-fixes" data-feature="money-bankability-fixes"><h3>Bankability fixes</h3><ul>${fixes}</ul></div>` : hint('No bankability fixes listed.')));
+}
+
+function buildFundHTML(vm) {
+  const f = vm.money.buildFund || {};
+  const rows = [
+    ['EPC', cr(f.epcCr), 'Plant EPC'],
+    ['Connections + other works', cr(f.worksCr), 'Route capex incl. cascade fleet'],
+    ['Total build', cr(f.totalBuild), 'EPC + works'],
+    ['Loan incl. build interest', cr(f.loanCr), fin(f.idcCr) ? `includes IDC ${cr(f.idcCr)}` : 'Debt facility'],
+    [`Grant${fin(f.grantDelay) ? ` (paid month ${num(f.grantDelay)} from COD)` : ''}`, fin(f.grantCr) ? cr(-f.grantCr) : '—', 'Central GOBARdhan'],
+    ['Peak equity', cr(f.peakEquityCr), 'Promoter equity at peak'],
+  ];
+  const items = rows.map(([l, v, note]) => ({ title: l, cells: [v, esc(note)] }));
+  return section('money-build-fund', heading('Build & fund', hint(f.sumsToTotal ? 'EPC + works = total build' : 'Check build lines'))
+    + table(['Item', 'Amount', 'Note'], items.map(it => tr(it.title, it.cells)).join(''), '', '', items));
+}
+
+function tornadoHTML(vm) {
+  const t = vm.money.tornado || { rows: [], base: null };
+  if (!t.rows?.length) return section('money-tornado', heading('What moves the margin') + hint('Sensitivity not available yet.'));
+  const maxSwing = Math.max(...t.rows.map(r => Math.max(Math.abs(r.deltaLow), Math.abs(r.deltaHigh), r.swing / 2)), 1);
+  const bars = t.rows.map(r => {
+    const leftW = 50 * Math.abs(Math.min(0, r.deltaLow)) / maxSwing;
+    const rightW = 50 * Math.max(0, r.deltaHigh) / maxSwing;
+    const leftNeg = r.deltaLow < 0;
+    const rightPos = r.deltaHigh > 0;
+    // For one-sided (e.g. incentive off): deltaLow negative, deltaHigh 0
+    return `<div class="m88-tornado-row" data-feature="money-tornado-${esc(r.id)}">
+      <div class="m88-tornado-label">${esc(r.label)}<small>${esc(r.note || '')}</small></div>
+      <div class="m88-tornado-track">
+        <span class="m88-tornado-neg" style="width:${leftNeg ? leftW : 0}%"></span>
+        <span class="m88-tornado-zero"></span>
+        <span class="m88-tornado-pos" style="width:${rightPos ? rightW : (r.deltaHigh < 0 ? 50 * Math.abs(r.deltaHigh) / maxSwing : 0)}%"></span>
+      </div>
+      <div class="m88-tornado-vals m88-num"><span>${signed(r.deltaLow, 1)}</span><span>${signed(r.deltaHigh, 1)}</span></div>
+    </div>`;
+  }).join('');
+  return section('money-tornado', heading('What moves the margin', hint(`Base ${rs(t.base)}/kg · sorted by largest swing`))
+    + `<div class="m88-tornado" data-feature="money-tornado">${bars}</div>`
+    + hint(t.note || ''));
+}
+
+function moneyScenariosHTML(vm) {
+  const rows = vm.money.moneyScenarios || [];
+  if (!rows.length) return section('money-scenarios', heading('Scenarios') + hint('No scenarios available.'));
+  const items = rows.map(r => ({
+    title: r.label,
+    cells: [rs(r.marginKg), cr(r.surplusCr)],
+    style: theme(moneyBand(r.marginKg)),
+  }));
+  return section('money-scenarios', heading('Scenarios', hint('₹/kg and ₹ cr/yr on the selected route'))
+    + table(['Scenario', '₹/kg', '₹ cr/yr'], items.map(it => tr(it.title, it.cells)).join(''), '', '', items));
 }
 
 // The parent supplies engine results. Changing a control never runs a second profit formula here.
@@ -472,21 +580,21 @@ const ASSUMPTIONS = [
   ['tariff', 'Power tariff, ₹ per unit', 0, 0.01], ['grantsCr', 'Approved grant, ₹ cr (if you have the letter)', 0, 0.1],
 ];
 export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
-  const m = vm.money, I = vm.workings.inputs || {};
-  const lines = [
-    [`Plant (EPC${vm.shell.tpd > 0 && fin(m.epcCr) ? `, ${rs(m.epcCr / vm.shell.tpd)} cr per tonne/day` : ''})`, cr(m.epcCr)],
-    ['Pipeline, power line, water and other works', cr(m.worksCr)], ['Total to build', cr(vm.decision.keyNumbers.investmentCr)],
-    [`Central grant (GOBARdhan)${fin(m.grantDelay) ? `, paid ${num(m.grantDelay)} months after start` : ''}`, fin(m.grantCr) ? cr(-m.grantCr) : '—'],
-    ['Your equity, at peak', cr(m.equityCr)], ['Sales a year', cr(m.cashInCr)],
-  ];
-  const fundItems = lines.map(([l, v]) => ({ title: l, cells: [v] }));
-  return screen('Money', `${priceToProfitHTML(vm)}${whatIfHTML(vm, whatIfState || {})}${bankHTML(vm)}
+  const I = vm.workings.inputs || {};
+  const m = vm.money;
+  return screen('Money', `${moneyHeadlineHTML(vm)}
+    ${priceToProfitHTML(vm, { detailId: whatIfState?.waterfallDetailId })}
+    ${loanCoverHTML(vm)}
+    ${buildFundHTML(vm)}
+    ${tornadoHTML(vm)}
+    ${moneyScenariosHTML(vm)}
+    ${whatIfHTML(vm, whatIfState || {})}
+    ${bankHTML(vm)}
     ${bestSizeHTML(vm)}
-    <div class="m88-pair">${section('money-funding', heading('Money in and out, once') + table(['Item', 'Amount'], fundItems.map(it => tr(it.title, it.cells)).join(''), '', '', fundItems))}
-    ${section('money-plant-size', heading('Which plant size?') + `<div data-m88-sizes>${sizesHTML(vm)}</div>` + (detailBags.workbench || ''))}</div>
+    <div class="m88-pair">${section('money-plant-size', heading('Which plant size?') + `<div data-m88-sizes>${sizesHTML(vm)}</div>` + (detailBags.workbench || ''))}
     <details class="m88-card m88-disclosure" data-feature="money-assumptions"><summary>Change an assumption (EPC quote, interest, loan years, staff, power tariff…)</summary>
     <div class="m88-input-grid">${ASSUMPTIONS.map(([key, label, min, step, max]) => `<label>${label}<input type="number" min="${min}" ${max ? `max="${max}"` : ''} step="${step}" data-k="${key}" value="${esc(key === 'grantsCr' && !I.manualOverrides?.grantsCr && !I[key] ? '' : I[key])}"${key === 'grantsCr' ? ` placeholder="${esc(cr(m.grantCr))}"` : ''}></label>`).join('')}</div>
-    <a class="m88-text-link" ${tabLink('workings')}>All inputs, ranges and sources live in Show workings.</a></details>`);
+    <a class="m88-text-link" ${tabLink('workings')}>All inputs, ranges and sources live in Show workings.</a></details></div>`);
 }
 
 const DETAILS = {
@@ -526,15 +634,129 @@ function siteCard(card, bag) {
     <div class="m88-subsheet-bar"><button type="button" class="m88-btn m88-subsheet-back" data-m88-subsheet-back aria-label="Back">← Back</button><span>${id === 'plot' ? 'Land checklist' : 'Everything we checked'}</span></div>
     <div class="m88-detail-body">${detailToc(bag)}${bag || hint('No detailed checks available yet.')}</div></details></section>`;
 }
-export function siteHTML(vm, A, detailBags = {}) {
+function deliveryHeadlinesHTML(vm) {
+  const h = vm.site.headlines || {};
+  const tile = (label, val, note, status = 'Estimate') =>
+    `<div class="m88-card m88-tile"><div class="m88-lbl">${esc(label)} ${statusChipHTML(status)}</div>
+      <div class="m88-num m88-tile-value">${val}</div><div class="m88-hint">${esc(note)}</div></div>`;
+  return `<div class="m88-tiles m88-tiles-6" data-feature="delivery-headlines">
+    ${tile('Chosen route', esc((h.routeLabel || '—').slice(0, 42)), 'Selected delivery path', 'Estimate')}
+    ${tile('Delivery net', rs(h.deliveryNetKg), `GAIL pay ${rs(h.deliveryCreditKg)}/kg`, 'Estimate')}
+    ${tile('Offtake certainty', fin(h.certainty) ? num(h.certainty, 2) : '—', 'pipe × 1.0 + cascade × 0.8', 'Estimate')}
+    ${tile('Tap-off', unit(h.tapoffKm, ' km', 1), 'to nearest listed IP/SV', 'Mapped')}
+    ${tile('33 kV', unit(h.kv33Km, ' km', 1), 'road to ≥33 kV bay', 'Mapped')}
+    ${tile('Water make-up', fin(h.waterMakeupM3Day) ? `${num(h.waterMakeupM3Day, 0)} m³/day` : '—', 'fresh plant demand', 'Estimate')}
+  </div>`;
+}
+
+function routesTableHTML(vm) {
+  const routes = vm.site.routes || [];
+  const selected = vm.site.selectedRouteId || vm.shell.selectedRouteId;
+  const items = routes.map(r => {
+    const best = !!r.chosen;
+    const showing = r.id === selected || (selected === 'best' && best);
+    const title = `${r.label}${best ? ' · Best' : ''}${showing ? ' · Showing' : ''}`;
+    const cells = [
+      `${num(r.kgDayPipeline || 0)} / ${num(r.kgDayCascade || 0)}`,
+      num(r.siteScore, 1),
+      `${num(r.costPts, 1)} · ${num(r.gasPts, 1)}`,
+      rs(r.margin),
+      rs(r.badYearMargin),
+      cr(r.surplus),
+      cr(r.totalBuild),
+      fin(r.certainty) ? num(r.certainty, 2) : '—',
+      button('Show', `data-m88-route-show="${esc(r.id)}" data-k-route="${esc(r.id)}"${showing ? ' disabled' : ''}`, showing),
+    ];
+    return { title, cells, style: best ? theme(scoreBand(r.siteScore)) : '', id: r.id };
+  });
+  const body = items.map(it => `<tr data-route-id="${esc(it.id)}"${it.style ? ` style="${it.style}"` : ''}><th scope="row">${esc(it.title)}</th>${it.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  const flips = (vm.site.flipsIf || []).map(f =>
+    `<p class="m88-hint">Flips if ${esc(f.if)} → ${esc(f.wins)} (${rs(f.marginKg)}/kg)</p>`).join('');
+  return section('delivery-routes', heading('Routes', hint('From model routes[] · Show switches the whole app'))
+    + table(['Route', 'kg/day pipe / cascade', 'Site score', 'Cost · gas pts', 'Margin', 'Bad year', 'Surplus', 'Total build', 'Certainty', ''], body, 'm88-wide m88-routes-table', '', items.map(it => ({ title: it.title, cells: it.cells.slice(0, 4) })))
+    + `<div data-feature="delivery-flips">${flips || hint('No flips-if conditions on this pin.')}</div>`);
+}
+
+function routeCompareHTML(vm, opts = {}) {
+  const routes = vm.site.routes || [];
+  if (routes.length < 2) return section('delivery-compare', heading('Side-by-side compare') + hint('Need at least two routes.'));
+  const leftId = opts.compareLeft || routes.find(r => r.chosen)?.id || routes[0].id;
+  const rightId = opts.compareRight || routes.find(r => r.id !== leftId)?.id || routes[1]?.id;
+  const L = routes.find(r => r.id === leftId) || routes[0];
+  const R = routes.find(r => r.id === rightId) || routes[1];
+  const pick = (side, id) => `<label class="m88-compare-pick">${esc(side)}
+    <select data-m88-compare="${esc(side)}" aria-label="${esc(side)} route">${routes.map(r =>
+      `<option value="${esc(r.id)}"${r.id === id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>`;
+  const line = (label, a, b) => `<tr><th scope="row">${esc(label)}</th><td>${a}</td><td>${b}</td></tr>`;
+  const costFormula = r => fin(r.costPts) ? `cost pts ${num(r.costPts, 1)} (running-cost part × 30)` : '—';
+  const body = [
+    line('Gas by mode (pipe / cascade kg/day)', `${num(L.kgDayPipeline || 0)} / ${num(L.kgDayCascade || 0)}`, `${num(R.kgDayPipeline || 0)} / ${num(R.kgDayCascade || 0)}`),
+    line('Delivery cost ₹/kg', rs(L.deliveryGrossKg ?? null), rs(R.deliveryGrossKg ?? null)),
+    line('GAIL pay ₹/kg', rs(L.gailPayKg ?? null), rs(R.gailPayKg ?? null)),
+    line('Net delivery ₹/kg', rs(L.deliveryNetKg ?? null), rs(R.deliveryNetKg ?? null)),
+    line('All-in cost / margin ₹/kg', rs(L.margin), rs(R.margin)),
+    line('Cost points', costFormula(L), costFormula(R)),
+    line('Gas points', num(L.gasPts, 1), num(R.gasPts, 1)),
+    line('Site score', num(L.siteScore, 1), num(R.siteScore, 1)),
+    line('Margin / surplus', `${rs(L.margin)} · ${cr(L.surplus)}`, `${rs(R.margin)} · ${cr(R.surplus)}`),
+    line('Total build (+ connection capex)', cr(L.totalBuild), cr(R.totalBuild)),
+    line('Risk (bad-year margin)', rs(L.badYearMargin), rs(R.badYearMargin)),
+  ].join('');
+  return section('delivery-compare', heading('Side-by-side compare')
+    + `<div class="m88-compare-picks" data-feature="delivery-compare-picks">${pick('left', leftId)}${pick('right', rightId)}</div>`
+    + table(['Line', esc(L.label), esc(R.label)], body, 'm88-wide'));
+}
+
+function cascadeFleetCardHTML(vm) {
+  const c = vm.site.cascade || {};
+  const facts = [
+    ['Stations', num(c.stations)],
+    ['Trips / day', fin(c.trips) ? num(c.trips, 1) : '—'],
+    ['Trucks', num(c.trucks)],
+    ['Cascades', num(c.cascades)],
+    ['GAIL pay', rs(c.gailPayKg)],
+  ];
+  return section('delivery-cascade', heading('Cascade fleet', statusChipHTML(c.gailPayStatus || 'Estimate'))
+    + `<div class="m88-facts">${facts.map(([l, v]) => `<div class="m88-fact"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`);
+}
+
+function powerWaterCardHTML(vm) {
+  const p = vm.site.powerWater || {};
+  const facts = [
+    ['Supply', fin(p.supplyKv) ? `${num(p.supplyKv)} kV · ${num(p.kva)} kVA` : '—'],
+    ['Substation', p.substation ? `${esc(p.substation)} · ${unit(p.substationKm, ' km', 1)}` : '—'],
+    ['Tariff', fin(p.tariff) ? `${rs(p.tariff)}/kWh` : '—'],
+    ['Groundwater', esc(p.gwCategory || '—')],
+    ['Trend', esc(p.gwTrend || '—')],
+    ['Make-up', fin(p.waterMakeupM3Day) ? `${num(p.waterMakeupM3Day, 0)} m³/day` : '—'],
+  ];
+  return section('delivery-power-water', heading('Power & water', `${statusChipHTML(p.substationStatus || 'Estimate')} ${statusChipHTML(p.gwStatus || 'Estimate')}`)
+    + `<div class="m88-facts">${facts.map(([l, v]) => `<div class="m88-fact"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`
+    + hint(`Line cost: ${p.lineCostStatus || 'Estimate'}`));
+}
+
+function deliveryMapHTML(vm) {
+  const pt = vm.shell.coords;
+  return section('delivery-map', heading('Site map', hint('Quiet defaults · pin, tap-off, trunk, substation, canal, homes + 300 m, CNG'))
+    + (Array.isArray(pt) && pt.length >= 2
+      ? `<div class="m88-actions">${button('Fit site on map', 'data-fit-site data-m88-action="fit-site"')} ${button('Map layers', 'data-m88-action="map-layers" data-feature="site-map-layers')}</div>
+         <p class="m88-hint">Map follows the main basemap (pin · tap-off · trunk · 33 kV · canal · 300 m homes ring · CNG). Napier grid stays off by default.</p>`
+      : hint('Pin a site to show the map.')));
+}
+
+export function siteHTML(vm, A, detailBags = {}, opts = {}) {
   const { radiusKm: km, cards } = vm.site;
   const radii = [10, 15, 20, 25, 30, 40, 50], custom = fin(km) && !radii.includes(km);
-  return screen('Site checks', `<div class="m88-card m88-radius" data-feature="site-radius"><label>Catchment
+  return screen('Delivery & site', `${deliveryHeadlinesHTML(vm)}
+    ${routesTableHTML(vm)}
+    ${routeCompareHTML(vm, opts)}
+    <div class="m88-pair">${cascadeFleetCardHTML(vm)}${powerWaterCardHTML(vm)}</div>
+    ${deliveryMapHTML(vm)}
+    <div class="m88-card m88-radius" data-feature="site-radius"><label>Catchment
     <select data-m88-radius aria-label="Catchment radius">${radii.map(r => `<option value="${r}"${r === km ? ' selected' : ''}>${r} km</option>`).join('')}<option value="custom"${custom ? ' selected' : ''}>Custom</option></select></label>
-    <label class="m88-custom"${custom ? '' : ' hidden'}>Custom radius (km) <input data-rad-custom type="number" min="5" max="75" step="1" value="${esc(km)}"></label>
-    ${button('Map layers', 'data-m88-action="map-layers" data-feature="site-map-layers"')}</div>
-    <nav class="m88-jumps" aria-label="Jump to a site check">${cards.map(c => `<a href="#m88-site-${c.id}" data-m88-jump="site-${c.id}" style="${theme(c.band)}"><i></i>${esc(c.jump)} ${num(c.score100)}${c.id === 'plot' ? ' to check' : ''} · ${c.band.label}</a>`).join('')}</nav>
-    ${cards.map(c => siteCard(c, detailBags[c.id])).join('')}`);
+    <label class="m88-custom"${custom ? '' : ' hidden'}>Custom radius (km) <input data-rad-custom type="number" min="5" max="75" step="1" value="${esc(km)}"></label></div>
+    <nav class="m88-jumps" aria-label="Jump to a site check">${(cards || []).map(c => `<a href="#m88-site-${c.id}" data-m88-jump="site-${c.id}" style="${theme(c.band)}"><i></i>${esc(c.jump)} ${num(c.score100)}${c.id === 'plot' ? ' to check' : ''} · ${c.band.label}</a>`).join('')}</nav>
+    ${(cards || []).map(c => siteCard(c, detailBags[c.id])).join('')}`);
 }
 
 const typeChip = type => `<span class="m88-tag m88-tag-${type.toLowerCase()}">${type}</span>`;

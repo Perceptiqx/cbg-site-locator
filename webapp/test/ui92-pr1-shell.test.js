@@ -79,6 +79,7 @@ test('Pin A ledger measured values, statuses, earned-point confidence, and top-l
   assert.equal(by['Sign-up share'].unit, '%');
   assert.ok(near(by['Liquid manure land'].measured, 17, 1));
   assert.equal(by['Liquid manure land'].unit, '%');
+  assert.match(String(by['Liquid manure land'].measuredText || ''), /17% · .*acres/);
   assert.match(String(by['Extraction category'].measured), /Safe \(default - mandal not listed\)/i);
   assert.ok(near(by['Average haul road km'].measured, 3.8, 0.15));
   assert.equal(by['Average haul road km'].unit, 'km');

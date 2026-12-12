@@ -102,6 +102,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const history=[];
   const progress=analysisProgress();
   let selectedView='decision', vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
+  let waterfallDetailId=null, compareLeft=null, compareRight=null;
   let unwireResponsive=null;
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all',sort:'km',dir:'asc'};
@@ -189,12 +190,12 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${opts.siteId?'':'<p class="m88-hint" style="padding:6px 12px">Unsaved pin · saved only when you choose.</p>'}
       ${opts.siteTools||''}`;
     const workbench=sec('workbench','Compare all sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>');
-    const whatIfState=Object.keys(shocks).length?moneyWhatIf(A,shocks):{};
+    const whatIfState={...(Object.keys(shocks).length?moneyWhatIf(A,shocks):{}), waterfallDetailId};
     el.innerHTML=`<div class="m88-shell">${peekSummaryHTML(vm)}${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,exportMenuHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
       <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm,A)}</section>
       <section data-analysis-view="ledger" role="tabpanel" aria-label="Score ledger">${ledgerHTML(vm,A,{sort:ledgerSort,detailId:ledgerDetailId})}</section>
       <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench})}</section>
-      <section data-analysis-view="site" role="tabpanel" aria-label="Site checks">${siteHTML(vm,A,details)}</section>
+      <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${siteHTML(vm,A,details,{compareLeft,compareRight})}</section>
       <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
     unwireResponsive?.();
@@ -602,6 +603,14 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(t.hasAttribute('data-rad-custom')||t.hasAttribute('data-m88-radius')){
       landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();return;
     }
+    if(t.dataset.m88Compare){
+      if(t.dataset.m88Compare==='left')compareLeft=t.value;
+      else compareRight=t.value;
+      const panel=el.querySelector('[data-analysis-view="site"]');
+      if(panel&&vm&&lastA)panel.innerHTML=siteHTML(vm,lastA,{}, {compareLeft,compareRight});
+      applyAnalysisView(el,'site');
+      return;
+    }
     if(d.k)changeInput(e);
   };
   el.addEventListener('toggle', e => {
@@ -646,6 +655,37 @@ export function mountFeasibility(el, pt, opts = {}) {
       ledgerDetailId = null;
       const panel = el.querySelector('[data-analysis-view="ledger"]');
       if (panel) panel.innerHTML = ledgerHTML(vm, lastA, { sort: ledgerSort, detailId: null });
+      return;
+    }
+    const moneyRow = e.target.closest?.('[data-m88-money-row]');
+    if (moneyRow?.dataset?.m88MoneyRow) {
+      e.preventDefault?.();
+      waterfallDetailId = moneyRow.dataset.m88MoneyRow;
+      const panel = el.querySelector('[data-analysis-view="money"]');
+      if (panel) {
+        const whatIfState = { ...(Object.keys(shocks).length ? moneyWhatIf(lastA, shocks) : {}), waterfallDetailId };
+        panel.innerHTML = moneyHTML(vm, lastA, whatIfState, {});
+      }
+      applyAnalysisView(el, 'money');
+      selectedView = 'money';
+      return;
+    }
+    if (b.hasAttribute('data-m88-money-row-close')) {
+      waterfallDetailId = null;
+      const panel = el.querySelector('[data-analysis-view="money"]');
+      if (panel) {
+        const whatIfState = { ...(Object.keys(shocks).length ? moneyWhatIf(lastA, shocks) : {}), waterfallDetailId: null };
+        panel.innerHTML = moneyHTML(vm, lastA, whatIfState, {});
+      }
+      return;
+    }
+    if (b.dataset.m88RouteShow) {
+      e.preventDefault?.();
+      I.route = b.dataset.m88RouteShow;
+      I.manualOverrides = { ...I.manualOverrides, route: true };
+      I = normaliseInputs(I);
+      setDraft(pt, I, null);
+      render();
       return;
     }
     if(tab||jump){
