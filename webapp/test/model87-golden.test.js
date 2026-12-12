@@ -154,10 +154,10 @@ function near(actual, expected, label, tol = TOL) {
 }
 
 test('8.7 version labels', () => {
-  assert.equal(MODEL_LABEL, '9.0');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-9.0');
-  assert.equal(ESTIMATION_VERSION, 'screening-9.0');
-  assert.equal(MODEL_85_VERSION, '9.0');
+  assert.equal(MODEL_LABEL, '9.1');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-9.1');
+  assert.equal(ESTIMATION_VERSION, 'screening-9.1');
+  assert.equal(MODEL_85_VERSION, '9.1');
   assert.equal(NAPIER_T_PER_T_CBG ?? NAPIER_CFG, 28.6);
   assert.equal(napierKgPerKgCbg(), 28.6);
   assert.equal(tpdScale(15).epcCrPerTpd, 5.3);
