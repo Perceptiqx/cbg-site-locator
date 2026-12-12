@@ -81,6 +81,21 @@ cd ../webapp && npm run data
 
 `npm run data` reads `../data/data.json`, `../data/states.json` and `../data/gobardhan/*_aptg.csv`. Set `RESEARCH_DIR=/other/path` to read from somewhere else.
 
+### Napier suitability tiles (Prompt A — data only)
+
+Offline H3 res-8 Napier suitability cells for AP+TG, one JSON per H3 res-5 parent in `public/data/napier/`. Editable thresholds: `src/config/napier-suitability.json`. Rebuild from the repo root:
+
+```bash
+python3 -m pip install -r scripts/requirements-napier-grid.txt
+python3 scripts/build_napier_grid.py --aoi        # AOI first (pins 30 km + Krishna/NTR/Khammam)
+python3 scripts/build_napier_grid.py              # full AP+TG (later batch)
+python3 scripts/build_napier_grid.py --spot-checks
+python3 scripts/build_napier_grid.py --ndvi-source s2  # optional; default is MODIS MOD13Q1
+python3 scripts/build_napier_grid.py --resume     # continue after interrupt
+```
+
+See `public/data/napier/BUILD_REPORT.md` for class counts and spot-checks.
+
 ## Adding a layer (plug and play)
 
 1. Put `my_layer.geojson` in `public/data/`.

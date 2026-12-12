@@ -39,6 +39,20 @@ cd scripts && python3 make_data.py && mv data.json ../data/ && cd ..   # reads d
 python3 scripts/build_page.py
 ```
 
+## Napier suitability grid (offline)
+
+Precomputed H3 res-8 cells (~0.74 km²) for AP + TG, tiled by H3 res-5 parent under `webapp/public/data/napier/<res5>.json`. Rules live in `webapp/src/config/napier-suitability.json` (planning thresholds — confirm with ANGRAU/PJTSAU).
+
+```bash
+python3 -m pip install -r scripts/requirements-napier-grid.txt
+python3 scripts/build_napier_grid.py --aoi           # AOI first: golden pins 30 km + Krishna/NTR/Khammam
+python3 scripts/build_napier_grid.py                 # full AP+TG (later batch; use --resume)
+python3 scripts/build_napier_grid.py --spot-checks   # Pin A / Kolleru / Anantapur parents
+python3 scripts/build_napier_grid.py --ndvi-source s2  # optional Sentinel-2 instead of default MODIS
+```
+
+Caches: `data/napier_build_cache/` (gitignored). Build report: `webapp/public/data/napier/BUILD_REPORT.md`.
+
 ## Sources and precision
 | Operator | Source | Precision |
 | --- | --- | --- |
