@@ -393,11 +393,16 @@ export function economics(raw,{computeBreakEven=true}={}) {
   if(D.selected==null)gaps.push('delivery quote');if(!I.plantCapexCr)gaps.push('EPC capital');if(!I.powerFixedLakh&&!I.lineLakhKm)gaps.push('power connection quote');
   if(!I.waterPriceM3&&!I.waterCapexLakh)gaps.push('water cost');if(I.ownFarmSharePct>0&&!I.farmCostAcreYr)gaps.push('own farming cost');if(!I.labourLakhYr)gaps.push('labour');if(!I.maintenanceLakhYr)gaps.push('maintenance');
   const complete=!gaps.length,estimated=I.planningEstimate===true,displayable=F.valid&&(complete||estimated);
-  // Model 9.1: pipe connection capital on trunk/cgd/blend; cascade fleet is recovered in delivery ₹/kg only.
+  // Model 9.1.1: total build = plant + pipe connection + route-engine cascade fleet (trucks + cascades).
+  // Fleet ₹/kg recovery stays in delivery; funded capital / loan include the fleet cash outlay.
+  // When routeCost sized a fleet (incl. ₹0 on pure trunk), do not add the generic cascadeCapexCrAt15Tpd fill.
   const pipeCapexInr=I.routeCost
     ?(I.routeCost.mode==='cascade'?0:(Number.isFinite(I.routeCost.pipelineCapexCr)?I.routeCost.pipelineCapexCr:0)*1e7)
     :(I.deliveryMode==='cascade'?0:D.pipelineCapital);
-  const projectCapital=plantCapital+powerCapital+waterCapital+pipeCapexInr;
+  const fleetCapexInr=I.routeCost
+    ?(Number.isFinite(I.routeCost.cascadeCapexCr)?I.routeCost.cascadeCapexCr:0)*1e7
+    :(I.deliveryMode==='cascade'&&Number.isFinite(I.cascadeFillCapexCr)?I.cascadeFillCapexCr*1e7:0);
+  const projectCapital=plantCapital+powerCapital+waterCapital+pipeCapexInr+fleetCapexInr;
   const userGrant=I.manualOverrides?.grantsCr===true||I.grantsCr>0;
   const aidCr=Math.min(projectCapital/1e7,userGrant?I.grantsCr:aid.centralReceived),shareSum=aid.tranches.reduce((s,t)=>s+t.share,0)||1;
   const aidSchedule=aid.tranches.map(t=>({monthFromCod:t.monthFromCod,cr:aidCr*t.share/shareSum}));
@@ -415,6 +420,7 @@ export function economics(raw,{computeBreakEven=true}={}) {
     dscr:displayable&&debtService>0?annualCash/debtService:null,downsideMargin:displayable?A.downside.marginKg:null,downside:A.downside,digestate:A.DG,fomNetInrPerKg:A.fomNetInrPerKg,
     breakEvenUtilPct:breakEven,capitalRecoveryAnnual:capitalAnnual,cashOpexAnnual:cashCost*kg,annualProfit:displayable?A.annualProfit:null,annualFeedstockCost:A.feedAnnual,annualKg:kg,
     upfrontCr,fundedCapitalCr:projectCapital/1e7,idcCr:idcCapital/1e7,netFundedCr:netProjectCapital/1e7,debtCr:debt/1e7,peakEquityCr:upfrontCr-debt/1e7-aidCr,subsidyBridgeCr:aidCr-preCodAidCr,
+    pipelineCapexCr:pipeCapexInr/1e7,cascadeFleetCapexCr:fleetCapexInr/1e7,
     bridgeInterestCr,landCapexCr:0,
     capitalAid:aid,aidCr,aidSource:userGrant?'entered grant':'modelled central assistance',aidSchedule,stateCreditKg,stateEqAnnualCr:stateEqAnnual/1e7,deliveryCreditKg:D.selectedCredit,deliveryCredit:D.credit,priceScheme:I.priceScheme,priceBasisCorrected:I.priceBasisCorrected,
     priceKg:netPriceKg,grossPriceKg,priceStack:priceStack(I,grossPriceKg,A.downside),financeDays,financeCostKg:A.financeAnnual/kg,creditCostKg:A.creditCostKg,procurement:I.procurementSummary};

@@ -2,6 +2,12 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.1.1 — fleet capex in total build + bankability fix-it lines — 12 December 2026
+
+- **Total build** = plant + pipeline connection + route-engine cascade fleet (trucks + cascades) for the selected route. When `routeCost` sizes a fleet (including ₹0 on pure trunk), the generic `cascadeCapexCrAt15Tpd` / `cascadeFillCapexCr` fill is not added. Loan, equity and loan cover follow `fundedCapitalCr`.
+- **`bankability.fixes[]`** (also on `investmentCase`): when bad-year cover fails, each lever alone — extra equity (₹ cr), loan tenor (years), debt-service reserve (months), bad-year margin needed (₹/kg). Empty when cover already passes.
+- Version bump **9.1 → 9.1.1**. No UI redesign.
+
 ## Model 9.1 — one route for score and money — 12 December 2026
 
 Branch `cursor/model-9.1-route-money-8a07` → base **`dev`** (after #28). No UI redesign. Do not merge until asked.

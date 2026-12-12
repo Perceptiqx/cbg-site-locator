@@ -283,6 +283,151 @@ function solve(f, lo, hi) {
   return (lo + hi) / 2;
 }
 
+/** Bad-year post-ramp debt cover for a patched input set (no investmentCase memo). */
+function badYearCoverOf(raw, patch = {}) {
+  const next = {
+    ...raw,
+    ...patch,
+    manualOverrides: {
+      ...(raw.manualOverrides || {}),
+      ...Object.fromEntries(Object.keys(patch).map(k => [k, true])),
+    },
+  };
+  const R = cashflow(next, SCENARIOS.downside);
+  return R?.ok ? (R.minDscrPostRamp ?? R.minDscr) : null;
+}
+
+/**
+ * Model 9.1.1 — one lever at a time to close a bad-year cover gap.
+ * Each fix is independent (not stacked). Empty when bad-year cover already passes.
+ */
+export function bankabilityFixes(raw, {
+  badCover,
+  minBad = CF.minDscrBadYear ?? 1.0,
+  badYearRun = null,
+  baseEconomics = null,
+} = {}) {
+  if (badCover == null || !Number.isFinite(badCover) || badCover >= minBad - 1e-9) return [];
+  const I0 = normaliseInputs(raw);
+  const C0 = baseEconomics || economics(I0, { computeBreakEven: false });
+  const BY = badYearRun || cashflow(raw, SCENARIOS.downside);
+  const fixes = [];
+
+  // 1) Extra equity (₹ cr) — minimum debt replaced with equity so bad-year cover ≥ minBad.
+  {
+    const debt0 = C0.debtCr;
+    const coverOk = (share, cover) => {
+      // Zero debt has no DSCR — treat as cleared for this lever.
+      if (share < 1e-9) return true;
+      return cover != null && cover >= minBad;
+    };
+    // Highest debtSharePct that still clears (least equity injected).
+    let lo = 0, hi = I0.debtSharePct, best = null;
+    for (let n = 0; n < 24; n++) {
+      const mid = (lo + hi) / 2;
+      const cover = badYearCoverOf(raw, { debtSharePct: mid });
+      if (coverOk(mid, cover)) { best = mid; lo = mid; }
+      else hi = mid;
+    }
+    if (best != null) {
+      const C1 = economics({
+        ...I0, debtSharePct: best,
+        manualOverrides: { ...I0.manualOverrides, debtSharePct: true },
+      }, { computeBreakEven: false });
+      const extra = Math.max(0, debt0 - C1.debtCr);
+      if (extra > 1e-6) {
+        fixes.push({
+          id: 'extra_equity',
+          label: 'Extra equity',
+          unit: 'Rs cr',
+          value: +extra.toFixed(3),
+          closes: 'bad_year_cover',
+        });
+      }
+    }
+  }
+
+  // 2) Loan tenor (years) — lengthen amortisation alone.
+  {
+    const start = Math.max(1, Math.ceil(I0.loanYears));
+    let found = null;
+    for (let y = start + 1; y <= 30; y++) {
+      const cover = badYearCoverOf(raw, { loanYears: y });
+      if (cover != null && cover >= minBad) { found = y; break; }
+    }
+    if (found != null) {
+      fixes.push({
+        id: 'loan_tenor',
+        label: 'Loan tenor',
+        unit: 'years',
+        value: found,
+        closes: 'bad_year_cover',
+      });
+    }
+  }
+
+  // 3) Debt-service reserve (months) — months of service equal to the worst post-ramp CFADS gap.
+  {
+    const rows = (BY?.years || [])
+      .map((y, i) => ({ year: i + 1, ...y }))
+      .filter(y => y.year > 1 && y.service > 1000);
+    let months = null;
+    if (rows.length) {
+      const worst = rows.reduce((a, b) => {
+        const da = a.service > 0 ? a.cfads / a.service : Infinity;
+        const db = b.service > 0 ? b.cfads / b.service : Infinity;
+        return da <= db ? a : b;
+      });
+      const gap = Math.max(0, worst.service * minBad - worst.cfads);
+      const monthly = worst.service / 12;
+      if (monthly > 0 && gap > 0) months = Math.ceil(gap / monthly * 10) / 10;
+    } else if (Number.isFinite(badCover) && badCover > 0) {
+      months = Math.ceil((minBad - badCover) * 12 * 10) / 10;
+    }
+    if (months != null && months > 0) {
+      fixes.push({
+        id: 'debt_service_reserve',
+        label: 'Debt-service reserve',
+        unit: 'months',
+        value: months,
+        closes: 'bad_year_cover',
+      });
+    }
+  }
+
+  // 4) Bad-year margin needed (₹/kg) — absolute margin that would clear minBad cover.
+  {
+    const rows = (BY?.years || [])
+      .map((y, i) => ({ year: i + 1, ...y }))
+      .filter(y => y.year > 1 && y.service > 1000 && y.kg > 0);
+    const badMargin = C0.downside?.badYear?.marginKg ?? C0.downsideMargin;
+    let needed = null;
+    if (rows.length && Number.isFinite(badMargin)) {
+      const worst = rows.reduce((a, b) => {
+        const da = a.service > 0 ? a.cfads / a.service : Infinity;
+        const db = b.service > 0 ? b.cfads / b.service : Infinity;
+        return da <= db ? a : b;
+      });
+      const gap = Math.max(0, worst.service * minBad - worst.cfads);
+      needed = badMargin + gap / worst.kg;
+    } else if (Number.isFinite(badMargin) && Number.isFinite(badCover) && badCover > 0 && C0.debtService > 0 && C0.annualKg > 0) {
+      const gap = Math.max(0, C0.debtService * minBad - C0.debtService * badCover);
+      needed = badMargin + gap / C0.annualKg;
+    }
+    if (needed != null && Number.isFinite(needed)) {
+      fixes.push({
+        id: 'bad_year_margin',
+        label: 'Bad-year margin needed',
+        unit: 'Rs/kg',
+        value: +needed.toFixed(2),
+        closes: 'bad_year_cover',
+      });
+    }
+  }
+
+  return fixes;
+}
+
 /** All scenarios, break-evens at equity NPV = 0 (base) and the screening bankability decision. */
 const memo = new Map();
 export function investmentCase(raw) {
@@ -298,7 +443,7 @@ function computeCase(raw) {
   const runs = Object.fromEntries(keys.map(k => [k, cashflow(raw, SCENARIOS[k])]));
   runs.p90 = runs.stress; // export alias for saved assessments
   const B = runs.base;
-  if (!B.ok) return { ok: false, reason: B.reason, scenarios: runs };
+  if (!B.ok) return { ok: false, reason: B.reason, scenarios: runs, fixes: [], bankability: { fixes: [] } };
   const P = prepare(raw, SCENARIOS.base), I = P.I;
   const npv = knobs => cashflow(raw, SCENARIOS.base, knobs, P).equityNpvCr;
   const feedMult = solve(m => npv({ feedMult: m }), 0, 5);
@@ -327,6 +472,18 @@ function computeCase(raw) {
     dscrOk && !y1Ok && `Year-1 cash shortfall ₹${y1Gap.toFixed(2)} Cr not covered by DSRA/equity`,
     !equityOk && `peak equity ₹${B.peakEquityCr.toFixed(1)} Cr > available ₹${available.toFixed(1)} Cr`,
   ].filter(Boolean);
+  const bankable = dscrOk && y1Ok && equityOk;
+  const decision = bankable ? 'Bankable on screening' : 'Not bankable on screening';
+  // Model 9.1.1: independent fix-it lines when bad-year cover fails.
+  const fixes = bankabilityFixes(raw, {
+    badCover, minBad, badYearRun: badYear, baseEconomics: P.C,
+  });
+  const bankability = {
+    bankable, decision, reasons,
+    baseDebtCover: baseCover, badYearDebtCover: badCover,
+    minDscrRequired: minBase, minDscrBadYear: minBad,
+    fixes,
+  };
   return {
     ok: true, scenarios: runs, availableEquityCr: available, equityEntered, equityRequiredCr: B.peakEquityCr,
     minDscrRequired: minBase, minDscrBadYear: minBad, discountRatePct: CF.discountRatePct,
@@ -334,7 +491,7 @@ function computeCase(raw) {
     stressDebtCover: stress?.ok ? (stress.minDscrPostRamp ?? stress.minDscr) : null,
     stressInformational: true,
     breakEven: { feedMultiplier: feedMult, feedPriceInrT: feedMult != null && avgFeedPrice != null ? feedMult * avgFeedPrice : null, avgFeedPriceInrT: avgFeedPrice, utilisationPct: breakEvenUtil == null ? null : breakEvenUtil * 100 },
-    bankable: dscrOk && y1Ok && equityOk, decision: dscrOk && y1Ok && equityOk ? 'Bankable on screening' : 'Not bankable on screening', reasons,
+    bankable, decision, reasons, fixes, bankability,
   };
 }
 
