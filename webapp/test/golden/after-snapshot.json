@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-12T12:51:48.011Z",
+  "asOf": "2026-12-12T13:46:55.116Z",
   "model": "9.0",
   "note": "Replayed from webapp/test/golden/fixtures — not live network",
   "rows": [
@@ -41,8 +41,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.00678833481539404,
+      "signUpShare": 0.03791163162600363,
+      "signUpShare10": 0.03791163162600363,
+      "signUpShare25": 0.00678833481539404,
       "signUpBand": "green",
+      "farmerEconRatio": 1.563462751967647,
       "partPts": {
         "economics": 26,
         "offtake": 22,
@@ -89,8 +92,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.0051180195813163454,
+      "signUpShare": 0.03597056366810835,
+      "signUpShare10": 0.03597056366810835,
+      "signUpShare25": 0.0051180195813163454,
       "signUpBand": "green",
+      "farmerEconRatio": 1.3871466274897422,
       "partPts": {
         "economics": 22,
         "offtake": 20,
@@ -137,8 +143,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.005214858656414316,
+      "signUpShare": 0.029647049705794973,
+      "signUpShare10": 0.029647049705794973,
+      "signUpShare25": 0.005214858656414316,
       "signUpBand": "green",
+      "farmerEconRatio": 1.5014935160115819,
       "partPts": {
         "economics": 24,
         "offtake": 20,
@@ -185,8 +194,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.004755576705458753,
+      "signUpShare": 0.027001463437808817,
+      "signUpShare10": 0.027001463437808817,
+      "signUpShare25": 0.004755576705458753,
       "signUpBand": "green",
+      "farmerEconRatio": 1.3772590294171707,
       "partPts": {
         "economics": 18,
         "offtake": 21,
@@ -233,8 +245,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.009766818218820283,
+      "signUpShare": 0.07204863707307822,
+      "signUpShare10": 0.07204863707307822,
+      "signUpShare25": 0.009766818218820283,
       "signUpBand": "green",
+      "farmerEconRatio": 1.510685929125512,
       "partPts": {
         "economics": 30,
         "offtake": 21,
@@ -248,9 +263,9 @@
       "lat": 14.658035,
       "lon": 77.542317,
       "label": "Anantapur",
-      "score": 42,
+      "score": 38,
       "marginKg": 14.143774658185515,
-      "verdict": "Possible but weak",
+      "verdict": "Not recommended",
       "route": "cascade",
       "runnerUp": null,
       "runnerUpGapKg": null,
@@ -281,12 +296,15 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.010562932911607498,
-      "signUpBand": "green",
+      "signUpShare": 0.3188249679977342,
+      "signUpShare10": 0.3188249679977342,
+      "signUpShare25": 0.010562932911607498,
+      "signUpBand": "red",
+      "farmerEconRatio": 1.43264661027005,
       "partPts": {
         "economics": 0,
         "offtake": 1,
-        "feedstock": 23,
+        "feedstock": 20,
         "water": 10,
         "power": 7
       }
@@ -296,9 +314,9 @@
       "lat": 19.680235,
       "lon": 78.575677,
       "label": "Adilabad",
-      "score": 41,
+      "score": 39,
       "marginKg": 7.119872461466528,
-      "verdict": "Possible but weak",
+      "verdict": "Not recommended",
       "route": "cascade",
       "runnerUp": null,
       "runnerUpGapKg": null,
@@ -329,12 +347,15 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.01479789270253909,
+      "signUpShare": 0.05543011987607811,
+      "signUpShare10": 0.05543011987607811,
+      "signUpShare25": 0.01479789270253909,
       "signUpBand": "green",
+      "farmerEconRatio": 1.0288225082536604,
       "partPts": {
         "economics": 0,
         "offtake": 1,
-        "feedstock": 24,
+        "feedstock": 21,
         "water": 10,
         "power": 6
       }
@@ -344,7 +365,7 @@
       "lat": 16.346835,
       "lon": 80.465608,
       "label": "Guntur",
-      "score": 88,
+      "score": 84,
       "marginKg": 27.62247014941817,
       "verdict": "Strong",
       "route": "cascade",
@@ -377,12 +398,15 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.005536535720060759,
+      "signUpShare": 0.04537114583220981,
+      "signUpShare10": 0.04537114583220981,
+      "signUpShare25": 0.005536535720060759,
       "signUpBand": "green",
+      "farmerEconRatio": 0.9390280954415929,
       "partPts": {
         "economics": 26,
         "offtake": 20,
-        "feedstock": 24,
+        "feedstock": 20,
         "water": 10,
         "power": 7
       }
@@ -392,7 +416,7 @@
       "lat": 17.324535,
       "lon": 79.43092,
       "label": "Shaligouraram",
-      "score": 79,
+      "score": 76,
       "marginKg": 16.575678578405018,
       "verdict": "Feasible with conditions",
       "route": "blend",
@@ -425,12 +449,15 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.006673042730349681,
+      "signUpShare": 0.041146948213709296,
+      "signUpShare10": 0.041146948213709296,
+      "signUpShare25": 0.006673042730349681,
       "signUpBand": "green",
+      "farmerEconRatio": 1.0491275832132954,
       "partPts": {
         "economics": 18,
         "offtake": 21,
-        "feedstock": 24,
+        "feedstock": 21,
         "water": 10,
         "power": 6
       }
@@ -473,8 +500,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.025330674784777154,
+      "signUpShare": 0.09555816546318739,
+      "signUpShare10": 0.09555816546318739,
+      "signUpShare25": 0.025330674784777154,
       "signUpBand": "green",
+      "farmerEconRatio": 2.081381284927716,
       "partPts": {
         "economics": 0,
         "offtake": 1,
@@ -521,8 +551,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.005399678861815527,
+      "signUpShare": 0.029162447627707002,
+      "signUpShare10": 0.029162447627707002,
+      "signUpShare25": 0.005399678861815527,
       "signUpBand": "green",
+      "farmerEconRatio": 1.686090020334104,
       "partPts": {
         "economics": 0,
         "offtake": 13,
@@ -569,8 +602,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.005577586996134088,
+      "signUpShare": 0.03750608143455315,
+      "signUpShare10": 0.03750608143455315,
+      "signUpShare25": 0.005577586996134088,
       "signUpBand": "green",
+      "farmerEconRatio": 1.3848937418668597,
       "partPts": {
         "economics": 15,
         "offtake": 21,
@@ -617,8 +653,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.008098317554613363,
+      "signUpShare": 0.037443715838966045,
+      "signUpShare10": 0.037443715838966045,
+      "signUpShare25": 0.008098317554613363,
       "signUpBand": "green",
+      "farmerEconRatio": 1.5881079607665523,
       "partPts": {
         "economics": 0,
         "offtake": 3,
@@ -665,8 +704,11 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.014184133060234935,
+      "signUpShare": 0.04986292302166381,
+      "signUpShare10": 0.04986292302166381,
+      "signUpShare25": 0.014184133060234935,
       "signUpBand": "green",
+      "farmerEconRatio": 1.3933845666146754,
       "partPts": {
         "economics": 16,
         "offtake": 20,
@@ -680,7 +722,7 @@
       "lat": 16.62,
       "lon": 81.2,
       "label": "Kolleru",
-      "score": 71,
+      "score": 65,
       "marginKg": 16.7715687438836,
       "verdict": "Not feasible",
       "route": "blend",
@@ -713,12 +755,15 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.01923511671940268,
-      "signUpBand": "green",
+      "signUpShare": 0.34824683223453573,
+      "signUpShare10": 0.34824683223453573,
+      "signUpShare25": 0.01923511671940268,
+      "signUpBand": "red",
+      "farmerEconRatio": 1.0654820098166624,
       "partPts": {
         "economics": 12,
         "offtake": 21,
-        "feedstock": 22,
+        "feedstock": 16,
         "water": 10,
         "power": 6
       }
@@ -728,7 +773,7 @@
       "lat": 16.3067,
       "lon": 80.4365,
       "label": "Guntur town centre (setback fail)",
-      "score": 87,
+      "score": 85,
       "marginKg": 27.083355566376447,
       "verdict": "Not feasible",
       "route": "cascade",
@@ -761,12 +806,15 @@
         }
       ],
       "gridLoaded": true,
-      "signUpShare": 0.005158176903303995,
+      "signUpShare": 0.052192083598387604,
+      "signUpShare10": 0.052192083598387604,
+      "signUpShare25": 0.005158176903303995,
       "signUpBand": "green",
+      "farmerEconRatio": 1.0438871527617735,
       "partPts": {
         "economics": 25,
         "offtake": 20,
-        "feedstock": 24,
+        "feedstock": 22,
         "water": 10,
         "power": 8
       }

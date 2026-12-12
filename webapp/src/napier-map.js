@@ -5,9 +5,11 @@ import { CLASS_COLORS } from './napier-grid.js';
 
 const SRC = 'ov-napier-land';
 const SRC_ZONE = 'ov-napier-zone';
+const SRC_PLOTS = 'ov-napier-plots';
 const FILL = 'ov-napier-land-fill';
 const LINE = 'ov-napier-land-line';
 const ZONE_LINE = 'ov-napier-zone-line';
+const PLOTS = 'ov-napier-plots-circle';
 const EMPTY = { type: 'FeatureCollection', features: [] };
 let cellPopup = null;
 
@@ -43,6 +45,20 @@ function ensureLayers() {
         'line-color': '#0b8043',
         'line-width': 2.4,
         'line-opacity': 0.95,
+      },
+    });
+  }
+  if (!map.getSource(SRC_PLOTS)) {
+    map.addSource(SRC_PLOTS, { type: 'geojson', data: EMPTY });
+    map.addLayer({
+      id: PLOTS, type: 'circle', source: SRC_PLOTS,
+      layout: { visibility: 'visible' },
+      paint: {
+        'circle-radius': 7,
+        'circle-color': ['coalesce', ['get', 'color'], '#0b8043'],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': '#ffffff',
+        'circle-opacity': 0.92,
       },
     });
   }
@@ -103,9 +119,16 @@ export function setNapierLandData(geojson, zoneGeoJSON) {
   else setNapierLandVisible(!!app.visible._napierLand);
 }
 
+/** Signed / imported farmer plots (Prompt C field data). */
+export function setFieldPlotsData(geojson) {
+  ensureLayers();
+  app.map?.getSource(SRC_PLOTS)?.setData(geojson || EMPTY);
+}
+
 export function clearNapierLand() {
   const map = app.map;
   if (!map) return;
   map.getSource(SRC)?.setData(EMPTY);
   map.getSource(SRC_ZONE)?.setData(EMPTY);
+  map.getSource(SRC_PLOTS)?.setData(EMPTY);
 }

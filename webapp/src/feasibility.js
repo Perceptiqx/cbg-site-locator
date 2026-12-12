@@ -42,7 +42,8 @@ import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
-import {setNapierLandData,clearNapierLand,setNapierLandVisible} from './napier-map.js';
+import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
+import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
@@ -655,6 +656,9 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if(b.hasAttribute('data-export-scenarios')){if(!workbenchRows)return;const rows=workbenchRows.map(({inputs,warnings,resetQuotes,...r})=>({...r,warnings:warnings.join('; '),resetQuotes:resetQuotes.join('; ')}));downloadCSV('cbg-capacity-delivery-scenarios.csv',toCSV(rows,Object.keys(rows[0])));}
     else if(b.hasAttribute('data-export-napier-book')){const {rows,columns}=bookRows(napierBookFor(I,estimates.procurement));downloadCSV('napier-operating-book.csv',toCSV(rows,columns));}
     else if(b.hasAttribute('data-export-napier-villages')){downloadCSV('napier-start-here-villages.csv',napierVillagesCSV(estimates.napierGrid));}
+    else if(b.hasAttribute('data-field-csv-pick')){el.querySelector('#field-csv-input')?.click();}
+    else if(b.hasAttribute('data-field-csv-clear')){I.fieldPlots=[];setFieldPlotsData({type:'FeatureCollection',features:[]});setDraft(pt,I,el._scenario?.snapshot);render();toast('Field plots cleared');}
+    else if(b.hasAttribute('data-use-actual-yield')){const y=+b.getAttribute('data-use-actual-yield');if(y>0){I.napierYield=y;I.manualOverrides={...I.manualOverrides,napierYield:true};setDraft(pt,I,el._scenario?.snapshot);render();toast(`Using actual yield ${y.toFixed(1)} t/acre`);}}
     else if (b.hasAttribute('data-export-report')) exportReport();
     else if (b.hasAttribute('data-export-brief')) exportBrief();
     else if(b.hasAttribute('data-plant-boundary'))el.querySelector('[data-plant-file]').click();
@@ -750,7 +754,28 @@ export function mountFeasibility(el, pt, opts = {}) {
     const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity caps GAIL offtake on the CGD and cascade routes only.'};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
-  el.addEventListener('change',async e=>{if(e.target.hasAttribute('data-plant-file')){try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}if(!e.target.hasAttribute('data-farms-file'))return;try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const parcels=parseFarmRecords(JSON.parse(await file.text()));I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}});
+  el.addEventListener('change',async e=>{
+    const t=e.target;
+    if(t.dataset.guaranteeStatus){
+      I.guaranteeStatus={...(I.guaranteeStatus||{}),[t.dataset.guaranteeStatus]:t.value};
+      setDraft(pt,I,el._scenario?.snapshot);render();return;
+    }
+    if(t.id==='field-csv-input'||t.hasAttribute('data-import-field-csv')){
+      try{
+        const file=t.files?.[0];if(!file)return;
+        if(file.size>2e6)throw new Error('Field CSV exceeds 2 MB');
+        const parsed=parseFieldDataCSV(await file.text());
+        I.fieldPlots=mergeFieldPlots(I.fieldPlots||[],parsed.plots);
+        setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
+        setDraft(pt,I,el._scenario?.snapshot);render();
+        toast(`Imported ${parsed.plots.length} field plots${parsed.errors.length?`; ${parsed.errors.length} row warnings`:''}`);
+      }catch(err){toast(err.message,5000);}
+      t.value='';return;
+    }
+    if(t.hasAttribute('data-plant-file')){try{const file=t.files[0];if(!file)return;if(file.size>2e6)throw new Error('Boundary exceeds 2 MB');const j=JSON.parse(await file.text()),g=j.geometry||j.features?.[0]?.geometry||j;if(g.type!=='Polygon'||!g.coordinates?.[0]?.every(c=>c.length>=2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))throw new Error('Import a WGS84 GeoJSON Polygon');I.plantParcel=g;render();}catch(err){toast(err.message,5000);}return;}
+    if(!t.hasAttribute('data-farms-file'))return;
+    try{const file=t.files[0];if(!file)return;if(file.size>2e6)throw new Error('Farm import exceeds 2 MB');const parcels=parseFarmRecords(JSON.parse(await file.text()));I=normaliseInputs({...I,farmParcels:[...I.farmParcels,...parcels]});render();toast(`Imported ${parcels.length} farm parcels; verify area and irrigation.`);}catch(err){toast(err.message,5000);}
+  });
   document.addEventListener('research-provider-changed',render);
   document.addEventListener('research-unlocked',render);
   document.addEventListener('scoring-model-changed',render);
@@ -816,8 +841,10 @@ export function mountFeasibility(el, pt, opts = {}) {
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
       setNapierLandData(g.geojson,g.zoneGeoJSON);
       if(app.visible._napierLand!==false)setNapierLandVisible(true);
+      if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
       queueRender();
     }).catch(e=>failed('napierGrid',e));
+  if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

@@ -74,10 +74,11 @@ test('9.0 offtake: cascade-only certainty uses 0.8 share', () => {
   assert.ok(factors[0].value >= 0.7, `cascade certainty ${factors[0].value}`);
 });
 
-test('9.0 feedstock factors: sign-up share / haul / water / competition / LFOM', () => {
+test('9.0 feedstock factors: sign-up / farmer economics / haul / water / competition / LFOM', () => {
   const A = evaluateSite({ tpd: 15, scoringModel: '9.0' }, live, nearAnalysis(0.8), null, {});
   const labels = A.score.parts.feedstock.factors.map(f => f.label);
   assert.ok(labels.some(l => /Sign-up share/i.test(l)));
+  assert.ok(labels.some(l => /Farmer economics/i.test(l)));
   assert.ok(labels.some(l => /haul/i.test(l)));
   assert.ok(labels.some(l => /water assurance/i.test(l)));
   assert.ok(labels.some(l => /Competition/i.test(l)));
@@ -85,7 +86,8 @@ test('9.0 feedstock factors: sign-up share / haul / water / competition / LFOM',
   assert.ok(!labels.some(l => /Napier coverage|Irrigation reliability|Napier yield/i.test(l)), 'old cropland factors removed');
   assert.ok(!labels.some(l => /₹\/t|affordability/i.test(l)), 'delivered ₹/t must not be in feedstock part');
   const weights = Object.fromEntries(A.score.parts.feedstock.factors.map(f => [f.label, f.weight]));
-  assert.equal(weights['Sign-up share'], 40);
+  assert.equal(weights['Sign-up share'], 15);
+  assert.equal(weights['Farmer economics'], 25);
   assert.equal(weights['Average haul road km'], 15);
   assert.equal(weights['Zone water assurance'], 15);
   assert.equal(weights['Competition overlap'], 15);

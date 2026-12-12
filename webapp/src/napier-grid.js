@@ -194,12 +194,19 @@ export function procurementZone(enriched, need, { reserve = 1.25 } = {}) {
   const competitionShare = selected.length
     ? selected.reduce((s, c) => s + c.competitionShare * c.effectiveAcres, 0) / Math.max(1e-9, suitableAcres)
     : 0;
+  let suitW = 0, cropW = 0;
+  for (const c of selected) {
+    const crop = num(c.cropland_acres, c.suitableAcres);
+    suitW += num(c.suitability, 0) * crop;
+    cropW += crop;
+  }
   return {
     cells: selected,
     targetT,
     gotT: got,
     meetsNeed: got >= targetT,
     suitableAcres,
+    avgSuitability: cropW > 0 ? suitW / cropW : null,
     signUpShare,
     signUpBand: signUpBand(signUpShare),
     averageHaulKm,
@@ -280,6 +287,9 @@ export function startHereVillages(zone, { limit = 10 } = {}) {
         expectedT: 0,
         roadKmSum: 0,
         roadKmW: 0,
+        // Cropland-weighted suitability (not expectedT/suitableAcres — that equals the yield key).
+        suitW: 0,
+        croplandW: 0,
         waterSource: c.waterSource,
         nCells: 0,
       };
@@ -289,6 +299,9 @@ export function startHereVillages(zone, { limit = 10 } = {}) {
     g.expectedT += c.effectiveT;
     g.roadKmSum += c.roadKm * c.effectiveAcres;
     g.roadKmW += c.effectiveAcres;
+    const crop = num(c.cropland_acres, c.suitableAcres);
+    g.suitW += num(c.suitability, 0) * crop;
+    g.croplandW += crop;
     g.nCells += 1;
     if (num(c.factors?.water) > num(g._waterF, -1)) {
       g.waterSource = c.waterSource;
@@ -303,6 +316,7 @@ export function startHereVillages(zone, { limit = 10 } = {}) {
       state: g.state,
       suitableAcres: g.suitableAcres,
       expectedT: g.expectedT,
+      avgSuitability: g.croplandW > 0 ? g.suitW / g.croplandW : null,
       roadKm: g.roadKmW > 0 ? g.roadKmSum / g.roadKmW : null,
       waterSource: g.waterSource,
       nCells: g.nCells,
@@ -352,10 +366,13 @@ export function analyseNapierGrid(pt, raw = {}, cells = [], analysis = {}) {
   const rings = ringStats(enriched, need);
   const zone = procurementZone(enriched, need);
   const villages = startHereVillages(zone);
-  const headline = rings.find(r => r.radiusKm === (I.radius || 25)) || rings[rings.length - 1];
-  // Prompt B headline sign-up = acresNeeded×1.25 / catchment suitable acres (ring).
-  // Do NOT use zone.signUpShare for scoring — the 15% cell cap makes zone share ≈15% whenever need is met.
-  const signUpShare = fin(headline?.signUpShare) ? headline.signUpShare : zone.signUpShare;
+  const headline = rings.find(r => r.radiusKm === 25) || rings.find(r => r.radiusKm === (I.radius || 25)) || rings[rings.length - 1];
+  // Prompt C fix: score sign-up must be the 10 km ring only — never fall back to 25 km or zone cap.
+  const ring10 = rings.find(r => r.radiusKm === 10) || null;
+  const ring25 = rings.find(r => r.radiusKm === 25) || headline || null;
+  const signUpShare25 = fin(ring25?.signUpShare) ? ring25.signUpShare : (fin(headline?.signUpShare) ? headline.signUpShare : null);
+  const signUpShare10 = fin(ring10?.signUpShare) ? ring10.signUpShare : null;
+  const signUpShare = signUpShare10;
   return {
     version: NAPIER_GRID_VERSION,
     need,
@@ -363,17 +380,23 @@ export function analyseNapierGrid(pt, raw = {}, cells = [], analysis = {}) {
     zone,
     villages,
     headline,
+    ring10,
     cells: enriched,
     geojson: cellsToGeoJSON(enriched, { radiusRoadKm: Math.max(I.radius || 25, 25) }),
     zoneGeoJSON: zone.outline,
     scoreInputs: {
       signUpShare,
+      signUpShare10,
+      signUpShare25,
       signUpBand: signUpBand(signUpShare),
+      signUpBand10: signUpBand(signUpShare10),
+      signUpBand25: signUpBand(signUpShare25),
       averageHaulKm: zone.averageHaulKm ?? headline?.averageHaulKm,
       waterAssured: zone.waterAssured,
       competitionShare: zone.competitionShare,
       coverage: headline?.coverage,
       suitableAcres: headline?.suitableAcres ?? zone.suitableAcres,
+      suitableAcres10: ring10?.suitableAcres,
       zoneSuitableAcres: zone.suitableAcres,
       acresNeeded: need.acresNeeded,
       tYr: need.tYr,
