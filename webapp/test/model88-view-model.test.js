@@ -10,7 +10,7 @@ import { economics } from '../src/engine.js';
 import { moneyWhatIf } from '../src/ui/what-if.js';
 import { sharedSitePoint, siteLink } from '../src/panel-navigation.js';
 import {
-  shellTopBarHTML, tabsHTML, decisionHTML, moneyHTML, siteHTML, todoHTML, workingsHTML,
+  shellTopBarHTML, tabsHTML, decisionHTML, ledgerHTML, moneyHTML, siteHTML, todoHTML, workingsHTML,
 } from '../src/ui/screens.js';
 import {
   analysisViewModel,
@@ -117,12 +117,18 @@ test('five screens keep copy plain, bind real engine output, escape source text 
   assert.match(tabs, /data-m88-tab="money" aria-current="page"/);
   const bags = Object.fromEntries(['gas', 'grass', 'water', 'power', 'plot', 'assumptions', 'monitoring', 'confirmations', 'ai', 'sources'].map(k => [k, `<table data-preserved="${k}"></table>`]));
   const decision = decisionHTML(vm, A), money = moneyHTML(vm, A), site = siteHTML(vm, A, bags), todo = todoHTML(vm, A);
-  for (const html of [decision, money, site, todo]) {
+  for (const html of [money, site, todo]) {
     const text = html.replace(/<[^>]+>/g, ' ');
     assert.doesNotMatch(text, /\b(p10|p90|TPD|modelled|estimate|calibration|DSCR|IRR|NaN|undefined)\b|Model 8\.|competingSupplyPct|ham\/yr|never pass|\bGA \d/i);
   }
-  assert.match(decision, new RegExp(`--m88-score:${A.score.score}%`));
-  assert.equal((decision.match(/class="m88-card m88-tile"/g) || []).length, 6);
+  // Decision may show status chips Confirmed/Mapped/Estimate (UI 9.2) but still bans internal jargon.
+  {
+    const text = decision.replace(/<[^>]+>/g, ' ');
+    assert.doesNotMatch(text, /\b(p10|p90|TPD|modelled|calibration|DSCR|IRR|NaN|undefined)\b|Model 8\.|competingSupplyPct|ham\/yr|never pass|\bGA \d/i);
+  }
+  assert.match(decision, /data-feature="decision-gauges"/);
+  assert.equal((decision.match(/class="m88-card m88-tile"/g) || []).length, 8);
+  assert.match(ledgerHTML(vm, A), /Score ledger/);
   assert.equal((money.match(/class="m88-flow-row /g) || []).length, 10);
   assert.equal((money.match(/data-m88-whatif=/g) || []).length, 5);
   assert.equal((money.match(/data-k=/g) || []).length, 8);
@@ -170,7 +176,7 @@ test('Pin A: all five screens fit a 1280px workspace and a 400px map dock', { sk
   const live = pinALive(), A = evaluateSite({ tpd: 15 }, live, pinAAnalysis());
   const vm = analysisViewModel(A, { place: live.place });
   const styles = readFileSync(new URL('../src/ui/model88.css', import.meta.url), 'utf8');
-  const components = { decision: decisionHTML, money: moneyHTML, site: siteHTML, todo: todoHTML, workings: workingsHTML };
+  const components = { decision: decisionHTML, ledger: ledgerHTML, money: moneyHTML, site: siteHTML, todo: todoHTML, workings: workingsHTML };
   const tmp = mkdtempSync(join(tmpdir(), 'atlas-layout-'));
   try {
     const body = [1280, 400].map(width => `<div style="width:${width}px">${Object.entries(components).map(([id, render]) =>

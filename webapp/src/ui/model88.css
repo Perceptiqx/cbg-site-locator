@@ -244,3 +244,43 @@
   .m88-scroll:has(.m88-todos) { display: none; }
   .m88-todo-cards { display: grid; }
 }
+
+/* UI 9.2 PR1 — gauges, route selector, status chips, score ledger */
+.m88-route { display: inline-flex; flex-direction: column; gap: 4px; min-width: min(280px, 100%); }
+.m88-route select {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--m88-control); border-radius: 8px;
+  background: #fff; font: inherit; font-weight: 600; color: var(--m88-ink); max-width: 100%;
+}
+.m88-status {
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 99px;
+  font: 700 11px/1.3 Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle;
+}
+.m88-status-confirmed { background: #DCF0E3; color: #14603A; }
+.m88-status-mapped { background: #DDEBF4; color: #1F5F85; }
+.m88-status-estimate { background: #F6E3C7; color: #7A4300; }
+.m88-gauges {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px;
+}
+.m88-gauge { display: flex; gap: 14px; align-items: center; padding: 16px; }
+.m88-ring-sm { width: 88px; height: 88px; flex: 0 0 88px; }
+.m88-ring-sm > div { width: 68px; height: 68px; }
+.m88-ring-sm strong { font-size: 22px; }
+.m88-gauge-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.m88-tiles-8 { --m88-col: 160px; }
+.m88-route-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+.m88-route-card { padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.m88-route-card[data-best] { border-color: var(--m88-primary); box-shadow: inset 0 0 0 1px var(--m88-primary); }
+.m88-route-card .m88-num { font-size: 28px; }
+.m88-lost-row { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--m88-line); }
+.m88-lost-row:last-child { border-bottom: 0; }
+.m88-lost-row p { margin: 0; color: var(--m88-body); font-size: 14px; }
+.m88-ledger-sort { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.m88-ledger-table tr[data-m88-ledger-row] { cursor: pointer; }
+.m88-ledger-table tr[data-m88-ledger-row]:hover,
+.m88-ledger-card[data-m88-ledger-row]:hover { background: var(--m88-track); }
+.m88-ledger-card { cursor: pointer; }
+.m88-ledger-detail { padding: 20px 22px; display: grid; gap: 12px; }
+.m88-ledger-dl { display: grid; gap: 10px; margin: 0; }
+.m88-ledger-dl > div { display: grid; grid-template-columns: minmax(100px, 140px) 1fr; gap: 8px; }
+.m88-ledger-dl dt { color: var(--m88-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.m88-ledger-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }

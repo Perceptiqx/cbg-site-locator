@@ -13,8 +13,10 @@ import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './loca
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 import { REGIONAL_NAPIER_COVERAGE, regionalCascadeKm, decisiveMissing, cantDecideVerdict } from './missing-data.js';
 import { scoreBand } from './ui/score-band.js';
+import { attachScoreLedger } from './score-ledger.js';
 export { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
+export { buildScoreLedger, factorStatus, attachScoreLedger } from './score-ledger.js';
 export const SITE_WEIGHTS = {
   economics: SITE_SCORE_WEIGHTS.economics ?? 30,
   offtake: SITE_SCORE_WEIGHTS.offtake ?? 25,
@@ -181,6 +183,7 @@ export function economicsFactors(I, R = strategicRoute(I)) {
     const s = scaleByPercentiles(allIn, band.p10, band.p90, { invert: false, minSpan: Sc.minSpan?.netAllInInrPerKg || 0 });
     factor = {
       label: 'Net all-in ₹/kg', weight: 100, value: s.value, known: s.known !== false,
+      measured: Math.round(allIn * 100) / 100, unit: '₹/kg', status: 'Estimate',
       basis: `${route}: net all-in ${rs(allIn)}/kg (delivery net of GAIL + power + feedstock + capital + site works). TPD band ${bandName}: p10 ₹${band.p10}/kg → 100, p90 ₹${band.p90}/kg → 0.`,
     };
   } else {
@@ -291,11 +294,19 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   const plan = I.routePlan || R.routePlan;
   const O = plan?.offtake;
   if (O && fin(O.certainty)) {
+    const pipe = fin(O.pipeShare) ? O.pipeShare : null;
+    const cas = fin(O.cascadeShare) ? O.cascadeShare : null;
+    const measuredText = fin(pipe) && fin(cas)
+      ? `${Math.round(O.certainty * 100) / 100} (pipe ${Math.round(pipe * 100)}% × 1.0 + cascade ${Math.round(cas * 100)}% × 0.8)`
+      : null;
     return [{
       label: 'Offtake certainty',
       weight: 100,
       value: clamp(O.certainty),
       known: true,
+      measured: Math.round(O.certainty * 100) / 100,
+      measuredText,
+      status: 'Estimate',
       basis: `${O.note} Placeable ${Math.round((O.placeableShare || 0) * 100)}% · gate ${O.gate}. Chosen: ${plan.chosen?.label || plan.chosen?.option || '—'}.`,
       gate: O.gate,
       placeableShare: O.placeableShare,
@@ -404,6 +415,10 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         value: signScore,
         known: true,
         step: signStep || 'estimate',
+        measured: Math.round(signUpShare * 1000) / 10,
+        unit: '%',
+        measuredText: `${(Math.round(signUpShare * 1000) / 10)}% (contract acres / suitable acres, 10 km)`,
+        status: signStep === 'live' ? 'Mapped' : 'Estimate',
         basis: gridOn
           ? `${(signUpShare * 100).toFixed(1)}% of suitable H3 acres (${ringNote}; ${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`
           : `Implied sign-up ${(signUpShare * 100).toFixed(1)}% from catchment coverage ×${P.coverage.toFixed(2)} until Napier H3 tiles load (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`,
@@ -416,6 +431,9 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         value: FE.score,
         known: true,
         step: FE.unverified ? 'estimate' : 'live',
+        measured: fin(FE.zoneRatio) ? Math.round(FE.zoneRatio * 100) / 100 : null,
+        unit: '×',
+        status: FE.unverified ? 'Estimate' : 'Mapped',
         basis: `Napier net / ${FE.mainCrop?.crop || 'main crop'} net = ${fin(FE.zoneRatio) ? FE.zoneRatio.toFixed(2) : '—'}× (acre-weighted zone). ≥1.3 → 100, 1.0 → 50, ≤0.8 → 0.${FE.unverified ? ' Main-crop net unverified (CACP prior) — scored with ±15 pt range.' : ''}`,
       };
       if (FE.unverified && fin(FE.scoreLow) && fin(FE.scoreHigh)) {
@@ -434,16 +452,16 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
     }
     rows.push(
       fin(haulKm)
-        ? { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km procurement-zone haul (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
-        : { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km).` },
+        ? { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, known: true, measured: Math.round(haulKm * 10) / 10, unit: 'km', status: fin(G.averageHaulKm) ? 'Mapped' : 'Estimate', basis: `${haulKm.toFixed(1)} km procurement-zone haul (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
+        : { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', measured: regionalHaul.value, unit: 'km', status: 'Estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km).` },
       fin(waterAssured)
-        ? { label: 'Zone water assurance', weight: W.waterAssured ?? 15, value: waterScore, known: true, basis: `Mean water factor ${waterAssured.toFixed(2)} across procurement-zone cells (${waterScale.good} → 100, ${waterScale.bad} → 0).` }
+        ? { label: 'Zone water assurance', weight: W.waterAssured ?? 15, value: waterScore, known: true, measured: Math.round(waterAssured * 100), unit: '%', status: fin(G.waterAssured) ? 'Mapped' : 'Estimate', basis: `Mean water factor ${waterAssured.toFixed(2)} across procurement-zone cells (${waterScale.good} → 100, ${waterScale.bad} → 0).` }
         : { label: 'Zone water assurance', weight: W.waterAssured ?? 15, value: 0.5, known: false, basis: 'Zone water assurance unresolved.' },
       fin(compPct)
-        ? { label: 'Competition overlap', weight: W.competition ?? 15, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% competing demand / cell overlap within 100 km (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
+        ? { label: 'Competition overlap', weight: W.competition ?? 15, value: compScore, known: true, measured: Math.round(compPct * 100), unit: '%', status: (fin(gridComp) || registryLoaded) ? 'Mapped' : 'Estimate', basis: `${Math.round(compPct * 100)}% competing demand / cell overlap within 100 km (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
         : { label: 'Competition overlap', weight: W.competition ?? 15, value: 0.5, known: false, basis: 'GOBARdhan registry not loaded — unresolved 0.5 midpoint.' },
       L && fin(L.score)
-        ? { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: L.score, known: true, basis: `Surplus LFOM ${Math.round(L.surplusM3Yr).toLocaleString('en-IN')} m³/yr needs ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres (${Math.round(L.share25 * 100)}% of cultivated within 25 km). ≤10% → 100, ≥60% → 0.` }
+        ? { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: L.score, known: true, measured: Math.round(L.share25 * 100), unit: '%', measuredText: `${Math.round(L.share25 * 100)}% (acres)`, status: 'Mapped', basis: `Surplus LFOM ${Math.round(L.surplusM3Yr).toLocaleString('en-IN')} m³/yr needs ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres (${Math.round(L.share25 * 100)}% of cultivated within 25 km). ≤10% → 100, ≥60% → 0.` }
         : { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: 0.5, known: false, basis: 'LFOM land share unresolved.' },
     );
   }
@@ -469,8 +487,10 @@ export function powerFactors85(I, X) {
   const volt = fin(kv) && kv >= 33 ? 1 : 0.2;
   return [
     { label: 'Road km to ≥33 kV', weight: W.routeKm, value: kmScore, known: true,
+      measured: Math.round(d * 10) / 10, unit: 'km', status: 'Mapped',
       basis: `${X.power?.lead?.name || 'Mapped substation'}${kv ? `, ${kv} kV` : ''} at ${d.toFixed(1)} km road (${Sc.good} → 100, ${Sc.bad} → 0). Connection cost = km × ₹/km + bay (unverified).` },
     { label: 'Voltage ≥33 kV', weight: W.voltage, value: volt, known: fin(kv),
+      measured: fin(kv) ? kv : null, unit: 'kV', status: 'Mapped',
       basis: fin(kv) ? `${kv} kV for ~1.95 MVA (15 TPD): ≥33 kV required.` : 'Voltage unresolved.' },
   ];
 }
@@ -592,13 +612,14 @@ export function siteScore(I) {
   const unresolvedRange = have === of ? [0, 1].map(end => Math.round(Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * ((end ? p.uhigh : p.ulow) ?? (p.v == null ? end : p.v)), 0))) : null;
   const unresolved = Object.keys(parts).filter(k => parts[k].status === 'unknown' || (parts[k].unresolvedWeight || 0) >= 30);
   const unresolvedPoints = Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (p.unresolvedWeight || 0) / 100, 0);
-  return {
+  const result = {
     score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints),
     tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null,
     provisional: raw, raw, parts, gates, caps, have, of, weights, strategy,
     ai: !!X?.coverage.ai, modelVersion: activeModelVersion(I.scoringModel), unresolved,
     blockStrong, bandCap: blockStrong ? 79 : null,
   };
+  return attachScoreLedger(result, I);
 }
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.

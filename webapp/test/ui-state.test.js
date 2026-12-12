@@ -25,7 +25,7 @@ test('the live five-screen shell keeps the site tools, source details and editab
  try{
   assert.match(e.innerHTML,/<div class="m88-shell">/);
   assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);
-  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','money','site','todo','workings']);
+  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','todo','workings']);
   const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
   assert.match(section('site'),/Supplier network fixture/);
   for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);

@@ -1,7 +1,7 @@
 import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js';
 import {viewFor,applyAnalysisView} from './analysis-views.js';
 import {analysisViewModel} from './ui/view-model.js';
-import {shellTopBarHTML,tabsHTML,peekSummaryHTML,decisionHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,bestSizeHTML,whatIfHTML} from './ui/screens.js';
+import {shellTopBarHTML,tabsHTML,peekSummaryHTML,decisionHTML,ledgerHTML,moneyHTML,siteHTML,todoHTML,workingsHTML,sizesHTML,bestSizeHTML,whatIfHTML} from './ui/screens.js';
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
 import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
@@ -101,7 +101,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   let estimates, lastA=null, mapFingerprint='', autoKey='';
   const history=[];
   const progress=analysisProgress();
-  let selectedView='decision', vm, shocks={};
+  let selectedView='decision', vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
   let unwireResponsive=null;
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all',sort:'km',dir:'asc'};
@@ -192,6 +192,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const whatIfState=Object.keys(shocks).length?moneyWhatIf(A,shocks):{};
     el.innerHTML=`<div class="m88-shell">${peekSummaryHTML(vm)}${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,exportMenuHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
       <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm,A)}</section>
+      <section data-analysis-view="ledger" role="tabpanel" aria-label="Score ledger">${ledgerHTML(vm,A,{sort:ledgerSort,detailId:ledgerDetailId})}</section>
       <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench})}</section>
       <section data-analysis-view="site" role="tabpanel" aria-label="Site checks">${siteHTML(vm,A,details)}</section>
       <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
@@ -622,8 +623,31 @@ export function mountFeasibility(el, pt, opts = {}) {
       render();
       return;
     }
+    const ledgerRow = e.target.closest?.('[data-m88-ledger-row]');
+    if (ledgerRow?.dataset?.m88LedgerRow) {
+      e.preventDefault?.();
+      ledgerDetailId = ledgerRow.dataset.m88LedgerRow;
+      const panel = el.querySelector('[data-analysis-view="ledger"]');
+      if (panel) panel.innerHTML = ledgerHTML(vm, lastA, { sort: ledgerSort, detailId: ledgerDetailId });
+      applyAnalysisView(el, 'ledger');
+      selectedView = 'ledger';
+      el.querySelector('#m88-ledger-detail')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
     const b = e.target.closest('button, [data-m88-jump], [data-m88-tab]'); if (!b || b.dataset.act) return;
-    const {m88Tab:tab,m88Jump:jump,m88Action:action,m88Preset:preset,m88DownloadProof:proofId}=b.dataset;
+    const {m88Tab:tab,m88Jump:jump,m88Action:action,m88Preset:preset,m88DownloadProof:proofId,m88LedgerSort:ledgerSortBtn,m88LedgerClose:ledgerClose}=b.dataset;
+    if (ledgerSortBtn) {
+      ledgerSort = ledgerSortBtn;
+      const panel = el.querySelector('[data-analysis-view="ledger"]');
+      if (panel) panel.innerHTML = ledgerHTML(vm, lastA, { sort: ledgerSort, detailId: ledgerDetailId });
+      return;
+    }
+    if (b.hasAttribute('data-m88-ledger-close')) {
+      ledgerDetailId = null;
+      const panel = el.querySelector('[data-analysis-view="ledger"]');
+      if (panel) panel.innerHTML = ledgerHTML(vm, lastA, { sort: ledgerSort, detailId: null });
+      return;
+    }
     if(tab||jump){
       e.preventDefault();
       const restored=switchView(tab||viewFor(jump));
