@@ -16,6 +16,7 @@ import { setGwCategoryData, gwCategoryAt } from '../src/gw-category.js';
 import { nearest33kvSubstation } from '../src/power-substations.js';
 import { loadFixture } from '../test/golden/load-fixture.js';
 import { powerSourceLabel, waterMatchLabel } from '../test/golden/load-fixture.js';
+import '../test/load-crop-mix.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');

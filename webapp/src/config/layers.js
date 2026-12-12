@@ -82,7 +82,8 @@ export const LAYERS = [
   },
   {
     id: 'cng', label: 'CNG stations', group: 'City gas (CGD)', file: 'cng.geojson',
-    geom: 'point', render: 'circle', color: '#1a73e8', visible: true, cluster: true,
+    // UI 9.2: no cluster count bubbles on the quiet map (layer still toggles point markers).
+    geom: 'point', render: 'circle', color: '#1a73e8', visible: true, cluster: false,
     // circle colour by operator; stations not yet operational are drawn hollow
     circle: {
       color: ['match', ['get', 'operator'], ...Object.entries(OPERATOR_COLORS).flat(), OTHER_COLOR],
@@ -99,6 +100,17 @@ export const LAYERS = [
     geom: 'point', render: 'icon', color: '#795548', visible: false,
     icon: () => ({ shape: 'square', color: '#795548', glyph: 'i' }), labelField: 'name', labelMinzoom: 9, kind: 'Gas infrastructure',
     fields: [['Operator', 'operator'], ['Status', 'status'], ['Location source', 'precision']], search: ['name', 'operator'],
+  },
+  {
+    id: 'substations', label: 'Substations (≥33 kV)', group: 'Power', file: 'substations_ap_tg.geojson',
+    geom: 'point', render: 'circle', color: '#f9ab00', visible: true, cluster: false,
+    circle: { color: '#f9ab00' },
+    labelField: 'name', labelMinzoom: 11, kind: 'Substation',
+    facets: [{ field: 'voltage_label', label: 'Voltage' }, { field: 'operator', label: 'Operator' }, { field: 'state', label: 'State' }],
+    fields: [['Voltage', 'voltage_label'], ['Operator', 'operator'], ['State', 'state'], ['Mandal', 'mandal'], ['Source', 'source']],
+    search: ['name', 'operator', 'mandal', 'state'],
+    // Catalog is filtered to eligible ≥33 kV at load so the quiet map stays usable.
+    filterProps: { eligible_33kv: true },
   },
   {
     id: 'plants', label: 'Registered CBG plants (GOBARdhan)', group: 'CBG plants', file: 'plants.geojson',
@@ -124,7 +136,7 @@ export const LAYERS = [
   },
   {
     id: 'sources', label: 'Industries, mills and utility references', group: 'Feasibility reference', file: 'local_sources.geojson',
-    geom: 'point', render: 'icon', color: '#8d6e63', visible: true, cluster: true,
+    geom: 'point', render: 'icon', color: '#8d6e63', visible: true, cluster: false,
     // Built at load time from researched references plus the public industry snapshot; records fetched
     // for analysed pins are merged in. Legend and filters reflect the categories actually present.
     icon: industryIcon, legend: industryLegend,

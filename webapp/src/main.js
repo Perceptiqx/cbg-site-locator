@@ -9,7 +9,7 @@ import './ui/model884-responsive.css';
 import {sharedSitePoint} from './panel-navigation.js';
 import { bindSheetDrag } from './ui/responsive-shell.js';
 import {initProduct} from './product.js';
-import {initialVisibility} from './product-state.js';
+import {initialVisibility, PRODUCT_LAYOUT_VERSION} from './product-state.js';
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
@@ -28,6 +28,7 @@ import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-lay
 import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
+import { loadCropMix } from './crop-mix.js';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
@@ -35,6 +36,7 @@ const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: H
 async function boot() {
   const buildEl = $('#app-build');
   if (buildEl) buildEl.textContent = `Screening estimate · ${buildLabel()}`;
+  loadCropMix().catch(() => {});
   const map = createMap('map');
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'bottom-right');
@@ -52,14 +54,20 @@ async function boot() {
   if (si > -1) layerData[si] = buildIndustryLayer(layerData[si]);
   Object.assign(app, { states: states.features, links, ga, manifest });
 
-  const vis = initialVisibility(LAYERS,store.get('visible', {}),store.get('productLayoutVersion')===1);
-  store.set('productLayoutVersion',1);
+  const keepSaved = store.get('productLayoutVersion') === PRODUCT_LAYOUT_VERSION;
+  const vis = initialVisibility(LAYERS, store.get('visible', {}), keepSaved);
+  store.set('productLayoutVersion', PRODUCT_LAYOUT_VERSION);
   LAYERS.forEach((c, i) => {
     app.cfg[c.id] = c; app.raw[c.id] = layerData[i]; app.order.push(c.id);
     app.visible[c.id] = vis[c.id];
     prepareFeatures(c.id); applyFilters(c.id);
   });
-  app.visible._rings = vis._rings ?? true; app.visible._states = vis._states ?? true; app.visible._opp = false;
+  app.visible._rings = keepSaved ? (vis._rings ?? true) : true;
+  app.visible._states = keepSaved ? (vis._states ?? true) : true;
+  app.visible._opp = false;
+  app.visible._napierLand = keepSaved ? (store.get('visible', {})._napierLand === true) : false;
+  app.visible._napierZone = keepSaved ? (store.get('visible', {})._napierZone !== false) : true;
+  app.napierShowExcluded = !!store.get('napierShowExcluded', false);
 
   restorePublicSnapshot();
   loadUserSites();

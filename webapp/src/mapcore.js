@@ -6,9 +6,10 @@ import { HOME_BOUNDS, CLUSTER_RADIUS_KM } from './config/layers.js';
 import { registerIcon, installIconHandler } from './lib/icons.js';
 import { circle, km } from './lib/geo.js';
 import { store } from './lib/store.js';
+import { setNapierLandVisible as applyNapierLandVisible } from './napier-map.js';
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
-const Z_ORDER = ['pipelines', 'cng', 'infra', 'cgs', 'mother', 'plants', 'ipsv', 'sites']; // bottom → top
+const Z_ORDER = ['pipelines', 'substations', 'cng', 'infra', 'cgs', 'mother', 'plants', 'ipsv', 'sites']; // bottom → top
 export const layerIds = {}; // cfg id -> map layer ids
 const overlay = { rings: EMPTY, userRings: [], opp: EMPTY, sel: EMPTY, selLines: EMPTY, measure: EMPTY,
   focus: { mask: EMPTY, ring: EMPTY, pts: EMPTY, assets: EMPTY, img: null, land: true, groups: null } };
@@ -53,8 +54,16 @@ export function prepareFeatures(id) {
 
 export function applyFilters(id) {
   const c = app.cfg[id], fac = app.facets[id] || {}, min = app.range[id] || 0;
+  const propFilter = c.filterProps || null;
   const feats = app.raw[id].features.filter(f => {
     const p = f.properties;
+    if (propFilter) {
+      for (const [k, want] of Object.entries(propFilter)) {
+        const got = p[k];
+        if (want === true && !(got === true || got === 'true' || got === 1)) return false;
+        if (want !== true && got !== want) return false;
+      }
+    }
     for (const [field, set] of Object.entries(fac)) if (set && !set.has(String(p[field] ?? '—'))) return false;
     if (c.range && min > 0 && !((p[c.range.field] || 0) >= min)) return false;
     return true;
@@ -109,14 +118,27 @@ function addOverlays() {
       'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 11, 'symbol-spacing': 400,
     }, paint: { 'text-color': '#3c4043', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
   });
+  // UI 9.2: thin 10 / 25 km pin rings (default with analysis pin)
+  src('ov-pin-rings', EMPTY);
+  map.addLayer({
+    id: 'ov-pin-rings', type: 'line', source: 'ov-pin-rings',
+    layout: { visibility: app.visible._rings === false ? 'none' : 'visible' },
+    paint: { 'line-color': '#5f6368', 'line-width': 1, 'line-opacity': 0.75 },
+  });
+  map.addLayer({
+    id: 'ov-pin-rings-label', type: 'symbol', source: 'ov-pin-rings', layout: {
+      visibility: app.visible._rings === false ? 'none' : 'visible',
+      'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 10, 'symbol-spacing': 420,
+    }, paint: { 'text-color': '#5f6368', 'text-halo-color': '#fff', 'text-halo-width': 1.4 },
+  });
 
   // site focus: dim outside the analysis radius, land shading inside it
   src('ov-focus-mask', overlay.focus.mask);
   map.addLayer({ id: 'ov-focus-mask', type: 'fill', source: 'ov-focus-mask', paint: { 'fill-color': '#202124', 'fill-opacity': 0 } }, below);
   addFocusImage(below);
   src('ov-focus-ring', overlay.focus.ring);
-  map.addLayer({ id: 'ov-focus-ring', type: 'line', source: 'ov-focus-ring', paint: { 'line-color': '#d93025', 'line-width': 2, 'line-dasharray': [3, 2] } });
-  map.addLayer({ id: 'ov-focus-ring-label', type: 'symbol', source: 'ov-focus-ring', layout: { 'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT_BOLD, 'text-size': 12, 'symbol-spacing': 300 }, paint: { 'text-color': '#d93025', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+  map.addLayer({ id: 'ov-focus-ring', type: 'line', source: 'ov-focus-ring', paint: { 'line-color': '#d93025', 'line-width': 1.2, 'line-dasharray': [3, 2], 'line-opacity': 0.55 } });
+  map.addLayer({ id: 'ov-focus-ring-label', type: 'symbol', source: 'ov-focus-ring', layout: { 'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT_BOLD, 'text-size': 11, 'symbol-spacing': 300 }, paint: { 'text-color': '#d93025', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
 
   // selection: 75 km area, cluster↔plant links, analysis lines
   src('ov-sel', overlay.sel);
@@ -237,14 +259,40 @@ export function removeDataLayer(id) {
 export function setVisible(id, on) {
   app.visible[id] = on;
   const map = app.map;
+  if (id === '_napierLand') {
+    applyNapierLandVisible(!!on);
+    store.set('visible', app.visible);
+    document.dispatchEvent(new CustomEvent('map-visibility'));
+    return;
+  }
   const ids = id === '_opp' ? ['ov-opp']
-    : id === '_rings' ? ['ov-rings', 'ov-rings-label']
+    : id === '_rings' ? ['ov-rings', 'ov-rings-label', 'ov-pin-rings', 'ov-pin-rings-label']
     : id === '_states' ? ['ov-states-fill', 'ov-states-line']
-    : id === '_napierLand' ? ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-zone-line']
+    : id === '_napierZone' ? ['ov-napier-zone-line']
     : layerIds[id] || [];
   for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
   store.set('visible', app.visible);
   document.dispatchEvent(new CustomEvent('map-visibility'));
+}
+
+/** Thin 10 / 25 km rings around the active pin (UI 9.2 quiet map). */
+export function setPinRings(center, radiiKm = [10, 25]) {
+  const map = app.map;
+  if (!map?.getSource('ov-pin-rings')) return;
+  if (!center) {
+    map.getSource('ov-pin-rings').setData(EMPTY);
+    return;
+  }
+  const features = radiiKm.map(r => {
+    const poly = circle(center, r, { label: `${r} km`, radiusKm: r });
+    return {
+      type: 'Feature',
+      properties: poly.properties,
+      geometry: { type: 'LineString', coordinates: poly.geometry.coordinates[0] },
+    };
+  });
+  map.getSource('ov-pin-rings').setData({ type: 'FeatureCollection', features });
+  if (app.visible._rings === false) setVisible('_rings', true);
 }
 
 export function interactiveLayers() {

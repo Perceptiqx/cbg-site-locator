@@ -41,6 +41,7 @@ import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} f
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
+import {cropInsightsHTML} from './crop-insights-ui.js';
 import {napierGridForPin} from './napier-grid.js';
 import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
 import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
@@ -151,6 +152,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       gas: (opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : '')
         +sec('delivery','Cascade and pipeline delivery costs','',deliveryOverviewHTML(I)+automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.')),
       grass: mapCtlHTML(N)+sec('feed','Napier procurement and land',partBadge('feedstock'),feedHTML(N))
+        +sec('crop-insights','Crop insights','',cropInsightsHTML(estimates.cropMix,I))
         +sec('dung','Cow dung: goshalas and dairy farms','',livestockHTML({live,estimates,I}))
         +sec('mix','Feedstock mix and seasonality','',automaticSection(supplyHTML(I),'Potential supply, purchase prices and haul costs are estimated from land cover and benchmarks.'))
         +sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())
@@ -840,7 +842,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       if(!isActive())return;
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
       setNapierLandData(g.geojson,g.zoneGeoJSON);
-      if(app.visible._napierLand!==false)setNapierLandVisible(true);
+      // UI 9.2: Napier grid stays off unless the user toggles it; procurement outline can stay on.
+      if(app.visible._napierLand)setNapierLandVisible(true);
       if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
       queueRender();
     }).catch(e=>failed('napierGrid',e));

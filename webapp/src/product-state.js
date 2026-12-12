@@ -1,10 +1,15 @@
 import { store } from './lib/store.js';
 
+/** UI 9.2 quiet-map defaults: pin, tap-offs, CNG, competitors, substations. Napier grid stays off. */
+export const UI92_DEFAULT_ON = new Set(['sites', 'ipsv', 'cng', 'plants', 'substations']);
+export const PRODUCT_LAYOUT_VERSION = 2;
+
 /** Permanent GeoJSON layers toggled from the header masters and right drawer. */
 export const MAP_GROUPS = [
   { id: 'gasgrid', label: 'Gas grid', layers: ['pipelines', 'ipsv'], color: '#0b8068', note: 'Trunk pipelines and GAIL IP/SV tap-offs' },
   { id: 'cgd', label: 'CGD', layers: ['cng', 'cgs', 'mother', 'infra'], color: '#4774d4', note: 'City gates, mother stations and CNG outlets' },
   { id: 'plants', label: 'Plants', layers: ['plants'], color: '#2c9272', note: 'GOBARdhan-registered CBG projects' },
+  { id: 'power', label: 'Power', layers: ['substations'], color: '#f9ab00', note: 'Mapped ≥33 kV substations (AP/TG catalog)' },
   { id: 'kvk', label: 'KVKs', layers: ['kvks'], color: '#00695c', note: 'Krishi Vigyan Kendras from the GOBARdhan public map' },
   { id: 'industry', label: 'Industry', layers: ['sources'], color: '#8661ad', note: 'Mills, industries and utility references' },
   { id: 'sites', label: 'My sites', layers: ['sites'], color: '#d93025', note: 'Saved candidate pins in this browser' },
@@ -24,24 +29,31 @@ export const FOCUS_MASTERS = [
 
 export const MAP_PRESETS = [
   {
+    id: 'quiet',
+    label: 'Quiet map',
+    note: 'Pin, tap-offs, CNG, plants and substations',
+    layers: { gasgrid: true, cgd: true, plants: true, power: true, kvk: false, industry: false, sites: true },
+    focus: { land: false, water: false, power: true, livestock: false, focusIndustry: false },
+  },
+  {
     id: 'injection',
     label: 'Injection hunt',
     note: 'Pipelines, tap-offs, CGD and plants',
-    layers: { gasgrid: true, cgd: true, plants: true, kvk: true, industry: false, sites: true },
+    layers: { gasgrid: true, cgd: true, plants: true, power: false, kvk: true, industry: false, sites: true },
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
   },
   {
     id: 'feedstock',
     label: 'Feedstock hunt',
     note: 'Industry, plants, land and livestock',
-    layers: { gasgrid: false, cgd: false, plants: true, kvk: true, industry: true, sites: true },
+    layers: { gasgrid: false, cgd: false, plants: true, power: false, kvk: true, industry: true, sites: true },
     focus: { land: true, water: true, power: false, livestock: true, focusIndustry: true },
   },
   {
     id: 'clean',
     label: 'Clean map',
     note: 'Saved sites only',
-    layers: { gasgrid: false, cgd: false, plants: false, kvk: false, industry: false, sites: true },
+    layers: { gasgrid: false, cgd: false, plants: false, power: false, kvk: false, industry: false, sites: true },
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
   },
 ];
@@ -49,8 +61,12 @@ export const MAP_PRESETS = [
 const DEFAULT_FOCUS = { land: true, water: true, power: true, livestock: true, focusIndustry: true };
 let memoryFocus = null;
 
-export function initialVisibility(layers, saved = {}, migrated = false) {
-  return Object.fromEntries(layers.map(l => [l.id, migrated ? (saved[l.id] ?? (l.id === 'sites')) : l.id === 'sites']));
+/** UI 9.2 defaults; when keepSaved, honour prior toggles with quiet-map fallbacks for new layer ids. */
+export function initialVisibility(layers, saved = {}, keepSaved = false) {
+  return Object.fromEntries(layers.map(l => [
+    l.id,
+    keepSaved ? (saved[l.id] ?? UI92_DEFAULT_ON.has(l.id)) : UI92_DEFAULT_ON.has(l.id),
+  ]));
 }
 
 export function groupState(group, visible) {

@@ -173,3 +173,13 @@ table.cmp tr.selected-row th, table.cmp tr.selected-row td { background: #f1f6ff
 .guarantee-todo select{font:inherit;max-width:9rem}
 .farmer-econ .tbl-wrap,.field-data .tbl-wrap{margin-top:.35rem}
 
+
+/* UI 9.2 crop insights */
+.crop-insights .crop-mix-bar{display:flex;height:14px;border-radius:2px;overflow:hidden;margin:.4rem 0 .35rem;background:#eceff1}
+.crop-insights .crop-mix-bar>span{display:block;height:100%;min-width:2px}
+.crop-insights .crop-mix-legend{display:flex;flex-wrap:wrap;gap:.35rem .75rem;font-size:.78rem;color:#5f6368;margin-bottom:.5rem}
+.crop-insights .crop-mix-legend i{display:inline-block;width:.55rem;height:.55rem;border-radius:1px;margin-right:.25rem;vertical-align:middle}
+.crop-insights .src-chip{font-size:.7rem;opacity:.9}
+.crop-insights .src-chip em{font-style:normal;font-weight:600}
+.crop-insights .crop-input{margin:.25rem 0}
+.napier-grad{gap:.75rem}

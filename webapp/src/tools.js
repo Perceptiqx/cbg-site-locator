@@ -6,6 +6,7 @@ import { store } from './lib/store.js';
 import { km, fmtKm, fmtLL, fmtM, fmtAcres, lineLength, ringMetrics } from './lib/geo.js';
 import { analyse } from './analysis.js';
 import { prepareFeatures, applyFilters, addDataLayer, removeDataLayer, setMeasure, addRing, setVisible, clearRings, setOpportunity } from './mapcore.js';
+import { UI92_DEFAULT_ON } from './product-state.js';
 import { getDraft } from './site-state.js';
 import { economics, needs } from './engine.js';
 import { closePanel, showPoint, showFeature } from './panel.js';
@@ -417,8 +418,9 @@ export { showCompare, showHelp };
 export function resetPortalView(){
   closePanel();app.map.stop();clearRings();setOpportunity({type:'FeatureCollection',features:[]});
   app.facets={};app.range={};
-  for(const id of app.order){applyFilters(id);setVisible(id,id==='sites');}
-  setVisible('_opp',false);setVisible('_rings',true);
+  for(const id of app.order){applyFilters(id);setVisible(id, UI92_DEFAULT_ON.has(id));}
+  setVisible('_opp',false);setVisible('_rings',true);setVisible('_napierLand',false);
+  setVisible('_napierZone', true);
   if(measure.on)toggleMeasure(false);
   const q=$('#q');if(q){q.value='';q.dispatchEvent(new Event('input'));}
   app.map.dragPan.enable();app.map.scrollZoom.enable();app.map.doubleClickZoom.enable();

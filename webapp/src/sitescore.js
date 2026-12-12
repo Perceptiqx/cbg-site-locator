@@ -407,7 +407,7 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         value: FE.score,
         known: true,
         step: FE.unverified ? 'estimate' : 'live',
-        basis: `Napier net / ${FE.mainCrop?.crop || 'main crop'} net = ${fin(FE.zoneRatio) ? FE.zoneRatio.toFixed(2) : '—'}× (acre-weighted zone). ≥1.3 → 100, 1.0 → 50, ≤0.8 → 0.${FE.unverified ? ' Main-crop net unverified (CACP prior) — scored with ±15 pt range.' : ''}`,
+        basis: `Napier net / ${FE.basis === 'crop_mix_10km' ? '10 km crop-mix' : (FE.mainCrop?.crop || 'main crop')} net = ${fin(FE.zoneRatio) ? FE.zoneRatio.toFixed(2) : '—'}×. ≥1.3 → 100, 1.0 → 50, ≤0.8 → 0.${FE.unverified ? ' Crop-net unverified (CACP / allocated DES) — scored with ±15 pt range.' : ''}`,
       };
       if (FE.unverified && fin(FE.scoreLow) && fin(FE.scoreHigh)) {
         row.low = FE.scoreLow;

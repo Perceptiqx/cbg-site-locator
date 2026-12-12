@@ -1,19 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAP_GROUPS,MAP_PRESETS,FOCUS_MASTERS,initialVisibility,groupState,groupCount,focusViewFromPrefs,setFocusPrefs} from '../src/product-state.js';
+import {MAP_GROUPS,MAP_PRESETS,FOCUS_MASTERS,initialVisibility,groupState,groupCount,focusViewFromPrefs,setFocusPrefs,UI92_DEFAULT_ON,PRODUCT_LAYOUT_VERSION} from '../src/product-state.js';
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition} from '../src/panel-navigation.js';
-test('first product launch starts clean without deleting saved-site visibility or records',()=>{
- const layers=[{id:'sites'},{id:'pipelines'},{id:'cng'}],saved={pipelines:true,cng:true};
- assert.deepEqual(initialVisibility(layers,saved,false),{sites:true,pipelines:false,cng:false});assert.equal(saved.pipelines,true);
- assert.deepEqual(initialVisibility(layers,{cng:true},true),{sites:true,pipelines:false,cng:true});
+test('UI 9.2 quiet-map defaults pin, tap-offs, CNG, plants and substations',()=>{
+ const layers=[{id:'sites'},{id:'pipelines'},{id:'cng'},{id:'ipsv'},{id:'plants'},{id:'substations'},{id:'kvks'}];
+ assert.equal(PRODUCT_LAYOUT_VERSION,2);
+ assert.deepEqual(initialVisibility(layers,{},false),{
+   sites:true,pipelines:false,cng:true,ipsv:true,plants:true,substations:true,kvks:false,
+ });
+ assert.ok(UI92_DEFAULT_ON.has('substations'));
+ assert.deepEqual(initialVisibility(layers,{cng:false,pipelines:true},true),{
+   sites:true,pipelines:true,cng:false,ipsv:true,plants:true,substations:true,kvks:false,
+ });
 });
 test('group toggles reflect partial selection and count underlying records honestly',()=>{
  const g=MAP_GROUPS.find(g=>g.id==='cgd');assert.equal(groupState(g,{}),'off');assert.equal(groupState(g,{cng:true}),'mixed');assert.equal(groupState(g,Object.fromEntries(g.layers.map(l=>[l,true]))),'on');
  assert.equal(groupCount(g,{cng:{features:[{},{}]},cgs:{features:[{}]}}),3);
 });
-test('thematic masters and presets cover gas, feedstock and clean hunts',()=>{
- assert.deepEqual(MAP_GROUPS.map(g=>g.id),['gasgrid','cgd','plants','kvk','industry','sites']);
+test('thematic masters and presets cover quiet, gas, feedstock and clean hunts',()=>{
+ assert.deepEqual(MAP_GROUPS.map(g=>g.id),['gasgrid','cgd','plants','power','kvk','industry','sites']);
  assert.ok(FOCUS_MASTERS.some(m=>m.id==='land'));
+ assert.ok(MAP_PRESETS.find(p=>p.id==='quiet')?.layers.power);
  assert.ok(MAP_PRESETS.find(p=>p.id==='injection')?.layers.gasgrid);
  assert.equal(MAP_PRESETS.find(p=>p.id==='injection')?.layers.kvk,true);
  assert.equal(MAP_PRESETS.find(p=>p.id==='clean')?.layers.industry,false);

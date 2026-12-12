@@ -22,6 +22,7 @@ import { analysisViewModel } from '../src/ui/view-model.js';
 import { digestateMassBalance } from '../src/lfom.js';
 import { evaluateRoutes } from '../src/logistics/route-engine.js';
 import { loadFixture, powerSourceLabel, waterMatchLabel } from './golden/load-fixture.js';
+import './load-crop-mix.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');

@@ -4,7 +4,7 @@
 import {LIVESTOCK_LABEL} from '../shared/livestock-classify.js';
 import { app } from './app.js';
 import { circle, km, destination } from './lib/geo.js';
-import { setFocus, setFocusView, clearFocus } from './mapcore.js';
+import { setFocus, setFocusView, clearFocus, setPinRings } from './mapcore.js';
 import { toAcres } from './live/landcover.js';
 import { landAreaAt } from './land-accounts.js';
 import {mergeIndustryLeads,selectIndustries} from '../shared/industry-model.js';
@@ -121,7 +121,13 @@ export async function showFocus(center,r,live={}, {fit=false}={}) {
   const key=`${center}|${r}`;
   if(last?.key!==key){focusEpoch++;shadeJob++;last={key,img:false,pending:false};}
   const epoch=focusEpoch;
-  const ring={type:'FeatureCollection',features:[circle(center,r,{label:`${r} km`})]};
+  // Quiet map: thin 10 + 25 km rings are primary; analysis radius stays a light dashed cue.
+  const pinRings = [10, 25];
+  setPinRings(center, pinRings);
+  const ring={type:'FeatureCollection',features:[
+    ...pinRings.map(kmR => circle(center, kmR, { label: `${kmR} km` })),
+    ...(r && !pinRings.includes(r) ? [circle(center, r, { label: `${r} km` })] : []),
+  ]};
   const pts={type:'FeatureCollection',features:pointsWithin(center,r,live)};
   const assets=[];
   for(const l of live.osm?.lines||[])if(l.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#f9ab00',group:'power',name:`${l.voltage_kv??'?'} kV line`},geometry:{type:'LineString',coordinates:l.geometry}});
@@ -129,8 +135,8 @@ export async function showFocus(center,r,live={}, {fit=false}={}) {
   for(const p of live.farms||[])if(p.geometry?.type==='Polygon')assets.push({type:'Feature',properties:{color:'#558b2f',group:'farms',name:p.name},geometry:p.geometry});
   if(live.plantParcel?.type==='Polygon')assets.push({type:'Feature',properties:{color:'#d93025',group:'farms',name:'Plant boundary'},geometry:live.plantParcel});
   for(const g of (live.utilities?.gas||[]).slice().sort((a,b)=>a.d-b.d).slice(0,25))if(g.geometry?.length>1)assets.push({type:'Feature',properties:{color:'#168d7b',group:'grid',name:g.name+' (APIIC; acceptance unverified)'},geometry:{type:'LineString',coordinates:g.geometry}});
-  setFocus({mask:maskFC(center,r),ring,pts,assets:{type:'FeatureCollection',features:assets}});
-  if(fit){const sw=[destination(center,r,270)[0],destination(center,r,180)[1]],ne=[destination(center,r,90)[0],destination(center,r,0)[1]];
+  setFocus({mask:maskFC(center,Math.max(r||25,25)),ring,pts,assets:{type:'FeatureCollection',features:assets}});
+  if(fit){const fitR=Math.max(r||25,25);const sw=[destination(center,fitR,270)[0],destination(center,fitR,180)[1]],ne=[destination(center,fitR,90)[0],destination(center,fitR,0)[1]];
     app.map.stop();app.map.fitBounds([sw,ne],{padding:{top:70,bottom:30,left:window.innerWidth>760?Math.min((document.getElementById('panel')?.getBoundingClientRect().width||520)+32,window.innerWidth*.7):20,right:30},duration:450});}
   if(live.land?.grid&&!last.img&&!last.pending){last.pending=true;const img=await landImage(center,r,live.land.grid);
     if(epoch!==focusEpoch||last?.key!==key){if(img)URL.revokeObjectURL(img.url);return null;}
@@ -138,4 +144,4 @@ export async function showFocus(center,r,live={}, {fit=false}={}) {
   return pts.features;
 }
 export { setFocusView, clearFocus };
-export function resetFocus(){focusEpoch++;shadeJob++;last=null;clearFocus();}
+export function resetFocus(){focusEpoch++;shadeJob++;last=null;setPinRings(null);clearFocus();}

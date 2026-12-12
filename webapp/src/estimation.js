@@ -15,6 +15,7 @@ import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
 import {analyseNapierGrid} from './napier-grid.js';
 import {farmerEconomicsForZone} from './farmer-economics.js';
+import {cropMixForPin} from './crop-mix.js';
 import {buildGuarantee} from './feedstock-guarantee.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_COMPETITION} from './delivery-model.js';
@@ -563,11 +564,19 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   if(!napierGrid&&I.mix.napier>0&&analysis.pt&&Array.isArray(live.napierCells)){
     napierGrid=analyseNapierGrid(analysis.pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},live.napierCells,analysis);
   }
-  const place=live.place||{};
+  const place={...(live.place||{})};
+  if(analysis.pt){place.lon=analysis.pt[0];place.lat=analysis.pt[1];}
   const partialEst={napierGrid,procurement,competition,lfom};
   const farmerEconomics=I.mix.napier>0?farmerEconomicsForZone(I,partialEst,place):null;
+  const cropMix=I.mix.napier>0&&analysis.pt
+    ?cropMixForPin(analysis.pt,I,{...partialEst,farmerEconomics},place,{
+      napierNetPerAcre:farmerEconomics?.napierNetWeighted
+        ?? farmerEconomics?.zoneNapier?.netPerAcre
+        ?? null,
+    })
+    :null;
   const guarantee=I.mix.napier>0?buildGuarantee(I,{...partialEst},place):null;
-  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,napierGrid,farmerEconomics,guarantee,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,napierGrid,farmerEconomics,cropMix,guarantee,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.verified===true&&tariff?.energy!=null,tariff:tariff||null,plantState,
     water,

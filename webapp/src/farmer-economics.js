@@ -1,11 +1,12 @@
 /**
  * Prompt C — farmer economics per village in the procurement zone.
- * Napier net/acre vs district main crop; break-even farm-gate and break-even yield.
+ * UI 9.2: Napier net/acre vs acre-weighted crop mix within 10 km (not one district main crop).
  * Owned-land farmer cost excludes lease (lease stays in the plant own-farm book only).
  */
 import CROPS from '../public/data/district_main_crops.json' with { type: 'json' };
 import { irrigationFromProcurement, napierBookFor } from './napier-book.js';
 import { NAPIER_MILL_PRICE, MARGA_15TPD } from './config/model-config.js';
+import { cropMixForPin } from './crop-mix.js';
 
 const fin = Number.isFinite;
 const num = (v, d = 0) => (fin(+v) ? +v : d);
@@ -104,7 +105,7 @@ export function villageYieldTAcre(village, baseYield = 150) {
 }
 
 /**
- * Per-village rows for the zone + acre-weighted Napier/main ratio for scoring.
+ * Per-village rows for the zone + acre-weighted Napier / 10 km crop-mix ratio for scoring.
  * Ratio anchors: ≥1.3 → 100, 1.0 → 50, ≤0.8 → 0.
  */
 export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
@@ -113,8 +114,7 @@ export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
   // Prefer zone-evidenced irrigation; else leave undefined so farmerCultivationCost uses the owned-land prior.
   const irrProc = irrigationFromProcurement(estimates.procurement, I);
   const irr = (estimates.procurement?.selected?.allocated || []).length ? irrProc : undefined;
-  const main = mainCropForDistrict(place.district);
-  const unverified = main.status === 'unverified';
+  const districtMain = mainCropForDistrict(place.district);
   const baseY = I.napierYield || 150;
 
   let farmGate = num(I.feedstockRates?.napier?.price, 0);
@@ -135,13 +135,10 @@ export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
     farmGate = Math.max(0, ref - haul);
   }
 
+  // Zone Napier net (acre-weighted village yields) for the ratio numerator.
   const rows = villages.map(v => {
     const y = villageYieldTAcre(v, baseY);
     const nap = napierNetPerAcre(I, { yieldTAcre: y, farmGatePerT: farmGate, irrigationAcreYr: irr });
-    const fixed = nap.costLines.inputsPerAcre + nap.costLines.plantingAmortPerAcre + nap.costLines.irrigationPerAcre;
-    const beGate = breakEvenFarmGate(main.netInrPerAcre, nap.yieldTAcre, nap.cultivationPerAcre);
-    const beYield = breakEvenYieldTAcre(main.netInrPerAcre, nap.farmGatePerT, fixed, nap.costLines.harvestPerT);
-    const ratio = main.netInrPerAcre > 0 ? nap.netPerAcre / main.netInrPerAcre : null;
     return {
       village: v.village,
       mandal: v.mandal,
@@ -150,11 +147,6 @@ export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
       avgSuitability: v.avgSuitability,
       yieldTAcre: nap.yieldTAcre,
       napierNetPerAcre: nap.netPerAcre,
-      mainCrop: main.crop,
-      mainNetPerAcre: main.netInrPerAcre,
-      breakEvenFarmGate: beGate,
-      breakEvenYieldTAcre: beYield,
-      ratio,
       farmGatePerT: nap.farmGatePerT,
       cultivationPerAcre: nap.cultivationPerAcre,
       costLines: nap.costLines,
@@ -162,28 +154,65 @@ export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
   });
 
   const acres = rows.reduce((s, r) => s + num(r.suitableAcres, 0), 0);
-  let ratio = null;
   let zoneNap = null;
+  let napW = null;
   if (acres > 0) {
-    const napW = rows.reduce((s, r) => s + num(r.suitableAcres, 0) * num(r.napierNetPerAcre, 0), 0) / acres;
-    ratio = main.netInrPerAcre > 0 ? napW / main.netInrPerAcre : null;
+    napW = rows.reduce((s, r) => s + num(r.suitableAcres, 0) * num(r.napierNetPerAcre, 0), 0) / acres;
   } else if (zone.suitableAcres > 0 || zone.avgSuitability != null) {
     const y = fin(zone.avgSuitability) ? baseY * Math.min(1, zone.avgSuitability) : baseY;
     zoneNap = napierNetPerAcre(I, { yieldTAcre: y, farmGatePerT: farmGate, irrigationAcreYr: irr });
-    ratio = main.netInrPerAcre > 0 ? zoneNap.netPerAcre / main.netInrPerAcre : null;
+    napW = zoneNap.netPerAcre;
+  }
+  // No villages / zone → leave napW null (feedstock factor stays unresolved).
+
+  // UI 9.2: denominator = acre-weighted crop mix net within 10 km.
+  const pt = estimates.napierGrid?.pt
+    || (fin(place.lon) && fin(place.lat) ? [place.lon, place.lat] : null)
+    || (Array.isArray(I.pt) ? I.pt : null);
+  let cropMix = null;
+  if (pt && Array.isArray(pt)) {
+    try {
+      cropMix = cropMixForPin(pt, I, estimates, place, { napierNetPerAcre: napW });
+    } catch { cropMix = null; }
+  }
+  const mix = cropMix?.farmerMix10;
+  const useMix = mix && fin(mix.weightedNetInrPerAcre) && mix.acres > 0;
+  const mainNet = useMix ? mix.weightedNetInrPerAcre : districtMain.netInrPerAcre;
+  const mainLabel = useMix
+    ? `10 km crop mix (${mix.crops.map(c => c.crop).slice(0, 4).join(', ') || 'crops'})`
+    : districtMain.crop;
+  const unverified = useMix
+    ? (mix.status !== 'official')
+    : districtMain.status === 'unverified';
+
+  const ratio = fin(mainNet) && mainNet > 0 && fin(napW) ? napW / mainNet : null;
+
+  // Annotate village rows with the comparison basis used for scoring.
+  for (const r of rows) {
+    const fixed = r.costLines.inputsPerAcre + r.costLines.plantingAmortPerAcre + r.costLines.irrigationPerAcre;
+    r.mainCrop = mainLabel;
+    r.mainNetPerAcre = mainNet;
+    r.breakEvenFarmGate = breakEvenFarmGate(mainNet, r.yieldTAcre, r.cultivationPerAcre);
+    r.breakEvenYieldTAcre = breakEvenYieldTAcre(mainNet, r.farmGatePerT, fixed, r.costLines.harvestPerT);
+    r.ratio = fin(mainNet) && mainNet > 0 ? r.napierNetPerAcre / mainNet : null;
   }
 
   const score = farmerEconomicsScore(ratio);
   return {
-    mainCrop: main,
+    mainCrop: useMix
+      ? { crop: mainLabel, netInrPerAcre: mainNet, source: cropMix?.method || 'crop mix 10 km', status: mix.status }
+      : districtMain,
+    cropMix10: mix || null,
+    basis: useMix ? 'crop_mix_10km' : 'district_main_crop',
     unverified,
     farmGatePerT: farmGate,
     rows,
     zoneRatio: ratio,
-    zoneNapier: zoneNap,
+    zoneNapier: zoneNap || (fin(napW) ? { netPerAcre: napW } : null),
+    napierNetWeighted: napW,
     score,
-    scoreLow: unverified && fin(ratio) ? Math.max(0, score - 0.15) : score,
-    scoreHigh: unverified && fin(ratio) ? Math.min(1, score + 0.15) : score,
+    scoreLow: unverified && fin(score) ? Math.max(0, score - 0.15) : score,
+    scoreHigh: unverified && fin(score) ? Math.min(1, score + 0.15) : score,
   };
 }
 

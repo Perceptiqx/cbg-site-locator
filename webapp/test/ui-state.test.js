@@ -28,7 +28,7 @@ test('the live five-screen shell keeps the site tools, source details and editab
   assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','money','site','todo','workings']);
   const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
   assert.match(section('site'),/Supplier network fixture/);
-  for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
+  for(const key of ['feed','crop-insights','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
   for(const feature of ['data-auto-reset','data-analysis-progress','data-score-proof','data-ai-box','data-sec="strategy"','data-sec="pricestack"','data-sec="evidence"'])assert.ok(section('workings').includes(feature),feature);
   assert.match(section('money'),/data-m88-sizes/);assert.match(section('money'),/data-k="interestPct"/);
   const t={dataset:{m88Todo:'verify:economics'},checked:true};

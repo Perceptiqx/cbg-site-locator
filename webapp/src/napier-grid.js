@@ -375,6 +375,7 @@ export function analyseNapierGrid(pt, raw = {}, cells = [], analysis = {}) {
   const signUpShare = signUpShare10;
   return {
     version: NAPIER_GRID_VERSION,
+    pt,
     need,
     rings,
     zone,
