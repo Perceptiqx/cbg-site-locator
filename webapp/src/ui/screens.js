@@ -76,13 +76,25 @@ export function shellTopBarHTML(vm, opts = {}) {
   const geo = [district, s.state].filter(Boolean).join(', ');
   const area = s.gasAreaName ? `${s.gasAreaName} gas area` : s.gasArea ? `Gas area ${s.gasArea}` : '';
   const b = decisionBand(d);
-  const scoreChip = `<span class="m88-chip m88-top-score" style="${theme(b)}" title="${esc(bandWord(b))}">${num(d.score)}</span>`;
+  const scoreChip = `<span class="m88-chip m88-top-score" style="${theme(b)}" title="${esc(bandWord(b))}">${fin(d.score) && !Number.isInteger(d.score) ? num(d.score, 1) : num(d.score)}</span>`;
   const mapLink = (label, href, action) => valid
     ? `<a class="m88-menu-item" data-m88-action="${action}" href="${esc(href(pt))}" target="_blank" rel="noopener">${label}</a>`
     : `<button type="button" class="m88-menu-item" disabled>${esc(label)}</button>`;
   const exportItems = opts.exportMenuHTML || `<button type="button" class="m88-menu-item" data-m88-action="export-report" data-export-report>Full site report</button>
     <button type="button" class="m88-menu-item" data-export-brief>Feasibility brief</button>`;
   const tpd = s.tpd ?? 15;
+  const routes = s.routes || [];
+  const routeVal = s.route || 'best';
+  const best = routes.find(r => r.chosen) || routes[0];
+  const bestLabel = best ? `Best · ${best.label}` : 'Best · auto';
+  const routeOpts = [
+    `<option value="best"${routeVal === 'best' ? ' selected' : ''}>${esc(bestLabel)}</option>`,
+    ...routes.map(r => `<option value="${esc(r.id)}"${routeVal === r.id ? ' selected' : ''}>${esc(r.label)} · ${num(r.siteScore, 1)} · ${rs(r.margin)}</option>`),
+  ].join('');
+  const routeSelect = routes.length
+    ? `<label class="m88-route" data-feature="shell-route"><span class="m88-lbl">Route</span>
+        <select data-k="route" aria-label="Delivery route for score and money">${routeOpts}</select></label>`
+    : '';
   return `<header class="m88-card m88-topbar" data-feature="shell-top-bar">
     <div class="m88-topbar-row m88-topbar-id">
       <div class="m88-place"${named ? ` title="${esc(named)}"` : ''}>${placeLine}</div>
@@ -97,6 +109,7 @@ export function shellTopBarHTML(vm, opts = {}) {
         <button type="button" class="m88-btn m88-step" data-m88-tpd-step="1" aria-label="Increase plant size">+</button>
         <span class="m88-size-unit">tonnes gas / day</span>
       </div>
+      ${routeSelect}
       ${button(opts.saved ? 'Save changes' : 'Save', 'data-m88-action="save"', true)}
       <details class="m88-export-menu m88-more-menu"><summary class="m88-btn" aria-label="More actions">More ⋯</summary>
         <div class="m88-menu" role="menu">
@@ -115,6 +128,7 @@ export function shellTopBarHTML(vm, opts = {}) {
 export function tabsHTML(active = 'decision', openTodoCount = 0) {
   const tabs = {
     decision: ['Decision', 'Decision'],
+    ledger: ['Score ledger', 'Ledger'],
     money: ['Money', 'Money'],
     site: ['Site checks', 'Site checks'],
     todo: ['To-do', 'To-do'],
@@ -124,29 +138,47 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
     `<button type="button" class="m88-tab" data-m88-tab="${id}"${active === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'todo' ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
 }
 
+/** Confirmed / Mapped / Estimate status chip. */
+export function statusChipHTML(status) {
+  const s = status === 'Confirmed' || status === 'Mapped' || status === 'Estimate' ? status : 'Estimate';
+  const cls = s === 'Confirmed' ? 'm88-status-confirmed' : s === 'Mapped' ? 'm88-status-mapped' : 'm88-status-estimate';
+  return `<span class="m88-status ${cls}">${esc(s)}</span>`;
+}
+
 function decisionTiles(vm) {
   const { money: m, decision: d } = vm, k = d.keyNumbers, b = m.base, bad = m.badYear;
   const muted = d.gateFail || d.outcome === 'NOT FEASIBLE';
   const muteNote = 'Not relevant until the site issue is fixed';
-  const tile = (key, val, note, band) => muted
+  const tile = (key, val, note, band, status = null) => muted
     ? `<div class="m88-card m88-tile m88-tile-muted"><div class="m88-lbl">${key}</div>
       <div class="m88-num m88-tile-value">${esc(val)}</div><div class="m88-hint">${esc(muteNote)}</div></div>`
-    : `<div class="m88-card m88-tile"${band ? ` style="${theme(band)}"` : ''}><div class="m88-lbl">${key}</div>
+    : `<div class="m88-card m88-tile"${band ? ` style="${theme(band)}"` : ''}><div class="m88-lbl">${key}${status ? ` ${statusChipHTML(status)}` : ''}</div>
     <div class="m88-num m88-tile-value">${esc(val)}</div><div class="m88-hint">${band ? `<b class="m88-word">${bandWord(band)}</b> · ` : ''}${esc(note)}</div></div>`;
   // F.4: Decision payback = investmentCase base (same figure Money table shows for Base case).
   const payback = m.paybackYears ?? k.paybackYears;
-  return `<div class="m88-tiles" data-feature="decision-key-numbers">
-    ${tile('Profit per kg', rs(k.profitBase, 0), 'after every cost and paying back the plant', moneyBand(k.profitBase))}
-    ${tile('Profit per year', cr(m.yearlyProfitCr), `at ${num(m.output)}% output, ${unit(fin(m.annualKg) ? m.annualKg / 1e6 : null, ' M kg gas', 2)}`, moneyBand(k.profitBase))}
-    ${tile('In a bad year', `${rs(bad.marginKg)} / kg`, `price ${signed(100 * bad.price)}%, grass ${signed(100 * bad.feed)}%, output ${pct0(bad.outputAbsUtil)}`, moneyBand(bad.marginKg))}
-    ${tile('Total investment', cr(k.investmentCr), `govt grant ${cr(m.grantCr)} · your equity ${cr(m.equityCr)}`)}
-    ${tile('Return on your money', b.ok && b.equityIrrPostTax == null ? 'Loss' : pct(b.equityIrrPostTax), `a year, after tax · ${paybackText(payback, b.ok)}`, returnBand(b.equityIrrPostTax, m.investment?.discountRatePct, b.ok))}
-    ${tile('Bank comfort', unit(b.minDscr, '×', 1), 'cash covers loan repayments; banks want 1.3×', coverBand(b.minDscr))}</div>`;
+  const irr = k.equityIrr ?? b.equityIrrPostTax;
+  return `<div class="m88-tiles m88-tiles-8" data-feature="decision-key-numbers">
+    ${tile('Profit per kg', rs(k.profitBase, 2), 'after every cost and paying back the plant', moneyBand(k.profitBase), 'Estimate')}
+    ${tile('Profit per year', cr(m.yearlyProfitCr), `at ${num(m.output)}% output, ${unit(fin(m.annualKg) ? m.annualKg / 1e6 : null, ' M kg gas', 2)}`, moneyBand(k.profitBase), 'Estimate')}
+    ${tile('In a bad year', `${rs(bad.marginKg)} / kg`, `price ${signed(100 * bad.price)}%, grass ${signed(100 * bad.feed)}%, output ${pct0(bad.outputAbsUtil)}`, moneyBand(bad.marginKg), 'Estimate')}
+    ${tile('Total investment', cr(k.investmentCr), `govt grant ${cr(m.grantCr)} · your equity ${cr(m.equityCr)}`, null, 'Estimate')}
+    ${tile('Return on your money', b.ok && irr == null ? 'Loss' : pct(irr), `a year, after tax · ${paybackText(payback, b.ok)}`, returnBand(irr, m.investment?.discountRatePct, b.ok), 'Estimate')}
+    ${tile('Bank comfort', unit(k.loanCover ?? b.minDscr, '×', 2), 'cash covers loan repayments; banks want 1.3×', coverBand(k.loanCover ?? b.minDscr), 'Estimate')}
+    ${tile('Cash back', fin(payback) ? unit(payback, ' yrs', 1) : '—', 'years to recover your equity (base case)', null, 'Estimate')}
+    ${tile('Napier cover', unit(k.napierCoverage, '×', 1), 'usable grass supply ÷ plant need in the catchment', scoreBand(fin(k.napierCoverage) ? Math.min(100, k.napierCoverage * 40) : null), 'Mapped')}</div>`;
 }
 const paybackText = (y, ok) => fin(y) ? `cash back in ${num(y, 1)} years` : ok ? 'cash not recovered within the term' : 'cash return not known';
 const pct0 = r => fin(r) ? unit(r * 100, '%') : '—';
 
 const countPhrase = (n, one, manyText) => n === 1 ? `1 ${one}` : `${num(n)} ${manyText}`;
+
+function gaugeHTML(feature, label, valueHtml, pct, band, sub) {
+  const p = Math.max(0, Math.min(100, fin(pct) ? pct : 0));
+  return `<div class="m88-card m88-gauge" data-feature="${esc(feature)}" style="${theme(band || scoreBand(null))};--m88-score:${p}%">
+    <div class="m88-ring m88-ring-sm"><div><strong class="m88-num">${valueHtml}</strong></div></div>
+    <div class="m88-gauge-copy"><div class="m88-lbl">${esc(label)}</div>${sub ? `<div class="m88-hint">${sub}</div>` : ''}</div>
+  </div>`;
+}
 
 export function decisionHTML(vm, A) {
   const { decision: d, shell: s, todo: t } = vm;
@@ -158,22 +190,64 @@ export function decisionHTML(vm, A) {
   const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
   const b = fail ? scoreBand(0) : scoreBand(d.score);
   const n = t.openCount;
-  const legend = [[100, '80–100', 'Strong'], [70, '60–79', 'Feasible with conditions'], [50, '40–59', 'Possible but weak'], [0, '0–39', 'Not recommended']];
   const planning = d.planningRange ? `Score could move between ${num(d.planningRange[0])} and ${num(d.planningRange[1])} as quotes come in` : 'Score range not available yet';
-  const progress = s.sourceProgress;
-  const ring = `<div class="m88-ring" data-feature="decision-score-ring" style="${theme(b)};--m88-score:${fail ? 100 : (b.score ?? 0)}%"><div><strong class="m88-num">${num(d.score)}</strong><small>out of 100</small></div></div>`;
-  const statusChip = fail ? chip('Not feasible', scoreBand(0)) : chip(b.label, b);
+  const bank = d.bankable || {};
+  const conf = d.dataConfidence || {};
+  const ev = d.evidence || {};
+  const evSettled = ev.settled ?? s.sourceProgress?.settled;
+  const evTotal = ev.total ?? s.sourceProgress?.total ?? 11;
+  const confPct = conf.score ?? null;
+  const siteChip = fail ? chip('Site · Not feasible', scoreBand(0)) : chip(`Site · ${d.siteVerdict?.label || b.label}`, b);
+  const bankChip = chip(`Bankable · ${bank.label || 'Not tested'}`, bank.band || scoreBand(null));
   const closeChip = chip(n ? `${many(n, 'thing')} to close` : 'Nothing open', scoreBand(n ? 50 : 100));
-  const underScore = [planning, progress?.settled ? `checked against ${many(progress.settled, 'data source')}` : ''].filter(Boolean).join(' · ');
-  const hero = `<div class="m88-hero-row">${section('decision-verdict', `${ring}<div class="m88-hero-copy"><div class="m88-actions">${statusChip}${closeChip}</div>
-    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${underScore ? hint(underScore) : ''}</div>`, 'm88-hero')}
-    ${section('decision-colours', `<div class="m88-lbl">How to read the colours</div><div class="m88-legend-lines">${legend.map(([v, range, meaning]) => {
-      const b = scoreBand(v);
-      return `<div style="${theme(b)}"><i></i><b>${range}</b><span>${b.label} — ${meaning}</span></div>`;
-    }).join('')}</div>${hint('The same colours are used on the map pin, every score and every check.')}`, 'm88-legend')}</div>`;
-  const bars = d.parts.map(p => `<a class="m88-part" ${tabLink(p.go === 'money' ? 'money' : 'site', p.go === 'money' ? '' : p.go)} style="${theme(p.band)}">
-    <span><b>${esc(p.label)}</b><small>counts ${num(p.weightPct)}%</small></span><span class="m88-part-reason"><i><i style="width:${p.band.score ?? 0}%"></i></i>${esc(p.reason)}</span>
-    <span class="m88-part-score m88-num">${num(p.score100)}<small>${p.band.label}</small></span></a>`).join('');
+  const scoreDisplay = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';
+  const gauges = `<div class="m88-gauges" data-feature="decision-gauges">
+    <div data-feature="decision-score-ring">${gaugeHTML('decision-gauge-score', 'Site score', scoreDisplay, fail ? 100 : (fin(d.score) ? d.score : 0), b, 'out of 100')}</div>
+    ${gaugeHTML('decision-gauge-bankable', 'Bankable', esc(bank.ok ? 'Yes' : (bank.label === 'Not tested' ? '—' : 'No')), bank.ok ? 100 : (fin(bank.baseCover) ? Math.min(100, (bank.baseCover / (bank.minBase || 1.3)) * 100) : 0), bank.band || scoreBand(null), esc(bank.reason || ''))}
+    ${gaugeHTML('decision-gauge-confidence', 'Data confidence', fin(confPct) ? `${num(confPct, 0)}%` : '—', confPct, scoreBand(confPct), `Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}
+    ${gaugeHTML('decision-gauge-evidence', 'Evidence', fin(evSettled) ? `${num(evSettled)}/${num(evTotal)}` : `—/${num(evTotal)}`, fin(evSettled) && evTotal ? 100 * evSettled / evTotal : 0, scoreBand(fin(evSettled) && evTotal ? 100 * evSettled / evTotal : null), 'source checks settled')}
+  </div>`;
+  const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}</div>
+    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${hint(planning)}</div>`, 'm88-hero');
+  const howRows = d.parts.map(p => {
+    const earned = fin(p.earned) ? num(p.earned, 1) : '—';
+    const lost = fin(p.lost) ? num(p.lost, 1) : '—';
+    const status = p.factors?.some(f => f.status === 'Confirmed') ? 'Confirmed'
+      : p.factors?.some(f => f.status === 'Mapped') || p.status === 'mapped' ? 'Mapped' : 'Estimate';
+    return { title: p.label, cells: [unit(p.weightPct, '%'), rated(num(p.score100), p.band), earned, lost, statusChipHTML(status)], style: theme(p.band) };
+  });
+  const howTable = section('decision-how-score', heading('How the score is made', hint('Points per part · open Score ledger for factor detail'))
+    + `<div data-feature="decision-score-parts">${table(['Part', 'Weight', 'Score', 'Earned', 'Lost', 'Status'], howRows.map(r => tr(r.title, r.cells)).join(''), 'm88-wide', '', howRows)}</div>`
+    + `<a class="m88-text-link" ${tabLink('ledger')}>Open the Score ledger</a>`);
+  const whySec = section('decision-why', heading('Why it works')
+    + (d.positives.map(x => `<p class="m88-bullet"><i></i>${esc(x)}</p>`).join('') || hint('No clear advantages have been established.')));
+  const topLost = (d.topLost || []).map(x => `<div class="m88-lost-row"><div><b class="m88-num">−${num(x.lost, 1)}</b> ${esc(x.label)} <small>${esc(x.partLabel)}</small> ${statusChipHTML(x.status)}</div><p>${esc(x.fix)}</p></div>`).join('');
+  const topLostSec = section('decision-top-lost', heading('Top points left on the table') + (topLost || hint('No points lost on the current route.')));
+  const strip = d.routeStrip || {};
+  const stripCard = (key, row, title) => {
+    if (!row) return `<div class="m88-card m88-route-card m88-tile-muted"><div class="m88-lbl">${esc(title)}</div><div class="m88-hint">Not available</div></div>`;
+    return `<div class="m88-card m88-route-card"${key === 'best' ? ' data-best' : ''}><div class="m88-lbl">${esc(title)}</div>
+      <div class="m88-num">${num(row.siteScore ?? row.score, 1)}</div>
+      <div class="m88-hint">${rs(row.margin)} / kg · ${esc(row.label || row.id)}</div></div>`;
+  };
+  const routeStrip = section('decision-route-strip', heading('Route strip', hint('Best vs trunk-only vs cascade-only'))
+    + `<div class="m88-route-strip">${stripCard('best', strip.best, 'Best')}${stripCard('trunk', strip.trunk, 'Trunk only')}${stripCard('cascade', strip.cascade, 'Cascade only')}</div>`);
+  const blockers = (d.blockers || []).map(x => `<p class="m88-bullet"><span class="m88-tag" style="${theme(scoreBand(0))}">CAP</span>${esc(x)}</p>`).join('');
+  const gateRows = (d.gates || []).map(g => {
+    const ok = g.ok === true || g.status === 'pass';
+    const bad = g.ok === false || g.status === 'fail';
+    return { title: g.kind || 'gate', cells: [esc(g.status || (ok ? 'pass' : bad ? 'fail' : 'review')), esc(g.text || '')], style: theme(scoreBand(bad ? 0 : ok ? 100 : 50)) };
+  });
+  const gatesSec = section('decision-gates', heading('Gates') + (gateRows.length
+    ? table(['Gate', 'Status', 'Detail'], gateRows.map(r => tr(r.title, r.cells)).join(''), '', '', gateRows)
+    : hint('No plot gates evaluated yet.')));
+  const blockersSec = section('decision-blockers', heading('Blockers') + (blockers || hint('No score caps are binding right now.')));
+  const pt = s.coords;
+  const mapSec = section('decision-map', heading('Map')
+    + (safePoint(pt)
+      ? `<p class="m88-hint">Pin ${num(pt[1], 4)}, ${num(pt[0], 4)}. Use the map to drag the pin or show the catchment radius.</p>
+        <div class="m88-actions">${button('Show radius on map', 'data-fit-site')}${button('Map layers', 'data-m88-action="map-layers"')}</div>`
+      : hint('Drop a pin on the map to locate this site.')));
   const next = t.items.filter(x => !x.done);
   const epc = next.some(x => x.id === 'verify:economics'), power = next.some(x => x.id === 'verify:power');
   const nextCounts = [
@@ -181,12 +255,84 @@ export function decisionHTML(vm, A) {
     countPhrase(t.counts.SITE, 'is a site check', 'are site checks'),
     countPhrase(t.counts.PAPER, 'is paperwork', 'are paperwork'),
   ].join(', ');
-  return screen('Decision', `${hero}${decisionTiles(vm)}
-    ${section('decision-score-parts', heading('What makes up the score', hint('Bar length = score · % = how much it counts · click a row to see the detail')) + `<div class="m88-bars">${bars}</div>`)}
-    <div class="m88-pair">${section('decision-why', heading('Why it works') + (d.positives.map(x => `<p class="m88-bullet"><i></i>${esc(x)}</p>`).join('') || hint('No clear advantages have been established.')))}
-    ${section('decision-risks', heading('What could go wrong') + (d.risks.map(r => `<p class="m88-bullet"><span class="m88-tag" style="${theme(scoreBand(r.stops ? 0 : 50))}">${esc(r.tag)}</span>${esc(r.text)}</p>`).join('') || hint('No specific risks flagged by the checks so far.')))}</div>
-    <a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('todo')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
-    ${hint(`${many(t.openCount, 'open item')} · ${nextCounts}`)}</div><span class="m88-btn m88-primary">Open the to-do list</span></a>`);
+  const nextSec = `<a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('todo')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
+    ${hint(`${many(t.openCount, 'open item')} · ${nextCounts}`)}</div><span class="m88-btn m88-primary">Open the to-do list</span></a>`;
+  return screen('Decision', `${hero}${gauges}${decisionTiles(vm)}${howTable}${topLostSec}${routeStrip}
+    <div class="m88-pair">${whySec}${section('decision-risks', heading('What could go wrong') + (d.risks.map(r => `<p class="m88-bullet"><span class="m88-tag" style="${theme(scoreBand(r.stops ? 0 : 50))}">${esc(r.tag)}</span>${esc(r.text)}</p>`).join('') || hint('No specific risks flagged by the checks so far.')))}</div>
+    <div class="m88-pair">${blockersSec}${gatesSec}</div>
+    ${mapSec}
+    ${nextSec}`);
+}
+
+export function ledgerHTML(vm, A, opts = {}) {
+  const L = vm.ledger || {};
+  const sort = opts.sort || L.sort || 'lost';
+  const factors = [...(L.factors || [])].sort((a, b) => {
+    if (sort === 'earned') return (b.earned || 0) - (a.earned || 0);
+    if (sort === 'label') return String(a.label).localeCompare(String(b.label));
+    if (sort === 'part') return String(a.partLabel).localeCompare(String(b.partLabel)) || (b.lost || 0) - (a.lost || 0);
+    return (b.lost || 0) - (a.lost || 0);
+  });
+  const conf = L.dataConfidence || {};
+  const sortBar = `<div class="m88-ledger-sort" data-feature="ledger-sort" role="group" aria-label="Sort factors">
+    ${[['lost', 'Points lost'], ['earned', 'Points earned'], ['part', 'Part'], ['label', 'Name']].map(([id, label]) =>
+      `<button type="button" class="m88-btn${sort === id ? ' m88-primary' : ''}" data-m88-ledger-sort="${id}">${esc(label)}</button>`).join('')}
+  </div>`;
+  const rows = factors.map(f => {
+    const measured = fin(f.measured) ? `${num(f.measured, f.unit === '₹/kg' || f.unit === '×' ? 2 : 1)}${f.unit ? ` ${f.unit}` : ''}` : '—';
+    return {
+      id: f.id,
+      title: f.label,
+      cells: [
+        esc(f.partLabel),
+        esc(measured),
+        `<span class="m88-num">${num(f.earned, 1)}</span> / ${num(f.available, 1)}`,
+        `<span class="m88-num">${num(f.lost, 1)}</span>`,
+        statusChipHTML(f.status),
+      ],
+      factor: f,
+    };
+  });
+  const body = rows.map(r => `<tr data-m88-ledger-row="${esc(r.id)}" tabindex="0"><th scope="row">${esc(r.title)}</th>${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  const cards = rows.map(r => {
+    const f = r.factor;
+    return `<article class="m88-data-card m88-ledger-card" data-m88-ledger-row="${esc(r.id)}" tabindex="0">
+      <h3>${esc(f.label)} ${statusChipHTML(f.status)}</h3>
+      <div class="m88-kv-list">
+        <div class="m88-kv"><span class="m88-lbl">Part</span><div class="m88-kv-val">${esc(f.partLabel)}</div></div>
+        <div class="m88-kv"><span class="m88-lbl">Measured</span><div class="m88-kv-val">${esc(fin(f.measured) ? `${num(f.measured, 2)}${f.unit ? ` ${f.unit}` : ''}` : '—')}</div></div>
+        <div class="m88-kv"><span class="m88-lbl">Earned / available</span><div class="m88-kv-val m88-num">${num(f.earned, 1)} / ${num(f.available, 1)}</div></div>
+        <div class="m88-kv"><span class="m88-lbl">Lost</span><div class="m88-kv-val m88-num">${num(f.lost, 1)}</div></div>
+      </div>
+      <p class="m88-hint">${esc(f.rule || '')}</p>
+    </article>`;
+  }).join('');
+  const detail = opts.detailId ? factors.find(f => f.id === opts.detailId) : null;
+  const detailHtml = detail ? `<aside class="m88-card m88-ledger-detail" data-feature="ledger-detail" id="m88-ledger-detail">
+    <div class="m88-heading"><h2>${esc(detail.label)}</h2>${statusChipHTML(detail.status)}</div>
+    <p>${esc(detail.basis || detail.rule || '')}</p>
+    <dl class="m88-ledger-dl">
+      <div><dt>Measured</dt><dd class="m88-num">${esc(fin(detail.measured) ? `${num(detail.measured, 2)}${detail.unit ? ` ${detail.unit}` : ''}` : '—')}</dd></div>
+      <div><dt>Rule</dt><dd>${esc(detail.rule || '—')}</dd></div>
+      <div><dt>Formula</dt><dd>${esc(detail.formula || '—')}</dd></div>
+      <div><dt>Points</dt><dd class="m88-num">${num(detail.earned, 1)} earned of ${num(detail.available, 1)} · lost ${num(detail.lost, 1)}</dd></div>
+      <div><dt>Source</dt><dd>${esc(detail.sourceName || '—')}${detail.sourceDate ? ` · ${esc(detail.sourceDate)}` : ''}</dd></div>
+      <div><dt>Win points back</dt><dd>${esc(detail.winBack || '—')}</dd></div>
+    </dl>
+    <button type="button" class="m88-btn" data-m88-ledger-close>Close detail</button>
+  </aside>` : hint('Tap a row to see inputs, formula, source and how to win points back.');
+  const gateItems = (L.gates || []).map(g => ({
+    title: g.kind || 'gate',
+    cells: [esc(g.status || '—'), esc(g.text || '')],
+    style: theme(scoreBand(g.ok === false || g.status === 'fail' ? 0 : g.ok === true || g.status === 'pass' ? 100 : 50)),
+  }));
+  return screen('Score ledger', `${section('ledger-summary', heading('Score ledger', hint(`Data confidence: Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`), true) + sortBar)}
+    ${section('ledger-factors', table(['Factor', 'Part', 'Measured', 'Earned / avail.', 'Lost', 'Status'], body, 'm88-wide m88-ledger-table')
+      + `<div class="m88-table-cards" data-feature="table-cards">${cards}</div>`)}
+    ${section('ledger-detail-panel', detailHtml)}
+    ${section('ledger-gates', heading('Gates') + (gateItems.length
+      ? table(['Gate', 'Status', 'Detail'], gateItems.map(r => tr(r.title, r.cells)).join(''), '', '', gateItems)
+      : hint('No gates on this assessment.')))}`);
 }
 
 function priceToProfitHTML(vm) {

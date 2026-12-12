@@ -1,10 +1,11 @@
 export const ANALYSIS_VIEWS = [
-  ['decision', 'Decision'], ['money', 'Money'], ['site', 'Site checks'],
+  ['decision', 'Decision'], ['ledger', 'Score ledger'], ['money', 'Money'], ['site', 'Site checks'],
   ['todo', 'To-do'], ['workings', 'Show workings'],
 ];
 
 const sections = {
   decision: ['overview', 'summary', 'full-detail'],
+  ledger: ['ledger-factors', 'ledger-gates', 'ledger-detail'],
   money: ['economics', 'investment', 'workbench', 'breakdown', 'sensitivity'],
   site: ['feed', 'dung', 'mix', 'farms', 'sources', 'offtake', 'delivery', 'land-intelligence', 'supply', 'water', 'power', 'checks', 'utilities'],
   todo: ['score', 'verify'],

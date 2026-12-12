@@ -13,8 +13,10 @@ import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './loca
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 import { REGIONAL_NAPIER_COVERAGE, regionalCascadeKm, decisiveMissing, cantDecideVerdict } from './missing-data.js';
 import { scoreBand } from './ui/score-band.js';
+import { attachScoreLedger } from './score-ledger.js';
 export { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
+export { buildScoreLedger, factorStatus, attachScoreLedger } from './score-ledger.js';
 export const SITE_WEIGHTS = {
   economics: SITE_SCORE_WEIGHTS.economics ?? 30,
   offtake: SITE_SCORE_WEIGHTS.offtake ?? 25,
@@ -592,13 +594,14 @@ export function siteScore(I) {
   const unresolvedRange = have === of ? [0, 1].map(end => Math.round(Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * ((end ? p.uhigh : p.ulow) ?? (p.v == null ? end : p.v)), 0))) : null;
   const unresolved = Object.keys(parts).filter(k => parts[k].status === 'unknown' || (parts[k].unresolvedWeight || 0) >= 30);
   const unresolvedPoints = Object.entries(parts).reduce((s, [k, p]) => s + weights[k] * (p.unresolvedWeight || 0) / 100, 0);
-  return {
+  const result = {
     score, range, unresolvedRange, unresolvedPoints: Math.round(unresolvedPoints),
     tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null,
     provisional: raw, raw, parts, gates, caps, have, of, weights, strategy,
     ai: !!X?.coverage.ai, modelVersion: activeModelVersion(I.scoringModel), unresolved,
     blockStrong, bandCap: blockStrong ? 79 : null,
   };
+  return attachScoreLedger(result, I);
 }
 
 // Flood gate: screening data can fail or flag a site for review but never passes it without both metrics.

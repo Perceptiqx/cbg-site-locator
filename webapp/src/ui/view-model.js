@@ -351,6 +351,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       band: scoreBand(v100),
       short: p?.short || p?.note || null,
       status: p?.status || null,
+      earned: fin(p?.v) ? Math.round(p.v * W[k] * 10) / 10 : null,
+      available: W[k],
+      lost: fin(p?.v) ? Math.round((W[k] - p.v * W[k]) * 10) / 10 : W[k],
       factors: (p?.factors || []).map(f => ({
         label: f.label,
         score100: fin(f.value) ? Math.round(f.value * 100) : null,
@@ -358,6 +361,17 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         step: f.step || null,
         known: f.known,
         weight: f.weight,
+        measured: f.measured ?? null,
+        unit: f.unit ?? null,
+        rule: f.rule ?? null,
+        earned: f.earned ?? null,
+        available: f.available ?? null,
+        lost: f.lost ?? null,
+        sourceName: f.sourceName ?? null,
+        sourceDate: f.sourceDate ?? null,
+        status: f.status ?? null,
+        winBack: f.winBack ?? null,
+        formula: f.formula ?? null,
       })),
     };
   });
@@ -441,6 +455,26 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     power: A?.estimate?.power || {},
   });
   const yearlyProfitCr = fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : K.yearlyProfitCr ?? null;
+  const routeRows = Array.isArray(A?.routes) ? A.routes : [];
+  const selectedRouteId = A?.selectedRouteId || I.route || 'best';
+  const chosenRoute = routeRows.find(r => r.chosen) || routeRows.find(r => r.id === selectedRouteId) || null;
+  // Prefer one-decimal route score (Pin A ≈ 86.8) when present; else rounded site score.
+  const displayScore = sourcesIncomplete ? null
+    : (fin(chosenRoute?.siteScore) ? chosenRoute.siteScore : score);
+  const minBase = V.minDscrRequired ?? 1.3;
+  const minBad = V.minDscrBadYear ?? 1.0;
+  const baseCover = V.baseDebtCover ?? base.minDscr ?? null;
+  const badCover = V.badYearDebtCover ?? V.scenarios?.downside?.minDscrPostRamp ?? null;
+  const bankableOk = V.ok === true && V.bankable === true;
+  const bankableNear = V.ok === true && !bankableOk && fin(baseCover) && baseCover >= minBase * 0.9;
+  const bankableBand = scoreBand(!V.ok ? null : bankableOk ? 100 : bankableNear ? 50 : 0);
+  const bankableLabel = !V.ok ? 'Not tested' : bankableOk ? 'Bankable' : 'Not bankable';
+  const dataConfidence = S.dataConfidence || null;
+  const evidenceSettled = progress?.settled ?? null;
+  const evidenceTotal = progress?.total ?? 11;
+  const siteVerdictLabel = fails ? 'Not feasible'
+    : cannotDecide ? 'Not enough evidence'
+    : (band.label || band.word || 'Screening');
   return {
     shell: {
       placeName: place?.village || place?.name || place?.mandal || place?.display_name || place?.display || null,
@@ -454,9 +488,21 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       openTodoCount: openTodos,
       sourceProgress: progress || null,
       sourcesLoading,
+      route: I.route || 'best',
+      selectedRouteId,
+      routes: routeRows.map(r => ({
+        id: r.id,
+        label: r.label,
+        mode: r.mode,
+        siteScore: r.siteScore,
+        margin: r.margin,
+        chosen: !!r.chosen,
+        cascadeStations: r.cascadeStations ?? null,
+      })),
     },
     decision: {
-      score: sourcesIncomplete ? null : score,
+      score: displayScore,
+      scoreRounded: sourcesIncomplete ? null : score,
       band: sourcesIncomplete ? { id: 'unknown', label: checkingLabel, score: null } : band,
       sourcesIncomplete,
       checkingLabel,
@@ -469,16 +515,38 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
       planningRange: sourcesIncomplete ? null : (S.range || null),
       openCount: openTodos,
+      siteVerdict: { label: siteVerdictLabel, band },
+      bankable: {
+        ok: bankableOk,
+        label: bankableLabel,
+        band: bankableBand,
+        baseCover,
+        badCover,
+        minBase,
+        minBad,
+        reason: V.ok ? (V.reasons?.[0] || (bankableOk
+          ? `Base cover ${fmt(baseCover, 2)}× ≥ ${fmt(minBase, 2)}× and bad-year ${fmt(badCover, 2)}× ≥ ${fmt(minBad, 2)}×`
+          : `Needs base cover ≥ ${fmt(minBase, 2)}× and bad-year ≥ ${fmt(minBad, 2)}×`)) : 'Loan cover not available yet',
+      },
+      dataConfidence,
+      evidence: {
+        settled: evidenceSettled,
+        total: evidenceTotal,
+        index: D.evidence || null,
+      },
+      topLost: S.ledger?.topLost || [],
       keyNumbers: {
-        investmentCr: K.investmentCr ?? null,
+        investmentCr: K.investmentCr ?? C.upfrontCr ?? null,
         profitBase: K.profitBase ?? C.marginKg ?? null,
-        profitDown: K.profitDown ?? C.downsideMargin ?? null,
-        yearlyCashCr: K.yearlyCashCr ?? null,
+        profitDown: K.profitDown ?? C.downsideMargin ?? bad.marginKg ?? null,
+        yearlyCashCr: K.yearlyCashCr ?? yearlyProfitCr ?? null,
         paybackYears,
-        injectionKm: K.injectionKm ?? null,
-        napierCoverage: K.napierCoverage ?? null,
+        injectionKm: K.injectionKm ?? L.tapoff?.d ?? null,
+        napierCoverage: K.napierCoverage ?? P.coverage ?? null,
         waterDepthM: K.waterDepthM ?? null,
-        substationKm: K.substationKm ?? null,
+        substationKm: K.substationKm ?? A?.estimate?.power?.lead?.d ?? null,
+        equityIrr: base.equityIrrPostTax ?? null,
+        loanCover: baseCover,
       },
       parts,
       positives, risks, siteOpenCount: site.open,
@@ -487,6 +555,31 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       conditions: D.feasibility?.conditions || [],
       strengths: D.strengths || [],
       strengthNotes: D.strengthNotes || [],
+      blockers: (S.caps || []).filter(c => fin(c.cap) && fin(S.raw) && c.cap < S.raw).map(c => c.text),
+      gates: (S.gates || []).map(g => ({
+        kind: g.kind,
+        status: g.status,
+        ok: g.ok,
+        text: g.text,
+      })),
+      routeStrip: {
+        best: chosenRoute ? { id: chosenRoute.id, label: chosenRoute.label, score: chosenRoute.siteScore, margin: chosenRoute.margin } : null,
+        trunk: routeRows.find(r => r.id === 'trunk') || null,
+        cascade: routeRows.find(r => r.id === 'cascade') || null,
+      },
+    },
+    ledger: {
+      factors: S.ledger?.factors || [],
+      parts: S.ledger?.parts || [],
+      dataConfidence,
+      topLost: S.ledger?.topLost || [],
+      gates: (S.gates || []).map(g => ({
+        kind: g.kind,
+        status: g.status,
+        ok: g.ok,
+        text: g.text,
+      })),
+      sort: 'lost',
     },
     money: {
       marginKg: margin,
