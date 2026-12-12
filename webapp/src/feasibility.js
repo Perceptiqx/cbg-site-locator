@@ -365,7 +365,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     const sb = I.setbackKm;
     const H = lastA?.scoreInputs?.habitation || lastA?.habitation;
     if (H?.km != null) {
-      const label = H.basis === 'building' ? 'Building footprint' : H.basis === 'residential' ? 'Residential polygon' : 'Place node';
+      const label = H.basis === 'building' ? 'Building footprint'
+        : H.basis === 'residential' ? 'Residential polygon'
+          : H.basis === 'open_buildings' ? 'Open Buildings footprint'
+            : H.basis === 'habitation_grid' ? 'Habitation cell'
+              : 'Place node';
       out.push(`<p>${badge(H.km >= sb ? true : null, H.km >= sb ? 'Outside judgement buffer' : 'Review — material')} Nearest habitation (${esc(label)}): <b>${esc(H.name || 'Habitation')}</b> at ${fmtKm(H.km)}; judgement setback ≥ ${sb} km${HABITATION_SETBACK.regulatoryKm != null ? `; regulatory ${HABITATION_SETBACK.regulatoryKm} km` : ' (no regulatory km entered)'}.</p>`);
     }
     if (live.osm) {
@@ -466,13 +470,14 @@ export function mountFeasibility(el, pt, opts = {}) {
     const ds = c?.district_summary;
     const distTxt = ds ? `${esc(ds.district)} district: ${ds.safe} of ${ds.units} units safe${ds.semi_critical ? `, ${ds.semi_critical} semi-critical` : ''}${ds.critical ? `, ${ds.critical} critical` : ''}${ds.over_exploited ? `, ${ds.over_exploited} over-exploited` : ''}${ds.saline ? `, ${ds.saline} saline` : ''}; ${n1(ds.stage_pct)}% extracted district-wide.` : '';
     if (!c?.category) return `<div class="gwcat" style="--c:#9aa0a6"><p><b>Mandal groundwater category unavailable</b> (the CGWB assessment server did not answer). ${distTxt}</p>${ds ? `<p class="hint">Confirm the mandal's category with the state Ground Water Department. <a class="src" href="${esc(ds.source_url)}" target="_blank" rel="noopener">${esc(ds.source)} ↗</a></p>` : ''}</div>`;
+    const label = c.displayCategory || c.category;
     const k = String(c.category).toLowerCase().replace(/\s+/g, '-');
     const color = { safe: '#188038', 'semi-critical': '#f9ab00', critical: '#e8710a', 'over-exploited': '#d93025', saline: '#8e24aa' }[k] || '#5f6368';
     const unused = (c.available_ham ?? 0) - (c.draft_ham ?? 0);
     const plantHam = N.waterM3Day * I.days / 1e4;
     const irrHam=live.rain?waterPlan(I,live.rain).irrigationYr/1e4:null; // m³ → hectare-metres, using the same monthly balance.
     return `<div class="gwcat" style="--c:${color}">
-      <div class="gc-h"><span class="gc-badge">${esc(c.category)}</span><span>${c.from_district ? `<b>Every unit in ${esc(c.district)} district</b> is safe, so this mandal is too` : `<b>${esc(c.unit)}</b> mandal, ${esc(c.district)}`} · CGWB ${c.year} assessment</span></div>
+      <div class="gc-h"><span class="gc-badge">${esc(label)}</span><span>${c.from_district ? `<b>Every unit in ${esc(c.district)} district</b> is safe, so this mandal is too` : `<b>${esc(c.unit)}</b> mandal, ${esc(c.district)}`} · CGWB ${c.year} assessment${c.listed === false ? ' · not listed in Annexure IV(A) — verify' : ''}</span></div>
       <div class="gc-bar" title="Stage of extraction: draft ÷ available. Safe ≤70%, semi-critical ≤90%, critical ≤100%, over-exploited >100%"><i style="width:${Math.min(100, c.stage_pct || 0)}%"></i><s style="left:70%"></s><s style="left:90%"></s></div>
       <div class="gc-n"><span><b>${n1(c.stage_pct)}%</b> of available groundwater is extracted${c.from_district ? ' (district)' : ''}</span><span class="muted">70% · 90% · 100%</span></div>
       ${ds && !c.from_district ? `<p class="hint">${distTxt}</p>` : ''}

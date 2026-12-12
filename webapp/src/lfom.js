@@ -59,15 +59,29 @@ export function lfomBalance(I = {}, live = {}, cfg = LFOM) {
   const score = fin(share25) ? lin(share25, scale.good, scale.bad) : null;
   const band = lfomBand(share25, score);
 
+  const recycledTDay = Math.max(0, liquidTDay) * recycleShare;
+  // Liquid density ≈ 1 t/m³ → m³/day aliases for the single Model 9.0 mass balance.
+  const liquidM3Day = Math.max(0, liquidTDay);
+  const recycledM3Day = recycledTDay;
   return {
     feedTDay, rawNm3Day, ch4Share: ch4, densityKgNm3: density, biogasTDay,
-    wetDigestateTDay, solidFomTDay, liquidTDay, recycleShare,
-    recycledTDay: Math.max(0, liquidTDay) * recycleShare,
+    wetDigestateTDay, wetTDay: wetDigestateTDay,
+    solidFomTDay, totalSolidsTDay: solidFomTDay,
+    liquidTDay, liquidM3Day, recycleShare,
+    recycledTDay, recycledM3Day,
     surplusM3Yr, doseLHa, appsPerCrop, cropsPerYear, m3PerHaYr,
     landNeededHa, landNeededAcres,
     share25, share50, at25, at50, score, band,
     source: cfg.source || 'ICAR package of practices for liquid manure / FYM on fodder crops',
   };
+}
+
+/**
+ * Model 9.0 single digestate mass balance (t/day wet, total solids, liquid m³/day, recycled m³/day).
+ * Feeds fertiliser income, LFOM land and fresh water make-up.
+ */
+export function digestateMassBalance(I = {}, live = {}, cfg = LFOM) {
+  return lfomBalance(I, live, cfg);
 }
 
 /** Band words by surplus share of cultivated land (Model 8.9). */

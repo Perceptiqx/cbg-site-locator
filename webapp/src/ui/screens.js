@@ -150,19 +150,21 @@ const countPhrase = (n, one, manyText) => n === 1 ? `1 ${one}` : `${num(n)} ${ma
 
 export function decisionHTML(vm, A) {
   const { decision: d, shell: s, todo: t } = vm;
-  const fail = d.gateFail || d.outcome === 'NOT FEASIBLE';
+  const loading = d.sourcesIncomplete || s.sourcesLoading > 0;
+  const checking = d.checkingLabel || (s.sourceProgress ? `Checking sources ${s.sourceProgress.settled}/${s.sourceProgress.total}` : 'Checking sources…');
+  if (loading) {
+    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when every source check has finished.</p>${hint(checking)}</div>`, 'm88-hero'));
+  }
+  const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
   const b = fail ? scoreBand(0) : scoreBand(d.score);
   const n = t.openCount;
-  const legend = [[100, '80–100', 'no action needed'], [70, '60–79', 'minor gaps'], [50, '40–59', 'check before committing'], [0, '0–39', 'could stop the project']];
+  const legend = [[100, '80–100', 'Strong'], [70, '60–79', 'Feasible with conditions'], [50, '40–59', 'Possible but weak'], [0, '0–39', 'Not recommended']];
   const planning = d.planningRange ? `Score could move between ${num(d.planningRange[0])} and ${num(d.planningRange[1])} as quotes come in` : 'Score range not available yet';
   const progress = s.sourceProgress;
-  const loading = s.sourcesLoading || 0;
   const ring = `<div class="m88-ring" data-feature="decision-score-ring" style="${theme(b)};--m88-score:${fail ? 100 : (b.score ?? 0)}%"><div><strong class="m88-num">${num(d.score)}</strong><small>out of 100</small></div></div>`;
-  const statusChip = fail ? chip('NOT FEASIBLE', scoreBand(0)) : chip(`${b.label} site`, b);
+  const statusChip = fail ? chip('Not feasible', scoreBand(0)) : chip(b.label, b);
   const closeChip = chip(n ? `${many(n, 'thing')} to close` : 'Nothing open', scoreBand(n ? 50 : 100));
-  const underScore = loading
-    ? `${many(loading, 'source')} still loading`
-    : [planning, progress?.settled ? `checked against ${many(progress.settled, 'data source')}` : ''].filter(Boolean).join(' · ');
+  const underScore = [planning, progress?.settled ? `checked against ${many(progress.settled, 'data source')}` : ''].filter(Boolean).join(' · ');
   const hero = `<div class="m88-hero-row">${section('decision-verdict', `${ring}<div class="m88-hero-copy"><div class="m88-actions">${statusChip}${closeChip}</div>
     <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${underScore ? hint(underScore) : ''}</div>`, 'm88-hero')}
     ${section('decision-colours', `<div class="m88-lbl">How to read the colours</div><div class="m88-legend-lines">${legend.map(([v, range, meaning]) => {

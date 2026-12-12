@@ -116,7 +116,7 @@ test('negative economics is a critical constraint that proximity cannot override
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5', priceMmbtu: 600, manualOverrides: { priceMmbtu: true } }, live, analysis, null, { withSensitivity: true });
   assert.ok(A.economics.marginKg < 0);
   assert.ok(A.decision.constraints.some(c => c.severity === 'critical' && c.kind === 'economics'));
-  assert.equal(A.decision.feasibility?.outcome || A.decision.investigate, 'NOT FEASIBLE');
+  assert.equal(A.decision.feasibility?.outcome || A.decision.investigate, 'Not feasible');
   assert.match(nextActions(A)[0].text, /margin/);
 });
 

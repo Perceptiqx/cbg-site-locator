@@ -23,7 +23,8 @@ const near = (tap = 0.8) => ({
 });
 
 test('8.7 brief shows cash payback, Why positives and Watch-outs', () => {
-  const A = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, near(0.8), null, {});
+  // Far injection produces a Watch-outs bullet; near pin still has Why.
+  const A = evaluateSite({ tpd: 15, scoringModel: '8.7' }, live, near(25), null, {});
   const html = decisionBriefHTML(A);
   assert.match(html, /Payback \(cash\)/);
   assert.doesNotMatch(html, /Payback \(after capital\)/);

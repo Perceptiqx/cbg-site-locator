@@ -37,9 +37,10 @@ function queries([lon, lat]) {
   return {
     // Model 8.5.2: substations only (exclude power=plant from nearest-substation scoring).
     power: `${head}nwr${a(30000)}[power=substation];out center;way${a(12000)}[power~"^(line|minor_line|cable)$"];out geom;`,
-    places: `${head}node${a(6000)}[place~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"];out;way${a(3000)}[landuse=residential];out geom;`,
+    // Model 9.0.2: dwelling setback uses building=* footprints + landuse=residential; place nodes are amber-only.
+    places: `${head}node${a(6000)}[place~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"];out;way${a(3000)}[landuse=residential];out geom;way${a(1500)}[building];out center;`,
     water: `${head}(way${a(12000)}[waterway~"^(river|canal|stream)$"];nwr${a(12000)}[natural=water];nwr${a(12000)}[water];);out geom;`,
-    roads: `${head}way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
+    roads: `${head}(way${a(8000)}[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];way${a(8000)}[highway~"^(unclassified|residential|road)$"][surface~"^(paved|asphalt|concrete|cement|chipseal|paving_stones)$"];);out geom(${lat - 0.08},${lon - 0.085},${lat + 0.08},${lon + 0.085});`,
     industry: industryQuery([lon,lat]),
     livestock: livestockQuery([lon,lat]),
   };
@@ -248,12 +249,12 @@ async function handle(request) {
   if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
   const els=results.flatMap(r=>r.status==='fulfilled'&&!r.value.fromSnapshot?(r.value.data?.elements||[]):[]);
 
-  const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], wantLivestock = parts.some(([k]) => k === 'livestock');
+  const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], buildings = [], wantLivestock = parts.some(([k]) => k === 'livestock');
   let residential = { d: Infinity, at: null, name: null };
   const seen = new Set();
 
   // Merge snapshot / Overture rows first.
-  let overtureHabitation = [], overtureUsed = false;
+  let overtureHabitation = [], overtureUsed = false, overtureHabNearest = null;
   for (let i = 0; i < parts.length; i++) {
     const [part] = parts[i], r = results[i];
     if (r.status !== 'fulfilled') continue;
@@ -273,8 +274,9 @@ async function handle(request) {
             population: '', at: p.at, d: p.d, source: p.source || 'Overture places', step: 'snapshot',
           });
         }
-        if (o.habitationNearest && Number.isFinite(o.habitationNearest.km) && o.habitationNearest.km < residential.d) {
-          residential = { d: o.habitationNearest.km, at: null, name: o.habitationNearest.name || null, basis: o.habitationNearest.basis };
+        // Keep habitation grid separate from OSM residential (Model 9.0.2 dwelling sources).
+        if (o.habitationNearest && Number.isFinite(o.habitationNearest.km)) {
+          overtureHabNearest = o.habitationNearest;
         }
         overtureHabitation = o.habitation || o.settlements || [];
       }
@@ -321,15 +323,25 @@ async function handle(request) {
     } else if (t.place) {
       const c = centre(el); if (!c || km(pt, c) > 6.5) continue;
       places.push({ id, name: t.name || t['name:en'] || '(unnamed)', place: t.place, population: t.population || '', at: c, d: +km(pt, c).toFixed(2) });
+    } else if (t.building && (el.type === 'way' || el.type === 'relation' || el.center)) {
+      const c = centre(el); if (!c || km(pt, c) > 1.6) continue;
+      buildings.push({
+        id, name: t.name || t['addr:housename'] || 'Building',
+        building: t.building, at: c, d: +km(pt, c).toFixed(3),
+        areaM2: null, step: 'live', source: 'OSM building=*',
+      });
     } else if (t.landuse === 'residential' && el.type === 'way') {
       const ring = (el.geometry || []).filter(Boolean).map(n => [n.lon, n.lat]);
-      if (ring.length > 2 && insideRing(pt, ring)) residential = { d: 0, at: pt, name: t.name || null };
+      if (ring.length > 2 && insideRing(pt, ring)) residential = { d: 0, at: pt, name: t.name || null, basis: 'residential' };
       const n = nearestOnWay(pt, el);
-      if (n.d < residential.d) residential = { d: n.d, at: n.at, name: t.name || null };
+      if (n.d < residential.d) residential = { d: n.d, at: n.at, name: t.name || null, basis: 'residential' };
     } else if (t.highway) {
-      if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(t.highway)) continue;
+      const surface = String(t.surface || '').toLowerCase();
+      const pavedDistrict = /^(unclassified|residential|road)$/.test(t.highway)
+        && /^(paved|asphalt|concrete|cement|chipseal|paving_stones)$/.test(surface);
+      if (!/^(motorway|trunk|primary|secondary|tertiary)$/.test(t.highway) && !pavedDistrict) continue;
       const n = nearestOnWay(pt, el); if (!n.at || n.d > 10.5) continue;
-      roads.push({ id, class: t.highway, name: t.name || '', ref: t.ref || '', at: n.at, d: +n.d.toFixed(2) });
+      roads.push({ id, class: t.highway, name: t.name || '', ref: t.ref || '', surface: t.surface || null, at: n.at, d: +n.d.toFixed(2) });
     } else if (t.amenity || t.shop || t.office || t.tourism || t.leisure || /bus (depot|stand)/i.test(t.name || '')) {
       continue; // name matches like "Food Court" or "Milk Booth" are not feedstock sources
     } else {
@@ -370,7 +382,7 @@ async function handle(request) {
     ['33 kV / 66 kV', l => l.voltage_kv >= 30 && l.voltage_kv < 100], ['11 kV', l => l.voltage_kv > 5 && l.voltage_kv < 30],
     ['Voltage not tagged / inferred', l => l.voltage_kv == null || l.voltage_inferred],
   ];
-  const roadClasses = [['National / state highway', r => /motorway|trunk|primary/.test(r.class)], ['Secondary road', r => r.class === 'secondary'], ['Tertiary road', r => r.class === 'tertiary']];
+  const roadClasses = [['National / state highway', r => /motorway|trunk|primary/.test(r.class)], ['Secondary road', r => r.class === 'secondary'], ['Tertiary road', r => r.class === 'tertiary'], ['Paved district road', r => /unclassified|residential|^road$/.test(r.class)]];
   const fromSnap = Object.values(status).some(s => s.fromSnapshot);
   const allSnapPartsOk = ['power', 'water', 'roads'].every(p => !status[p] || status[p].ok);
   const ssOut = pickSubstations(inferred.substations, 12);
@@ -397,8 +409,10 @@ async function handle(request) {
     },
     gati_shakti: GATI_SHAKTI_PLACEHOLDER,
     places: places.sort(byD).slice(0, 10),
+    buildings: buildings.sort(byD).slice(0, 40),
     habitation: overtureHabitation.slice(0, 200),
-    residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2) } : null,
+    habitationNearest: overtureHabNearest,
+    residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2), basis: residential.basis || 'residential' } : null,
     roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(dedupeById(roads), fn) })).filter(x => x.nearest),
     livestockCount: livestock.length, livestockTruncated: livestock.length > 150,
     livestock: dedupeLivestock(livestock).sort(byD).slice(0, 150),

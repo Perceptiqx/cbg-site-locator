@@ -98,7 +98,7 @@ test('9.0 pin A near MLV-7 scores and stays FEASIBLE WITH CONDITIONS or better',
   const A = evaluateSite({ tpd: 15, scoringModel: '9.0' }, live, nearAnalysis(0.8), null, {});
   assert.ok(Number.isFinite(A.score.score), 'score finite');
   assert.ok(A.score.score >= 40 && A.score.score <= 95, `score ${A.score.score}`);
-  assert.ok(['FEASIBLE', 'FEASIBLE WITH CONDITIONS'].includes(A.decision.feasibility.outcome), A.decision.feasibility.outcome);
+  assert.ok(['Strong', 'Feasible with conditions', 'FEASIBLE', 'FEASIBLE WITH CONDITIONS'].includes(A.decision.feasibility.outcome), A.decision.feasibility.outcome);
   assert.equal(A.score.modelVersion, '9.0');
 });
 

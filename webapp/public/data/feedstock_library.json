@@ -32,13 +32,13 @@
           "source": "GOBARdhan guidelines 2026: Rs 2,110/MMBtu = about Rs 98/kg at 95% CH4, excluding taxes and compression"
         },
         "sync_gail": {
-          "label": "GAIL CBG-CGD synchronisation price",
+          "label": "GAIL scheme price",
           "inrPerMmbtu": 1478,
-          "mmbtuPerKg": 0.05237,
-          "refInrPerKg": 77.4,
+          "mmbtuPerKg": 0.04645,
+          "refInrPerKg": 68.65,
           "status": "verified",
           "validTo": "2027-04-30",
-          "source": "GAIL CBG-CGD synchronisation table (gailonline.com/cbgModalitiesPricing.html): Rs 1,478/MMBtu = Rs 77.4/kg"
+          "source": "Model 9.0: GAIL scheme price Rs 1,478/MMBtu on the ACP energy basis (0.04645 MMBtu/kg) ≈ Rs 69/kg. Money view scenario alongside base ACP Rs 98/kg."
         }
       },
       "unit": "INR/MMBtu and MMBtu/kg per scheme",
@@ -68,7 +68,8 @@
       "status": "verify",
       "clause": "H6/3.2.1",
       "asOf": "2026-11-30",
-      "source": "GAIL CBG-CGD synchronisation schedule (valid 1 Nov 2026 to 30 Apr 2027): Rs 8/kg cascade, Rs 8/kg cascade-to-DCU, Rs 2/kg CGD tie-in pipeline. These are payments to the producer, separate from the gas price and from the plant's own compression cost. The trunk value of Rs 2 is INFERRED from the CGD tie-in row and is not published for a GAIL trunk. Application under ACP (stated excluding compression charges) must be confirmed in the agreement"
+      "confirmInWriting": true,
+      "source": "GAIL CBG-CGD synchronisation schedule. Model 9.0: flag 'confirm in writing' until a signed offtake letter exists. Rs 8/kg cascade, Rs 8/kg cascade-to-DCU, Rs 2/kg CGD tie-in. Trunk Rs 2 inferred."
     },
     "transport_pay_bands": {
       "value": [
@@ -91,9 +92,10 @@
       "unit": "INR/kg CBG by one-way road km",
       "confidence": "low",
       "status": "verify",
+      "confirmInWriting": true,
       "clause": "H6/3.2.3",
       "asOf": "2026-11-30",
-      "source": "GAIL transport-compensation slab for cascade, Rs per kg (not per km) by ONE-WAY distance from the plant to the delivery point: 0 to 50 km including 50 = Rs 0; above 50 up to and including 75 = Rs 1.50; above 75 = Rs 2.50. Transport up to 50 km is already in GAIL's procurement price. The slab accompanies the Rs 1,478/MMBtu synchronisation price; GOBARdhan handbook ch. 6 cl. 3.2.3 gives separate CGD compensation under the ACP but no combined ACP slab is published. Not a guarantee of acceptance above 75 km. Cascade only, at the volume-weighted outlet distance"
+      "source": "GAIL cascade transport slab. Model 9.0: flag 'confirm in writing' until a signed offtake letter exists."
     },
     "include_delivery_pay_in_base": {
       "value": true,
@@ -490,7 +492,8 @@
         "moratoriumMonths": 6,
         "moratoriumMonthsFromCod": 12,
         "dsraMonths": 6,
-        "minDscr": 1.2,
+        "minDscr": 1.3,
+        "minDscrBadYear": 1.0,
         "subsidyDelayScenarioMonths": 12,
         "p90": [
           "downside",
@@ -758,13 +761,26 @@
           "secondary",
           "tertiary"
         ],
+        "pavedDistrictClasses": [
+          "unclassified",
+          "residential",
+          "road"
+        ],
+        "pavedSurfaces": [
+          "paved",
+          "asphalt",
+          "concrete",
+          "cement",
+          "chipseal",
+          "paving_stones"
+        ],
         "approachLakhPerKm": 25
       },
-      "unit": "km to nearest OSM all-weather highway class; approach road planning \u20b9 lakh/km when beyond max",
+      "unit": "km to nearest OSM trunk/primary/secondary/tertiary or paved district road; approach road planning \u20b9 lakh/km when beyond max",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-12-08",
-      "source": "Model 8.5: no all-weather road within 2 km \u2192 review; approach cost enters Site works \u20b9/kg. OSM highway motorway\u2013tertiary."
+      "asOf": "2026-12-12",
+      "source": "Model 9.0: count OSM highway=trunk/primary/secondary/tertiary and paved district roads. Pin A (state highway) must pass."
     },
     "gail_offtake": {
       "value": {
@@ -1053,12 +1069,12 @@
       "source": "GOBARdhan Handbook 2026 cl. 5.2.1-5.2.5 (minimum intake = 50% of preceding-quarter average CNG-T + PNG-D, so total consumption \u2248 2 x minIntake); station absorption clamped to [300, 3000] kg/day with 1000 kg/day fallback"
     },
     "buildings_min_confidence": {
-      "value": 0.7,
+      "value": 0.75,
       "unit": "building polygon confidence threshold (0-1)",
       "confidence": "medium",
-      "status": "estimated",
-      "asOf": "2026-11-30",
-      "source": "Google Open Buildings v3 quality filter (Model 8.1 B1)"
+      "status": "verified",
+      "asOf": "2026-12-12",
+      "source": "Model 9.0.2: Google Open Buildings v3 dwelling setback uses confidence ≥ 0.75"
     },
     "cropland_ndvi_threshold": {
       "value": 0.45,
@@ -1439,13 +1455,15 @@
     "habitation_setback": {
       "value": {
         "km": 1.5,
-        "regulatoryKm": null
+        "regulatoryKm": 0.3,
+        "watercourseKm": 0.1,
+        "advisoryKm": 1.5
       },
-      "unit": "km straight-line to nearest habitation edge; regulatoryKm null until a PCB/consent condition is entered",
-      "confidence": "low",
-      "status": "user-judgement",
-      "asOf": "2026-12-08",
-      "source": "Model 8.3 Phase 6: client-stated 1.5 km village setback (user judgement). regulatoryKm reserved for AP PCB / consent conditions when documented. Distance prefers building footprint edge, then OSM residential polygon, then place node."
+      "unit": "km straight-line; CPCB March 2022 fail line = 300 m to nearest dwelling, 100 m to any well or water course; 1.5 km is advisory only",
+      "confidence": "medium",
+      "status": "verified",
+      "asOf": "2026-12-12",
+      "source": "Model 9.0: CPCB March 2022 CBG guidelines — 300 m dwelling / 100 m well or water course are the fail line. Client 1.5 km village preference becomes an advisory note, not a fail."
     },
     "gail_synchro_cgd": {
       "value": {

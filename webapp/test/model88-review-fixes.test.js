@@ -94,10 +94,10 @@ test('review counts: Decision chip matches To-do open count; paperwork singular'
 
 test('review gate fail: Kadiri NOT FEASIBLE chip, red ring, muted money tiles', () => {
   const { A, vm } = kadiri();
-  assert.equal(vm.decision.outcome, 'NOT FEASIBLE');
+  assert.equal(vm.decision.outcome, 'Not feasible');
   assert.equal(vm.decision.gateFail, true);
   const html = decisionHTML(vm, A);
-  assert.match(html, /NOT FEASIBLE/);
+  assert.match(html, /Not feasible|NOT FEASIBLE/);
   assert.match(html, /m88-tile-muted/);
   assert.match(html, /Not relevant until the site issue is fixed/);
   assert.match(html, /--m88-score:100%/); // full red ring when gate-failed

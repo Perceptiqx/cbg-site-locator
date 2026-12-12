@@ -12,6 +12,7 @@ import { scaleByPercentiles, assessmentField, locationCostScale, tpdScaleBand } 
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
 import { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 import { REGIONAL_NAPIER_COVERAGE, regionalCascadeKm, decisiveMissing, cantDecideVerdict } from './missing-data.js';
+import { scoreBand } from './ui/score-band.js';
 export { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 export { landUseGate, roadAccessGate, autoFloodPlatform, nearestAllWeatherKm } from './site-gates.js';
 export const SITE_WEIGHTS = {
@@ -37,7 +38,13 @@ export function nearestGW(gw, maxKm = 50) {
   return (gw?.stations || []).filter(s => s.latest && !s.qc && s.d <= maxKm && (s.age_days ?? 999) <= 240)
     .sort((a, b) => (a.d + a.age_days / 15) - (b.d + b.age_days / 15))[0] || null;
 }
-export const dryDepth = s => s.deepest && (s.monthly?.length ?? 0) >= 6 ? Math.max(s.latest.depth, s.deepest.depth) : s.dry_est ?? s.latest.depth;
+export const dryDepth = s => {
+  if (!s) return null;
+  if (s.deepest && (s.monthly?.length ?? 0) >= 6 && Number.isFinite(s.latest?.depth) && Number.isFinite(s.deepest.depth)) {
+    return Math.max(s.latest.depth, s.deepest.depth);
+  }
+  return s.dry_est ?? s.latest?.depth ?? null;
+};
 export function cleanAI(si) {
   if (!si || typeof si !== 'object') return null;
   return { groundwater_category: normCategory(si.groundwater_category), competing_cash_crops: ['low', 'medium', 'high'].includes(si.competing_cash_crops) ? si.competing_cash_crops : null,
@@ -465,9 +472,14 @@ export function siteScore(I) {
     else if (options.length) { const b = options.sort((a, b) => a.d - b.d)[0]; parts.power = { v: 0.7 * lin(b.d, 0.2, 12), short: `${b.voltageKv} kV candidate ${b.d.toFixed(1)} km`, note: 'Capacity and sanction unconfirmed.' }; }
   }
   {
-    const cfg = { km: I.setbackKm ?? HABITATION_SETBACK.km, regulatoryKm: I.regulatorySetbackKm ?? HABITATION_SETBACK.regulatoryKm };
+    const cfg = {
+      km: I.setbackKm ?? HABITATION_SETBACK.km,
+      advisoryKm: HABITATION_SETBACK.advisoryKm ?? HABITATION_SETBACK.km ?? 1.5,
+      regulatoryKm: I.regulatorySetbackKm ?? HABITATION_SETBACK.regulatoryKm ?? 0.3,
+      watercourseKm: HABITATION_SETBACK.watercourseKm ?? 0.1,
+    };
     const H = I.habitation || { km: I.villageKm, basis: I.setbackBasis || null };
-    gates.push(setbackGate(H, cfg, E.setback));
+    gates.push(setbackGate(H, cfg, E.setback, { osm: I.osm, water: I.osm?.water, wells: I.osm?.wells }));
   }
   if (I.mixValid === false) gates.push({ ok: false, text: 'Feedstock gas shares must total 100% before comparing feasibility or profit.' });
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });
@@ -630,21 +642,24 @@ export function infoFlags(I) {
   return flags;
 }
 
-/** Plain-language feasibility for first-time investors. Score ranks sites; this verdict decides. */
+/**
+ * Model 9.0: verdict follows the score band.
+ * under 40 Not recommended · 40–59 Possible but weak · 60–79 Feasible with conditions · 80+ Strong.
+ * Any failed gate = Not feasible. Power-unknown caps Strong.
+ */
 export function feasibilityVerdict(S, I, extra = {}) {
   const C = basisEconomicsView(S, I);
   const P = I.estimates?.procurement?.selected;
-  // Screening Napier coverage (available ÷ need). sourcedT is capped at requiredT so it cannot show surplus.
   const coverage = P && fin(P.coverage) ? P.coverage : (fin(I.feedCoverage) ? I.feedCoverage : null);
   const landStep = I.estimates?.coverage?.land ?? I.landDataStep;
   const coverageKnown = I.feedCoverageSource === 'entered' || I.evidence?.feedstock === true
     || (landStep != null && landStep !== false && landStep !== 'estimate' && landStep !== 'unavailable');
   const missing = decisiveMissing(I, S);
   const gates = S.gates || [];
-  const gateFail = gates.some(g => g.ok === false || g.status === 'fail');
+  const gateFail = gates.some(g => g.ok === false || g.status === 'fail')
+    || (fin(C?.marginKg) && C.marginKg <= 0)
+    || (coverageKnown && coverage != null && coverage < 1);
   const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
-  const baseOk = fin(C?.marginKg) && C.marginKg > 0;
-  const downOk = fin(C?.downsideMargin) && C.downsideMargin > 0;
   const powerKm = I.estimates?.power?.lead?.d ?? I.connectionKm;
   const powerFar = fin(powerKm) && powerKm > 10;
   const A = I.analysis || {};
@@ -652,19 +667,20 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const injKm = fin(tap) && fin(cgs) ? Math.min(tap, cgs) : fin(tap) ? tap : cgs;
 
   const stressDscr = extra.stressMinDscr ?? I.investment?.minDscrPostRampStress ?? I.investment?.minDscrP90 ?? null;
-  const stressDscrFail = fin(stressDscr) && stressDscr < 1.0;
+  const stressDscrFail = false; // combined stress is informational only (Model 9.0)
 
-  let outcome = 'FEASIBLE WITH CONDITIONS', tone = 'amber';
-  if (gateFail || (fin(C?.marginKg) && C.marginKg <= 0) || (coverageKnown && coverage != null && coverage < 1)) {
-    outcome = 'NOT FEASIBLE'; tone = 'red';
+  const band = scoreBand(S.score, { blockStrong: S.blockStrong, bandCap: S.bandCap });
+  let outcome = band.verdict || band.label || 'Feasible with conditions';
+  let tone = band.id === 'strong' ? 'green' : band.id === 'problem' ? 'red' : 'amber';
+  let headline = outcome;
+
+  if (gateFail) {
+    outcome = 'Not feasible'; headline = 'Not feasible'; tone = 'red';
   } else if (missing.length) {
     const undecided = cantDecideVerdict(missing);
-    outcome = undecided.outcome; tone = undecided.tone;
-  } else if (!gateReview && !stressDscrFail && baseOk && downOk && (coverage == null || coverage >= 1.5) && !powerFar) {
-    outcome = 'FEASIBLE'; tone = 'green';
+    outcome = undecided.outcome; tone = undecided.tone; headline = undecided.headline;
   }
 
-  // Why = positives only; GAIL >20 km is never a strength. Negatives → Watch-outs.
   const why = [];
   const watchOuts = [];
   if (fin(injKm) && injKm <= 20) why.push(`GAIL injection point ${injKm.toFixed(1)} km away`);
@@ -680,29 +696,25 @@ export function feasibilityVerdict(S, I, extra = {}) {
   while (why.length > 3) why.pop();
 
   const conditions = [];
-  if (stressDscrFail) {
-    conditions.push(`Stress DSCR ${stressDscr.toFixed(2)} < 1.0 — Feasible with conditions until lender cover improves.`);
-    watchOuts.push(`Stress DSCR ${stressDscr.toFixed(2)} below 1.0`);
+  for (const g of gates.filter(g => g.advisory || g.status === 'review' || g.ok == null)) {
+    if (g.kind === 'flood') {
+      const mit = FLOOD_MITIGATION, lakh = Math.round((mit.platformRaiseM * mit.plantFootprintAcres * mit.fillLakhPerAcreMetre));
+      conditions.push(`Flood: get the highest flood level from the local revenue office; if the plot is under ${mit.platformRaiseM} m above it, budget about ₹${lakh} lakh to raise the platform.`);
+    } else if (g.kind === 'setback') {
+      conditions.push(g.advisory
+        ? `Advisory: prefer ≥1.5 km from the village edge (CPCB fail line is 300 m to dwellings, 100 m to wells/water courses).`
+        : (g.text || 'Confirm habitation and well/water-course setbacks on the ground.'));
+    } else if (g.kind === 'landUse') conditions.push((g.text || 'Land use at pin needs review.'));
+    else conditions.push((g.text || 'Confirm the open site check.').replace(/\bHAND\b/gi, 'height above drainage').replace(/\bRSS\b/g, 'combined stress'));
   }
-  if (outcome === 'FEASIBLE WITH CONDITIONS' || stressDscrFail) {
-    if (stressDscrFail && outcome !== 'NOT FEASIBLE' && outcome !== 'CAN\'T DECIDE YET') {
-      outcome = 'FEASIBLE WITH CONDITIONS'; tone = 'amber';
-    }
-    for (const g of gates.filter(g => g.status === 'review' || g.ok == null)) {
-      if (g.kind === 'flood') {
-        const mit = FLOOD_MITIGATION, lakh = Math.round((mit.platformRaiseM * mit.plantFootprintAcres * mit.fillLakhPerAcreMetre));
-        conditions.push(`Flood: get the highest flood level from the local revenue office; if the plot is under ${mit.platformRaiseM} m above it, budget about ₹${lakh} lakh to raise the platform.`);
-      } else if (g.kind === 'setback') conditions.push('Village setback: confirm the nearest habitation boundary on the ground and keep the plant beyond 1.5 km.');
-      else if (g.kind === 'landUse') conditions.push((g.text || 'Land use at pin needs review.'));
-      else conditions.push((g.text || 'Confirm the open site check.').replace(/\bHAND\b/gi, 'height above drainage').replace(/\bRSS\b/g, 'combined stress'));
-    }
-    if (fin(C?.downsideMargin) && C.downsideMargin <= 0) conditions.push(`Downside profit is negative (₹${C.downsideMargin.toFixed(2)}/kg). Lock gas price, Napier contracts and power tariff before committing.`);
-    if (coverage != null && coverage >= 1 && coverage < 1.5) conditions.push(`Napier coverage is ${coverage.toFixed(1)}× — thin. Sign farmer agreements for more acres inside ${P?.radius ?? 25} km, or shrink plant size.`);
-    if (powerFar) conditions.push(`Nearest mapped substation/line is ${powerKm.toFixed(1)} km. Get a DISCOM feasibility letter for route, voltage and cost.`);
-  }
+  if (fin(C?.downsideMargin) && C.downsideMargin <= 0) conditions.push(`Downside profit is negative (₹${C.downsideMargin.toFixed(2)}/kg). Lock gas price, Napier contracts and power tariff before committing.`);
+  if (coverage != null && coverage >= 1 && coverage < 1.5) conditions.push(`Napier coverage is ${coverage.toFixed(1)}× — thin. Sign farmer agreements for more acres inside ${P?.radius ?? 25} km, or shrink plant size.`);
+  if (powerFar) conditions.push(`Nearest mapped substation/line is ${powerKm.toFixed(1)} km. Get a DISCOM feasibility letter for route, voltage and cost.`);
+  if (fin(stressDscr)) conditions.push(`Combined stress debt cover ${stressDscr.toFixed(2)}× (informational only; bankability uses base ≥1.3 and bad-year ≥1.0).`);
 
   const nextChecks = [
     'Agree GAIL commercial terms: quantity, delivery point, pressure and gas quality',
+    'Confirm GAIL compression and transport payments in writing (signed offtake letter)',
     'Get an EPC quote for the plant',
     'Sign Napier farmer / lease agreements for the acreage you need',
     'Ask the DISCOM for a feasibility letter',
@@ -710,7 +722,6 @@ export function feasibilityVerdict(S, I, extra = {}) {
   ];
 
   const annualKg = C?.annualKg;
-  // Model 8.7: cash payback only (remove "payback after capital").
   const yearlyCashCr = fin(C?.annualCash) ? C.annualCash / 1e7
     : (fin(C?.cashOperatingKg) && fin(C?.priceKg) && fin(annualKg)
       ? (C.priceKg - C.cashOperatingKg - (C.financingKg || 0)) * annualKg / 1e7 : null);
@@ -735,18 +746,14 @@ export function feasibilityVerdict(S, I, extra = {}) {
   };
 
   const undecided = outcome === 'CAN\'T DECIDE YET' ? cantDecideVerdict(missing) : null;
-  const headline = undecided?.headline || (outcome === 'FEASIBLE' ? 'Feasible'
-    : outcome === 'NOT FEASIBLE' ? 'Not feasible'
-    : 'Feasible with conditions');
-  const summary = undecided?.summary || (outcome === 'FEASIBLE'
-    ? 'On the modelled injection case, profit stays positive in the base and downside, feedstock coverage is solid, and no hard site gate fails.'
-    : outcome === 'NOT FEASIBLE'
-      ? 'A hard gate fails, base profit is not positive, or Napier coverage is below 1× — do not proceed on current evidence.'
-      : stressDscrFail
-        ? `Feasible with conditions: stress DSCR ${stressDscr.toFixed(2)} is below 1.0.`
-        : 'The site can work if the open conditions below are closed. Score is for ranking sites only.');
+  if (undecided) { headline = undecided.headline; }
+  const summary = undecided?.summary || (outcome === 'Not feasible'
+    ? 'A hard gate fails, base profit is not positive, or Napier coverage is below 1× — do not proceed on current evidence.'
+    : outcome === 'Strong'
+      ? 'Score is Strong and no hard site gate fails.'
+      : `${outcome}: score band ${band.min}–${band.max}. Close open conditions before committing.`);
 
-  return { outcome, headline, tone, why, watchOuts, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary, missing, stressDscrFail };
+  return { outcome, headline, tone, why, watchOuts, conditions, nextChecks, keyNumbers, coverage, gateFail, gateReview, summary, missing, stressDscrFail, band };
 }
 
 export function decide(S, I, extra = {}) {

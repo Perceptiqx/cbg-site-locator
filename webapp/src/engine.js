@@ -12,8 +12,9 @@ export const FEEDSTOCKS = LIBRARY.feedstocks;
 export const MODEL_VERSION = 2;
 export const OFFTAKE_ARRANGEMENTS = ['none', 'reasonable_endeavours', 'firm'];
 const SCHEME_FIELDS = {priceMmbtu: 'inrPerMmbtu', energyMmbtuKg: 'mmbtuPerKg'};
-// Screening-7.2 default (ACP price on the synchronisation energy basis); detected so it can be re-derived from the scheme.
-const LEGACY_PRICE = {priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: PRICE_SCHEMES.sync_gail.mmbtuPerKg};
+// Screening-7.2 default used ACP ₹/MMBtu on the old synchronisation energy basis (0.05237).
+// Keep that constant so saved 7.2 sites still migrate after Model 9.0 moved GAIL scheme onto 0.04645.
+const LEGACY_PRICE = { priceMmbtu: PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu, energyMmbtuKg: 0.05237 };
 export const DEFAULTS = {
   ...FARM_DEFAULTS,
   // Model 8.7: fixed Napier 28.6 t/t; no methane/silage UI; land value out of capex.
@@ -242,22 +243,39 @@ export function waterPlan(raw,rain) {
     storageDays:I.waterStorageM3/N.waterM3Day,farmAcres,irrigationMm,irrigationYr:monthly.length?monthly.reduce((s,m)=>s+m.grossM3,0):irrigationYr,
     farmBores:testedDaily>0&&irrigationYr!=null?Math.ceil(Math.max(...monthly.map(m=>m.grossM3/30.4))/testedDaily):null};
 }
-// Digestate → saleable FOM (after solids recovery to FCO moisture), capped by local demand.
+// Digestate → saleable FOM. When the Model 9.0 mass balance is attached, solids/liquid/recycle
+// come from it (same numbers as LFOM land + water make-up); otherwise keep the feed-factor path.
 export function digestateBalance(I,F=supplyPlan(I),u=I.utilisationPct/100){
-  const digestateT=(F.feeds||[]).reduce((s,f)=>s+f.netT*(DIGESTATE_MASS[f.id]??DIGESTATE_MASS.default),0)*u;
-  const recovery=FOM_MARKET.solidsRecovery??1, moistureMax=FOM_MARKET.fomMoistureMaxPct??70;
-  const potentialFomT=digestateT*recovery;
-  const fomDemandT=I.fomAgriAcres*FOM_MARKET.tPerAcreYr*FOM_MARKET.uptakeShare;
-  const coverage=I.fomAgriAcres>0&&potentialFomT>0?fomDemandT/potentialFomT:null;
-  const soldFomT=coverage==null?0:Math.min(potentialFomT,fomDemandT);
-  const disposalT=coverage!=null&&coverage<1?(1-Math.min(1,coverage))*potentialFomT:0;
-  const price=FOM_MARKET.priceInrPerT??0, mda=FOM_MARKET.mdaSupportInrPerT??0, processing=FOM_MARKET.processingCostInrPerT??0;
-  const netPerT=price+mda-processing;
-  const fomNetAnnual=soldFomT*netPerT;
+  const MB = I.digestateMassBalance || I.estimates?.digestate || null;
+  const days = Math.max(1, I.days || 330);
+  const recovery = FOM_MARKET.solidsRecovery ?? 1, moistureMax = FOM_MARKET.fomMoistureMaxPct ?? 70;
+  let digestateT, potentialFomT, wetTDay, solidTDay;
+  if (MB && Number.isFinite(MB.wetDigestateTDay ?? MB.wetTDay)) {
+    wetTDay = MB.wetDigestateTDay ?? MB.wetTDay;
+    solidTDay = MB.solidFomTDay ?? MB.totalSolidsTDay ?? (I.tpd || 0) * (FOM_MARKET.kgPerKgCbg ?? 3.2);
+    digestateT = wetTDay * days * u;
+    potentialFomT = solidTDay * days * u * recovery;
+  } else {
+    digestateT = (F.feeds || []).reduce((s, f) => s + f.netT * (DIGESTATE_MASS[f.id] ?? DIGESTATE_MASS.default), 0) * u;
+    wetTDay = digestateT / days;
+    solidTDay = (I.tpd || 0) * (FOM_MARKET.kgPerKgCbg ?? 3.2);
+    potentialFomT = digestateT * recovery;
+  }
+  const fomDemandT = I.fomAgriAcres * FOM_MARKET.tPerAcreYr * FOM_MARKET.uptakeShare;
+  const coverage = I.fomAgriAcres > 0 && potentialFomT > 0 ? fomDemandT / potentialFomT : null;
+  const soldFomT = coverage == null ? 0 : Math.min(potentialFomT, fomDemandT);
+  const disposalT = coverage != null && coverage < 1 ? (1 - Math.min(1, coverage)) * potentialFomT : 0;
+  const price = FOM_MARKET.priceInrPerT ?? 0, mda = FOM_MARKET.mdaSupportInrPerT ?? 0, processing = FOM_MARKET.processingCostInrPerT ?? 0;
+  const netPerT = price + mda - processing;
+  const fomNetAnnual = soldFomT * netPerT;
   return {
-    digestateT,digestateTDay:digestateT/Math.max(1,I.days*u),fomDemandT,coverage,disposalT,disposalAnnual:disposalT*DISPOSAL_INR_T,
-    radiusKm:FOM_MARKET.radiusKm,agriAcres:I.fomAgriAcres,solidsRecovery:recovery,fomMoistureMaxPct:moistureMax,
-    potentialFomT,soldFomT,priceInrPerT:price,mdaSupportInrPerT:mda,processingCostInrPerT:processing,netPerT,fomNetAnnual,
+    digestateT, digestateTDay: wetTDay, fomDemandT, coverage, disposalT, disposalAnnual: disposalT * DISPOSAL_INR_T,
+    radiusKm: FOM_MARKET.radiusKm, agriAcres: I.fomAgriAcres, solidsRecovery: recovery, fomMoistureMaxPct: moistureMax,
+    potentialFomT, soldFomT, priceInrPerT: price, mdaSupportInrPerT: mda, processingCostInrPerT: processing, netPerT, fomNetAnnual,
+    massBalance: MB ? {
+      wetTDay, totalSolidsTDay: solidTDay, liquidM3Day: MB.liquidM3Day ?? MB.liquidTDay ?? null,
+      recycledM3Day: MB.recycledM3Day ?? MB.recycledTDay ?? null, recycleShare: MB.recycleShare ?? null,
+    } : null,
   };
 }
 export function economics(raw,{computeBreakEven=true}={}) {

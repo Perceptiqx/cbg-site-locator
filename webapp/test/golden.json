@@ -49,7 +49,7 @@
       "state": "Andhra Pradesh",
       "district": "Sri Sathya Sai",
       "assert": {
-        "verdict": "NOT FEASIBLE",
+        "verdict": "Not feasible",
         "reason": "landcover water",
         "landUse": "fail"
       }
@@ -79,7 +79,7 @@
       "minDscrPostRamp": 1.779,
       "year3CfadsCr": 19.755,
       "year3DebtServiceCr": 9.779,
-      "verdict": "FEASIBLE WITH CONDITIONS",
+      "verdict": "Strong",
       "landUse": "pass",
       "lfomShare25": 0.22983079060074826
     },
@@ -94,21 +94,21 @@
       "minDscrPostRamp": 1.277,
       "year3CfadsCr": 14.649,
       "year3DebtServiceCr": 10.034,
-      "verdict": "FEASIBLE WITH CONDITIONS",
+      "verdict": "Strong",
       "landUse": "pass"
     },
     "Kadiri": {
-      "marginKg": 1.73,
-      "downsideMargin": -15.222,
+      "marginKg": 2.274,
+      "downsideMargin": -14.679,
       "powerKg": 13.583,
       "capitalKg": 19.677,
-      "equityIrr": -0.258,
-      "equityIrrPostTax": -0.258,
-      "minDscr": -0.142,
-      "minDscrPostRamp": -0.142,
-      "year3CfadsCr": 8.777,
+      "equityIrr": -0.233,
+      "equityIrrPostTax": -0.233,
+      "minDscr": -0.08,
+      "minDscrPostRamp": -0.08,
+      "year3CfadsCr": 9.065,
       "year3DebtServiceCr": 9.225,
-      "verdict": "NOT FEASIBLE",
+      "verdict": "Not feasible",
       "landUse": "fail"
     },
     "Korutla": {
@@ -122,7 +122,7 @@
       "minDscrPostRamp": 1.365,
       "year3CfadsCr": 15.039,
       "year3DebtServiceCr": 9.649,
-      "verdict": "FEASIBLE WITH CONDITIONS",
+      "verdict": "Not feasible",
       "landUse": "review"
     }
   },

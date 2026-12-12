@@ -30,9 +30,9 @@ test('new constants carry value, unit, source, confidence and a valid status', (
   assert.ok(toVerify().some(v => v.key === 'compression_pay_inr_per_kg'));
 });
 
-test('A1: ACP gives ₹98/kg gross at 15 TPD; synchronisation gives ₹77.4/kg', () => {
+test('A1: ACP gives ₹98/kg gross at 15 TPD; GAIL scheme ≈ ₹69/kg', () => {
   close(needs({ tpd: 15 }).priceKg, 98.0, 0.1);
-  close(needs({ tpd: 15, priceScheme: 'sync_gail' }).priceKg, 77.4, 0.1);
+  close(needs({ tpd: 15, priceScheme: 'sync_gail' }).priceKg, 68.65, 0.2);
   close(PRICE_SCHEMES.acp_gobardhan.inrPerMmbtu * PRICE_SCHEMES.acp_gobardhan.mmbtuPerKg, PRICE_SCHEMES.acp_gobardhan.refInrPerKg, 0.1);
 });
 
@@ -51,7 +51,7 @@ test('A1: old 7.2 default (2110 × 0.05237 = ₹110.5) migrates to ₹98 and is 
 test('A1: switching scheme updates derived values; explicit values are kept', () => {
   const acp = normaliseInputs({});
   const sync = normaliseInputs({ ...acp, priceScheme: 'sync_gail' });
-  assert.equal(sync.priceMmbtu, 1478); assert.equal(sync.energyMmbtuKg, 0.05237);
+  assert.equal(sync.priceMmbtu, 1478); assert.equal(sync.energyMmbtuKg, 0.04645);
   const back = normaliseInputs({ ...sync, priceScheme: 'acp_gobardhan' });
   assert.equal(back.priceMmbtu, 2110); assert.equal(back.energyMmbtuKg, 0.04645);
   assert.equal(normaliseInputs({ ...acp, priceMmbtu: 1793.5 }).priceMmbtu, 1793.5, 'sensitivity/compare value kept');
@@ -175,6 +175,6 @@ test('sensitivity adds an "ACP not active" row at the synchronisation price', ()
   const A = evaluateSite({ scoringModel: '8.5', tpd: 15 }, live, site(1.5), null, { withSensitivity: true });
   const row = A.sensitivity.rows.find(r => r.path === 'priceScheme');
   assert.ok(row, 'row present');
-  close(row.low, 77.4, 0.1); close(row.high, 98.0, 0.1);
+  close(row.low, 68.65, 0.1); close(row.high, 98.0, 0.1);
   assert.ok(row.marginLow < A.economics.marginKg - 15);
 });

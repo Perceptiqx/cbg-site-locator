@@ -41,14 +41,20 @@ function baseLines(I) {
 /**
  * Annual margin ₹ cr when `deliveryNetKg` is delivery cost net of GAIL payments
  * (excluding compression energy already in power) and `powerAdjKg` shifts power vs cascade basis.
+ * Model 9.0.1: when placeable share < 1, capital + site works stay on full output
+ * (fixed costs do not drop with unsold gas). Variable lines scale with sold kg.
  */
 function marginOf(I, { deliveryNetKg, placeableShare, powerAdjKg = 0 }) {
   const share = Math.max(0, Math.min(1, placeableShare ?? 0));
-  const sold = annualKgOf(I) * share;
+  const full = annualKgOf(I);
+  const sold = full * share;
   const B = baseLines(I);
-  const costKg = B.feed + B.power + powerAdjKg + B.capital + B.site + (deliveryNetKg || 0);
-  const marginKg = priceKgOf(I) - costKg;
-  return { annualMarginCr: sold * marginKg / 1e7, marginKg, costKg, soldKg: sold };
+  const varKg = B.feed + B.power + powerAdjKg + (deliveryNetKg || 0);
+  const fixedKg = B.capital + B.site;
+  const annualMarginCr = (sold * (priceKgOf(I) - varKg) - full * fixedKg) / 1e7;
+  const costKg = sold > 0 ? varKg + fixedKg * (full / sold) : null;
+  const marginKg = sold > 0 ? priceKgOf(I) - costKg : null;
+  return { annualMarginCr, marginKg, costKg, soldKg: sold, fullKg: full, fixedKg, varKg };
 }
 
 function strip(row) {
@@ -306,11 +312,15 @@ export function evaluateRoutes(I = {}, { stations = null } = {}) {
   else if (placeableShare < 1 - 1e-9) gate = 'amber';
 
   const casDetail = options.find(o => o.id === 'cascade')?._cascade || null;
+  const runnerUp = runnerUpOf(options, chosen);
+  const flipsIf = routeFlipsIf(I, { stations: list, cascadeOpts });
 
   return {
-    version: '9.0',
+    version: '9.0.1',
     options: options.map(strip),
     chosen: strip(chosen),
+    runnerUp,
+    flipsIf,
     offtake: {
       placeableShare,
       certainty: offtakeCertainty,
@@ -324,6 +334,116 @@ export function evaluateRoutes(I = {}, { stations = null } = {}) {
     },
     cascadeDetail: casDetail,
     priors: { pipeline: PIPELINE_PRIORS_90 },
+  };
+}
+
+/** Second-best eligible route and ₹/kg margin gap vs chosen. */
+export function runnerUpOf(options, chosen) {
+  const eligible = (options || []).filter(o => o.eligible && fin(o.annualMarginCr) && !(chosen && o.id === chosen.id));
+  if (!eligible.length || !chosen) return null;
+  eligible.sort((a, b) => (b.annualMarginCr || 0) - (a.annualMarginCr || 0));
+  const next = eligible[0];
+  return {
+    id: next.id,
+    option: next.option,
+    mode: next.mode,
+    label: next.label,
+    marginKg: next.marginKg,
+    annualMarginCr: next.annualMarginCr,
+    gapKg: fin(next.marginKg) && fin(chosen.marginKg) ? chosen.marginKg - next.marginKg : null,
+  };
+}
+
+/**
+ * Counterfactuals for Workings: which route wins if station uptake is 500 kg/day,
+ * and if GAIL compression pay is ₹0/kg.
+ */
+export function routeFlipsIf(I = {}, { stations = null, cascadeOpts = {} } = {}) {
+  const base = evaluateRoutesCore(I, { stations, cascadeOpts });
+  const lowOpts = { ...cascadeOpts, ...(I.cascadeOpts || {}), kgPerStationDay: 500 };
+  const lowUptake = evaluateRoutesCore({ ...I, cascadeOpts: lowOpts }, { stations, cascadeOpts: lowOpts });
+  const zeroOpts = { ...cascadeOpts, ...(I.cascadeOpts || {}), compressionPayInrPerKg: 0 };
+  const zeroPay = evaluateRoutesCore(
+    { ...I, cascadeOpts: zeroOpts, pipelineCompressionPayKg: 0 },
+    { stations, cascadeOpts: zeroOpts },
+  );
+  return [
+    {
+      if: 'station uptake 500 kg/day',
+      wins: lowUptake.chosen?.option || lowUptake.chosen?.mode || null,
+      mode: lowUptake.chosen?.mode || null,
+      id: lowUptake.chosen?.id || null,
+      marginKg: lowUptake.chosen?.marginKg ?? null,
+      flips: !!(base.chosen && lowUptake.chosen && base.chosen.id !== lowUptake.chosen.id),
+    },
+    {
+      if: 'GAIL compression pay ₹0/kg',
+      wins: zeroPay.chosen?.option || zeroPay.chosen?.mode || null,
+      mode: zeroPay.chosen?.mode || null,
+      id: zeroPay.chosen?.id || null,
+      marginKg: zeroPay.chosen?.marginKg ?? null,
+      flips: !!(base.chosen && zeroPay.chosen && base.chosen.id !== zeroPay.chosen.id),
+    },
+  ];
+}
+
+/** Core chooser without flipsIf recursion. */
+function evaluateRoutesCore(I = {}, { stations = null, cascadeOpts = {} } = {}) {
+  const list = stations || I.cascadeStations || I.estimates?.inputs?.cascadeStations
+    || (I.analysis?.cascadeOutlets || []).map(o => ({
+      name: o.name, operator: o.operator, ga: o.ga, lat: o.lat, lon: o.lon,
+      type: o.type, straightKm: o.d, roadKm: o.roadKm,
+      absorptionKgDay: o.absorptionKgDay, kgDay: o.kgDay,
+    }));
+  const opts = { ...(I.cascadeOpts || {}), ...cascadeOpts, operatingDays: I.days || 330 };
+  const A = I.analysis || {};
+  const tapKm = fin(I.tapRoadKm) ? I.tapRoadKm : (fin(A.tapoff?.d) ? A.tapoff.d * 1.35 : null);
+  const cgsKm = fin(A.cgs?.d) ? A.cgs.d : null;
+
+  // Zero pipeline compression pay when asked (trunk/CGD gailPay).
+  const Ipipe = fin(I.pipelineCompressionPayKg)
+    ? { ...I, /* patched in pipelineRow via override on COMPRESSION — use delivery net tweak */ }
+    : I;
+  let options = [
+    applyPhasing(Ipipe, pipelineRowPay(Ipipe, 'trunk', tapKm), list, opts),
+    applyPhasing(Ipipe, pipelineRowPay(Ipipe, 'cgd', cgsKm), list, opts),
+    cascadeRow(I, list, opts),
+    ...blendRows(I, list, 'trunk', tapKm, opts).map(r => applyPhasing(I, r, list, opts)),
+    ...blendRows(I, list, 'cgd', cgsKm, opts).map(r => applyPhasing(I, r, list, opts)),
+  ];
+
+  const eligible = options.filter(o => o.eligible && fin(o.annualMarginCr));
+  let chosen = null;
+  if (eligible.length) {
+    const best = Math.max(...eligible.map(o => o.annualMarginCr));
+    const near = eligible.filter(o => o.annualMarginCr >= best * (1 - TIE_FRAC));
+    const purePipe = near.find(o => o.mode === 'trunk' || o.mode === 'cgd');
+    const anyPipe = near.find(o => o.mode === 'trunk' || o.mode === 'cgd' || o.mode === 'blend');
+    chosen = purePipe || anyPipe || near.sort((a, b) => b.annualMarginCr - a.annualMarginCr)[0];
+  } else {
+    chosen = options.find(o => o.mode === 'cascade') || options[0] || null;
+  }
+  options = options.map(o => ({ ...o, chosen: !!(chosen && o.id === chosen.id) }));
+  chosen = options.find(o => o.chosen) || null;
+  return { options, chosen };
+}
+
+function pipelineRowPay(I, target, straightKm) {
+  const row = pipelineRow(I, target, straightKm);
+  if (!row.eligible || !fin(I.pipelineCompressionPayKg)) return row;
+  // Rebuild delivery net with overridden GAIL pay.
+  const P = row._pipeline;
+  if (!P) return row;
+  const pay = +I.pipelineCompressionPayKg;
+  const deliveryNet = (P.capitalRecoveryKg || 0) + (P.omKg || 0) - pay;
+  const powerAdj = P.compressionEnergyKg - cascadeCompressionEnergyKg(I);
+  const M = marginOf(I, { deliveryNetKg: deliveryNet, placeableShare: 1, powerAdjKg: powerAdj });
+  return {
+    ...row,
+    netDeliveryKg: deliveryNet + P.compressionEnergyKg,
+    annualMarginCr: M.annualMarginCr,
+    marginKg: M.marginKg,
+    costKg: M.costKg,
   };
 }
 
