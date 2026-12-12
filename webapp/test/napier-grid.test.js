@@ -82,8 +82,9 @@ test('competition share reduces effective acres on overlapping cells', () => {
   assert.equal(far, 0);
 });
 
-test('feedstock factor weights match Prompt B', () => {
-  assert.equal(SITE_SCORE_WEIGHTS.feedstock_factors.signUpShare, 40);
+test('feedstock factor weights match Prompt C', () => {
+  assert.equal(SITE_SCORE_WEIGHTS.feedstock_factors.signUpShare, 15);
+  assert.equal(SITE_SCORE_WEIGHTS.feedstock_factors.farmerEconomics, 25);
   assert.equal(SITE_SCORE_WEIGHTS.feedstock_factors.haulKm, 15);
   assert.equal(SITE_SCORE_WEIGHTS.feedstock_factors.waterAssured, 15);
   assert.equal(SITE_SCORE_WEIGHTS.feedstock_factors.competition, 15);
@@ -95,12 +96,14 @@ test('feedstock factor weights match Prompt B', () => {
     { coverage: 2, averageRoadKm: 12, averageWater: 0.8, radius: 25 },
     { napierFraction: 1 },
     {
-      napierGrid: { scoreInputs: { gridLoaded: true, signUpShare: 0.08, averageHaulKm: 11, waterAssured: 0.9, competitionShare: 0.1 } },
+      napierGrid: { scoreInputs: { gridLoaded: true, signUpShare: 0.08, signUpShare10: 0.08, averageHaulKm: 11, waterAssured: 0.9, competitionShare: 0.1 } },
+      farmerEconomics: { score: 0.8, zoneRatio: 1.2, unverified: false, mainCrop: { crop: 'paddy' } },
       lfom: { score: 0.7, surplusM3Yr: 1000, landNeededAcres: 50, share25: 0.05 },
       competition: { registryLoaded: true },
       inputs: { competingByFeed: { napier: 10 } },
     },
   );
   assert.equal(rows.find(r => r.label === 'Sign-up share').value, 1);
+  assert.equal(rows.find(r => r.label === 'Farmer economics').value, 0.8);
   assert.ok(rows.find(r => r.label === 'Average haul road km').value > 0.7);
 });

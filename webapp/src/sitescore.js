@@ -315,9 +315,11 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   }];
 }
 
-/** Prompt B feedstock factors (25 pts): sign-up share 40%, haul 15%, zone water 15%, competition 15%, LFOM 15%. */
+/** Prompt C feedstock factors (25 pts): sign-up 15% (10 km), farmer economics 25%, haul/water/competition/LFOM 15% each. */
 export function feedstockFactors85(I, P, F, X, otherFeed = []) {
-  const W = SITE_SCORE_WEIGHTS.feedstock_factors || { signUpShare: 40, haulKm: 15, waterAssured: 15, competition: 15, liquidManure: 15 };
+  const W = SITE_SCORE_WEIGHTS.feedstock_factors || {
+    signUpShare: 15, farmerEconomics: 25, haulKm: 15, waterAssured: 15, competition: 15, liquidManure: 15,
+  };
   const Sc = SITE_SCORE_SCALES;
   const signScale = Sc.signUpShare || { good: 0.10, bad: 0.25 };
   const haulScale = Sc.haulRoadKm || { good: 8, bad: 30 };
@@ -327,21 +329,17 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const G = X.napierGrid?.scoreInputs || {};
   const gridOn = G.gridLoaded === true && fin(G.signUpShare);
 
-  // Sign-up share: acresNeeded × 1.25 / suitable acres (Prompt B). H3 grid is authoritative.
-  // No grid and no coverage → unknown (omit midpoint; Strong blocked) — never a hard-coded 0.12.
+  // Sign-up: Prompt C uses 10 km ring when grid loaded. No grid + no coverage → unknown (blocks Strong).
   const landRaw = I.landDataStep ?? X.coverage?.land;
   const landStep = landRaw === true ? 'live' : landRaw === false ? 'estimate' : landRaw;
   const landEstimated = landStep === 'estimate' || landStep === 'unavailable' || landStep == null;
-  const covScale = Sc.napierCoverage || { good: 2, bad: 1 };
-  let signUpShare = fin(G.signUpShare) ? G.signUpShare : null;
+  let signUpShare = fin(G.signUpShare10) ? G.signUpShare10 : (fin(G.signUpShare) ? G.signUpShare : null);
   let signStep = gridOn ? 'live' : null;
   let signScore;
   let signUnknown = false;
   if (gridOn) {
     signScore = lin(signUpShare, signScale.good, signScale.bad);
   } else if (!landEstimated && fin(P.coverage)) {
-    // Coverage → implied sign-up = 1.25 / coverage; score on sign-up anchors (≤10% → 100, ≥25% → 0).
-    // Do not reuse the old napierCoverage scale (that saturated ordinary sites at 100).
     signUpShare = P.coverage > 0 ? 1.25 / P.coverage : 1;
     signScore = lin(signUpShare, signScale.good, signScale.bad);
     signStep = landStep || 'live';
@@ -372,13 +370,13 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
       : (fin(SI.competingSupplyPct) ? SI.competingSupplyPct / 100 : (registryLoaded ? 0 : null)));
   const compScore = fin(compPct) ? lin(compPct, compScale.good, compScale.bad) : 0.5;
   const L = X.lfom;
+  const FE = X.farmerEconomics;
   const rows = [];
   if (napierW) {
     if (signUnknown) {
-      // Same pattern as power unknown: null value, omit midpoint, block Strong via feedstock.blockStrong.
       rows.push({
         label: 'Sign-up share',
-        weight: W.signUpShare ?? 40,
+        weight: W.signUpShare ?? 15,
         value: null,
         known: false,
         omitMidpoint: true,
@@ -388,15 +386,41 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
       });
     } else {
       const band = signUpShare < 0.10 ? 'green' : signUpShare <= 0.25 ? 'amber' : 'red';
+      const ringNote = gridOn && fin(G.signUpShare10)
+        ? '10 km ring'
+        : (gridOn ? 'H3 catchment' : 'implied from coverage');
       rows.push({
         label: 'Sign-up share',
-        weight: W.signUpShare ?? 40,
+        weight: W.signUpShare ?? 15,
         value: signScore,
         known: true,
         step: signStep || 'estimate',
         basis: gridOn
-          ? `${(signUpShare * 100).toFixed(1)}% of suitable H3 acres at 1.25× reserve (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`
+          ? `${(signUpShare * 100).toFixed(1)}% of suitable H3 acres (${ringNote}; ${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`
           : `Implied sign-up ${(signUpShare * 100).toFixed(1)}% from catchment coverage ×${P.coverage.toFixed(2)} until Napier H3 tiles load (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`,
+      });
+    }
+    if (FE && fin(FE.score)) {
+      const row = {
+        label: 'Farmer economics',
+        weight: W.farmerEconomics ?? 25,
+        value: FE.score,
+        known: true,
+        step: FE.unverified ? 'estimate' : 'live',
+        basis: `Napier net / ${FE.mainCrop?.crop || 'main crop'} net = ${fin(FE.zoneRatio) ? FE.zoneRatio.toFixed(2) : '—'}× (acre-weighted zone). ≥1.3 → 100, 1.0 → 50, ≤0.8 → 0.${FE.unverified ? ' Main-crop net unverified (CACP prior) — scored with ±15 pt range.' : ''}`,
+      };
+      if (FE.unverified && fin(FE.scoreLow) && fin(FE.scoreHigh)) {
+        row.low = FE.scoreLow;
+        row.high = FE.scoreHigh;
+      }
+      rows.push(row);
+    } else {
+      rows.push({
+        label: 'Farmer economics',
+        weight: W.farmerEconomics ?? 25,
+        value: 0.5,
+        known: false,
+        basis: 'Farmer economics unresolved (no zone villages / main-crop table).',
       });
     }
     rows.push(

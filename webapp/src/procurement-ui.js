@@ -4,6 +4,7 @@ import {FEEDSTOCKS} from './engine.js';
 import {napierBookFor} from './napier-book.js';
 import {NAPIER_BOOK as B} from './config/model-config.js';
 import {villagesToCSV} from './napier-grid.js';
+import {guaranteeCardHTML,farmerEconomicsHTML,fieldDataHTML} from './feedstock-c-ui.js';
 import CATALOG from '../public/data/source_catalog.json' with {type:'json'};
 const n=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('en-IN',{maximumFractionDigits:d}):'Not observed';
 const pct=(x,d=1)=>Number.isFinite(x)?`${(x*100).toLocaleString('en-IN',{maximumFractionDigits:d})}%`:'—';
@@ -46,10 +47,10 @@ export function napierGridHTML(G,I){
  <h4>Feedstock need</h4>
  <p>${n(N.tYr)} t/yr = ${n(N.ratio,1)} × ${n(N.tpd,1)} TPD × ${n(N.days)} days × (1 + ${n(N.lossPct,0)}% loss). Acres at 150 / 100 / 60 t/acre: <b>${n(N.acresAt[150])}</b> / ${n(N.acresAt[100])} / ${n(N.acresAt[60])}.</p>
  <div class="inputs">${input({...I,napierLossPct:I.napierLossPct??N.lossPct,signUpCapPct:I.signUpCapPct??15},'napierLossPct','Storage / handling loss %')}${input({...I,signUpCapPct:I.signUpCapPct??15},'signUpCapPct','Sign-up cap % of each cell')}</div>
- <p class="headline-metric ${bandClass(band)}">Sign-up share <b>${pct(share)}</b> <span class="chip ${bandClass(band)}">${esc(band)}</span> — acres needed × 1.25 ÷ suitable acres. Under 10% green, 10–25% amber, over 25% red.</p>
+ <p class="headline-metric ${bandClass(band)}">Sign-up share (25 km numbers) <b>${pct(share)}</b> <span class="chip ${bandClass(band)}">${esc(band)}</span> — acres needed × 1.25 ÷ suitable acres. Score uses the <b>10 km</b> ring. Under 10% green, 10–25% amber, over 25% red.</p>
  <h4>Numbers by road ring</h4>
  <div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Ring km</th><th>Suitable ac</th><th>Expected t/yr</th><th>Coverage ×</th><th>Sign-up share</th><th>Avg haul km</th></tr></thead>
- <tbody>${(G.rings||[]).map(r=>`<tr class="${r.radiusKm===(I.radius||25)?'sel':''}"><th>${r.radiusKm}</th><td>${n(r.suitableAcres)}</td><td>${n(r.expectedT)}</td><td>${n(r.coverage,2)}</td><td class="${bandClass(r.signUpBand)}">${pct(r.signUpShare)}</td><td>${n(r.averageHaulKm,1)}</td></tr>`).join('')}</tbody></table></div>
+ <tbody>${(G.rings||[]).map(r=>`<tr class="${r.radiusKm===(I.radius||25)?'sel':''}${r.radiusKm===10?' score-ring':''}"><th>${r.radiusKm}${r.radiusKm===10?' <small>score</small>':''}</th><td>${n(r.suitableAcres)}</td><td>${n(r.expectedT)}</td><td>${n(r.coverage,2)}</td><td class="${bandClass(r.signUpBand)}">${pct(r.signUpShare)}</td><td>${n(r.averageHaulKm,1)}</td></tr>`).join('')}</tbody></table></div>
  <h4>Procurement zone</h4>
  <p>${Z.meetsNeed?'Zone meets':'Zone short of'} need × 1.25 at ${n(I.signUpCapPct??15)}% sign-up cap: <b>${n(Z.gotT)}</b> / ${n(Z.targetT)} t/yr from ${n(Z.cells?.length||0)} cells · mean haul ${n(Z.averageHaulKm,1)} km · water assurance ${n(Z.waterAssured,2)}.</p>
  <h4>Start here villages</h4>
@@ -63,7 +64,11 @@ export function napierVillagesCSV(G){return villagesToCSV(G?.villages||[]);}
 
 export function procurementHTML(E,I){
  const P=E.procurement,S=P.selected;
- return napierGridHTML(E.napierGrid,I)+napierBookHTML(E,I)+`<h4>Farm procurement and sales balance</h4><p>Automatically analysed catchment zones within ${I.radius} km. These are representative growing areas, not surveyed parcels or landowner offers.</p>
+ return napierGridHTML(E.napierGrid,I)
+  +guaranteeCardHTML(E.guarantee,I)
+  +farmerEconomicsHTML(E.farmerEconomics)
+  +fieldDataHTML(E.guarantee?.field||{nPlots:(I.fieldPlots||[]).length,signedAcres:0},I)
+  +napierBookHTML(E,I)+`<h4>Farm procurement and sales balance</h4><p>Automatically analysed catchment zones within ${I.radius} km. These are representative growing areas, not surveyed parcels or landowner offers.</p>
  <div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Radius km</th><th>Potential irrigable ac</th><th>Supply cover</th><th>Road km</th><th>Delivered ₹/t</th></tr></thead><tbody>${P.byRadius.map(r=>`<tr class="${r.radius===I.radius?'sel':''}"><th>${r.radius}</th><td>${n(r.availableAcres)}</td><td>${n(r.coverage,2)}×</td><td>${n(r.averageRoadKm,1)}</td><td>${n(r.deliveredPerT)}</td></tr>`).join('')}</tbody></table></div>
  <p>${P.recommended?`Suggested catchment: <b>within ${P.recommended.radius} km</b>, the smallest radius meeting modelled demand within 5% of the lowest modelled cost. This is a screening comparison, not a land offer.`:`No tested radius meets modelled procurement demand; compare capacity or feedstock mix.`}</p><p>Chosen radius: <b>${n(S.requiredT)} t/year</b> procurement need; potential supply after irrigation, crop-switching and reserve <b>${n(S.totalAvailableT)} t/year</b>. Shortfall <b>${n(S.shortfallT)} t/year</b>. ${esc(P.supported)}. Potential output supported ${n(S.volumeTpd,1)} TPD; yield-stress scenario ${n(S.downsideTpd,1)} TPD, not a supply commitment.</p>
  <table class="fields"><tr><th>Lease cost</th><td>₹${n(I.leaseRateAcreYr)} /acre/year; ₹${n(I.leaseRateAcreYr*S.allocatedAcres/1e5,1)} lakh/year for estimated procurement area</td></tr><tr><th>Growing inputs before irrigation / harvest</th><td>₹${n(I.farmEstablishmentAcreYr+I.farmFertilizerAcreYr+I.farmLabourAcreYr+I.farmMiscAcreYr)} /acre/year, plus lease</td></tr><tr><th>Harvest / loading / storage</th><td>₹${n(I.farmHarvestT)} /t + ₹${n(I.farmLoadingT)} /t + ₹${n(I.farmStorageTMonth*I.farmStorageMonths)} /t</td></tr><tr><th>Farmer margin</th><td>${n(I.farmerMarginPct)}% on growing and harvest cost</td></tr><tr><th>Two-way biomass haul</th><td>2 × ${n(S.averageRoadKm,1)} km × ₹${n(I.farmTruckKmRate)}/vehicle-km ÷ ${n(I.farmPayloadT)} t payload</td></tr><tr><th>Total Napier procurement budget</th><td>₹${n(S.annualCost/1e7,2)} crore/year; includes loss, storage and an explicit outside-radius price allowance for any shortfall</td></tr><tr><th>Sales adjustments</th><td>${n(I.salesDeductionPct)}% quality/settlement allowance; buyer payment ${n(I.buyerPaymentDays)} days vs farmer ${n(I.farmerPaymentDays)} days; credit allowance ${n(I.creditLossPct)}%</td></tr></table>

@@ -286,6 +286,7 @@ function siteFields(A, I, C, parts, plots) {
   // Prompt B feedstock factors (sitescore feedstockFactors85 labels → short UI bars).
   const factorLabels = {
     'Sign-up share': 'Sign-up share',
+    'Farmer economics': 'Farmer economics',
     'Average haul road km': 'Haul distance',
     'Zone water assurance': 'Zone water',
     'Competition overlap': 'Competition',

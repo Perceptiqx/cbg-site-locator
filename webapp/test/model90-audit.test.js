@@ -257,11 +257,14 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
         flipsIf: plan?.flipsIf || null,
         gridLoaded: G.gridLoaded === true,
         signUpShare: Number.isFinite(G.signUpShare) ? G.signUpShare : null,
+        signUpShare10: Number.isFinite(G.signUpShare10) ? G.signUpShare10 : (Number.isFinite(G.signUpShare) ? G.signUpShare : null),
         signUpBand: G.signUpBand || null,
+        farmerEconRatio: Number.isFinite(A.estimate?.farmerEconomics?.zoneRatio) ? A.estimate.farmerEconomics.zoneRatio : null,
         partPts: pts,
         blockStrong: !!A.score?.blockStrong,
       });
-      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}\tgrid=${G.gridLoaded}\tsignUp=${Number.isFinite(G.signUpShare) ? (G.signUpShare * 100).toFixed(1) + '%' : 'null'}(${G.signUpBand || '—'})\tpts=e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`);
+      const su = Number.isFinite(G.signUpShare10) ? G.signUpShare10 : G.signUpShare;
+      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}\tgrid=${G.gridLoaded}\tsignUp10=${Number.isFinite(su) ? (su * 100).toFixed(1) + '%' : 'null'}(${G.signUpBand || '—'})\tfarmerRatio=${rows.at(-1).farmerEconRatio?.toFixed?.(2) ?? '—'}\tpts=e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`);
     }
 
     const kolleru = rows.find(r => r.id === 'Kolleru');
@@ -293,6 +296,8 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
     for (const r of passing) {
       assert.equal(r.gridLoaded, true, `${r.id}: gate-passing pin must have Napier gridLoaded`);
       assert.ok(Number.isFinite(r.signUpShare), `${r.id}: gate-passing pin must have signUpShare`);
+      assert.ok(Number.isFinite(r.signUpShare10), `${r.id}: gate-passing pin must have 10 km signUpShare`);
+      assert.ok(Number.isFinite(r.farmerEconRatio), `${r.id}: gate-passing pin must have farmer-economics ratio`);
     }
 
     const rho = spearman(passing.map(r => r.score), passing.map(r => r.marginKg));
