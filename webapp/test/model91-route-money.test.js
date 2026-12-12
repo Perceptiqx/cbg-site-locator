@@ -29,7 +29,7 @@ setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
 function pinA() {
   const fix = loadFixture('A');
   return evaluateSite(
-    { tpd: 15, scoringModel: '9.1', pinLandClass: fix.live.landcoverAtPin?.class },
+    { tpd: 15, scoringModel: '9.1.1', pinLandClass: fix.live.landcoverAtPin?.class },
     fix.live,
     fix.analysis,
     null,
@@ -38,10 +38,10 @@ function pinA() {
 }
 
 test('9.1 version labels', () => {
-  assert.equal(MODEL_85_VERSION, '9.1');
-  assert.equal(DEFAULT_SCORING_MODEL, '9.1');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-9.1');
-  assert.equal(ESTIMATION_VERSION, 'screening-9.1');
+  assert.equal(MODEL_85_VERSION, '9.1.1');
+  assert.equal(DEFAULT_SCORING_MODEL, '9.1.1');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-9.1.1');
+  assert.equal(ESTIMATION_VERSION, 'screening-9.1.1');
 });
 
 test('9.1 economics supports blend route (no trunk fallback)', () => {
@@ -79,7 +79,7 @@ test('9.1 money margin − route-engine margin is a route-independent constant',
 test('9.1 I.route forces score and money onto that route', () => {
   const fix = loadFixture('A');
   const cascade = evaluateSite(
-    { tpd: 15, scoringModel: '9.1', route: 'cascade', pinLandClass: fix.live.landcoverAtPin?.class },
+    { tpd: 15, scoringModel: '9.1.1', route: 'cascade', pinLandClass: fix.live.landcoverAtPin?.class },
     fix.live,
     fix.analysis,
     null,
@@ -88,7 +88,7 @@ test('9.1 I.route forces score and money onto that route', () => {
   assert.equal(cascade.selectedRouteId, 'cascade');
   assert.equal(cascade.basisInputs?.routeCost?.mode, 'cascade');
   const trunk = evaluateSite(
-    { tpd: 15, scoringModel: '9.1', route: 'trunk', pinLandClass: fix.live.landcoverAtPin?.class },
+    { tpd: 15, scoringModel: '9.1.1', route: 'trunk', pinLandClass: fix.live.landcoverAtPin?.class },
     fix.live,
     fix.analysis,
     null,

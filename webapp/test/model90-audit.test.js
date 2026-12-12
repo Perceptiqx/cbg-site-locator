@@ -69,7 +69,7 @@ function evalPin(p) {
   const cat = gwCategoryAt(p.lon, p.lat, { live: live.gw?.category || null });
   if (cat) live.gw = { ...(live.gw || {}), category: cat };
   const A = evaluateSite(
-    { tpd: 15, scoringModel: '9.1', pinLandClass: live.landcoverAtPin?.class },
+    { tpd: 15, scoringModel: '9.1.1', pinLandClass: live.landcoverAtPin?.class },
     live,
     fix.analysis,
     null,

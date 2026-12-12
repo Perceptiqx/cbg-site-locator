@@ -313,7 +313,7 @@ export function evaluateRoutes(I = {}, { stations = null } = {}) {
   const flipsIf = routeFlipsIf(I, { stations: list, cascadeOpts });
 
   return {
-    version: '9.1',
+    version: '9.1.1',
     options: options.map(strip),
     chosen: strip(chosen),
     runnerUp,
