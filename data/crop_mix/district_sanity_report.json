@@ -2,562 +2,876 @@
   "mandalFailures": [],
   "mandalFailureCount": 0,
   "identicalMixPairs": [],
+  "intensityWarnings": [
+    {
+      "state": "Andhra Pradesh",
+      "district": "Guntur",
+      "kharifOverWc": 0.374,
+      "reason": "kharif/cropland 0.374 < 0.4 (sparse sown vs WC or incomplete APY)"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Sri Potti Sriramulu Nellore",
+      "kharifOverWc": 0.174,
+      "reason": "kharif/cropland 0.174 < 0.4 (sparse sown vs WC or incomplete APY)"
+    }
+  ],
   "districts": [
     {
       "state": "Andhra Pradesh",
       "district": "Alluri Sitharama Raju",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 169343.5,
+      "rabiAcres": 18540.3,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 161433.3,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.164,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 145063.0
+          "acres": 139873.8
         },
         {
           "crop": "maize",
-          "acres": 13946.6
+          "acres": 10519.3
         },
         {
           "crop": "groundnut",
-          "acres": 7020.3
+          "acres": 6965.9
         }
       ],
-      "kharifAcres": 166711.9,
-      "rabiAcres": 11124.7,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 158924.6,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.119
+      "top3Rabi": [
+        {
+          "crop": "black_gram",
+          "acres": 5322.6
+        },
+        {
+          "crop": "paddy",
+          "acres": 5189.2
+        },
+        {
+          "crop": "maize",
+          "acres": 3427.3
+        }
+      ],
+      "paddyKharifOverWc": 0.866,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Anakapalli",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 184809.8,
+      "rabiAcres": 32776.0,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 176177.1,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.235,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 146795.2
+          "acres": 143825.0
         },
         {
           "crop": "sugarcane",
           "acres": 39321.8
         },
         {
-          "crop": "groundnut",
-          "acres": 1267.6
+          "crop": "black_gram",
+          "acres": 602.9
         }
       ],
-      "kharifAcres": 183818.9,
-      "rabiAcres": 4349.0,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 175232.5,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.074
+      "top3Rabi": [
+        {
+          "crop": "black_gram",
+          "acres": 21283.2
+        },
+        {
+          "crop": "green_gram",
+          "acres": 7015.3
+        },
+        {
+          "crop": "paddy",
+          "acres": 2970.2
+        }
+      ],
+      "paddyKharifOverWc": 0.816,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Ananthapuramu",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 945964.9,
+      "rabiAcres": 259870.4,
+      "wcObservedAcres": 918832.2,
+      "wcFullAcres": 918832.2,
+      "kharifOverWc": 1.03,
+      "totalOverWc": 1.312,
+      "top3Kharif": [
         {
           "crop": "groundnut",
-          "acres": 484222.0
+          "acres": 436471.4
         },
         {
           "crop": "cotton",
-          "acres": 195361.2
+          "acres": 192257.6
         },
         {
-          "crop": "bengal_gram",
-          "acres": 149824.7
+          "crop": "red_gram",
+          "acres": 141487.4
         }
       ],
-      "kharifAcres": 929735.0,
-      "rabiAcres": 245936.2,
-      "wcObservedAcres": 1440851.6,
-      "wcFullAcres": 1440851.6,
-      "kharifOverWc": 0.645,
-      "totalOverWc": 0.816
+      "top3Rabi": [
+        {
+          "crop": "bengal_gram",
+          "acres": 149822.2
+        },
+        {
+          "crop": "groundnut",
+          "acres": 47750.6
+        },
+        {
+          "crop": "maize",
+          "acres": 29946.7
+        }
+      ],
+      "paddyKharifOverWc": 0.057,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Annamayya",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 106517.1,
+      "rabiAcres": 46747.3,
+      "wcObservedAcres": 31417.3,
+      "wcFullAcres": 101541.5,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.509,
+      "top3Kharif": [
         {
           "crop": "groundnut",
-          "acres": 96101.6
+          "acres": 67971.2
         },
         {
           "crop": "paddy",
-          "acres": 39304.5
+          "acres": 27604.1
         },
         {
           "crop": "maize",
-          "acres": 8060.6
+          "acres": 5456.1
         }
       ],
-      "kharifAcres": 106037.7,
-      "rabiAcres": 43008.6,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 101084.6,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.474
+      "top3Rabi": [
+        {
+          "crop": "groundnut",
+          "acres": 28130.4
+        },
+        {
+          "crop": "paddy",
+          "acres": 11700.4
+        },
+        {
+          "crop": "sunflower",
+          "acres": 3140.7
+        }
+      ],
+      "paddyKharifOverWc": 0.272,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Bapatla",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 296286.3,
+      "rabiAcres": 345003.1,
+      "wcObservedAcres": 92787.6,
+      "wcFullAcres": 320805.1,
+      "kharifOverWc": 0.924,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 285107.3
+          "acres": 245713.8
         },
         {
+          "crop": "chilli",
+          "acres": 26544.0
+        },
+        {
+          "crop": "cotton",
+          "acres": 11361.9
+        }
+      ],
+      "top3Rabi": [
+        {
           "crop": "maize",
-          "acres": 102425.0
+          "acres": 99430.1
         },
         {
           "crop": "bengal_gram",
           "acres": 64469.7
-        }
-      ],
-      "kharifAcres": 290850.0,
-      "rabiAcres": 230324.1,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 277264.1,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.88
-    },
-    {
-      "state": "Andhra Pradesh",
-      "district": "Chikkaballapura",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 202349.4
         },
         {
-          "crop": "cotton",
-          "acres": 66902.2
-        },
-        {
-          "crop": "groundnut",
-          "acres": 56449.6
+          "crop": "black_gram",
+          "acres": 53903.5
         }
       ],
-      "kharifAcres": 312098.0,
-      "rabiAcres": 132837.0,
-      "wcObservedAcres": 28871.5,
-      "wcFullAcres": 297519.5,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.495
+      "paddyKharifOverWc": 0.766,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Chittoor",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 144682.4,
+      "rabiAcres": 32907.0,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 137924.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.288,
+      "top3Kharif": [
         {
           "crop": "groundnut",
-          "acres": 92056.5
+          "acres": 84776.8
         },
         {
           "crop": "paddy",
-          "acres": 49144.2
+          "acres": 30361.8
         },
         {
           "crop": "sugarcane",
           "acres": 19328.6
         }
       ],
-      "kharifAcres": 143627.3,
-      "rabiAcres": 30359.3,
-      "wcObservedAcres": 31417.3,
-      "wcFullAcres": 136918.3,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.271
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 18782.5
+        },
+        {
+          "crop": "groundnut",
+          "acres": 7279.7
+        },
+        {
+          "crop": "chilli",
+          "acres": 3054.2
+        }
+      ],
+      "paddyKharifOverWc": 0.22,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Dr. B.R. Ambedkar Konaseema",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 139201.7,
+      "rabiAcres": 179796.1,
+      "wcObservedAcres": 7003.4,
+      "wcFullAcres": 159578.7,
+      "kharifOverWc": 0.872,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 313304.4
-        },
-        {
-          "crop": "maize",
-          "acres": 2851.6
+          "acres": 138974.3
         },
         {
           "crop": "red_gram",
           "acres": 219.9
+        },
+        {
+          "crop": "black_gram",
+          "acres": 4.9
         }
       ],
-      "kharifAcres": 139196.7,
-      "rabiAcres": 177270.7,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 158312.8,
-      "kharifOverWc": 0.879,
-      "totalOverWc": 1.999
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 174330.1
+        },
+        {
+          "crop": "maize",
+          "acres": 2849.1
+        },
+        {
+          "crop": "black_gram",
+          "acres": 1816.2
+        }
+      ],
+      "paddyKharifOverWc": 0.871,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "East Godavari",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 200367.6,
+      "rabiAcres": 179094.3,
+      "wcObservedAcres": 31149.4,
+      "wcFullAcres": 191008.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.987,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 326381.2
+          "acres": 188422.5
         },
         {
-          "crop": "maize",
-          "acres": 23089.5
+          "crop": "black_gram",
+          "acres": 7106.7
         },
         {
           "crop": "sugarcane",
           "acres": 2661.3
         }
       ],
-      "kharifAcres": 193260.8,
-      "rabiAcres": 163361.1,
-      "wcObservedAcres": 6898.1,
-      "wcFullAcres": 184233.4,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.936
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 137958.7
+        },
+        {
+          "crop": "maize",
+          "acres": 22721.3
+        },
+        {
+          "crop": "tobacco",
+          "acres": 12590.0
+        }
+      ],
+      "paddyKharifOverWc": 0.986,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Eluru",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 243638.1,
+      "rabiAcres": 216918.7,
+      "wcObservedAcres": 432040.1,
+      "wcFullAcres": 432040.1,
+      "kharifOverWc": 0.564,
+      "totalOverWc": 1.066,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 299646.9
-        },
-        {
-          "crop": "maize",
-          "acres": 73340.8
+          "acres": 220472.0
         },
         {
           "crop": "cotton",
-          "acres": 9357.9
+          "acres": 9355.4
+        },
+        {
+          "crop": "black_gram",
+          "acres": 6071.4
         }
       ],
-      "kharifAcres": 237388.8,
-      "rabiAcres": 155399.4,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 226300.1,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.736
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 79174.9
+        },
+        {
+          "crop": "maize",
+          "acres": 72382.0
+        },
+        {
+          "crop": "black_gram",
+          "acres": 23682.5
+        }
+      ],
+      "paddyKharifOverWc": 0.51,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Guntur",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 270609.6,
+      "rabiAcres": 152663.9,
+      "wcObservedAcres": 724363.4,
+      "wcFullAcres": 724363.4,
+      "kharifOverWc": 0.374,
+      "totalOverWc": 0.584,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 154082.3
+          "acres": 152476.1
         },
         {
           "crop": "cotton",
           "acres": 68801.4
         },
         {
-          "crop": "maize",
-          "acres": 64153.4
+          "crop": "chilli",
+          "acres": 41400.0
         }
       ],
-      "kharifAcres": 263473.2,
-      "rabiAcres": 87388.7,
-      "wcObservedAcres": 1096967.6,
-      "wcFullAcres": 1096967.6,
-      "kharifOverWc": 0.24,
-      "totalOverWc": 0.32
+      "top3Rabi": [
+        {
+          "crop": "maize",
+          "acres": 63884.1
+        },
+        {
+          "crop": "jowar",
+          "acres": 29380.8
+        },
+        {
+          "crop": "green_gram",
+          "acres": 24139.7
+        }
+      ],
+      "paddyKharifOverWc": 0.21,
+      "warning": "kharif/cropland 0.374 < 0.4 (sparse sown vs WC or incomplete APY)"
     },
     {
       "state": "Andhra Pradesh",
       "district": "Kakinada",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 231418.8,
+      "rabiAcres": 185790.8,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 220608.9,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.891,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 383319.2
+          "acres": 221369.0
         },
         {
           "crop": "cotton",
           "acres": 5100.2
         },
         {
-          "crop": "maize",
-          "acres": 1853.3
+          "crop": "black_gram",
+          "acres": 2300.5
         }
       ],
-      "kharifAcres": 229103.4,
-      "rabiAcres": 164890.7,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 218401.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.804
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 161950.1
+        },
+        {
+          "crop": "black_gram",
+          "acres": 11359.4
+        },
+        {
+          "crop": "green_gram",
+          "acres": 9315.9
+        }
+      ],
+      "paddyKharifOverWc": 1.003,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Khammam",
       "year": "2022-23",
       "fill": "state_average",
-      "top3": [
+      "kharifAcres": 317342.3,
+      "rabiAcres": 181455.1,
+      "wcObservedAcres": 92674.9,
+      "wcFullAcres": 302518.9,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.649,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 202349.4
+          "acres": 138032.7
         },
         {
           "crop": "cotton",
-          "acres": 66902.2
+          "acres": 65178.6
         },
         {
           "crop": "groundnut",
-          "acres": 56449.6
+          "acres": 47246.5
         }
       ],
-      "kharifAcres": 312098.0,
-      "rabiAcres": 132837.0,
-      "wcObservedAcres": 94126.2,
-      "wcFullAcres": 297519.5,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.495
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 64316.8
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 31277.5
+        },
+        {
+          "crop": "black_gram",
+          "acres": 29826.2
+        }
+      ],
+      "paddyKharifOverWc": 0.456,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Krishna",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 415813.5,
+      "rabiAcres": 368438.5,
+      "wcObservedAcres": 865609.5,
+      "wcFullAcres": 865609.5,
+      "kharifOverWc": 0.48,
+      "totalOverWc": 0.906,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 413720.5
-        },
-        {
-          "crop": "maize",
-          "acres": 16477.0
+          "acres": 402222.7
         },
         {
           "crop": "sugarcane",
           "acres": 8043.3
+        },
+        {
+          "crop": "black_gram",
+          "acres": 2957.8
         }
       ],
-      "kharifAcres": 412853.1,
-      "rabiAcres": 29074.4,
-      "wcObservedAcres": 1706406.2,
-      "wcFullAcres": 1706406.2,
-      "kharifOverWc": 0.242,
-      "totalOverWc": 0.259
+      "top3Rabi": [
+        {
+          "crop": "black_gram",
+          "acres": 323660.6
+        },
+        {
+          "crop": "maize",
+          "acres": 16296.6
+        },
+        {
+          "crop": "paddy",
+          "acres": 11497.8
+        }
+      ],
+      "paddyKharifOverWc": 0.465,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Kurnool",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 998358.6,
+      "rabiAcres": 220699.4,
+      "wcObservedAcres": 9708.0,
+      "wcFullAcres": 951724.1,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.281,
+      "top3Kharif": [
         {
           "crop": "cotton",
           "acres": 673509.4
         },
         {
-          "crop": "groundnut",
-          "acres": 146632.1
+          "crop": "chilli",
+          "acres": 125460.2
         },
         {
-          "crop": "chilli",
-          "acres": 128993.8
+          "crop": "groundnut",
+          "acres": 108392.6
         }
       ],
-      "kharifAcres": 995788.7,
-      "rabiAcres": 200913.7,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 949274.2,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.261
+      "top3Rabi": [
+        {
+          "crop": "bengal_gram",
+          "acres": 120814.6
+        },
+        {
+          "crop": "groundnut",
+          "acres": 38239.5
+        },
+        {
+          "crop": "maize",
+          "acres": 26586.0
+        }
+      ],
+      "paddyKharifOverWc": 0.03,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Nandyal",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 537745.0,
+      "rabiAcres": 412371.3,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 512626.3,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.853,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 242647.2
+          "acres": 159214.7
         },
         {
           "crop": "maize",
-          "acres": 174826.8
+          "acres": 121568.2
         },
+        {
+          "crop": "cotton",
+          "acres": 82095.7
+        }
+      ],
+      "top3Rabi": [
         {
           "crop": "bengal_gram",
           "acres": 129428.7
+        },
+        {
+          "crop": "paddy",
+          "acres": 83432.5
+        },
+        {
+          "crop": "black_gram",
+          "acres": 64267.1
         }
       ],
-      "kharifAcres": 510254.5,
-      "rabiAcres": 280189.9,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 486420.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.625
+      "paddyKharifOverWc": 0.311,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Ntr",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 277582.9,
+      "rabiAcres": 79429.4,
+      "wcObservedAcres": 617131.1,
+      "wcFullAcres": 617131.1,
+      "kharifOverWc": 0.45,
+      "totalOverWc": 0.579,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 158102.7
+          "acres": 114001.9
         },
         {
           "crop": "cotton",
-          "acres": 96892.3
+          "acres": 96884.9
         },
         {
           "crop": "chilli",
-          "acres": 45415.4
+          "acres": 45351.2
         }
       ],
-      "kharifAcres": 265931.9,
-      "rabiAcres": 76666.8,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 253509.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.351
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 44100.8
+        },
+        {
+          "crop": "maize",
+          "acres": 23319.3
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 9123.1
+        }
+      ],
+      "paddyKharifOverWc": 0.185,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Palnadu",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 551348.1,
+      "rabiAcres": 119435.7,
+      "wcObservedAcres": 283871.7,
+      "wcFullAcres": 525594.0,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.276,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 259336.7
+          "acres": 259316.9
         },
         {
           "crop": "chilli",
-          "acres": 144778.8
+          "acres": 143063.9
         },
         {
           "crop": "paddy",
-          "acres": 144489.7
+          "acres": 95434.4
         }
       ],
-      "kharifAcres": 545368.1,
-      "rabiAcres": 111286.2,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 519893.4,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.263
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 49055.3
+        },
+        {
+          "crop": "maize",
+          "acres": 33804.0
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 23005.5
+        }
+      ],
+      "paddyKharifOverWc": 0.182,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Parvathipuram Manyam",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 219278.5,
+      "rabiAcres": 46025.8,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 209035.8,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.269,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 179924.6
-        },
-        {
-          "crop": "maize",
-          "acres": 30846.1
+          "acres": 176479.9
         },
         {
           "crop": "cotton",
           "acres": 21856.4
+        },
+        {
+          "crop": "maize",
+          "acres": 16116.2
         }
       ],
-      "kharifAcres": 218569.3,
-      "rabiAcres": 18611.9,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 208359.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.138
+      "top3Rabi": [
+        {
+          "crop": "black_gram",
+          "acres": 18967.8
+        },
+        {
+          "crop": "maize",
+          "acres": 14729.9
+        },
+        {
+          "crop": "green_gram",
+          "acres": 8236.0
+        }
+      ],
+      "paddyKharifOverWc": 0.844,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Prakasam",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 379553.3,
+      "rabiAcres": 304566.8,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 361823.9,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.891,
+      "top3Kharif": [
         {
           "crop": "red_gram",
-          "acres": 146006.9
+          "acres": 144971.6
         },
         {
           "crop": "cotton",
-          "acres": 121256.9
+          "acres": 115121.3
         },
+        {
+          "crop": "chilli",
+          "acres": 68986.8
+        }
+      ],
+      "top3Rabi": [
         {
           "crop": "bengal_gram",
           "acres": 99949.0
+        },
+        {
+          "crop": "black_gram",
+          "acres": 63879.1
+        },
+        {
+          "crop": "tobacco",
+          "acres": 58934.5
         }
       ],
-      "kharifAcres": 371470.5,
-      "rabiAcres": 173131.6,
-      "wcObservedAcres": 4641.5,
-      "wcFullAcres": 354118.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.538
+      "paddyKharifOverWc": 0.085,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Sri Potti Sriramulu Nellore",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 92706.4,
+      "rabiAcres": 413925.6,
+      "wcObservedAcres": 532702.8,
+      "wcFullAcres": 532702.8,
+      "kharifOverWc": 0.174,
+      "totalOverWc": 0.951,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 371870.8
-        },
-        {
-          "crop": "cotton",
-          "acres": 38686.8
+          "acres": 60624.7
         },
         {
           "crop": "groundnut",
-          "acres": 20702.5
+          "acres": 15416.9
+        },
+        {
+          "crop": "cotton",
+          "acres": 12866.8
         }
       ],
-      "kharifAcres": 90489.9,
-      "rabiAcres": 369599.9,
-      "wcObservedAcres": 542410.7,
-      "wcFullAcres": 542410.7,
-      "kharifOverWc": 0.167,
-      "totalOverWc": 0.848
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 311246.0
+        },
+        {
+          "crop": "cotton",
+          "acres": 25820.0
+        },
+        {
+          "crop": "black_gram",
+          "acres": 25061.4
+        }
+      ],
+      "paddyKharifOverWc": 0.114,
+      "warning": "kharif/cropland 0.174 < 0.4 (sparse sown vs WC or incomplete APY)"
     },
     {
       "state": "Andhra Pradesh",
       "district": "Sri Sathya Sai",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 642052.9,
+      "rabiAcres": 80897.2,
+      "wcObservedAcres": 550172.1,
+      "wcFullAcres": 612061.9,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.181,
+      "top3Kharif": [
         {
           "crop": "groundnut",
-          "acres": 504756.4
+          "acres": 453153.5
         },
         {
           "crop": "red_gram",
@@ -565,1185 +879,1621 @@
         },
         {
           "crop": "maize",
-          "acres": 69515.6
+          "acres": 52813.8
         }
       ],
-      "kharifAcres": 633784.8,
-      "rabiAcres": 78804.3,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 604180.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.179
+      "top3Rabi": [
+        {
+          "crop": "groundnut",
+          "acres": 51602.9
+        },
+        {
+          "crop": "maize",
+          "acres": 16701.8
+        },
+        {
+          "crop": "paddy",
+          "acres": 5461.0
+        }
+      ],
+      "paddyKharifOverWc": 0.017,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Srikakulam",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 405259.6,
+      "rabiAcres": 156785.7,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 386329.5,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.455,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 394965.2
+          "acres": 373415.2
         },
         {
           "crop": "maize",
-          "acres": 70630.0
-        },
-        {
-          "crop": "groundnut",
-          "acres": 9926.2
-        }
-      ],
-      "kharifAcres": 405148.4,
-      "rabiAcres": 76839.8,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 386223.5,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.248
-    },
-    {
-      "state": "Andhra Pradesh",
-      "district": "Suryapet",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 202349.4
+          "acres": 25395.0
         },
         {
           "crop": "cotton",
-          "acres": 66902.2
-        },
-        {
-          "crop": "groundnut",
-          "acres": 56449.6
+          "acres": 3412.5
         }
       ],
-      "kharifAcres": 312098.0,
-      "rabiAcres": 132837.0,
-      "wcObservedAcres": 224.8,
-      "wcFullAcres": 297519.5,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.495
+      "top3Rabi": [
+        {
+          "crop": "black_gram",
+          "acres": 50762.8
+        },
+        {
+          "crop": "maize",
+          "acres": 45235.0
+        },
+        {
+          "crop": "green_gram",
+          "acres": 28837.2
+        }
+      ],
+      "paddyKharifOverWc": 0.967,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Tirupati",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 72984.9,
+      "rabiAcres": 209745.2,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 141435.8,
+      "kharifOverWc": 0.516,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 248580.2
+          "acres": 54076.5
         },
         {
           "crop": "groundnut",
-          "acres": 24023.5
+          "acres": 12775.3
         },
         {
           "crop": "sugarcane",
           "acres": 5236.2
         }
       ],
-      "kharifAcres": 72844.1,
-      "rabiAcres": 207242.0,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 140113.1,
-      "kharifOverWc": 0.52,
-      "totalOverWc": 1.999
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 194503.8
+        },
+        {
+          "crop": "groundnut",
+          "acres": 11248.2
+        },
+        {
+          "crop": "black_gram",
+          "acres": 1843.4
+        }
+      ],
+      "paddyKharifOverWc": 0.382,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Visakhapatnam",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 12869.2,
+      "rabiAcres": 3706.6,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 12268.1,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.351,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 13541.4
-        },
-        {
-          "crop": "maize",
-          "acres": 1939.8
+          "acres": 12375.0
         },
         {
           "crop": "groundnut",
-          "acres": 160.6
+          "acres": 145.8
+        },
+        {
+          "crop": "sugarcane",
+          "acres": 98.8
         }
       ],
-      "kharifAcres": 12790.2,
-      "rabiAcres": 3064.1,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 12192.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.3
+      "top3Rabi": [
+        {
+          "crop": "maize",
+          "acres": 1865.6
+        },
+        {
+          "crop": "paddy",
+          "acres": 1166.3
+        },
+        {
+          "crop": "black_gram",
+          "acres": 573.3
+        }
+      ],
+      "paddyKharifOverWc": 1.009,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Vizianagaram",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 279651.2,
+      "rabiAcres": 136938.2,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 266588.4,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.563,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 233526.6
+          "acres": 231396.5
         },
         {
           "crop": "maize",
-          "acres": 91073.0
+          "acres": 30581.7
         },
         {
           "crop": "sugarcane",
           "acres": 11134.6
         }
       ],
-      "kharifAcres": 279169.3,
-      "rabiAcres": 63501.0,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 266129.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.288
+      "top3Rabi": [
+        {
+          "crop": "maize",
+          "acres": 60491.3
+        },
+        {
+          "crop": "black_gram",
+          "acres": 49126.9
+        },
+        {
+          "crop": "green_gram",
+          "acres": 24310.2
+        }
+      ],
+      "paddyKharifOverWc": 0.868,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "West Godavari",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 210026.9,
+      "rabiAcres": 225821.8,
+      "wcObservedAcres": 93593.9,
+      "wcFullAcres": 218033.4,
+      "kharifOverWc": 0.963,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 434818.3
+          "acres": 209769.9
+        },
+        {
+          "crop": "sugarcane",
+          "acres": 232.3
+        },
+        {
+          "crop": "black_gram",
+          "acres": 24.7
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 225048.4
         },
         {
           "crop": "maize",
           "acres": 518.9
         },
         {
-          "crop": "sugarcane",
-          "acres": 232.3
+          "crop": "black_gram",
+          "acres": 224.9
         }
       ],
-      "kharifAcres": 210002.2,
-      "rabiAcres": 225577.2,
-      "wcObservedAcres": 372166.8,
-      "wcFullAcres": 372166.8,
-      "kharifOverWc": 0.564,
-      "totalOverWc": 1.17
+      "paddyKharifOverWc": 0.962,
+      "warning": null
     },
     {
       "state": "Andhra Pradesh",
       "district": "Y.S.R. Kadapa",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 222829.4,
+      "rabiAcres": 288937.4,
+      "wcObservedAcres": 73201.3,
+      "wcFullAcres": 256011.4,
+      "kharifOverWc": 0.87,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
+        {
+          "crop": "cotton",
+          "acres": 114318.2
+        },
+        {
+          "crop": "paddy",
+          "acres": 68240.5
+        },
+        {
+          "crop": "black_gram",
+          "acres": 9810.1
+        }
+      ],
+      "top3Rabi": [
         {
           "crop": "bengal_gram",
           "acres": 173838.4
         },
         {
-          "crop": "cotton",
-          "acres": 122870.5
+          "crop": "black_gram",
+          "acres": 39591.2
         },
         {
           "crop": "paddy",
-          "acres": 94016.0
+          "acres": 25775.5
         }
       ],
-      "kharifAcres": 206878.8,
-      "rabiAcres": 225846.6,
-      "wcObservedAcres": 31276.5,
-      "wcFullAcres": 216470.9,
-      "kharifOverWc": 0.956,
-      "totalOverWc": 1.999
+      "paddyKharifOverWc": 0.267,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Adilabad",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 457198.6,
+      "rabiAcres": 162923.7,
+      "wcObservedAcres": 743473.8,
+      "wcFullAcres": 743473.8,
+      "kharifOverWc": 0.615,
+      "totalOverWc": 0.834,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 371628.6
-        },
-        {
-          "crop": "bengal_gram",
-          "acres": 107797.1
+          "acres": 371606.4
         },
         {
           "crop": "red_gram",
-          "acres": 76182.5
+          "acres": 75923.0
+        },
+        {
+          "crop": "jowar",
+          "acres": 2962.8
         }
       ],
-      "kharifAcres": 451920.5,
-      "rabiAcres": 123772.4,
-      "wcObservedAcres": 601077.8,
-      "wcFullAcres": 601077.8,
-      "kharifOverWc": 0.752,
-      "totalOverWc": 0.958
+      "top3Rabi": [
+        {
+          "crop": "bengal_gram",
+          "acres": 107787.2
+        },
+        {
+          "crop": "jowar",
+          "acres": 38793.0
+        },
+        {
+          "crop": "maize",
+          "acres": 14300.0
+        }
+      ],
+      "paddyKharifOverWc": 0.002,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Bhadradri Kothagudem",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 226706.5
-        },
+      "kharifAcres": 420130.4,
+      "rabiAcres": 103668.0,
+      "wcObservedAcres": 112008.7,
+      "wcFullAcres": 400505.6,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.308,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 168856.7
+          "acres": 168710.9
+        },
+        {
+          "crop": "paddy",
+          "acres": 164285.3
         },
         {
           "crop": "maize",
-          "acres": 83494.3
+          "acres": 54985.8
         }
       ],
-      "kharifAcres": 419557.1,
-      "rabiAcres": 99259.6,
-      "wcObservedAcres": 45510.7,
-      "wcFullAcres": 399959.1,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.297
-    },
-    {
-      "state": "Telangana",
-      "district": "Chandrapur",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
+      "top3Rabi": [
         {
           "crop": "paddy",
-          "acres": 382676.9
-        },
-        {
-          "crop": "cotton",
-          "acres": 156348.8
+          "acres": 62421.2
         },
         {
           "crop": "maize",
-          "acres": 39808.8
+          "acres": 28508.5
+        },
+        {
+          "crop": "chilli",
+          "acres": 5404.2
         }
       ],
-      "kharifAcres": 407337.1,
-      "rabiAcres": 219939.0,
-      "wcObservedAcres": 1005.3,
-      "wcFullAcres": 388309.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.615
-    },
-    {
-      "state": "Telangana",
-      "district": "Gulbarga",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 382676.9
-        },
-        {
-          "crop": "cotton",
-          "acres": 156348.8
-        },
-        {
-          "crop": "maize",
-          "acres": 39808.8
-        }
-      ],
-      "kharifAcres": 407337.1,
-      "rabiAcres": 219939.0,
-      "wcObservedAcres": 147582.6,
-      "wcFullAcres": 388309.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.615
-    },
-    {
-      "state": "Telangana",
-      "district": "Guntur",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 382676.9
-        },
-        {
-          "crop": "cotton",
-          "acres": 156348.8
-        },
-        {
-          "crop": "maize",
-          "acres": 39808.8
-        }
-      ],
-      "kharifAcres": 407337.1,
-      "rabiAcres": 219939.0,
-      "wcObservedAcres": 12.5,
-      "wcFullAcres": 388309.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.615
+      "paddyKharifOverWc": 0.41,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Hanumakonda",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 250823.9,
+      "rabiAcres": 180122.2,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 239107.7,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.802,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 281912.2
+          "acres": 148015.9
         },
         {
           "crop": "cotton",
-          "acres": 92234.4
+          "acres": 92086.1
+        },
+        {
+          "crop": "chilli",
+          "acres": 4840.8
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 133896.3
         },
         {
           "crop": "maize",
-          "acres": 49626.1
+          "acres": 45025.0
+        },
+        {
+          "crop": "chilli",
+          "acres": 489.3
         }
       ],
-      "kharifAcres": 250717.7,
-      "rabiAcres": 179932.0,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 239006.4,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.802
+      "paddyKharifOverWc": 0.619,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Jagitial",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 377855.7,
+      "rabiAcres": 324992.5,
+      "wcObservedAcres": 364733.8,
+      "wcFullAcres": 364733.8,
+      "kharifOverWc": 1.036,
+      "totalOverWc": 1.927,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 600771.6
+          "acres": 301954.9
         },
         {
           "crop": "maize",
-          "acres": 71032.8
+          "acres": 46626.2
         },
         {
           "crop": "cotton",
-          "acres": 21367.2
+          "acres": 21362.2
         }
       ],
-      "kharifAcres": 377724.7,
-      "rabiAcres": 324243.8,
-      "wcObservedAcres": 400107.8,
-      "wcFullAcres": 400107.8,
-      "kharifOverWc": 0.944,
-      "totalOverWc": 1.754
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 298816.7
+        },
+        {
+          "crop": "maize",
+          "acres": 24406.6
+        },
+        {
+          "crop": "groundnut",
+          "acres": 395.4
+        }
+      ],
+      "paddyKharifOverWc": 0.828,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Jangoan",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 375723.2,
+      "rabiAcres": 203965.4,
+      "wcObservedAcres": 66332.6,
+      "wcFullAcres": 358172.7,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.618,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 406156.6
+          "acres": 213414.7
         },
         {
           "crop": "cotton",
-          "acres": 149172.3
+          "acres": 148959.8
+        },
+        {
+          "crop": "red_gram",
+          "acres": 6699.0
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 192741.9
         },
         {
           "crop": "maize",
-          "acres": 13289.3
+          "acres": 9244.2
+        },
+        {
+          "crop": "tobacco",
+          "acres": 738.8
         }
       ],
-      "kharifAcres": 374378.9,
-      "rabiAcres": 203051.1,
-      "wcObservedAcres": 71325.4,
-      "wcFullAcres": 356891.2,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.618
+      "paddyKharifOverWc": 0.596,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Jayashankar Bhupalapally",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 227391.0,
+      "rabiAcres": 97196.3,
+      "wcObservedAcres": 11061.5,
+      "wcFullAcres": 216769.3,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.497,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 193989.8
+          "acres": 109717.1
         },
         {
           "crop": "cotton",
-          "acres": 101070.9
+          "acres": 101038.8
         },
         {
           "crop": "chilli",
-          "acres": 17467.9
+          "acres": 16195.3
         }
       ],
-      "kharifAcres": 227326.7,
-      "rabiAcres": 96845.4,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 216708.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.496
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 84272.7
+        },
+        {
+          "crop": "maize",
+          "acres": 11030.8
+        },
+        {
+          "crop": "chilli",
+          "acres": 1272.6
+        }
+      ],
+      "paddyKharifOverWc": 0.506,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Jogulamba Gadwal",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 394584.7,
+      "rabiAcres": 146604.9,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 376153.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.439,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 235827.1
+          "acres": 235757.9
         },
         {
           "crop": "paddy",
-          "acres": 158021.2
+          "acres": 88196.7
+        },
+        {
+          "crop": "chilli",
+          "acres": 36739.6
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 69824.5
         },
         {
           "crop": "maize",
-          "acres": 43359.5
+          "acres": 32556.1
+        },
+        {
+          "crop": "groundnut",
+          "acres": 16239.7
         }
       ],
-      "kharifAcres": 394122.6,
-      "rabiAcres": 134355.9,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 375712.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.407
+      "paddyKharifOverWc": 0.234,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Kamareddy",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 441376.5,
+      "rabiAcres": 408793.2,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 425297.5,
+      "kharifOverWc": 1.038,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 560967.9
+          "acres": 301529.9
         },
         {
           "crop": "maize",
-          "acres": 112548.9
+          "acres": 74499.7
+        },
+        {
+          "crop": "cotton",
+          "acres": 29588.4
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 259438.0
         },
         {
           "crop": "bengal_gram",
           "acres": 88050.9
+        },
+        {
+          "crop": "maize",
+          "acres": 38049.2
         }
       ],
-      "kharifAcres": 431292.1,
-      "rabiAcres": 386672.4,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 411146.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.989
+      "paddyKharifOverWc": 0.709,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Karimnagar",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 330589.4,
+      "rabiAcres": 292755.2,
+      "wcObservedAcres": 840.9,
+      "wcFullAcres": 315147.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.978,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 543804.0
+          "acres": 272472.8
         },
         {
           "crop": "cotton",
-          "acres": 51832.7
+          "acres": 51714.1
         },
         {
           "crop": "maize",
-          "acres": 24248.4
+          "acres": 4307.0
         }
       ],
-      "kharifAcres": 330448.6,
-      "rabiAcres": 292023.7,
-      "wcObservedAcres": 789.2,
-      "wcFullAcres": 315012.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.976
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 271331.2
+        },
+        {
+          "crop": "maize",
+          "acres": 19941.4
+        },
+        {
+          "crop": "groundnut",
+          "acres": 568.3
+        }
+      ],
+      "paddyKharifOverWc": 0.865,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Khammam",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 621083.6,
+      "rabiAcres": 311265.8,
+      "wcObservedAcres": 942237.9,
+      "wcFullAcres": 942237.9,
+      "kharifOverWc": 0.659,
+      "totalOverWc": 0.99,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 504838.0
+          "acres": 289960.4
         },
         {
           "crop": "cotton",
-          "acres": 233976.3
+          "acres": 233830.5
         },
         {
-          "crop": "maize",
-          "acres": 94203.8
+          "crop": "chilli",
+          "acres": 69399.4
         }
       ],
-      "kharifAcres": 610505.0,
-      "rabiAcres": 307079.9,
-      "wcObservedAcres": 965943.3,
-      "wcFullAcres": 965943.3,
-      "kharifOverWc": 0.632,
-      "totalOverWc": 0.95
-    },
-    {
-      "state": "Telangana",
-      "district": "Krishna",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
+      "top3Rabi": [
         {
           "crop": "paddy",
-          "acres": 382676.9
-        },
-        {
-          "crop": "cotton",
-          "acres": 156348.8
+          "acres": 214877.6
         },
         {
           "crop": "maize",
-          "acres": 39808.8
+          "acres": 91233.6
+        },
+        {
+          "crop": "green_gram",
+          "acres": 3459.5
         }
       ],
-      "kharifAcres": 407337.1,
-      "rabiAcres": 219939.0,
-      "wcObservedAcres": 1633.8,
-      "wcFullAcres": 388309.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.615
+      "paddyKharifOverWc": 0.308,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Kumuram Bheem Asifabad",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 422020.7,
+      "rabiAcres": 41627.3,
+      "wcObservedAcres": 1492.0,
+      "wcFullAcres": 402307.7,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.152,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 319192.9
+          "acres": 319155.9
         },
         {
           "crop": "paddy",
-          "acres": 76867.0
+          "acres": 58796.2
         },
         {
           "crop": "red_gram",
-          "acres": 39603.5
+          "acres": 39227.9
         }
       ],
-      "kharifAcres": 418576.1,
-      "rabiAcres": 29252.3,
-      "wcObservedAcres": 525.3,
-      "wcFullAcres": 399023.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.122
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 18070.8
+        },
+        {
+          "crop": "jowar",
+          "acres": 10203.0
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 7877.7
+        }
+      ],
+      "paddyKharifOverWc": 0.146,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Mahabubabad",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 425121.9,
+      "rabiAcres": 195257.4,
+      "wcObservedAcres": 212832.4,
+      "wcFullAcres": 405264.0,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.531,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 356367.4
-        },
-        {
-          "crop": "maize",
-          "acres": 99983.6
+          "acres": 212124.8
         },
         {
           "crop": "cotton",
-          "acres": 96571.1
+          "acres": 96514.3
+        },
+        {
+          "crop": "chilli",
+          "acres": 56105.2
         }
       ],
-      "kharifAcres": 422134.4,
-      "rabiAcres": 190574.8,
-      "wcObservedAcres": 200021.4,
-      "wcFullAcres": 402416.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.523
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 144242.6
+        },
+        {
+          "crop": "maize",
+          "acres": 45546.4
+        },
+        {
+          "crop": "green_gram",
+          "acres": 2552.6
+        }
+      ],
+      "paddyKharifOverWc": 0.523,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Mahabubnagar",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 350634.6,
+      "rabiAcres": 163949.2,
+      "wcObservedAcres": 11872.8,
+      "wcFullAcres": 334256.0,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.539,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 335791.0
+          "acres": 188877.2
         },
         {
           "crop": "cotton",
-          "acres": 105209.9
+          "acres": 105202.5
         },
         {
           "crop": "maize",
-          "acres": 33705.1
+          "acres": 28856.9
         }
       ],
-      "kharifAcres": 336275.3,
-      "rabiAcres": 163447.6,
-      "wcObservedAcres": 10512.2,
-      "wcFullAcres": 320567.5,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.559
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 146913.8
+        },
+        {
+          "crop": "groundnut",
+          "acres": 11636.2
+        },
+        {
+          "crop": "maize",
+          "acres": 4848.2
+        }
+      ],
+      "paddyKharifOverWc": 0.565,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Mancherial",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 260952.8
-        },
+      "kharifAcres": 328617.5,
+      "rabiAcres": 107619.2,
+      "wcObservedAcres": 3533.6,
+      "wcFullAcres": 313267.4,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.393,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 167206.1
+          "acres": 167040.5
+        },
+        {
+          "crop": "paddy",
+          "acres": 157613.5
         },
         {
           "crop": "red_gram",
-          "acres": 2930.7
+          "acres": 2705.8
         }
       ],
-      "kharifAcres": 328553.3,
-      "rabiAcres": 106764.2,
-      "wcObservedAcres": 5675.8,
-      "wcFullAcres": 313206.2,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.39
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 103339.3
+        },
+        {
+          "crop": "maize",
+          "acres": 2142.4
+        },
+        {
+          "crop": "jowar",
+          "acres": 437.4
+        }
+      ],
+      "paddyKharifOverWc": 0.503,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Medak",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 350313.3,
+      "rabiAcres": 271096.4,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 333949.8,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.861,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 555160.9
+          "acres": 294818.5
         },
         {
           "crop": "cotton",
-          "acres": 44313.3
+          "acres": 44273.8
         },
         {
           "crop": "maize",
-          "acres": 8643.7
+          "acres": 5278.2
         }
       ],
-      "kharifAcres": 347941.1,
-      "rabiAcres": 264738.4,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 331688.4,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.847
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 260342.4
+        },
+        {
+          "crop": "jowar",
+          "acres": 5994.8
+        },
+        {
+          "crop": "maize",
+          "acres": 3365.6
+        }
+      ],
+      "paddyKharifOverWc": 0.883,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Medchal Malkajgiri",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 19088.9,
+      "rabiAcres": 14307.4,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 18197.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.835,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 32192.8
+          "acres": 18246.2
         },
         {
           "crop": "maize",
-          "acres": 687.0
+          "acres": 392.9
         },
         {
           "crop": "cotton",
-          "acres": 217.5
+          "acres": 202.6
         }
       ],
-      "kharifAcres": 19032.0,
-      "rabiAcres": 14267.8,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 18143.0,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.835
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 13946.6
+        },
+        {
+          "crop": "maize",
+          "acres": 294.1
+        },
+        {
+          "crop": "sunflower",
+          "acres": 32.1
+        }
+      ],
+      "paddyKharifOverWc": 1.003,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Mulugu",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 130108.2,
+      "rabiAcres": 75715.4,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 124030.7,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.659,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 148959.8
+          "acres": 100089.9
         },
         {
           "crop": "cotton",
-          "acres": 27631.3
+          "acres": 27581.9
+        },
+        {
+          "crop": "maize",
+          "acres": 973.6
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 48870.0
         },
         {
           "crop": "chilli",
-          "acres": 20324.4
+          "acres": 19454.6
+        },
+        {
+          "crop": "maize",
+          "acres": 5060.7
         }
       ],
-      "kharifAcres": 130100.8,
-      "rabiAcres": 74712.2,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 124023.6,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.651
+      "paddyKharifOverWc": 0.807,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Nagarkurnool",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 522797.6,
+      "rabiAcres": 310467.7,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 498377.1,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.672,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 349774.7
+          "acres": 349549.8
         },
         {
           "crop": "paddy",
-          "acres": 278635.6
+          "acres": 123085.5
+        },
+        {
+          "crop": "maize",
+          "acres": 36833.5
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 155550.1
         },
         {
           "crop": "groundnut",
-          "acres": 118205.1
+          "acres": 117824.6
+        },
+        {
+          "crop": "maize",
+          "acres": 20949.6
         }
       ],
-      "kharifAcres": 520079.4,
-      "rabiAcres": 295102.7,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 495785.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.644
+      "paddyKharifOverWc": 0.247,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Nalgonda",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 1060955.2
-        },
+      "kharifAcres": 1194357.3,
+      "rabiAcres": 580466.9,
+      "wcObservedAcres": 483189.4,
+      "wcFullAcres": 1138567.5,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.559,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 682709.1
+          "acres": 682597.9
+        },
+        {
+          "crop": "paddy",
+          "acres": 504321.5
+        },
+        {
+          "crop": "red_gram",
+          "acres": 3857.3
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 556633.7
         },
         {
           "crop": "groundnut",
-          "acres": 20858.1
-        }
-      ],
-      "kharifAcres": 1193981.7,
-      "rabiAcres": 578524.7,
-      "wcObservedAcres": 515511.0,
-      "wcFullAcres": 1138209.4,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.557
-    },
-    {
-      "state": "Telangana",
-      "district": "Nanded",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 382676.9
+          "acres": 20791.4
         },
         {
-          "crop": "cotton",
-          "acres": 156348.8
-        },
-        {
-          "crop": "maize",
-          "acres": 39808.8
+          "crop": "green_gram",
+          "acres": 1255.3
         }
       ],
-      "kharifAcres": 407337.1,
-      "rabiAcres": 219939.0,
-      "wcObservedAcres": 24156.4,
-      "wcFullAcres": 388309.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.615
+      "paddyKharifOverWc": 0.443,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Narayanpet",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 298799.4
-        },
+      "kharifAcres": 446407.5,
+      "rabiAcres": 153029.7,
+      "wcObservedAcres": 40010.0,
+      "wcFullAcres": 425555.3,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.409,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 217618.0
+          "acres": 217415.3
+        },
+        {
+          "crop": "paddy",
+          "acres": 158930.5
         },
         {
           "crop": "red_gram",
-          "acres": 59463.3
+          "acres": 59386.7
         }
       ],
-      "kharifAcres": 439174.8,
-      "rabiAcres": 150758.8,
-      "wcObservedAcres": 29088.2,
-      "wcFullAcres": 418660.4,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.409
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 139868.8
+        },
+        {
+          "crop": "groundnut",
+          "acres": 10089.3
+        },
+        {
+          "crop": "jowar",
+          "acres": 2093.0
+        }
+      ],
+      "paddyKharifOverWc": 0.373,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Nirmal",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 233509.3
-        },
+      "kharifAcres": 307848.4,
+      "rabiAcres": 266134.6,
+      "wcObservedAcres": 120661.8,
+      "wcFullAcres": 293468.4,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.956,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 142512.9
+          "acres": 142510.4
+        },
+        {
+          "crop": "paddy",
+          "acres": 125858.0
         },
         {
           "crop": "maize",
-          "acres": 111681.6
+          "acres": 27848.7
         }
       ],
-      "kharifAcres": 307037.8,
-      "rabiAcres": 259265.0,
-      "wcObservedAcres": 133561.5,
-      "wcFullAcres": 292695.8,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.935
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 107651.3
+        },
+        {
+          "crop": "maize",
+          "acres": 83832.8
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 67632.6
+        }
+      ],
+      "paddyKharifOverWc": 0.429,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Nizamabad",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 460744.6,
+      "rabiAcres": 452884.2,
+      "wcObservedAcres": 169592.2,
+      "wcFullAcres": 457042.9,
+      "kharifOverWc": 1.008,
+      "totalOverWc": 1.999,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 818016.4
+          "acres": 418188.1
         },
         {
           "crop": "maize",
-          "acres": 61472.3
+          "acres": 37518.0
+        },
+        {
+          "crop": "cotton",
+          "acres": 2048.5
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 399828.2
+        },
+        {
+          "crop": "maize",
+          "acres": 23954.4
         },
         {
           "crop": "bengal_gram",
           "acres": 21317.7
         }
       ],
-      "kharifAcres": 460556.8,
-      "rabiAcres": 445236.3,
-      "wcObservedAcres": 205362.0,
-      "wcFullAcres": 453123.1,
-      "kharifOverWc": 1.016,
-      "totalOverWc": 1.999
+      "paddyKharifOverWc": 0.915,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Peddapalli",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 283881.6,
+      "rabiAcres": 219135.2,
+      "wcObservedAcres": 5576.2,
+      "wcFullAcres": 270621.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.859,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 421561.1
+          "acres": 214230.2
         },
         {
           "crop": "cotton",
-          "acres": 67056.9
+          "acres": 67049.5
         },
         {
           "crop": "maize",
-          "acres": 12597.4
+          "acres": 926.6
         }
       ],
-      "kharifAcres": 283847.0,
-      "rabiAcres": 219110.5,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 270588.2,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.859
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 207331.0
+        },
+        {
+          "crop": "maize",
+          "acres": 11670.8
+        },
+        {
+          "crop": "groundnut",
+          "acres": 39.5
+        }
+      ],
+      "paddyKharifOverWc": 0.792,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Rajanna Sircilla",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 239363.2,
+      "rabiAcres": 172672.0,
+      "wcObservedAcres": 27847.9,
+      "wcFullAcres": 228182.3,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.806,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 348425.5
+          "acres": 177418.9
         },
         {
           "crop": "cotton",
-          "acres": 57587.8
+          "acres": 57568.1
+        },
+        {
+          "crop": "red_gram",
+          "acres": 2073.2
+        }
+      ],
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 171006.5
         },
         {
           "crop": "maize",
-          "acres": 2305.5
+          "acres": 775.9
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 375.6
         }
       ],
-      "kharifAcres": 239234.7,
-      "rabiAcres": 172271.7,
-      "wcObservedAcres": 20742.6,
-      "wcFullAcres": 228059.8,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.804
+      "paddyKharifOverWc": 0.778,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Ranga Reddy",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 215947.5
-        },
+      "kharifAcres": 360224.7,
+      "rabiAcres": 114800.0,
+      "wcObservedAcres": 40879.6,
+      "wcFullAcres": 343398.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.383,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 142935.4
+          "acres": 142893.4
+        },
+        {
+          "crop": "paddy",
+          "acres": 125494.7
         },
         {
           "crop": "maize",
-          "acres": 85243.8
+          "acres": 71714.8
         }
       ],
-      "kharifAcres": 354961.4,
-      "rabiAcres": 113492.9,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 338380.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.384
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 90452.8
+        },
+        {
+          "crop": "maize",
+          "acres": 13529.0
+        },
+        {
+          "crop": "groundnut",
+          "acres": 4914.9
+        }
+      ],
+      "paddyKharifOverWc": 0.365,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Sangareddy",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 680823.7,
+      "rabiAcres": 170065.1,
+      "wcObservedAcres": 3304.2,
+      "wcFullAcres": 649021.6,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.311,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 366889.1
+          "acres": 366782.9
         },
         {
           "crop": "paddy",
-          "acres": 249692.2
+          "acres": 140180.2
         },
         {
           "crop": "red_gram",
-          "acres": 95241.7
+          "acres": 95214.5
         }
       ],
-      "kharifAcres": 651707.3,
-      "rabiAcres": 139940.5,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 621265.3,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.274
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 109512.0
+        },
+        {
+          "crop": "jowar",
+          "acres": 29771.2
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 24016.1
+        }
+      ],
+      "paddyKharifOverWc": 0.216,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Siddipet",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 540099.9,
+      "rabiAcres": 377682.7,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 514871.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.783,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 714845.1
+          "acres": 366162.7
         },
         {
           "crop": "cotton",
-          "acres": 123483.3
+          "acres": 123451.2
         },
         {
           "crop": "maize",
-          "acres": 54281.6
+          "acres": 37243.7
         }
       ],
-      "kharifAcres": 539852.8,
-      "rabiAcres": 370336.3,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 514635.6,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.769
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 348682.5
+        },
+        {
+          "crop": "maize",
+          "acres": 17037.9
+        },
+        {
+          "crop": "sunflower",
+          "acres": 7284.7
+        }
+      ],
+      "paddyKharifOverWc": 0.711,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Suryapet",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 608239.1,
+      "rabiAcres": 480572.3,
+      "wcObservedAcres": 770390.9,
+      "wcFullAcres": 770390.9,
+      "kharifOverWc": 0.79,
+      "totalOverWc": 1.413,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 950249.7
+          "acres": 472094.1
         },
         {
           "crop": "cotton",
-          "acres": 115706.9
+          "acres": 115684.7
         },
         {
           "crop": "chilli",
-          "acres": 13632.8
+          "acres": 13430.2
         }
       ],
-      "kharifAcres": 606027.5,
-      "rabiAcres": 479801.3,
-      "wcObservedAcres": 802806.9,
-      "wcFullAcres": 802806.9,
-      "kharifOverWc": 0.755,
-      "totalOverWc": 1.353
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 478155.6
+        },
+        {
+          "crop": "groundnut",
+          "acres": 862.4
+        },
+        {
+          "crop": "maize",
+          "acres": 521.4
+        }
+      ],
+      "paddyKharifOverWc": 0.613,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Vikarabad",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 633431.4,
+      "rabiAcres": 140642.3,
+      "wcObservedAcres": 799840.8,
+      "wcFullAcres": 799840.8,
+      "kharifOverWc": 0.792,
+      "totalOverWc": 0.968,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 243482.4
-        },
-        {
-          "crop": "paddy",
-          "acres": 225384.5
+          "acres": 243430.5
         },
         {
           "crop": "red_gram",
-          "acres": 155614.4
+          "acres": 154719.9
+        },
+        {
+          "crop": "paddy",
+          "acres": 134887.2
         }
       ],
-      "kharifAcres": 604144.5,
-      "rabiAcres": 133755.5,
-      "wcObservedAcres": 667844.8,
-      "wcFullAcres": 667844.8,
-      "kharifOverWc": 0.905,
-      "totalOverWc": 1.105
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 90497.3
+        },
+        {
+          "crop": "bengal_gram",
+          "acres": 18397.0
+        },
+        {
+          "crop": "groundnut",
+          "acres": 17025.5
+        }
+      ],
+      "paddyKharifOverWc": 0.169,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Wanaparthy",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 243378.7,
+      "rabiAcres": 212893.3,
+      "wcObservedAcres": 0,
+      "wcFullAcres": 232010.2,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.967,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 346421.4
-        },
-        {
-          "crop": "groundnut",
-          "acres": 30379.1
+          "acres": 183085.0
         },
         {
           "crop": "cotton",
-          "acres": 22160.4
+          "acres": 22155.4
+        },
+        {
+          "crop": "maize",
+          "acres": 13939.2
         }
       ],
-      "kharifAcres": 241110.2,
-      "rabiAcres": 191353.2,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 229847.7,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.882
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 163336.4
+        },
+        {
+          "crop": "groundnut",
+          "acres": 22669.4
+        },
+        {
+          "crop": "black_gram",
+          "acres": 21310.3
+        }
+      ],
+      "paddyKharifOverWc": 0.789,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Warangal",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
-        {
-          "crop": "paddy",
-          "acres": 247903.1
-        },
+      "kharifAcres": 296227.0,
+      "rabiAcres": 207422.4,
+      "wcObservedAcres": 15943.4,
+      "wcFullAcres": 282389.9,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.784,
+      "top3Kharif": [
         {
           "crop": "cotton",
-          "acres": 135665.6
+          "acres": 135376.5
+        },
+        {
+          "crop": "paddy",
+          "acres": 135312.2
         },
         {
           "crop": "maize",
-          "acres": 102412.7
+          "acres": 13996.0
         }
       ],
-      "kharifAcres": 295443.7,
-      "rabiAcres": 207007.3,
-      "wcObservedAcres": 0,
-      "wcFullAcres": 281643.2,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.784
+      "top3Rabi": [
+        {
+          "crop": "paddy",
+          "acres": 112590.9
+        },
+        {
+          "crop": "maize",
+          "acres": 88416.6
+        },
+        {
+          "crop": "chilli",
+          "acres": 5344.9
+        }
+      ],
+      "paddyKharifOverWc": 0.479,
+      "warning": null
     },
     {
       "state": "Telangana",
       "district": "Yadadri Bhuvanagiri",
       "year": "2022-23",
       "fill": "des_district",
-      "top3": [
+      "kharifAcres": 427303.9,
+      "rabiAcres": 291121.8,
+      "wcObservedAcres": 217668.5,
+      "wcFullAcres": 407344.0,
+      "kharifOverWc": 1.049,
+      "totalOverWc": 1.764,
+      "top3Kharif": [
         {
           "crop": "paddy",
-          "acres": 589711.1
+          "acres": 298853.7
         },
         {
           "crop": "cotton",
-          "acres": 117592.3
+          "acres": 117560.2
         },
         {
           "crop": "red_gram",
-          "acres": 10254.9
+          "acres": 10249.9
         }
       ],
-      "kharifAcres": 427019.7,
-      "rabiAcres": 291097.1,
-      "wcObservedAcres": 218533.3,
-      "wcFullAcres": 407073.1,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.764
-    },
-    {
-      "state": "Telangana",
-      "district": "Yavatmal",
-      "year": "2022-23",
-      "fill": "state_average",
-      "top3": [
+      "top3Rabi": [
         {
           "crop": "paddy",
-          "acres": 382676.9
+          "acres": 290857.4
         },
         {
-          "crop": "cotton",
-          "acres": 156348.8
+          "crop": "groundnut",
+          "acres": 81.5
         },
         {
-          "crop": "maize",
-          "acres": 39808.8
+          "crop": "chilli",
+          "acres": 71.7
         }
       ],
-      "kharifAcres": 407337.1,
-      "rabiAcres": 219939.0,
-      "wcObservedAcres": 95995.2,
-      "wcFullAcres": 388309.9,
-      "kharifOverWc": 1.049,
-      "totalOverWc": 1.615
+      "paddyKharifOverWc": 0.734,
+      "warning": null
     }
   ]
 }

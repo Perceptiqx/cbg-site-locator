@@ -13,7 +13,12 @@ test('crop mix data records MoA DES district source and year', () => {
   assert.ok(CROP_MIX_DATA.cropInputs.chilli.netInrPerAcre > 50000);
   assert.ok(CROP_MIX_DATA.cropInputs.mango.netInrPerAcre != null);
   assert.ok(CROP_MIX_DATA.cropInputs.oil_palm.netInrPerAcre != null);
-  assert.equal(CROP_MIX_DATA.version, 'crop-mix-9.2.1');
+  assert.equal(CROP_MIX_DATA.version, 'crop-mix-9.2.2');
+  assert.ok(CROP_MIX_DATA.cropInputs.black_gram?.netInrPerAcre != null);
+  assert.ok(CROP_MIX_DATA.cropInputs.green_gram?.netInrPerAcre != null);
+  assert.ok(CROP_MIX_DATA.cropInputs.jowar?.netInrPerAcre != null);
+  assert.ok(CROP_MIX_DATA.cropInputs.sunflower?.netInrPerAcre != null);
+  assert.ok(CROP_MIX_DATA.cropInputs.tobacco?.netInrPerAcre != null);
 });
 
 test('crop inputs expose editable CACP / residue / LFOM chips', () => {
