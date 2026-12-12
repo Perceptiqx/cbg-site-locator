@@ -13,6 +13,7 @@ import {lfomBalance, digestateMassBalance} from './lfom.js';
 import {procurementPlan} from './procurement.js';
 import {FARM_DEFAULTS,FARM_SOURCES} from './farm-defaults.js';
 import {ownFarmAcreCost,irrigationFromProcurement} from './napier-book.js';
+import {analyseNapierGrid} from './napier-grid.js';
 import {km} from './lib/geo.js';
 import {pipelineOption,PIPELINE,cascadeAllocation,cascadeRadiusLadder,detourFactor,OUTLET_ABSORPTION_KG_DAY,CASCADE_COMPETITION} from './delivery-model.js';
 import {cascadeLogistics, CASCADE_PRIORS_90} from './logistics/cascade.js';
@@ -555,12 +556,17 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   const water=waterAssessment(G,live.gw?.category,N.waterM3Day*I.days/1e4,I);
   const modelVersion=activeModelVersion(raw.scoringModel);
   I.manualOverrides=overrides;I.estimatedFields=Object.fromEntries(Object.keys(records).map(k=>[k,true]));I.estimationVersion=modelVersion;I.planningEstimate=true;
-  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
+  // Prompt B: Napier H3 grid when cells (or a precomputed grid) are attached on live.
+  let napierGrid=live.napierGrid||null;
+  if(!napierGrid&&I.mix.napier>0&&analysis.pt&&Array.isArray(live.napierCells)){
+    napierGrid=analyseNapierGrid(analysis.pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},live.napierCells,analysis);
+  }
+  return {pipelineTarget,pipelineCandidate:dist(pipelineLead)!=null,feedstock,procurement,competition,lfom,digestate,napierGrid,inputs:I,version:modelVersion,records,groundwater:G,weather,weatherFallback:!validRain,irrigationMm:irrMm,bores,oneBore,plantWaterDemand:N.waterM3Day,
     farmIrrigationM3Year:irrMm*4.046856*needs(I).acres,potentialAcres:potential,landLow,landHigh,
     power:powerAssessment,load:processLoad(I),tariffVerified:tariff?.verified===true&&tariff?.energy!=null,tariff:tariff||null,plantState,
     water,
-    livestock:lvx?{...lvx,fetched:live.livestock.fetched,truncated:live.livestock.truncated,partial:Object.values(live.livestock.parts||{}).some(p=>!p.ok||p.limited)}:null,
-    coverage:{land:live.land?.byRadius?'live':'estimate',livestock:!!lvx,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length},
+    livestock:lvx?{...lvx,fetched:live.livestock.fetched,timestamp:live.livestock.timestamp,partial:Object.values(live.livestock.parts||{}).some(p=>!p.ok||p.limited)}:null,
+    coverage:{land:live.land?.byRadius?'live':'estimate',livestock:!!lvx,groundwater:G.n>0,power:!!option,weather:!!validRain,ai:acceptedAIEstimates(hit,Date.now(),live.place||{}).length,napierGrid:!!napierGrid?.scoreInputs?.gridLoaded},
     warnings:[!G.n&&'No usable recent monitoring wells: groundwater uses a broad prior.',!option&&'No eligible mapped 11/33 kV candidate: connection budget is a fallback scenario.',unresolvedShare>0&&`${Math.round(unresolvedShare*100)}% of gas output relies on feedstock with no quantified surplus; treated as unresolved.`,!area&&(acct?'Land-cover lookup pending/unavailable: cropland prior with the same sub-pixel and fallow allowances, counted as unresolved.':'Land-cover lookup pending/unavailable: 0.5% catchment availability scenario.'),!validRain&&'Weather lookup pending/unavailable: generic rainfall/ET₀ scenario.'].filter(Boolean)};
 }
 

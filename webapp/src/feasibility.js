@@ -40,7 +40,9 @@ import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explore
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
-import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows} from './procurement-ui.js';
+import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
+import {napierGridForPin} from './napier-grid.js';
+import {setNapierLandData,clearNapierLand,setNapierLandVisible} from './napier-map.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
@@ -115,7 +117,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -652,6 +654,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if(b.dataset.applyScenario){const row=workbenchRows?.find(r=>r.id===b.dataset.applyScenario);if(!row)return;I=normaliseInputs(structuredClone(row.inputs));render();toast(`Applied ${row.tpd} TPD / ${row.mode}; save explicitly to keep it.`);}
     else if(b.hasAttribute('data-export-scenarios')){if(!workbenchRows)return;const rows=workbenchRows.map(({inputs,warnings,resetQuotes,...r})=>({...r,warnings:warnings.join('; '),resetQuotes:resetQuotes.join('; ')}));downloadCSV('cbg-capacity-delivery-scenarios.csv',toCSV(rows,Object.keys(rows[0])));}
     else if(b.hasAttribute('data-export-napier-book')){const {rows,columns}=bookRows(napierBookFor(I,estimates.procurement));downloadCSV('napier-operating-book.csv',toCSV(rows,columns));}
+    else if(b.hasAttribute('data-export-napier-villages')){downloadCSV('napier-start-here-villages.csv',napierVillagesCSV(estimates.napierGrid));}
     else if (b.hasAttribute('data-export-report')) exportReport();
     else if (b.hasAttribute('data-export-brief')) exportBrief();
     else if(b.hasAttribute('data-plant-boundary'))el.querySelector('[data-plant-file]').click();
@@ -806,6 +809,15 @@ export function mountFeasibility(el, pt, opts = {}) {
   done('rain',tracked('rain',s=>rainfall(pt,{signal:s})));
   done('soil',tracked('soil',s=>soil(pt,{signal:s})));
   done('flood',tracked('flood',s=>flood(pt,{signal:s})));
+  // Prompt B: Napier H3 suitability tiles → numbers panel + map layer + feedstock score inputs.
+  tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}))
+    .then(g=>{
+      if(!isActive())return;
+      live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
+      setNapierLandData(g.geojson,g.zoneGeoJSON);
+      if(app.visible._napierLand!==false)setNapierLandVisible(true);
+      queueRender();
+    }).catch(e=>failed('napierGrid',e));
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

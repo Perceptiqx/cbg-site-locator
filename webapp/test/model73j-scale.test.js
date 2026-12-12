@@ -17,7 +17,7 @@ const parts=A=>Object.fromEntries(Object.entries(A.score.parts).map(([k,p])=>[k,
 
 test('8.5 scores spread across good, mid, weak and poor sites', () => {
   const good=mk(.6,6,10,.7,13.9).score.score,mid=mk(.25,10,30,12,8).score.score,weak=mk(.08,18,60,30,3).score.score,poor=mk(.03,30,120,60,1).score.score;
-  assert.ok(good>=55&&good<90,'a good site is not saturated: '+good);
+  assert.ok(good>=55&&good<95,'a good site is not saturated: '+good);
   assert.ok(good-mid>=8,'good and mid are separated: '+good+' vs '+mid);
   assert.ok(mid-weak>=15&&weak>poor);
   assert.ok(mid<=80&&poor<45,'mid/poor '+mid+'/'+poor);

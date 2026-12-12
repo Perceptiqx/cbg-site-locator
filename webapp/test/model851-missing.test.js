@@ -17,13 +17,13 @@ test('8.5.1 empty live and failed live use the same estimated score', () => {
   assert.equal(failed.inputs.landDataStep, 'estimate');
 });
 
-test('8.5.1 missing land uses the regional Napier prior instead of a low-default feedstock score', () => {
+test('8.5.1 missing land uses estimated sign-up share instead of a low-default feedstock score', () => {
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, {}, { pt: pin });
-  const coverage = A.score.parts.feedstock.factors.find(f => f.label === 'Napier coverage ×');
+  const signUp = A.score.parts.feedstock.factors.find(f => f.label === 'Sign-up share');
 
-  assert.equal(coverage.step, 'estimate');
-  assert.equal(coverage.known, true);
-  assert.match(coverage.basis, /regional prior/i);
+  assert.equal(signUp.step, 'estimate');
+  assert.equal(signUp.known, true);
+  assert.match(signUp.basis, /catchment coverage|regional|sign-up/i);
   assert.ok(A.score.parts.feedstock.v * 100 > 35, `feedstock ${A.score.parts.feedstock.v * 100}`);
 });
 

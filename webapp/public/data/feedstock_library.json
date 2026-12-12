@@ -604,11 +604,10 @@
           "certainty": 100
         },
         "feedstock_factors": {
-          "coverage": 29.75,
-          "irrigation": 21.25,
-          "yield": 12.75,
-          "haulKm": 12.75,
-          "competition": 8.5,
+          "signUpShare": 40,
+          "haulKm": 15,
+          "waterAssured": 15,
+          "competition": 15,
           "liquidManure": 15
         },
         "power_factors": {
@@ -625,7 +624,7 @@
       "confidence": "medium",
       "status": "estimated",
       "asOf": "2026-12-12",
-      "source": "Model 9.0 Part 2: water category 50% / Theil–Sen trend 30% / need-vs-source 20%; power road km to ≥33 kV + voltage. Legacy extraction/depth/demand keys removed."
+      "source": "Prompt B Napier grid: feedstock 25 pts = sign-up share 40% / haul km 15% / zone water assurance 15% / competition overlap 15% / LFOM 15%. Old cropland coverage/irrigation/yield factors removed."
     },
     "site_score_scales": {
       "value": {
@@ -693,6 +692,10 @@
           "good": 160,
           "bad": 90
         },
+        "signUpShare": {
+          "good": 0.10,
+          "bad": 0.25
+        },
         "haulRoadKm": {
           "good": 8,
           "bad": 30
@@ -700,6 +703,10 @@
         "competitionShare": {
           "good": 0,
           "bad": 0.5
+        },
+        "waterAssured": {
+          "good": 1,
+          "bad": 0.3
         },
         "powerRouteKm": {
           "good": 1,

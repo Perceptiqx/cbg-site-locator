@@ -152,7 +152,7 @@ test('No not-yet-known competition on Pin A, Shaligouraram, Korutla', () => {
   for (const id of ['A', 'Shaligouraram', 'Korutla']) {
     const pin = GOLDEN.pins[id];
     const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: id === 'Korutla' ? 50 : 40, plantState: /telangana/i.test(pin.state) ? 'TG' : 'AP' }, liveFor(pin, id === 'Korutla' ? 0.4 : 0.55), analysisFor(pin, id));
-    const fac = A.score.parts.feedstock.factors.find(f => f.label === 'Competition share');
+    const fac = A.score.parts.feedstock.factors.find(f => /Competition/i.test(f.label));
     assert.ok(fac, `${id} competition factor`);
     assert.notEqual(fac.known, false, `${id} competition must be known`);
     const vm = analysisViewModel(A, {});

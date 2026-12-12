@@ -25,9 +25,11 @@ test('duplicate harvest months are sanitised and empty months mean no available 
 test('explicit Napier supply ceiling overrides abundant mapped cropland, including zero',()=>{
  const A=evaluateSite({ scoringModel: '8.5', supply:{napier:{annualT:1000}},manualOverrides:{'supply.napier.annualT':true}},live,analysis);
  assert.ok(A.estimate.procurement.selected.totalAvailableT<=1000/1.5+.01);
- assert.equal(A.score.parts.feedstock.factors.find(f=>/coverage/i.test(f.label)).value,0);
+ const signA=A.score.parts.feedstock.factors.find(f=>/Sign-up share/i.test(f.label));
+ assert.equal(signA.value,0);
  const B=evaluateSite({ scoringModel: '8.5', supply:{napier:{annualT:0}},manualOverrides:{'supply.napier.annualT':true},evidence:{feedstock:true}},live,analysis);
- assert.equal(B.score.parts.feedstock.factors.find(f=>/coverage/i.test(f.label)).value,0);assert.ok(B.score.gates.some(g=>g.ok===false));
+ const signB=B.score.parts.feedstock.factors.find(f=>/Sign-up share/i.test(f.label));
+ assert.equal(signB.value,0);assert.ok(B.score.gates.some(g=>g.ok===false));
 });
 test('confirmed zero water remains zero despite an assumed bore discharge',()=>{
  const I=base({waterSupplyM3Day:0,boreYieldLpm:200,manualOverrides:{waterSupplyM3Day:true},evidence:{water:true}});
