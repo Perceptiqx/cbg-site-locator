@@ -41,13 +41,15 @@ export function legacyNapierScoreHTML(E,I){
 export function napierGridHTML(G,I){
  if(!G)return `<h4>Napier land grid</h4><p class="hint">Loading H3 suitability tiles for this pin…</p>`;
  const N=G.need,H=G.headline||{},Z=G.zone||{};
- const share=Z.signUpShare??H.signUpShare;
-  const band=(Z.signUpBand??H.signUpBand)||'unknown';
+ // Headline = 25 km ring (numbers panel). Zone share under the cell sign-up cap is ~always the cap % — not the ring figure.
+ const ring25=(G.rings||[]).find(r=>r.radiusKm===25)||(G.rings||[]).find(r=>r.radiusKm===(I.radius||25));
+ const share=ring25?.signUpShare??H.signUpShare??null;
+ const band=(ring25?.signUpBand??H.signUpBand)||'unknown';
  return `<div class="napier-grid-panel" data-feature="napier-grid">
  <h4>Feedstock need</h4>
  <p>${n(N.tYr)} t/yr = ${n(N.ratio,1)} × ${n(N.tpd,1)} TPD × ${n(N.days)} days × (1 + ${n(N.lossPct,0)}% loss). Acres at 150 / 100 / 60 t/acre: <b>${n(N.acresAt[150])}</b> / ${n(N.acresAt[100])} / ${n(N.acresAt[60])}.</p>
  <div class="inputs">${input({...I,napierLossPct:I.napierLossPct??N.lossPct,signUpCapPct:I.signUpCapPct??15},'napierLossPct','Storage / handling loss %')}${input({...I,signUpCapPct:I.signUpCapPct??15},'signUpCapPct','Sign-up cap % of each cell')}</div>
- <p class="headline-metric ${bandClass(band)}">Sign-up share (25 km numbers) <b>${pct(share)}</b> <span class="chip ${bandClass(band)}">${esc(band)}</span> — acres needed × 1.25 ÷ suitable acres. Score uses the <b>10 km</b> ring. Under 10% green, 10–25% amber, over 25% red.</p>
+ <p class="headline-metric ${bandClass(band)}">Sign-up share (25 km numbers) <b>${pct(share)}</b> <span class="chip ${bandClass(band)}">${esc(band)}</span> — acres needed × 1.25 ÷ suitable acres on the 25 km ring. Score uses the <b>10 km</b> ring. Under 10% green, 10–25% amber, over 25% red.</p>
  <h4>Numbers by road ring</h4>
  <div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Ring km</th><th>Suitable ac</th><th>Expected t/yr</th><th>Coverage ×</th><th>Sign-up share</th><th>Avg haul km</th></tr></thead>
  <tbody>${(G.rings||[]).map(r=>`<tr class="${r.radiusKm===(I.radius||25)?'sel':''}${r.radiusKm===10?' score-ring':''}"><th>${r.radiusKm}${r.radiusKm===10?' <small>score</small>':''}</th><td>${n(r.suitableAcres)}</td><td>${n(r.expectedT)}</td><td>${n(r.coverage,2)}</td><td class="${bandClass(r.signUpBand)}">${pct(r.signUpShare)}</td><td>${n(r.averageHaulKm,1)}</td></tr>`).join('')}</tbody></table></div>
