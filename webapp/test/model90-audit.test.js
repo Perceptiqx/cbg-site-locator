@@ -257,14 +257,16 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
         flipsIf: plan?.flipsIf || null,
         gridLoaded: G.gridLoaded === true,
         signUpShare: Number.isFinite(G.signUpShare) ? G.signUpShare : null,
-        signUpShare10: Number.isFinite(G.signUpShare10) ? G.signUpShare10 : (Number.isFinite(G.signUpShare) ? G.signUpShare : null),
+        signUpShare10: Number.isFinite(G.signUpShare10) ? G.signUpShare10 : null,
+        signUpShare25: Number.isFinite(G.signUpShare25) ? G.signUpShare25 : null,
         signUpBand: G.signUpBand || null,
         farmerEconRatio: Number.isFinite(A.estimate?.farmerEconomics?.zoneRatio) ? A.estimate.farmerEconomics.zoneRatio : null,
         partPts: pts,
         blockStrong: !!A.score?.blockStrong,
       });
-      const su = Number.isFinite(G.signUpShare10) ? G.signUpShare10 : G.signUpShare;
-      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}\tgrid=${G.gridLoaded}\tsignUp10=${Number.isFinite(su) ? (su * 100).toFixed(1) + '%' : 'null'}(${G.signUpBand || '—'})\tfarmerRatio=${rows.at(-1).farmerEconRatio?.toFixed?.(2) ?? '—'}\tpts=e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`);
+      const su10 = rows.at(-1).signUpShare10;
+      const su25 = rows.at(-1).signUpShare25;
+      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}\tgrid=${G.gridLoaded}\tsignUp10=${Number.isFinite(su10) ? (su10 * 100).toFixed(1) + '%' : 'null'}\tsignUp25=${Number.isFinite(su25) ? (su25 * 100).toFixed(1) + '%' : 'null'}\tfarmerRatio=${rows.at(-1).farmerEconRatio?.toFixed?.(2) ?? '—'}\tpts=e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`);
     }
 
     const kolleru = rows.find(r => r.id === 'Kolleru');
@@ -297,8 +299,14 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
       assert.equal(r.gridLoaded, true, `${r.id}: gate-passing pin must have Napier gridLoaded`);
       assert.ok(Number.isFinite(r.signUpShare), `${r.id}: gate-passing pin must have signUpShare`);
       assert.ok(Number.isFinite(r.signUpShare10), `${r.id}: gate-passing pin must have 10 km signUpShare`);
+      assert.ok(Number.isFinite(r.signUpShare25), `${r.id}: gate-passing pin must have 25 km signUpShare`);
       assert.ok(Number.isFinite(r.farmerEconRatio), `${r.id}: gate-passing pin must have farmer-economics ratio`);
     }
+
+    // Item 3: 10 km ring must not collapse to the 25 km figure on every pin.
+    const both = passing.filter(r => Number.isFinite(r.signUpShare10) && Number.isFinite(r.signUpShare25));
+    const allEqual = both.length > 0 && both.every(r => Math.abs(r.signUpShare10 - r.signUpShare25) < 1e-12);
+    assert.equal(allEqual, false, 'signUpShare10 must not equal signUpShare25 on every pin');
 
     const rho = spearman(passing.map(r => r.score), passing.map(r => r.marginKg));
     console.log(`GOLDEN_SPEARMAN\tn=${passing.length}\trho=${rho}`);

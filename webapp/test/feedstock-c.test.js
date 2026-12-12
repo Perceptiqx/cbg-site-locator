@@ -5,7 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feedstockNeed, analyseNapierGrid, signUpBand } from '../src/napier-grid.js';
 import { buildGuarantee, summariseFieldPlots } from '../src/feedstock-guarantee.js';
-import { farmerEconomicsScore, breakEvenFarmGate, mainCropForDistrict } from '../src/farmer-economics.js';
+import {
+  farmerEconomicsScore, breakEvenFarmGate, breakEvenYieldTAcre, mainCropForDistrict,
+  napierNetPerAcre, farmerCultivationCost,
+} from '../src/farmer-economics.js';
+import { normaliseInputs } from '../src/engine.js';
 import { parseFieldDataCSV, fieldPlotsGeoJSON } from '../src/field-data.js';
 import { feedstockFactors85 } from '../src/sitescore.js';
 import { SITE_SCORE_WEIGHTS } from '../src/config/model-config.js';
@@ -106,6 +110,48 @@ test('main crop table and break-even farm-gate', () => {
   const be = breakEvenFarmGate(30000, 150, 45000);
   assert.ok(Math.abs(be - (30000 + 45000) / 150) < 1e-9);
 });
+
+test('Pin A farmer economics: no lease, 150 t/ac, ₹800/t, paddy ₹32k', () => {
+  const I = normaliseInputs({ tpd: 15, napierYield: 150 });
+  const gate = 800;
+  const y = 150;
+  const main = 32000;
+  // Default owned-land path (irrigation prior applies when not overridden).
+  const nap = napierNetPerAcre(I, { yieldTAcre: y, farmGatePerT: gate });
+  const c = nap.costLines;
+  const fixed = c.inputsPerAcre + c.plantingAmortPerAcre + c.irrigationPerAcre;
+  const beY = breakEvenYieldTAcre(main, gate, fixed, c.harvestPerT);
+  const ratio = nap.netPerAcre / main;
+  // Print cost lines for the PR (item 5).
+  console.log('PIN_A_FARMER_ECON\t' + JSON.stringify({
+    yieldTAcre: y,
+    farmGatePerT: gate,
+    mainCropNet: main,
+    inputsPerAcre: c.inputsPerAcre,
+    plantingAmortPerAcre: c.plantingAmortPerAcre,
+    irrigationPerAcre: c.irrigationPerAcre,
+    harvestPerT: c.harvestPerT,
+    harvestPerAcre: c.harvestPerAcre,
+    leasePerAcre: c.leasePerAcre,
+    cultivationTotal: nap.cultivationPerAcre,
+    napierNetPerAcre: nap.netPerAcre,
+    ratio,
+    breakEvenYieldTAcre: beY,
+    breakEvenFarmGate: breakEvenFarmGate(main, y, nap.cultivationPerAcre),
+  }));
+  assert.equal(c.leasePerAcre, 0, 'farmer cost must exclude lease');
+  assert.ok(nap.netPerAcre >= 55000 && nap.netPerAcre <= 60000, `net ${nap.netPerAcre}`);
+  assert.ok(ratio >= 1.7 && ratio <= 1.9, `ratio ${ratio}`);
+  // Algebraic BE ≈107 t/ac ≈ 65–70% of planning 150 t/ac.
+  assert.ok(beY >= 65 && beY <= 110, `break-even yield ${beY}`);
+  assert.ok(costLinesOk(c), 'cost lines present');
+  assert.ok(c.harvestPerAcre > 0, 'farm gate excludes harvest → harvest in farmer cost');
+});
+
+function costLinesOk(c) {
+  return c && Number.isFinite(c.inputsPerAcre) && Number.isFinite(c.plantingAmortPerAcre)
+    && Number.isFinite(c.irrigationPerAcre) && Number.isFinite(c.harvestPerAcre);
+}
 
 test('summariseFieldPlots median after 3 cuts', () => {
   const S = summariseFieldPlots([

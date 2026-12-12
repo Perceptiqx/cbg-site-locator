@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-12T13:10:48.658Z",
+  "asOf": "2026-12-12T13:46:55.116Z",
   "model": "9.0",
   "note": "Replayed from webapp/test/golden/fixtures — not live network",
   "rows": [
@@ -8,7 +8,7 @@
       "lat": 16.875506,
       "lon": 80.222448,
       "label": "MLV-7 / Pin A",
-      "score": 82,
+      "score": 88,
       "marginKg": 23.822135290601004,
       "verdict": "Strong",
       "route": "blend",
@@ -43,12 +43,13 @@
       "gridLoaded": true,
       "signUpShare": 0.03791163162600363,
       "signUpShare10": 0.03791163162600363,
+      "signUpShare25": 0.00678833481539404,
       "signUpBand": "green",
-      "farmerEconRatio": -0.6192455048197142,
+      "farmerEconRatio": 1.563462751967647,
       "partPts": {
         "economics": 26,
         "offtake": 22,
-        "feedstock": 18,
+        "feedstock": 24,
         "water": 10,
         "power": 6
       }
@@ -58,9 +59,9 @@
       "lat": 17.207435,
       "lon": 80.092168,
       "label": "Khammam",
-      "score": 78,
+      "score": 84,
       "marginKg": 13.265240902723647,
-      "verdict": "Feasible with conditions",
+      "verdict": "Strong",
       "route": "blend",
       "runnerUp": "cascade",
       "runnerUpGapKg": -0.2588576416331847,
@@ -93,12 +94,13 @@
       "gridLoaded": true,
       "signUpShare": 0.03597056366810835,
       "signUpShare10": 0.03597056366810835,
+      "signUpShare25": 0.0051180195813163454,
       "signUpBand": "green",
-      "farmerEconRatio": -0.5606298736135968,
+      "farmerEconRatio": 1.3871466274897422,
       "partPts": {
         "economics": 22,
         "offtake": 20,
-        "feedstock": 18,
+        "feedstock": 25,
         "water": 10,
         "power": 7
       }
@@ -108,7 +110,7 @@
       "lat": 17.119735,
       "lon": 80.590803,
       "label": "Tiruvuru",
-      "score": 80,
+      "score": 86,
       "marginKg": 25.894905534257028,
       "verdict": "Strong",
       "route": "cascade",
@@ -143,12 +145,13 @@
       "gridLoaded": true,
       "signUpShare": 0.029647049705794973,
       "signUpShare10": 0.029647049705794973,
+      "signUpShare25": 0.005214858656414316,
       "signUpBand": "green",
-      "farmerEconRatio": -0.5750445698182799,
+      "farmerEconRatio": 1.5014935160115819,
       "partPts": {
         "economics": 24,
         "offtake": 20,
-        "feedstock": 18,
+        "feedstock": 24,
         "water": 10,
         "power": 8
       }
@@ -158,7 +161,7 @@
       "lat": 17.196635,
       "lon": 79.608772,
       "label": "Suryapet",
-      "score": 72,
+      "score": 78,
       "marginKg": 14.93473857130786,
       "verdict": "Feasible with conditions",
       "route": "blend",
@@ -193,12 +196,13 @@
       "gridLoaded": true,
       "signUpShare": 0.027001463437808817,
       "signUpShare10": 0.027001463437808817,
+      "signUpShare25": 0.004755576705458753,
       "signUpBand": "green",
-      "farmerEconRatio": -0.5513147058823537,
+      "farmerEconRatio": 1.3772590294171707,
       "partPts": {
         "economics": 18,
         "offtake": 21,
-        "feedstock": 18,
+        "feedstock": 25,
         "water": 10,
         "power": 4
       }
@@ -208,7 +212,7 @@
       "lat": 16.668135,
       "lon": 80.544983,
       "label": "Kondapalli",
-      "score": 86,
+      "score": 92,
       "marginKg": 22.699012440027637,
       "verdict": "Strong",
       "route": "blend",
@@ -243,12 +247,13 @@
       "gridLoaded": true,
       "signUpShare": 0.07204863707307822,
       "signUpShare10": 0.07204863707307822,
+      "signUpShare25": 0.009766818218820283,
       "signUpBand": "green",
-      "farmerEconRatio": -0.7279192530999394,
+      "farmerEconRatio": 1.510685929125512,
       "partPts": {
         "economics": 30,
         "offtake": 21,
-        "feedstock": 18,
+        "feedstock": 24,
         "water": 10,
         "power": 8
       }
@@ -258,7 +263,7 @@
       "lat": 14.658035,
       "lon": 77.542317,
       "label": "Anantapur",
-      "score": 32,
+      "score": 38,
       "marginKg": 14.143774658185515,
       "verdict": "Not recommended",
       "route": "cascade",
@@ -293,12 +298,13 @@
       "gridLoaded": true,
       "signUpShare": 0.3188249679977342,
       "signUpShare10": 0.3188249679977342,
+      "signUpShare25": 0.010562932911607498,
       "signUpBand": "red",
-      "farmerEconRatio": -0.8767795593808614,
+      "farmerEconRatio": 1.43264661027005,
       "partPts": {
         "economics": 0,
         "offtake": 1,
-        "feedstock": 13,
+        "feedstock": 20,
         "water": 10,
         "power": 7
       }
@@ -308,7 +314,7 @@
       "lat": 19.680235,
       "lon": 78.575677,
       "label": "Adilabad",
-      "score": 35,
+      "score": 39,
       "marginKg": 7.119872461466528,
       "verdict": "Not recommended",
       "route": "cascade",
@@ -343,12 +349,13 @@
       "gridLoaded": true,
       "signUpShare": 0.05543011987607811,
       "signUpShare10": 0.05543011987607811,
+      "signUpShare25": 0.01479789270253909,
       "signUpBand": "green",
-      "farmerEconRatio": -0.635775333333334,
+      "farmerEconRatio": 1.0288225082536604,
       "partPts": {
         "economics": 0,
         "offtake": 1,
-        "feedstock": 17,
+        "feedstock": 21,
         "water": 10,
         "power": 6
       }
@@ -358,7 +365,7 @@
       "lat": 16.346835,
       "lon": 80.465608,
       "label": "Guntur",
-      "score": 82,
+      "score": 84,
       "marginKg": 27.62247014941817,
       "verdict": "Strong",
       "route": "cascade",
@@ -393,12 +400,13 @@
       "gridLoaded": true,
       "signUpShare": 0.04537114583220981,
       "signUpShare10": 0.04537114583220981,
+      "signUpShare25": 0.005536535720060759,
       "signUpBand": "green",
-      "farmerEconRatio": -0.45153745641455406,
+      "farmerEconRatio": 0.9390280954415929,
       "partPts": {
         "economics": 26,
         "offtake": 20,
-        "feedstock": 18,
+        "feedstock": 20,
         "water": 10,
         "power": 7
       }
@@ -408,7 +416,7 @@
       "lat": 17.324535,
       "lon": 79.43092,
       "label": "Shaligouraram",
-      "score": 73,
+      "score": 76,
       "marginKg": 16.575678578405018,
       "verdict": "Feasible with conditions",
       "route": "blend",
@@ -443,12 +451,13 @@
       "gridLoaded": true,
       "signUpShare": 0.041146948213709296,
       "signUpShare10": 0.041146948213709296,
+      "signUpShare25": 0.006673042730349681,
       "signUpBand": "green",
-      "farmerEconRatio": -0.5445720307569282,
+      "farmerEconRatio": 1.0491275832132954,
       "partPts": {
         "economics": 18,
         "offtake": 21,
-        "feedstock": 18,
+        "feedstock": 21,
         "water": 10,
         "power": 6
       }
@@ -458,9 +467,9 @@
       "lat": 14.119735,
       "lon": 78.130096,
       "label": "Kadiri",
-      "score": 36,
+      "score": 42,
       "marginKg": 15.102313050341303,
-      "verdict": "Not recommended",
+      "verdict": "Possible but weak",
       "route": "cascade",
       "runnerUp": null,
       "runnerUpGapKg": null,
@@ -493,12 +502,13 @@
       "gridLoaded": true,
       "signUpShare": 0.09555816546318739,
       "signUpShare10": 0.09555816546318739,
+      "signUpShare25": 0.025330674784777154,
       "signUpBand": "green",
-      "farmerEconRatio": -1.1479572596827232,
+      "farmerEconRatio": 2.081381284927716,
       "partPts": {
         "economics": 0,
         "offtake": 1,
-        "feedstock": 17,
+        "feedstock": 23,
         "water": 10,
         "power": 7
       }
@@ -508,7 +518,7 @@
       "lat": 18.846035,
       "lon": 78.683964,
       "label": "Korutla",
-      "score": 48,
+      "score": 54,
       "marginKg": 17.994752147333983,
       "verdict": "Possible but weak",
       "route": "cascade",
@@ -543,12 +553,13 @@
       "gridLoaded": true,
       "signUpShare": 0.029162447627707002,
       "signUpShare10": 0.029162447627707002,
+      "signUpShare25": 0.005399678861815527,
       "signUpBand": "green",
-      "farmerEconRatio": -0.6615191918724554,
+      "farmerEconRatio": 1.686090020334104,
       "partPts": {
         "economics": 0,
         "offtake": 13,
-        "feedstock": 18,
+        "feedstock": 24,
         "water": 10,
         "power": 6
       }
@@ -558,7 +569,7 @@
       "lat": 16.880135,
       "lon": 80.374899,
       "label": "Madhira",
-      "score": 70,
+      "score": 76,
       "marginKg": 14.905157184626248,
       "verdict": "Feasible with conditions",
       "route": "blend",
@@ -593,12 +604,13 @@
       "gridLoaded": true,
       "signUpShare": 0.03750608143455315,
       "signUpShare10": 0.03750608143455315,
+      "signUpShare25": 0.005577586996134088,
       "signUpBand": "green",
-      "farmerEconRatio": -0.5586476629757284,
+      "farmerEconRatio": 1.3848937418668597,
       "partPts": {
         "economics": 15,
         "offtake": 21,
-        "feedstock": 18,
+        "feedstock": 25,
         "water": 10,
         "power": 6
       }
@@ -608,9 +620,9 @@
       "lat": 14.434735,
       "lon": 80.040293,
       "label": "Nellore",
-      "score": 38,
+      "score": 44,
       "marginKg": 20.443028394328287,
-      "verdict": "Not recommended",
+      "verdict": "Possible but weak",
       "route": "cascade",
       "runnerUp": null,
       "runnerUpGapKg": null,
@@ -643,12 +655,13 @@
       "gridLoaded": true,
       "signUpShare": 0.037443715838966045,
       "signUpShare10": 0.037443715838966045,
+      "signUpShare25": 0.008098317554613363,
       "signUpBand": "green",
-      "farmerEconRatio": -0.6969878094645716,
+      "farmerEconRatio": 1.5881079607665523,
       "partPts": {
         "economics": 0,
         "offtake": 3,
-        "feedstock": 18,
+        "feedstock": 24,
         "water": 10,
         "power": 7
       }
@@ -658,7 +671,7 @@
       "lat": 17.233135,
       "lon": 77.605757,
       "label": "Tandur (Shamshabad corridor)",
-      "score": 71,
+      "score": 77,
       "marginKg": 18.721680786813494,
       "verdict": "Feasible with conditions",
       "route": "cascade",
@@ -693,12 +706,13 @@
       "gridLoaded": true,
       "signUpShare": 0.04986292302166381,
       "signUpShare10": 0.04986292302166381,
+      "signUpShare25": 0.014184133060234935,
       "signUpBand": "green",
-      "farmerEconRatio": -0.7339592000000007,
+      "farmerEconRatio": 1.3933845666146754,
       "partPts": {
         "economics": 16,
         "offtake": 20,
-        "feedstock": 18,
+        "feedstock": 24,
         "water": 10,
         "power": 7
       }
@@ -708,7 +722,7 @@
       "lat": 16.62,
       "lon": 81.2,
       "label": "Kolleru",
-      "score": 61,
+      "score": 65,
       "marginKg": 16.7715687438836,
       "verdict": "Not feasible",
       "route": "blend",
@@ -743,12 +757,13 @@
       "gridLoaded": true,
       "signUpShare": 0.34824683223453573,
       "signUpShare10": 0.34824683223453573,
+      "signUpShare25": 0.01923511671940268,
       "signUpBand": "red",
-      "farmerEconRatio": -1.1440867581757275,
+      "farmerEconRatio": 1.0654820098166624,
       "partPts": {
         "economics": 12,
         "offtake": 21,
-        "feedstock": 12,
+        "feedstock": 16,
         "water": 10,
         "power": 6
       }
@@ -758,7 +773,7 @@
       "lat": 16.3067,
       "lon": 80.4365,
       "label": "Guntur town centre (setback fail)",
-      "score": 81,
+      "score": 85,
       "marginKg": 27.083355566376447,
       "verdict": "Not feasible",
       "route": "cascade",
@@ -793,12 +808,13 @@
       "gridLoaded": true,
       "signUpShare": 0.052192083598387604,
       "signUpShare10": 0.052192083598387604,
+      "signUpShare25": 0.005158176903303995,
       "signUpBand": "green",
-      "farmerEconRatio": -0.45513442341448995,
+      "farmerEconRatio": 1.0438871527617735,
       "partPts": {
         "economics": 25,
         "offtake": 20,
-        "feedstock": 18,
+        "feedstock": 22,
         "water": 10,
         "power": 8
       }

@@ -70,8 +70,8 @@ export function farmerEconomicsHTML(FE) {
   return `<div class="farmer-econ" data-feature="farmer-economics">
  <h4>Farmer economics (zone villages)</h4>
  <p>Napier net ${rs(FE.rows?.[0]?.napierNetPerAcre)}/ac vs main crop <b>${esc(main.crop || '—')}</b> ${rs(main.netInrPerAcre)}/ac (${esc(main.source || '')}${FE.unverified ? ' · unverified' : ''}). Zone ratio <b>${Number.isFinite(FE.zoneRatio) ? FE.zoneRatio.toFixed(2) : '—'}×</b>.</p>
- ${(FE.rows || []).length ? `<div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Village</th><th>Suitable ac</th><th>Napier ₹/ac</th><th>Main crop ₹/ac</th><th>Break-even farm-gate ₹/t</th><th>Ratio</th></tr></thead>
- <tbody>${FE.rows.map(r => `<tr><th>${esc(r.village)}</th><td>${n(r.suitableAcres)}</td><td>${rs(r.napierNetPerAcre)}</td><td>${rs(r.mainNetPerAcre)} <small>${esc(r.mainCrop)}</small></td><td>${rs(r.breakEvenFarmGate)}</td><td>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">No start-here villages in the zone yet.</p>'}
+ ${(FE.rows || []).length ? `<div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Village</th><th>Suitable ac</th><th>Yield t/ac</th><th>Napier ₹/ac</th><th>Main crop ₹/ac</th><th>Break-even farm-gate ₹/t</th><th>Break-even yield t/ac</th><th>Ratio</th></tr></thead>
+ <tbody>${FE.rows.map(r => `<tr><th>${esc(r.village)}</th><td>${n(r.suitableAcres)}</td><td>${n(r.yieldTAcre, 1)}</td><td>${rs(r.napierNetPerAcre)}</td><td>${rs(r.mainNetPerAcre)} <small>${esc(r.mainCrop)}</small></td><td>${rs(r.breakEvenFarmGate)}</td><td>${Number.isFinite(r.breakEvenYieldTAcre) ? n(r.breakEvenYieldTAcre, 1) : '—'}</td><td>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">No start-here villages in the zone yet.</p>'}
 </div>`;
 }
 

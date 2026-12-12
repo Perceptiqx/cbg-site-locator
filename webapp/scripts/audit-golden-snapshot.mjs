@@ -84,11 +84,11 @@ for (const p of PINS) {
     gridLoaded: G.gridLoaded === true,
     signUpShare: Number.isFinite(G.signUpShare) ? G.signUpShare : null,
     signUpShare10: Number.isFinite(G.signUpShare10) ? G.signUpShare10 : null,
+    signUpShare25: Number.isFinite(G.signUpShare25) ? G.signUpShare25 : null,
     signUpBand: G.signUpBand || null,
     farmerEconRatio: Number.isFinite(A.estimate?.farmerEconomics?.zoneRatio) ? A.estimate.farmerEconomics.zoneRatio : null,
     partPts: pts,
   });
-  const su = Number.isFinite(G.signUpShare10) ? G.signUpShare10 : G.signUpShare;
   console.log([
     p.id,
     score?.toFixed?.(1) ?? score,
@@ -100,7 +100,8 @@ for (const p of PINS) {
     powerSourceLabel(power, live.osm),
     waterMatchLabel(cat),
     G.gridLoaded ? 'grid' : 'no-grid',
-    Number.isFinite(su) ? `${(su * 100).toFixed(1)}%` : '—',
+    Number.isFinite(G.signUpShare10) ? `${(G.signUpShare10 * 100).toFixed(1)}%` : '—',
+    Number.isFinite(G.signUpShare25) ? `${(G.signUpShare25 * 100).toFixed(1)}%` : '—',
     Number.isFinite(A.estimate?.farmerEconomics?.zoneRatio) ? A.estimate.farmerEconomics.zoneRatio.toFixed(2) : '—',
     `e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`,
   ].join('\t'));
