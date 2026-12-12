@@ -202,6 +202,8 @@ def summer_ndvi_stack(parent: str, cache: dict, cache_dir: Path | None = None) -
                 signed = pc.sign(it)
                 b04 = signed.assets["B04"].href
                 b08 = signed.assets["B08"].href
+                # Per-scene wall clock so one stuck COG cannot hang a parent forever
+                t_scene = time.time()
                 with rasterio.open(b04) as r, rasterio.open(b08) as nir:
                     # S2 COGs are UTM — convert WGS84 parent bbox into the raster CRS
                     rw, rs, re, rn = transform_bounds("EPSG:4326", r.crs, w, s, e, n, densify_pts=21)
@@ -231,6 +233,8 @@ def summer_ndvi_stack(parent: str, cache: dict, cache_dir: Path | None = None) -
                 if np.isfinite(nd).any():
                     ndvis.append(nd)
                     used += 1
+                if time.time() - t_scene > 45:
+                    break
             except Exception:
                 continue
         if ndvis:

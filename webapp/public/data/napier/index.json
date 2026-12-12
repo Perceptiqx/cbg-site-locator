@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "built_at": "2026-12-12T08:06:37.042940+00:00",
+  "built_at": "2026-12-12T08:57:49.916473+00:00",
   "h3_res": 8,
   "parent_res": 5,
   "config": "webapp/src/config/napier-suitability.json",
@@ -8,352 +8,478 @@
     {
       "parent": "853c9003fffffff",
       "n_cells": 107,
-      "path": "data/napier/853c9003fffffff.json"
+      "path": "data/napier/853c9003fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9007fffffff",
       "n_cells": 70,
-      "path": "data/napier/853c9007fffffff.json"
+      "path": "data/napier/853c9007fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c900bfffffff",
       "n_cells": 192,
-      "path": "data/napier/853c900bfffffff.json"
+      "path": "data/napier/853c900bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c900ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c900ffffffff.json"
+      "path": "data/napier/853c900ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9027fffffff",
       "n_cells": 153,
-      "path": "data/napier/853c9027fffffff.json"
+      "path": "data/napier/853c9027fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c902bfffffff",
       "n_cells": 253,
-      "path": "data/napier/853c902bfffffff.json"
+      "path": "data/napier/853c902bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c902ffffffff",
       "n_cells": 238,
-      "path": "data/napier/853c902ffffffff.json"
+      "path": "data/napier/853c902ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c903bfffffff",
       "n_cells": 70,
-      "path": "data/napier/853c903bfffffff.json"
+      "path": "data/napier/853c903bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9043fffffff",
       "n_cells": 76,
-      "path": "data/napier/853c9043fffffff.json"
+      "path": "data/napier/853c9043fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9047fffffff",
       "n_cells": 148,
-      "path": "data/napier/853c9047fffffff.json"
+      "path": "data/napier/853c9047fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c904bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c904bfffffff.json"
+      "path": "data/napier/853c904bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c904ffffffff",
       "n_cells": 315,
-      "path": "data/napier/853c904ffffffff.json"
+      "path": "data/napier/853c904ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c905bfffffff",
       "n_cells": 175,
-      "path": "data/napier/853c905bfffffff.json"
+      "path": "data/napier/853c905bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9063fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9063fffffff.json"
+      "path": "data/napier/853c9063fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9067fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9067fffffff.json"
+      "path": "data/napier/853c9067fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c906bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c906bfffffff.json"
+      "path": "data/napier/853c906bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c906ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c906ffffffff.json"
+      "path": "data/napier/853c906ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9073fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9073fffffff.json"
+      "path": "data/napier/853c9073fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9077fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9077fffffff.json"
+      "path": "data/napier/853c9077fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c907bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c907bfffffff.json"
+      "path": "data/napier/853c907bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9103fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9103fffffff.json"
+      "path": "data/napier/853c9103fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9107fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9107fffffff.json"
+      "path": "data/napier/853c9107fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c910bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c910bfffffff.json"
+      "path": "data/napier/853c910bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c910ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c910ffffffff.json"
+      "path": "data/napier/853c910ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9113fffffff",
       "n_cells": 187,
-      "path": "data/napier/853c9113fffffff.json"
+      "path": "data/napier/853c9113fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9117fffffff",
       "n_cells": 323,
-      "path": "data/napier/853c9117fffffff.json"
+      "path": "data/napier/853c9117fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c911bfffffff",
       "n_cells": 329,
-      "path": "data/napier/853c911bfffffff.json"
+      "path": "data/napier/853c911bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9123fffffff",
       "n_cells": 168,
-      "path": "data/napier/853c9123fffffff.json"
+      "path": "data/napier/853c9123fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c912bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c912bfffffff.json"
+      "path": "data/napier/853c912bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c912ffffffff",
       "n_cells": 295,
-      "path": "data/napier/853c912ffffffff.json"
+      "path": "data/napier/853c912ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9133fffffff",
       "n_cells": 143,
-      "path": "data/napier/853c9133fffffff.json"
+      "path": "data/napier/853c9133fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c913bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c913bfffffff.json"
+      "path": "data/napier/853c913bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9143fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9143fffffff.json"
+      "path": "data/napier/853c9143fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9147fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9147fffffff.json"
+      "path": "data/napier/853c9147fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c914bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c914bfffffff.json"
+      "path": "data/napier/853c914bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c914ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c914ffffffff.json"
+      "path": "data/napier/853c914ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9153fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9153fffffff.json"
+      "path": "data/napier/853c9153fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9157fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9157fffffff.json"
+      "path": "data/napier/853c9157fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c915bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c915bfffffff.json"
+      "path": "data/napier/853c915bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9163fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9163fffffff.json"
+      "path": "data/napier/853c9163fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9167fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9167fffffff.json"
+      "path": "data/napier/853c9167fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c916bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c916bfffffff.json"
+      "path": "data/napier/853c916bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c916ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c916ffffffff.json"
+      "path": "data/napier/853c916ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9173fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9173fffffff.json"
+      "path": "data/napier/853c9173fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9177fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9177fffffff.json"
+      "path": "data/napier/853c9177fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c917bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c917bfffffff.json"
+      "path": "data/napier/853c917bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c918ffffffff",
       "n_cells": 51,
-      "path": "data/napier/853c918ffffffff.json"
+      "path": "data/napier/853c918ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c91abfffffff",
       "n_cells": 98,
-      "path": "data/napier/853c91abfffffff.json"
+      "path": "data/napier/853c91abfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c91c3fffffff",
       "n_cells": 4,
-      "path": "data/napier/853c91c3fffffff.json"
+      "path": "data/napier/853c91c3fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c91c7fffffff",
       "n_cells": 19,
-      "path": "data/napier/853c91c7fffffff.json"
+      "path": "data/napier/853c91c7fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c91cbfffffff",
       "n_cells": 100,
-      "path": "data/napier/853c91cbfffffff.json"
+      "path": "data/napier/853c91cbfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c91cffffffff",
       "n_cells": 329,
-      "path": "data/napier/853c91cffffffff.json"
+      "path": "data/napier/853c91cffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9203fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9203fffffff.json"
+      "path": "data/napier/853c9203fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9207fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9207fffffff.json"
+      "path": "data/napier/853c9207fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c920bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c920bfffffff.json"
+      "path": "data/napier/853c920bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c920ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c920ffffffff.json"
+      "path": "data/napier/853c920ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9213fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9213fffffff.json"
+      "path": "data/napier/853c9213fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9217fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9217fffffff.json"
+      "path": "data/napier/853c9217fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c921bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c921bfffffff.json"
+      "path": "data/napier/853c921bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9223fffffff",
       "n_cells": 339,
-      "path": "data/napier/853c9223fffffff.json"
+      "path": "data/napier/853c9223fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9227fffffff",
       "n_cells": 312,
-      "path": "data/napier/853c9227fffffff.json"
+      "path": "data/napier/853c9227fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c922bfffffff",
       "n_cells": 76,
-      "path": "data/napier/853c922bfffffff.json"
+      "path": "data/napier/853c922bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c922ffffffff",
       "n_cells": 18,
-      "path": "data/napier/853c922ffffffff.json"
+      "path": "data/napier/853c922ffffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9233fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9233fffffff.json"
+      "path": "data/napier/853c9233fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9237fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9237fffffff.json"
+      "path": "data/napier/853c9237fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c923bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c923bfffffff.json"
+      "path": "data/napier/853c923bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9243fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9243fffffff.json"
+      "path": "data/napier/853c9243fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c9247fffffff",
       "n_cells": 343,
-      "path": "data/napier/853c9247fffffff.json"
+      "path": "data/napier/853c9247fffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c924bfffffff",
       "n_cells": 343,
-      "path": "data/napier/853c924bfffffff.json"
+      "path": "data/napier/853c924bfffffff.json",
+      "resumed": true
     },
     {
       "parent": "853c924ffffffff",
       "n_cells": 343,
-      "path": "data/napier/853c924ffffffff.json"
+      "path": "data/napier/853c924ffffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c9253fffffff",
+      "n_cells": 343,
+      "path": "data/napier/853c9253fffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c9257fffffff",
+      "n_cells": 343,
+      "path": "data/napier/853c9257fffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c925bfffffff",
+      "n_cells": 343,
+      "path": "data/napier/853c925bfffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c9263fffffff",
+      "n_cells": 105,
+      "path": "data/napier/853c9263fffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c926bfffffff",
+      "n_cells": 46,
+      "path": "data/napier/853c926bfffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c9273fffffff",
+      "n_cells": 343,
+      "path": "data/napier/853c9273fffffff.json",
+      "resumed": true
+    },
+    {
+      "parent": "853c9277fffffff",
+      "n_cells": 259,
+      "path": "data/napier/853c9277fffffff.json"
+    },
+    {
+      "parent": "853c927bfffffff",
+      "n_cells": 341,
+      "path": "data/napier/853c927bfffffff.json"
+    },
+    {
+      "parent": "853c9283fffffff",
+      "n_cells": 343,
+      "path": "data/napier/853c9283fffffff.json"
+    },
+    {
+      "parent": "853c9287fffffff",
+      "n_cells": 343,
+      "path": "data/napier/853c9287fffffff.json"
     }
   ],
   "spot_checks": {

@@ -373,6 +373,14 @@ def write_report(tiles: list[dict], cfg: dict, blockers: list[str], elapsed_s: f
 
 
 def main():
+    # Bound GDAL /vsicurl hangs on flaky COGs (S2, DEM, WorldCover).
+    import os
+
+    os.environ.setdefault("GDAL_HTTP_TIMEOUT", "30")
+    os.environ.setdefault("GDAL_HTTP_MAX_RETRY", "2")
+    os.environ.setdefault("GDAL_HTTP_RETRY_DELAY", "2")
+    os.environ.setdefault("CPL_VSIL_CURL_CACHE_SIZE", "32000000")
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--spot-checks", action="store_true", help="Build parents covering Pin A, Kolleru, Anantapur only")
     ap.add_argument("--parents", nargs="*", help="Explicit H3 res-5 parents to build")
@@ -504,7 +512,16 @@ def main():
         children = cells_by_parent.get(parent) or set(h3.cell_to_children(parent, 8))
         print(f"[{i}/{len(parents)}] {parent} ({len(children)} cells)…", flush=True)
         try:
-            tile = build_parent(parent, children, cfg, ctx)
+            from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                fut = pool.submit(build_parent, parent, children, cfg, ctx)
+                try:
+                    tile = fut.result(timeout=180)  # 3 min per parent max
+                except FuturesTimeout:
+                    blockers.append(f"Parent {parent} timed out after 180s")
+                    print(f"  TIMEOUT — skipping {parent}", flush=True)
+                    continue
             dump_json(out, tile, pretty=False)
             tiles.append(tile)
             index["parents"].append(
