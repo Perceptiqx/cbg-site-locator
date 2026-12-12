@@ -179,13 +179,20 @@ export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
   const useMix = mix && fin(mix.weightedNetInrPerAcre) && mix.acres > 0;
   const mainNet = useMix ? mix.weightedNetInrPerAcre : districtMain.netInrPerAcre;
   const mainLabel = useMix
-    ? `10 km crop mix (${mix.crops.map(c => c.crop).slice(0, 4).join(', ') || 'crops'})`
+    ? `10 km crop mix (${mix.crops.map(c => c.crop).slice(0, 4).join(', ') || 'crops'}; covers ${fin(mix.coversPct) ? mix.coversPct.toFixed(0) : '—'}% of acres)`
     : districtMain.crop;
+  // Official DES mix with full net coverage scores tight; else estimate (± range).
+  // Coverage <70% of acres → always estimate with range (spec UI 9.2 crop-data fix).
+  const lowCoverage = !!(useMix && mix.lowCoverage);
   const unverified = useMix
-    ? (mix.status !== 'official')
+    ? (mix.status !== 'official' || lowCoverage)
     : districtMain.status === 'unverified';
 
   const ratio = fin(mainNet) && mainNet > 0 && fin(napW) ? napW / mainNet : null;
+  const ratioLow = useMix && fin(mix.zoneRatioLow) ? mix.zoneRatioLow
+    : (lowCoverage && fin(mainNet) && mainNet > 0 && fin(napW) ? napW / (mainNet * 1.2) : ratio);
+  const ratioHigh = useMix && fin(mix.zoneRatioHigh) ? mix.zoneRatioHigh
+    : (lowCoverage && fin(mainNet) && mainNet > 0 && fin(napW) ? napW / (mainNet * 0.8) : ratio);
 
   // Annotate village rows with the comparison basis used for scoring.
   for (const r of rows) {
@@ -198,21 +205,33 @@ export function farmerEconomicsForZone(I, estimates = {}, place = {}) {
   }
 
   const score = farmerEconomicsScore(ratio);
+  const scoreLo = farmerEconomicsScore(ratioLow);
+  const scoreHi = farmerEconomicsScore(ratioHigh);
   return {
     mainCrop: useMix
-      ? { crop: mainLabel, netInrPerAcre: mainNet, source: cropMix?.method || 'crop mix 10 km', status: mix.status }
+      ? {
+        crop: mainLabel,
+        netInrPerAcre: mainNet,
+        source: cropMix?.method || 'crop mix 10 km',
+        status: mix.status,
+        coversPct: mix.coversPct,
+      }
       : districtMain,
     cropMix10: mix || null,
+    coversPct: useMix ? mix.coversPct : null,
+    lowCoverage,
     basis: useMix ? 'crop_mix_10km' : 'district_main_crop',
     unverified,
     farmGatePerT: farmGate,
     rows,
     zoneRatio: ratio,
+    zoneRatioLow: ratioLow,
+    zoneRatioHigh: ratioHigh,
     zoneNapier: zoneNap || (fin(napW) ? { netPerAcre: napW } : null),
     napierNetWeighted: napW,
     score,
-    scoreLow: unverified && fin(score) ? Math.max(0, score - 0.15) : score,
-    scoreHigh: unverified && fin(score) ? Math.min(1, score + 0.15) : score,
+    scoreLow: unverified && fin(scoreLo) ? Math.max(0, scoreLo) : score,
+    scoreHigh: unverified && fin(scoreHi) ? Math.min(1, scoreHi) : score,
   };
 }
 

@@ -260,16 +260,29 @@ export function cropMixForPin(pt, I = {}, estimates = {}, place = {}, opts = {})
   }
   const lfomNeed = estimates.lfom?.landNeededAcres ?? null;
 
-  let wNet = 0, wAc = 0;
+  // Weight only crops that have a net; report acre coverage of the 10 km mix.
+  let wNet = 0, wAc = 0, allAc = 0;
   const mixForEcon = [];
   for (const row of byCrop.values()) {
+    if (!(row.acres > 0)) continue;
+    allAc += row.acres;
     const net = num(row.net, NaN);
-    if (!fin(net) || !(row.acres > 0)) continue;
+    if (!fin(net)) continue;
     wNet += net * row.acres;
     wAc += row.acres;
     mixForEcon.push({ crop: row.crop, acres: row.acres, netInrPerAcre: net, status: row.meta?.net?.status || 'unverified' });
   }
   const weightedNet = wAc > 0 ? wNet / wAc : null;
+  const coversPct = allAc > 0 ? (100 * wAc) / allAc : null;
+  const lowCoverage = fin(coversPct) && coversPct < 70;
+  // <70% coverage → treat as estimate with a ±20% net range for scoring.
+  const netLow = fin(weightedNet) && lowCoverage ? weightedNet * 0.8 : weightedNet;
+  const netHigh = fin(weightedNet) && lowCoverage ? weightedNet * 1.2 : weightedNet;
+  const mixStatus = !mixForEcon.length ? 'unverified'
+    : lowCoverage ? 'estimated'
+    : mixForEcon.every(c => c.status === 'official') ? 'official'
+    : mixForEcon.some(c => c.status === 'unverified') ? 'estimated'
+    : 'estimated';
 
   return {
     version: MIX.version,
@@ -296,11 +309,18 @@ export function cropMixForPin(pt, I = {}, estimates = {}, place = {}, opts = {})
     },
     farmerMix10: {
       weightedNetInrPerAcre: weightedNet == null ? null : +weightedNet.toFixed(0),
+      weightedNetLow: netLow == null ? null : +netLow.toFixed(0),
+      weightedNetHigh: netHigh == null ? null : +netHigh.toFixed(0),
       acres: +wAc.toFixed(1),
+      acresAll: +allAc.toFixed(1),
+      coversPct: coversPct == null ? null : +coversPct.toFixed(1),
+      lowCoverage,
       crops: mixForEcon,
       napierNetPerAcre: +napierNet.toFixed(0),
       zoneRatio: fin(weightedNet) && weightedNet > 0 ? napierNet / weightedNet : null,
-      status: mixForEcon.length ? (mixForEcon.every(c => c.status === 'official') ? 'official' : 'estimated') : 'unverified',
+      zoneRatioLow: fin(netHigh) && netHigh > 0 ? napierNet / netHigh : null,
+      zoneRatioHigh: fin(netLow) && netLow > 0 ? napierNet / netLow : null,
+      status: mixStatus,
     },
   };
 }

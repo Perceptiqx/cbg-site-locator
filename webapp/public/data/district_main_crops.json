@@ -1,6 +1,6 @@
 {
   "asOf": "2026-12-12",
-  "note": "Planning priors for Napier vs main-crop farmer economics. Net ₹/acre from CACP cost-of-cultivation style figures (status: unverified).",
+  "note": "Planning priors for Napier vs main-crop farmer economics. Crop nets used in 10 km mix weighting (UI 9.2.1). Chilli net from Guntur Teja CoC survey (JSRR 2024); others CACP/state CoC-style priors.",
   "default": {
     "crop": "paddy",
     "netInrPerAcre": 28000,
@@ -10,7 +10,7 @@
   "byDistrict": {
     "NTR": { "crop": "paddy", "netInrPerAcre": 32000, "source": "CACP / AP paddy prior", "status": "unverified" },
     "Krishna": { "crop": "paddy", "netInrPerAcre": 32000, "source": "CACP / AP paddy prior", "status": "unverified" },
-    "Guntur": { "crop": "chilli", "netInrPerAcre": 45000, "source": "CACP / chilli prior", "status": "unverified" },
+    "Guntur": { "crop": "chilli", "netInrPerAcre": 118865, "source": "JSRR 2024 Guntur Teja chilli net ₹/acre (2022-23)", "status": "estimated" },
     "Khammam": { "crop": "cotton", "netInrPerAcre": 35000, "source": "CACP / cotton prior", "status": "unverified" },
     "Suryapet": { "crop": "cotton", "netInrPerAcre": 34000, "source": "CACP / cotton prior", "status": "unverified" },
     "Nalgonda": { "crop": "cotton", "netInrPerAcre": 34000, "source": "CACP / cotton prior", "status": "unverified" },
@@ -25,10 +25,17 @@
     "Eluru": { "crop": "paddy", "netInrPerAcre": 31000, "source": "CACP / paddy prior", "status": "unverified" }
   },
   "crops": {
-    "paddy": { "netInrPerAcre": 28000, "source": "CACP", "status": "unverified" },
-    "cotton": { "netInrPerAcre": 32000, "source": "CACP", "status": "unverified" },
-    "chilli": { "netInrPerAcre": 45000, "source": "CACP", "status": "unverified" },
-    "maize": { "netInrPerAcre": 25000, "source": "CACP", "status": "unverified" },
-    "groundnut": { "netInrPerAcre": 22000, "source": "CACP", "status": "unverified" }
+    "paddy": { "netInrPerAcre": 28000, "source": "CACP-style paddy net prior", "year": "CACP", "status": "unverified" },
+    "maize": { "netInrPerAcre": 25000, "source": "CACP-style maize net prior", "year": "CACP", "status": "unverified" },
+    "cotton": { "netInrPerAcre": 35000, "source": "CACP-style cotton net prior", "year": "CACP", "status": "unverified" },
+    "chilli": { "netInrPerAcre": 118865, "source": "JSRR 2024 Guntur Teja chilli net ₹/acre (2022-23 survey)", "year": "2022-23", "status": "estimated" },
+    "red_gram": { "netInrPerAcre": 22000, "source": "CACP-style red gram / tur net prior", "year": "CACP", "status": "unverified" },
+    "bengal_gram": { "netInrPerAcre": 24000, "source": "CACP-style gram net prior", "year": "CACP", "status": "unverified" },
+    "groundnut": { "netInrPerAcre": 22000, "source": "CACP-style groundnut net prior", "year": "CACP", "status": "unverified" },
+    "sugarcane": { "netInrPerAcre": 45000, "source": "State CoC-style sugarcane net prior (annual)", "year": "CoC", "status": "unverified" },
+    "banana": { "netInrPerAcre": 55000, "source": "State horticulture net prior — banana", "year": "hort", "status": "unverified" },
+    "mango": { "netInrPerAcre": 40000, "source": "State horticulture net prior — mango", "year": "hort", "status": "unverified" },
+    "oil_palm": { "netInrPerAcre": 50000, "source": "State horticulture net prior — oil palm", "year": "hort", "status": "unverified" },
+    "other": { "netInrPerAcre": 20000, "source": "Residual crop-mix net prior", "year": "prior", "status": "unverified" }
   }
 }

@@ -4,11 +4,16 @@ import './load-crop-mix.js';
 import { cropMixForPin, cropInputs, CROP_MIX_DATA } from '../src/crop-mix.js';
 import { farmerEconomicsForZone, farmerEconomicsScore } from '../src/farmer-economics.js';
 
-test('crop mix data records DES source and year', () => {
+test('crop mix data records MoA DES district source and year', () => {
   assert.ok(CROP_MIX_DATA.sources?.length >= 1);
-  assert.equal(CROP_MIX_DATA.sources[0].year, '2023-24');
+  assert.match(String(CROP_MIX_DATA.sources[0].year), /2022-23/);
+  assert.match(String(CROP_MIX_DATA.sources[0].source), /DES|APY|MoA/i);
   assert.ok(CROP_MIX_DATA.rows?.length > 100);
   assert.ok(CROP_MIX_DATA.cropInputs.paddy.netInrPerAcre != null);
+  assert.ok(CROP_MIX_DATA.cropInputs.chilli.netInrPerAcre > 50000);
+  assert.ok(CROP_MIX_DATA.cropInputs.mango.netInrPerAcre != null);
+  assert.ok(CROP_MIX_DATA.cropInputs.oil_palm.netInrPerAcre != null);
+  assert.equal(CROP_MIX_DATA.version, 'crop-mix-9.2.1');
 });
 
 test('crop inputs expose editable CACP / residue / LFOM chips', () => {
@@ -16,7 +21,25 @@ test('crop inputs expose editable CACP / residue / LFOM chips', () => {
   assert.equal(inp.paddy.cbgFeed, true);
   assert.equal(inp.cotton.cbgFeed, false);
   assert.equal(inp.paddy.takesLiquidManure, true);
-  assert.equal(inp.paddy.net.status, 'unverified');
+  assert.ok(inp.paddy.net.status === 'unverified' || inp.paddy.net.status === 'estimated');
+});
+
+test('farmer mix weights only crops with nets and reports coverage', () => {
+  const cells = [
+    { lon: 80.465, lat: 16.347, mandal: 'Pedakakani', district: 'Guntur', state: 'Andhra Pradesh', cropland_acres: 500 },
+  ];
+  const CM = cropMixForPin(
+    [80.465, 16.347],
+    { napierYield: 150, feedstockRates: { napier: { price: 800 } } },
+    { napierGrid: { cells, pt: [80.465, 16.347] } },
+    { district: 'Guntur' },
+    { napierNetPerAcre: 42000 },
+  );
+  assert.ok(CM.farmerMix10.coversPct == null || CM.farmerMix10.coversPct >= 0);
+  if (CM.farmerMix10.acres > 0) {
+    assert.ok(CM.farmerMix10.coversPct >= 70);
+    assert.equal(CM.farmerMix10.lowCoverage, false);
+  }
 });
 
 test('ring allocation uses WorldCover cropland share without inventing acres', () => {

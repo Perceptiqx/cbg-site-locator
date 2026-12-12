@@ -94,7 +94,9 @@ export function cropInsightsHTML(CM, I = {}) {
     ≥1.3×: <b>${n(sw.ge13)}</b> ac (${pct(sw.vsTarget?.ge13, 0)} of target) ·
     1.0–1.3×: <b>${n(sw.mid)}</b> ac ·
     &lt;1.0×: <b>${n(sw.lt10)}</b> ac.
-    ${chip({ status: CM.farmerMix10?.status || 'estimated', source: 'CACP nets × crop mix', year: 'CACP' })}
+    Farmer-econ nets cover <b>${CM.farmerMix10?.coversPct != null ? `${Number(CM.farmerMix10.coversPct).toFixed(0)}%` : '—'}</b> of 10 km acres
+    ${CM.farmerMix10?.lowCoverage ? ' (&lt;70% → estimate with range)' : ''}.
+    ${chip({ status: CM.farmerMix10?.status || 'estimated', source: 'CACP / CoC nets × crop mix', year: CM.sources?.[0]?.year || 'DES' })}
   </p>
   ${switchTable}
 
