@@ -87,8 +87,10 @@ Offline H3 res-8 Napier suitability cells for AP+TG, one JSON per H3 res-5 paren
 
 ```bash
 python3 -m pip install -r scripts/requirements-napier-grid.txt
-python3 scripts/build_napier_grid.py              # full AP+TG
+python3 scripts/build_napier_grid.py --aoi        # AOI first (pins 30 km + Krishna/NTR/Khammam)
+python3 scripts/build_napier_grid.py              # full AP+TG (later batch)
 python3 scripts/build_napier_grid.py --spot-checks
+python3 scripts/build_napier_grid.py --ndvi-source s2  # optional; default is MODIS MOD13Q1
 python3 scripts/build_napier_grid.py --resume     # continue after interrupt
 ```
 

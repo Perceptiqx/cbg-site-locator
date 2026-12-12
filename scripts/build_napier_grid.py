@@ -9,9 +9,12 @@ tiles within ~25 km of a pin.
 Re-run (from repo root):
 
   python3 -m pip install -r scripts/requirements-napier-grid.txt
-  python3 scripts/build_napier_grid.py                 # full AP+TG
-  python3 scripts/build_napier_grid.py --spot-checks   # Pin A, Kolleru, Anantapur parents
-  python3 scripts/build_napier_grid.py --parents 8561a19ffffffff 8561a1bffffffff
+  python3 scripts/build_napier_grid.py --aoi           # AOI first (golden pins 30 km + Krishna/NTR/Khammam)
+  python3 scripts/build_napier_grid.py                 # full AP+TG (later batch job)
+  python3 scripts/build_napier_grid.py --spot-checks
+  python3 scripts/build_napier_grid.py --ndvi-source s2   # optional Sentinel-2 instead of MODIS
+
+Default irrigation proxy: MODIS MOD13Q1 250 m. Sentinel-2 is optional (--ndvi-source s2).
 
 Outputs:
   webapp/public/data/napier/<res5>.json
@@ -24,6 +27,7 @@ Caches (gitignored): data/napier_build_cache/
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import time
 import traceback
@@ -40,7 +44,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from napier_grid.io_util import dump_json, load_json  # noqa: E402
+from napier_grid.aoi import aoi_bbox, aoi_union, enumerate_aoi_parents  # noqa: E402
 from napier_grid.layers import (  # noqa: E402
+    _read_with_retry,
     canal_index,
     canal_km_for_point,
     cropland_acres_from_window,
@@ -132,25 +138,54 @@ def parents_for_spots():
     return sorted(out)
 
 
+def _raster_once(label: str, fn):
+    """One parent-block raster read: 120 s timeout, 2 retries, then raise."""
+    return _read_with_retry(fn, retries=2, timeout_s=120, label=label)
+
+
 def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
+    """Load every raster once for this res-5 parent, then sample cells."""
     cells_out = []
-    # parent-scale rasters
-    wc_data, wc_transform, _ = cropland_mask_window(parent, ctx["wc_ds"])
-    if ctx.get("skip_s2"):
-        ndvi_stack, ndvi_transform, ndvi_src = None, None, "Sentinel-2 skipped"
+    ndvi_source = ctx.get("ndvi_source") or "modis"
+    # Per-parent caches — never share open GDAL handles across parallel workers
+    local = {"wc_ds": {}, "ndvi": {}, "soil": {}, "dem": {}, "gsw": {}}
+
+    wc_data, wc_transform, _ = _raster_once(
+        f"worldcover:{parent}", lambda: cropland_mask_window(parent, local["wc_ds"])
+    )
+    if ctx.get("skip_ndvi"):
+        ndvi_stack, ndvi_transform, ndvi_src = None, None, f"{ndvi_source} skipped"
+    elif wc_data is not None and int((wc_data == 40).sum()) == 0:
+        ndvi_stack, ndvi_transform, ndvi_src = (
+            None,
+            None,
+            f"{ndvi_source} skipped (no cropland in parent)",
+        )
     else:
-        # Skip S2 when the parent window has no cropland at all
-        if wc_data is not None and int((wc_data == 40).sum()) == 0:
-            ndvi_stack, ndvi_transform, ndvi_src = None, None, "Sentinel-2 skipped (no cropland in parent)"
-        else:
-            ndvi_stack, ndvi_transform, ndvi_src = summer_ndvi_stack(
-                parent, ctx["s2"], cache_dir=ctx.get("cache_dir")
-            )
-    ph_a, ph_t, ph_src = soilgrids_window(parent, ctx["soil"], "phh2o")
-    clay_a, clay_t, clay_src = soilgrids_window(parent, ctx["soil"], "clay")
-    sand_a, sand_t, sand_src = soilgrids_window(parent, ctx["soil"], "sand")
-    slope_a, slope_t, slope_src = slope_grid_for_parent(parent, ctx["dem"])
-    gsw_a, gsw_t, gsw_src = gsw_grid_for_parent(parent, ctx["gsw"])
+        ndvi_stack, ndvi_transform, ndvi_src = _raster_once(
+            f"ndvi-{ndvi_source}:{parent}",
+            lambda: summer_ndvi_stack(
+                parent,
+                local["ndvi"],
+                cache_dir=ctx.get("cache_dir"),
+                source=ndvi_source,
+            ),
+        )
+    ph_a, ph_t, ph_src = _raster_once(
+        f"soil-ph:{parent}", lambda: soilgrids_window(parent, local["soil"], "phh2o")
+    )
+    clay_a, clay_t, clay_src = _raster_once(
+        f"soil-clay:{parent}", lambda: soilgrids_window(parent, local["soil"], "clay")
+    )
+    sand_a, sand_t, sand_src = _raster_once(
+        f"soil-sand:{parent}", lambda: soilgrids_window(parent, local["soil"], "sand")
+    )
+    slope_a, slope_t, slope_src = _raster_once(
+        f"dem-slope:{parent}", lambda: slope_grid_for_parent(parent, local["dem"])
+    )
+    gsw_a, gsw_t, gsw_src = _raster_once(
+        f"gsw:{parent}", lambda: gsw_grid_for_parent(parent, local["gsw"])
+    )
 
     for cell in sorted(children):
         lat, lon = h3.cell_to_latlng(cell)
@@ -235,6 +270,7 @@ def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
                 "water_occurrence_pct": wocc_src,
                 "rain_mm": rain_src,
                 "village": village_src,
+                "ndvi_source": ndvi_source,
             },
         }
         score_cell(row, cfg)
@@ -245,6 +281,7 @@ def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
         "parent": parent,
         "res": 8,
         "parent_res": 5,
+        "ndvi_source": ndvi_source,
         "built_at": datetime.now(timezone.utc).isoformat(),
         "config": "webapp/src/config/napier-suitability.json",
         "n_cells": len(cells_out),
@@ -365,110 +402,61 @@ def write_report(tiles: list[dict], cfg: dict, blockers: list[str], elapsed_s: f
         "",
         "```bash",
         "python3 -m pip install -r scripts/requirements-napier-grid.txt",
-        "python3 scripts/build_napier_grid.py                 # full AP+TG",
-        "python3 scripts/build_napier_grid.py --spot-checks   # Pin A / Kolleru / Anantapur parents",
+        "python3 scripts/build_napier_grid.py --aoi           # AOI first (pins 30 km + Krishna/NTR/Khammam)",
+        "python3 scripts/build_napier_grid.py                 # full AP+TG (later batch)",
+        "python3 scripts/build_napier_grid.py --spot-checks",
+        "python3 scripts/build_napier_grid.py --ndvi-source s2",
         "python3 scripts/build_napier_grid.py --parents <res5> [<res5> ...]",
         "```",
         "",
-        "Caches land under `data/napier_build_cache/` (canals, places, wells, CHIRPS).",
+        "Default irrigation proxy: MODIS MOD13Q1. Caches under `data/napier_build_cache/`.",
         "",
     ]
     return "\n".join(lines)
 
 
-def main():
-    # Bound GDAL /vsicurl hangs on flaky COGs (S2, DEM, WorldCover).
+def _fmt_eta(seconds: float) -> str:
+    if seconds < 0 or not math.isfinite(seconds):
+        return "?"
+    m, s = divmod(int(seconds), 60)
+    h, m = divmod(m, 60)
+    if h:
+        return f"{h}h{m:02d}m"
+    return f"{m}m{s:02d}s"
+
+
+# Shared vector context for ProcessPool workers (set by initializer).
+_WORKER_CTX: dict | None = None
+_WORKER_CFG: dict | None = None
+
+
+def _init_worker(cache_dir: str, osm_bbox: tuple, ndvi_source: str, skip_ndvi: bool, cfg: dict):
+    """Load vector indexes once per process (SIGALRM-safe parallelism)."""
     import os
 
+    global _WORKER_CTX, _WORKER_CFG
     os.environ.setdefault("GDAL_HTTP_TIMEOUT", "30")
     os.environ.setdefault("GDAL_HTTP_MAX_RETRY", "2")
     os.environ.setdefault("GDAL_HTTP_RETRY_DELAY", "2")
     os.environ.setdefault("CPL_VSIL_CURL_CACHE_SIZE", "32000000")
 
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--spot-checks", action="store_true", help="Build parents covering Pin A, Kolleru, Anantapur only")
-    ap.add_argument("--parents", nargs="*", help="Explicit H3 res-5 parents to build")
-    ap.add_argument("--limit-parents", type=int, default=0, help="Debug: stop after N parents")
-    ap.add_argument("--skip-s2", action="store_true", help="Skip Sentinel-2 summer NDVI (faster; marks share null)")
-    ap.add_argument("--resume", action="store_true", help="Skip parents that already have an output JSON")
-    args = ap.parse_args()
-
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    cfg = load_json(CFG_PATH)
-    blockers = []
-
-    t0 = time.time()
-    print("Enumerating H3 grid…")
-    all_parents, cells_by_parent = enumerate_parents()
-    if args.parents:
-        parents = args.parents
-    elif args.spot_checks:
-        parents = parents_for_spots()
-        # ensure children exist for spot parents even if slightly outside simplified outline
-        for p in parents:
-            if p not in cells_by_parent:
-                cells_by_parent[p] = set(h3.cell_to_children(p, 8))
-    else:
-        parents = all_parents
-    if args.limit_parents:
-        parents = parents[: args.limit_parents]
-    print(f"Parents to build: {len(parents)} (universe {len(all_parents)})")
-
-    print("Loading GW pack…")
+    cache = Path(cache_dir)
     _pack, gw_tree, gw_shapes, gw_meta, gw_units = load_gw_pack(ROOT)
-
-    # For spot-checks, only pull OSM around those pins (faster); full build uses APTG_BBOX.
-    if args.spot_checks and not args.parents:
-        osm_bbox = (77.3, 14.4, 81.5, 17.2)
-    else:
-        osm_bbox = APTG_BBOX
-
-    print(f"Fetching / loading canals for bbox {osm_bbox}…")
-    try:
-        canal_feats = fetch_canals(CACHE_DIR, osm_bbox)
-    except Exception as e:
-        canal_feats = []
-        blockers.append(f"OSM canals incomplete: {e}")
+    canal_feats = fetch_canals(cache, osm_bbox)
+    place_feats = fetch_places(cache, osm_bbox)
+    wells = fetch_wells(cache)
     canal_tree, canal_geoms = canal_index(canal_feats)
-    print(f"  canals: {len(canal_feats)}")
-
-    print(f"Fetching / loading places for bbox {osm_bbox}…")
-    try:
-        place_feats = fetch_places(CACHE_DIR, osm_bbox)
-    except Exception as e:
-        place_feats = []
-        blockers.append(f"OSM places incomplete: {e}")
     place_tree, place_meta = places_index(place_feats)
-    print(f"  places: {len(place_feats)}")
-
-    print("Fetching / loading wells…")
-    try:
-        wells = fetch_wells(CACHE_DIR)
-    except Exception as e:
-        wells = []
-        blockers.append(f"Wells cache failed: {e}")
     well_tree, wells = well_index(wells)
-    print(f"  wells: {len(wells)}")
-
-    print("Loading CHIRPS annual mean…")
     try:
-        chirps_ds, chirps_src = load_chirps(CACHE_DIR)
+        chirps_ds, chirps_src = load_chirps(cache)
     except Exception as e:
         chirps_ds, chirps_src = None, f"CHIRPS unavailable: {e}"
-        blockers.append(str(chirps_src))
-
-    if args.skip_s2:
-        blockers.append("Sentinel-2 summer NDVI skipped (--skip-s2); summer_green_share null")
-
-    ctx = {
-        "wc_ds": {},
-        "s2": {},
-        "soil": {},
-        "dem": {},
-        "gsw": {},
-        "skip_s2": bool(args.skip_s2),
-        "cache_dir": CACHE_DIR,
+    _WORKER_CFG = cfg
+    _WORKER_CTX = {
+        "cache_dir": cache,
+        "ndvi_source": ndvi_source,
+        "skip_ndvi": skip_ndvi,
         "canal_tree": canal_tree,
         "canal_geoms": canal_geoms,
         "gw_tree": gw_tree,
@@ -483,92 +471,274 @@ def main():
         "place_meta": place_meta,
     }
 
+
+def _worker_build_parent(job: tuple) -> dict:
+    """Build one parent in a worker process. Returns status dict."""
+    parent, children = job
+    assert _WORKER_CTX is not None and _WORKER_CFG is not None
+    t0 = time.time()
+    try:
+        tile = build_parent(parent, set(children), _WORKER_CFG, _WORKER_CTX)
+        out = OUT_DIR / f"{parent}.json"
+        dump_json(out, tile, pretty=False)
+        return {
+            "parent": parent,
+            "ok": True,
+            "n_cells": tile.get("n_cells", 0),
+            "elapsed_s": time.time() - t0,
+            "tile": tile,
+        }
+    except Exception as e:
+        return {
+            "parent": parent,
+            "ok": False,
+            "error": f"{type(e).__name__}: {e}",
+            "elapsed_s": time.time() - t0,
+            "traceback": traceback.format_exc(),
+        }
+
+
+def main():
+    import os
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    from multiprocessing import get_context
+
+    # Bound GDAL /vsicurl hangs on flaky COGs.
+    os.environ.setdefault("GDAL_HTTP_TIMEOUT", "30")
+    os.environ.setdefault("GDAL_HTTP_MAX_RETRY", "2")
+    os.environ.setdefault("GDAL_HTTP_RETRY_DELAY", "2")
+    os.environ.setdefault("CPL_VSIL_CURL_CACHE_SIZE", "32000000")
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument(
+        "--aoi",
+        action="store_true",
+        help="Build AOI only: 30 km around golden pins + Krishna/NTR/Khammam (plus spot-check parents)",
+    )
+    ap.add_argument("--spot-checks", action="store_true", help="Build parents covering Pin A, Kolleru, Anantapur only")
+    ap.add_argument("--parents", nargs="*", help="Explicit H3 res-5 parents to build")
+    ap.add_argument("--limit-parents", type=int, default=0, help="Debug: stop after N parents")
+    ap.add_argument(
+        "--ndvi-source",
+        choices=("modis", "s2"),
+        default="modis",
+        help="Irrigation proxy: MODIS MOD13Q1 (default) or Sentinel-2 80 m preview",
+    )
+    ap.add_argument("--skip-ndvi", action="store_true", help="Skip summer NDVI (marks share null)")
+    ap.add_argument("--skip-s2", action="store_true", help=argparse.SUPPRESS)  # legacy alias
+    ap.add_argument("--resume", action="store_true", help="Skip parents that already have an output JSON")
+    ap.add_argument("--workers", type=int, default=2, help="Parallel parent blocks (default 2)")
+    args = ap.parse_args()
+    if args.skip_s2:
+        args.skip_ndvi = True
+
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cfg = load_json(CFG_PATH)
+    blockers = []
+    failed_blocks: list[str] = []
+
+    t0 = time.time()
+    print("Enumerating H3 grid…", flush=True)
+    mode = "full"
+    if args.parents:
+        parents = list(args.parents)
+        cells_by_parent: dict = defaultdict(set)
+        for p in parents:
+            cells_by_parent[p] = set(h3.cell_to_children(p, 8))
+        mode = "parents"
+        osm_bbox = APTG_BBOX
+    elif args.spot_checks:
+        parents = parents_for_spots()
+        cells_by_parent = defaultdict(set)
+        for p in parents:
+            cells_by_parent[p] = set(h3.cell_to_children(p, 8))
+        mode = "spot-checks"
+        osm_bbox = (77.3, 14.4, 81.5, 17.2)
+    elif args.aoi:
+        print("Building AOI union (golden pins 30 km + Krishna/NTR/Khammam)…", flush=True)
+        union = aoi_union()
+        parents, cells_by_parent = enumerate_aoi_parents(union)
+        # Always include spot-check parents so Kolleru / Pin A / Anantapur verify in the same run
+        for p in parents_for_spots():
+            if p not in cells_by_parent:
+                cells_by_parent[p] = set(h3.cell_to_children(p, 8))
+            if p not in parents:
+                parents.append(p)
+        parents = sorted(set(parents))
+        mode = "aoi"
+        osm_bbox = aoi_bbox(union)
+        # Pad for Anantapur spot
+        osm_bbox = (
+            min(osm_bbox[0], 77.3),
+            min(osm_bbox[1], 14.4),
+            max(osm_bbox[2], 81.5),
+            max(osm_bbox[3], 17.2),
+        )
+        print(f"  AOI bbox={tuple(round(x, 3) for x in osm_bbox)}", flush=True)
+    else:
+        all_parents, cells_by_parent = enumerate_parents()
+        parents = all_parents
+        mode = "full"
+        osm_bbox = APTG_BBOX
+
+    if args.limit_parents:
+        parents = parents[: args.limit_parents]
+    total_cells_planned = sum(len(cells_by_parent.get(p) or h3.cell_to_children(p, 8)) for p in parents)
+    print(
+        f"Mode={mode}  parents={len(parents)}  cells≈{total_cells_planned}  "
+        f"ndvi={args.ndvi_source}  workers={args.workers}",
+        flush=True,
+    )
+
+    if args.skip_ndvi:
+        blockers.append(f"Summer NDVI skipped (--skip-ndvi); summer_green_share null")
+
+    # Prefetch shared caches in the parent process so workers hit disk.
+    print(f"Warming vector caches for bbox {tuple(round(x, 2) for x in osm_bbox)}…", flush=True)
+    try:
+        canal_feats = fetch_canals(CACHE_DIR, osm_bbox)
+        print(f"  canals: {len(canal_feats)}", flush=True)
+    except Exception as e:
+        blockers.append(f"OSM canals incomplete: {e}")
+    try:
+        place_feats = fetch_places(CACHE_DIR, osm_bbox)
+        print(f"  places: {len(place_feats)}", flush=True)
+    except Exception as e:
+        blockers.append(f"OSM places incomplete: {e}")
+    try:
+        wells = fetch_wells(CACHE_DIR)
+        print(f"  wells: {len(wells)}", flush=True)
+    except Exception as e:
+        blockers.append(f"Wells cache failed: {e}")
+    try:
+        load_chirps(CACHE_DIR)
+        print("  chirps: ok", flush=True)
+    except Exception as e:
+        blockers.append(f"CHIRPS unavailable: {e}")
+    load_gw_pack(ROOT)
+    print("  gw pack: ok", flush=True)
+
     tiles = []
     index = {
         "version": 1,
         "built_at": datetime.now(timezone.utc).isoformat(),
+        "mode": mode,
+        "ndvi_source": args.ndvi_source,
         "h3_res": 8,
         "parent_res": 5,
         "config": "webapp/src/config/napier-suitability.json",
         "parents": [],
+        "failed_blocks": [],
         "spot_checks": SPOT,
         "blockers": blockers,
     }
 
-    def _record(parent: str, tile: dict, **extra):
-        tiles.append(tile)
-        entry = {
-            "parent": parent,
-            "n_cells": tile.get("n_cells", len(tile.get("cells", []))),
-            "path": f"data/napier/{parent}.json",
-        }
-        entry.update(extra)
-        index["parents"].append(entry)
-        # Keep index flushable after every parent so a kill mid-run stays inspectable
-        dump_json(OUT_DIR / "index.json", index, pretty=True)
-
-    def _trim_s2_memory():
-        # Drop per-parent NDVI arrays; keep the shared STAC client
-        stac = ctx["s2"].get("_stac")
-        ctx["s2"].clear()
-        if stac is not None:
-            ctx["s2"]["_stac"] = stac
-
-    for i, parent in enumerate(parents, 1):
+    # Resume / queue
+    jobs = []
+    cells_done = 0
+    blocks_done = 0
+    for parent in parents:
         out = OUT_DIR / f"{parent}.json"
+        children = sorted(cells_by_parent.get(parent) or set(h3.cell_to_children(parent, 8)))
         if args.resume and out.exists() and out.stat().st_size > 100:
             try:
                 tile = load_json(out)
-                _record(parent, tile, resumed=True)
-                print(f"[{i}/{len(parents)}] {parent} resumed ({tile.get('n_cells')} cells)", flush=True)
-                continue
+                # Only resume tiles that match the requested NDVI source
+                tile_src = (tile.get("ndvi_source") or "").lower()
+                cell0 = (tile.get("cells") or [{}])[0]
+                sgs = str(((cell0.get("sources") or {}).get("summer_green_share") or "")).lower()
+                matches = (
+                    (args.ndvi_source == "modis" and ("modis" in tile_src or "modis" in sgs or "n/a" in sgs))
+                    or (args.ndvi_source == "s2" and ("sentinel" in tile_src or "sentinel" in sgs or "n/a" in sgs))
+                    or args.skip_ndvi
+                )
+                if matches and tile.get("n_cells", 0) > 0:
+                    tiles.append(tile)
+                    index["parents"].append(
+                        {
+                            "parent": parent,
+                            "n_cells": tile.get("n_cells", len(tile.get("cells", []))),
+                            "path": f"data/napier/{parent}.json",
+                            "resumed": True,
+                        }
+                    )
+                    cells_done += tile.get("n_cells", 0)
+                    blocks_done += 1
+                    continue
             except Exception:
                 pass
-        children = cells_by_parent.get(parent) or set(h3.cell_to_children(parent, 8))
-        print(f"[{i}/{len(parents)}] {parent} ({len(children)} cells)…", flush=True)
-        try:
-            import signal
+        jobs.append((parent, children))
 
-            def _alarm(_signum, _frame):
-                raise ParentTimeout(f"parent {parent} exceeded wall clock")
+    dump_json(OUT_DIR / "index.json", index, pretty=True)
+    total_blocks = len(parents)
+    print(
+        f"Queued {len(jobs)} parents ({blocks_done} already on disk). Starting {args.workers}-wide pool…",
+        flush=True,
+    )
 
-            # Unix SIGALRM actually interrupts most C I/O; thread timeouts do not.
-            old = signal.signal(signal.SIGALRM, _alarm)
-            signal.alarm(240)
+    ctx_mp = get_context("spawn")
+    with ProcessPoolExecutor(
+        max_workers=max(1, args.workers),
+        mp_context=ctx_mp,
+        initializer=_init_worker,
+        initargs=(str(CACHE_DIR), osm_bbox, args.ndvi_source, bool(args.skip_ndvi), cfg),
+    ) as pool:
+        futures = {pool.submit(_worker_build_parent, job): job[0] for job in jobs}
+        for fut in as_completed(futures):
+            parent = futures[fut]
             try:
-                tile = build_parent(parent, children, cfg, ctx)
-            finally:
-                signal.alarm(0)
-                signal.signal(signal.SIGALRM, old)
-            dump_json(out, tile, pretty=False)
-            _record(parent, tile)
-        except ParentTimeout as e:
-            blockers.append(str(e))
-            print(f"  TIMEOUT — skipping {parent}", flush=True)
-            # Fall back: rebuild this parent without S2 so the tile still lands
-            try:
-                ctx_fast = dict(ctx)
-                ctx_fast["skip_s2"] = True
-                tile = build_parent(parent, children, cfg, ctx_fast)
-                dump_json(out, tile, pretty=False)
-                _record(parent, tile, s2="skipped_after_timeout")
-                print(f"  wrote {parent} without S2 after timeout", flush=True)
-            except Exception as e2:
-                blockers.append(f"Parent {parent} fallback failed: {e2}")
-                print(f"  FALLBACK FAILED: {e2}", flush=True)
-        except Exception as e:
-            blockers.append(f"Parent {parent} failed: {e}")
-            traceback.print_exc()
-            print(f"  FAILED: {e}", flush=True)
-        if i % 5 == 0:
-            _trim_s2_memory()
+                result = fut.result()
+            except Exception as e:
+                result = {"parent": parent, "ok": False, "error": str(e), "n_cells": 0}
+            blocks_done += 1
+            if result.get("ok"):
+                tile = result["tile"]
+                tiles.append(tile)
+                n = result.get("n_cells", 0)
+                cells_done += n
+                index["parents"].append(
+                    {
+                        "parent": parent,
+                        "n_cells": n,
+                        "path": f"data/napier/{parent}.json",
+                        "elapsed_s": round(result.get("elapsed_s", 0), 1),
+                    }
+                )
+            else:
+                failed_blocks.append(parent)
+                index["failed_blocks"].append({"parent": parent, "error": result.get("error")})
+                blockers.append(f"Parent {parent} failed: {result.get('error')}")
+                if result.get("traceback"):
+                    print(result["traceback"], flush=True)
+                print(f"  FAILED {parent}: {result.get('error')}", flush=True)
+
+            elapsed = time.time() - t0
+            rate = blocks_done / elapsed if elapsed > 0 else 0
+            remaining = total_blocks - blocks_done
+            eta = remaining / rate if rate > 0 else float("nan")
+            print(
+                f"[{blocks_done}/{total_blocks}] blocks  cells={cells_done}  "
+                f"elapsed={_fmt_eta(elapsed)}  eta={_fmt_eta(eta)}  last={parent}"
+                + (" OK" if result.get("ok") else " FAILED"),
+                flush=True,
+            )
+            dump_json(OUT_DIR / "index.json", index, pretty=True)
 
     index["blockers"] = blockers
+    index["failed_blocks"] = [{"parent": p} for p in failed_blocks]
     dump_json(OUT_DIR / "index.json", index, pretty=True)
     report = write_report(tiles, cfg, blockers, time.time() - t0)
     (OUT_DIR / "BUILD_REPORT.md").write_text(report, encoding="utf-8")
     print(report)
-    print(f"Wrote {len(tiles)} tiles → {OUT_DIR}")
+    print(f"Wrote {len(tiles)} tiles → {OUT_DIR}", flush=True)
+    if failed_blocks:
+        print("\n=== FAILED BLOCKS ===", flush=True)
+        for p in failed_blocks:
+            print(f"  {p}", flush=True)
+        print(f"Total failed: {len(failed_blocks)} / {total_blocks}", flush=True)
+    else:
+        print("No failed blocks.", flush=True)
 
 
 if __name__ == "__main__":

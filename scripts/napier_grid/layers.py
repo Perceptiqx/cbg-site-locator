@@ -145,7 +145,11 @@ def cropland_mask_window(parent: str, cache: dict, target_m: float = 60.0):
     return data, transform, "ESA WorldCover 10 m 2021"
 
 
-# ---- Summer green share (S2 L2A) ----------------------------------------------
+# ---- Summer green share (MODIS default; S2 optional) -------------------------
+
+MODIS_SCALE = 0.0001
+PC_MODIS_SAS = "https://planetarycomputer.microsoft.com/api/sas/v1/token/modis-13Q1-061"
+
 
 def _summer_years(n: int = 3) -> list[int]:
     y = datetime.now(timezone.utc).year
@@ -157,55 +161,174 @@ def _summer_years(n: int = 3) -> list[int]:
     return list(range(y - n + 1, y + 1))
 
 
-def summer_ndvi_stack(parent: str, cache: dict, cache_dir: Path | None = None) -> tuple[np.ndarray | None, Any, str]:
-    """Median NDVI for Mar1–May15 for each of last 3 years → (years, H, W) float32."""
-    key = f"s2:{parent}"
+def _read_with_retry(fn, *, retries: int = 2, timeout_s: float = 120.0, label: str = "raster"):
+    """Run fn() with wall-clock timeout via SIGALRM and retries."""
+    import signal
+
+    last = None
+    for attempt in range(retries + 1):
+        class _T(Exception):
+            pass
+
+        def _alarm(_s, _f):
+            raise _T(f"{label} timed out after {timeout_s}s")
+
+        old = signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(int(timeout_s))
+        try:
+            return fn()
+        except Exception as e:
+            last = e
+            time.sleep(1 + attempt)
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old)
+    raise RuntimeError(f"{label} failed after {retries + 1} attempts: {last}")
+
+
+def summer_ndvi_stack_modis(
+    parent: str, cache: dict, cache_dir: Path | None = None
+) -> tuple[np.ndarray | None, Any, str]:
+    """MODIS MOD13Q1 250 m NDVI — median Mar1–May15 for each of last 3 years."""
+    key = f"modis:{parent}"
     if key in cache:
         return cache[key]
+    w, s, e, n = parent_bbox(parent)
     if cache_dir is not None:
-        npz = cache_dir / "s2" / f"{parent}.npz"
+        npz = cache_dir / "modis" / f"{parent}.npz"
         if npz.exists():
-            z = np.load(npz)
+            z = np.load(npz, allow_pickle=True)
             arr = z["ndvi"]
             transform = from_bounds(*z["bbox"], arr.shape[2], arr.shape[1])
             src = str(z["src"])
-            if arr.shape[0] == 0 or not np.isfinite(arr).any():
-                cache[key] = (None, transform, src)
-            else:
-                cache[key] = (arr, transform, src)
+            cache[key] = (None if arr.shape[0] == 0 or not np.isfinite(arr).any() else arr, transform, src)
             return cache[key]
-    w, s, e, n = parent_bbox(parent)
+
     catalog = cache.setdefault("_stac", Client.open(STAC, modifier=pc.sign_inplace))
     years = _summer_years(3)
+    # ~250 m grid over parent (~16 km across) → ~64 px
+    out_shape = (64, 64)
+    transform = from_bounds(w, s, e, n, out_shape[1], out_shape[0])
     stacks = []
     used = 0
-    transform = from_bounds(w, s, e, n, 48, 48)
-    out_shape = (48, 48)
-    for year in years:
+
+    def _one_year(year: int):
+        nonlocal used
         dt = f"{year}-03-01T00:00:00Z/{year}-05-15T23:59:59Z"
-        try:
-            items = list(
-                catalog.search(
-                    collections=["sentinel-2-l2a"],
-                    bbox=[w, s, e, n],
-                    datetime=dt,
-                    query={"eo:cloud_cover": {"lt": 40}},
-                    max_items=8,
-                ).items()
-            )
-        except Exception:
-            items = []
-        items = sorted(items, key=lambda it: it.properties.get("eo:cloud_cover", 99))[:3]
+        items = list(
+            catalog.search(
+                collections=["modis-13Q1-061"],
+                bbox=[w, s, e, n],
+                datetime=dt,
+                max_items=20,
+            ).items()
+        )
+        # Prefer mid-season composites; MODIS has no eo:cloud_cover consistently
+        items = sorted(items, key=lambda it: it.properties.get("datetime") or "")
+        ndvis = []
+        for it in items:
+            try:
+                signed = pc.sign(it)
+                href = signed.assets.get("250m_16_days_NDVI", signed.assets.get("ndvi"))
+                if href is None:
+                    continue
+                href = href.href
+                with rasterio.open(href) as ds:
+                    rw, rs, re, rn = transform_bounds("EPSG:4326", ds.crs, w, s, e, n, densify_pts=21)
+                    raw = ds.read(
+                        1,
+                        window=rasterio.windows.from_bounds(rw, rs, re, rn, ds.transform),
+                        out_shape=out_shape,
+                        resampling=Resampling.bilinear,
+                        boundless=True,
+                        fill_value=-3000,
+                    ).astype("float32")
+                nd = raw * MODIS_SCALE
+                nd[(raw < -2000) | (raw > 10000)] = np.nan
+                if np.isfinite(nd).any():
+                    ndvis.append(nd)
+                    used += 1
+            except Exception:
+                continue
+        if ndvis:
+            with np.errstate(all="ignore"):
+                return np.nanmedian(np.stack(ndvis, axis=0), axis=0)
+        return np.full(out_shape, np.nan, dtype="float32")
+
+    for year in years:
+        # Year loops use soft retries only — parent-level SIGALRM wraps the whole stack.
+        last = None
+        band = None
+        for attempt in range(3):
+            try:
+                band = _one_year(year)
+                break
+            except Exception as e:
+                last = e
+                time.sleep(1 + attempt)
+        if band is None:
+            raise RuntimeError(f"modis-{year} failed: {last}")
+        stacks.append(band)
+
+    arr = np.stack(stacks, axis=0)
+    src = f"MODIS MOD13Q1 250 m PC median NDVI Mar–May {years[0]}–{years[-1]}"
+    if not used or not np.isfinite(arr).any():
+        cache[key] = (None, transform, src + " (no scenes)")
+    else:
+        cache[key] = (arr, transform, src)
+    if cache_dir is not None:
+        npz = cache_dir / "modis" / f"{parent}.npz"
+        npz.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(npz, ndvi=arr, bbox=np.array([w, s, e, n], dtype="float64"), src=np.array(src))
+    return cache[key]
+
+
+def summer_ndvi_stack_s2(
+    parent: str, cache: dict, cache_dir: Path | None = None
+) -> tuple[np.ndarray | None, Any, str]:
+    """Sentinel-2 L2A optional path — 80 m preview, up to 4 clearest dates/season."""
+    key = f"s2:{parent}"
+    if key in cache:
+        return cache[key]
+    w, s, e, n = parent_bbox(parent)
+    if cache_dir is not None:
+        npz = cache_dir / "s2" / f"{parent}.npz"
+        if npz.exists():
+            z = np.load(npz, allow_pickle=True)
+            arr = z["ndvi"]
+            transform = from_bounds(*z["bbox"], arr.shape[2], arr.shape[1])
+            src = str(z["src"])
+            cache[key] = (None if arr.shape[0] == 0 or not np.isfinite(arr).any() else arr, transform, src)
+            return cache[key]
+
+    catalog = cache.setdefault("_stac", Client.open(STAC, modifier=pc.sign_inplace))
+    years = _summer_years(3)
+    # ~80 m over ~16 km parent → ~200 px; keep 96 for speed
+    out_shape = (96, 96)
+    transform = from_bounds(w, s, e, n, out_shape[1], out_shape[0])
+    stacks = []
+    used = 0
+
+    def _one_year(year: int):
+        nonlocal used
+        dt = f"{year}-03-01T00:00:00Z/{year}-05-15T23:59:59Z"
+        items = list(
+            catalog.search(
+                collections=["sentinel-2-l2a"],
+                bbox=[w, s, e, n],
+                datetime=dt,
+                query={"eo:cloud_cover": {"lt": 40}},
+                max_items=12,
+            ).items()
+        )
+        items = sorted(items, key=lambda it: it.properties.get("eo:cloud_cover", 99))[:4]
         ndvis = []
         for it in items:
             try:
                 signed = pc.sign(it)
                 b04 = signed.assets["B04"].href
                 b08 = signed.assets["B08"].href
-                # Per-scene wall clock so one stuck COG cannot hang a parent forever
-                t_scene = time.time()
                 with rasterio.open(b04) as r, rasterio.open(b08) as nir:
-                    # S2 COGs are UTM — convert WGS84 parent bbox into the raster CRS
                     rw, rs, re, rn = transform_bounds("EPSG:4326", r.crs, w, s, e, n, densify_pts=21)
                     red = r.read(
                         1,
@@ -224,7 +347,6 @@ def summer_ndvi_stack(parent: str, cache: dict, cache_dir: Path | None = None) -
                         boundless=True,
                         fill_value=0,
                     ).astype("float32")
-                # S2 L2A often scaled 0–10000
                 if np.nanmax(red) > 1.5:
                     red /= 10000.0
                     nir_a /= 10000.0
@@ -233,28 +355,51 @@ def summer_ndvi_stack(parent: str, cache: dict, cache_dir: Path | None = None) -
                 if np.isfinite(nd).any():
                     ndvis.append(nd)
                     used += 1
-                if time.time() - t_scene > 45:
-                    break
             except Exception:
                 continue
         if ndvis:
             with np.errstate(all="ignore"):
-                stacks.append(np.nanmedian(np.stack(ndvis, axis=0), axis=0))
-        else:
-            stacks.append(np.full(out_shape, np.nan, dtype="float32"))
-    if not used:
-        src = "Sentinel-2 L2A PC (no scenes)"
-        arr = np.stack(stacks, axis=0) if stacks else np.zeros((0, *out_shape), dtype="float32")
-        cache[key] = (None, transform, src)
+                return np.nanmedian(np.stack(ndvis, axis=0), axis=0)
+        return np.full(out_shape, np.nan, dtype="float32")
+
+    for year in years:
+        last = None
+        band = None
+        for attempt in range(3):
+            try:
+                band = _one_year(year)
+                break
+            except Exception as e:
+                last = e
+                time.sleep(1 + attempt)
+        if band is None:
+            raise RuntimeError(f"s2-{year} failed: {last}")
+        stacks.append(band)
+
+    arr = np.stack(stacks, axis=0)
+    src = f"Sentinel-2 L2A PC 80 m preview median NDVI Mar–May {years[0]}–{years[-1]}"
+    if not used or not np.isfinite(arr).any():
+        cache[key] = (None, transform, src + " (no scenes)")
     else:
-        arr = np.stack(stacks, axis=0)
-        src = f"Sentinel-2 L2A PC median NDVI Mar–May {years[0]}–{years[-1]}"
         cache[key] = (arr, transform, src)
     if cache_dir is not None:
         npz = cache_dir / "s2" / f"{parent}.npz"
         npz.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(npz, ndvi=arr, bbox=np.array([w, s, e, n], dtype="float64"), src=np.array(src))
     return cache[key]
+
+
+def summer_ndvi_stack(
+    parent: str,
+    cache: dict,
+    cache_dir: Path | None = None,
+    *,
+    source: str = "modis",
+) -> tuple[np.ndarray | None, Any, str]:
+    """Default irrigation proxy: MODIS MOD13Q1; pass source='s2' for Sentinel-2 option."""
+    if source == "s2":
+        return summer_ndvi_stack_s2(parent, cache, cache_dir)
+    return summer_ndvi_stack_modis(parent, cache, cache_dir)
 
 
 def summer_green_share_for_cell(
