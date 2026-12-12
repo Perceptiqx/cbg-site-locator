@@ -32,6 +32,13 @@ const GW = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/gw_category_ap_tg.js
 const MANDALS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/mandals_ap_tg.geojson'), 'utf8'));
 setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
 
+const W = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
+const partPts = (parts, key, weight) => {
+  const p = parts?.[key];
+  if (!p || p.v == null) return null;
+  return Math.round(p.v * weight);
+};
+
 const rows = [];
 for (const p of PINS) {
   const fix = loadFixture(p.id);
@@ -51,6 +58,15 @@ for (const p of PINS) {
   const gateFail = !!(A.score?.gates?.some(g => g.ok === false || g.status === 'fail')
     || /not feasible/i.test(verdict || ''));
   const landGate = A.score?.gates?.find(g => g.kind === 'landUse');
+  const G = A.estimate?.napierGrid?.scoreInputs || {};
+  const parts = A.score?.parts || {};
+  const pts = {
+    economics: partPts(parts, 'economics', W.economics),
+    offtake: partPts(parts, 'offtake', W.offtake),
+    feedstock: partPts(parts, 'feedstock', W.feedstock),
+    water: partPts(parts, 'water', W.water),
+    power: partPts(parts, 'power', W.power),
+  };
   rows.push({
     id: p.id, lat: p.lat, lon: p.lon, label: p.label || p.id,
     score, marginKg: margin, verdict, route,
@@ -65,6 +81,10 @@ for (const p of PINS) {
     gateFail,
     landUseStatus: landGate?.status || null,
     flipsIf: plan?.flipsIf || null,
+    gridLoaded: G.gridLoaded === true,
+    signUpShare: Number.isFinite(G.signUpShare) ? G.signUpShare : null,
+    signUpBand: G.signUpBand || null,
+    partPts: pts,
   });
   console.log([
     p.id,
@@ -76,6 +96,9 @@ for (const p of PINS) {
     runner?.gapKg != null ? runner.gapKg.toFixed(2) : '—',
     powerSourceLabel(power, live.osm),
     waterMatchLabel(cat),
+    G.gridLoaded ? 'grid' : 'no-grid',
+    Number.isFinite(G.signUpShare) ? `${(G.signUpShare * 100).toFixed(1)}%` : '—',
+    `e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`,
   ].join('\t'));
 }
 

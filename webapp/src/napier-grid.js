@@ -353,6 +353,9 @@ export function analyseNapierGrid(pt, raw = {}, cells = [], analysis = {}) {
   const zone = procurementZone(enriched, need);
   const villages = startHereVillages(zone);
   const headline = rings.find(r => r.radiusKm === (I.radius || 25)) || rings[rings.length - 1];
+  // Prompt B headline sign-up = acresNeeded×1.25 / catchment suitable acres (ring).
+  // Do NOT use zone.signUpShare for scoring — the 15% cell cap makes zone share ≈15% whenever need is met.
+  const signUpShare = fin(headline?.signUpShare) ? headline.signUpShare : zone.signUpShare;
   return {
     version: NAPIER_GRID_VERSION,
     need,
@@ -364,13 +367,14 @@ export function analyseNapierGrid(pt, raw = {}, cells = [], analysis = {}) {
     geojson: cellsToGeoJSON(enriched, { radiusRoadKm: Math.max(I.radius || 25, 25) }),
     zoneGeoJSON: zone.outline,
     scoreInputs: {
-      signUpShare: zone.signUpShare ?? headline?.signUpShare,
-      signUpBand: zone.signUpBand ?? headline?.signUpBand,
+      signUpShare,
+      signUpBand: signUpBand(signUpShare),
       averageHaulKm: zone.averageHaulKm ?? headline?.averageHaulKm,
       waterAssured: zone.waterAssured,
       competitionShare: zone.competitionShare,
       coverage: headline?.coverage,
-      suitableAcres: zone.suitableAcres ?? headline?.suitableAcres,
+      suitableAcres: headline?.suitableAcres ?? zone.suitableAcres,
+      zoneSuitableAcres: zone.suitableAcres,
       acresNeeded: need.acresNeeded,
       tYr: need.tYr,
       meetsNeed: zone.meetsNeed,

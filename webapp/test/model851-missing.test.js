@@ -17,14 +17,17 @@ test('8.5.1 empty live and failed live use the same estimated score', () => {
   assert.equal(failed.inputs.landDataStep, 'estimate');
 });
 
-test('8.5.1 missing land uses estimated sign-up share instead of a low-default feedstock score', () => {
+test('8.5.1 missing land + no Napier grid → sign-up unknown; Strong blocked', () => {
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, {}, { pt: pin });
   const signUp = A.score.parts.feedstock.factors.find(f => f.label === 'Sign-up share');
 
-  assert.equal(signUp.step, 'estimate');
-  assert.equal(signUp.known, true);
-  assert.match(signUp.basis, /catchment coverage|regional|sign-up/i);
-  assert.ok(A.score.parts.feedstock.v * 100 > 35, `feedstock ${A.score.parts.feedstock.v * 100}`);
+  assert.equal(signUp.known, false);
+  assert.equal(signUp.value, null);
+  assert.equal(signUp.omitMidpoint, true);
+  assert.equal(A.score.parts.feedstock.status, 'unknown');
+  assert.equal(A.score.parts.feedstock.v, null);
+  assert.equal(A.score.blockStrong, true);
+  assert.ok(A.score.bandCap != null && A.score.bandCap <= 79);
 });
 
 test('8.5.1 no outlets and no injection in reach uses regional cascade kilometres', () => {

@@ -328,8 +328,7 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const gridOn = G.gridLoaded === true && fin(G.signUpShare);
 
   // Sign-up share: acresNeeded × 1.25 / suitable acres (Prompt B). H3 grid is authoritative.
-  // Without the grid, ESA catchment coverage is a different acre basis (often 2–10×); map it
-  // through the legacy coverage scale so pin rankings stay stable until tiles load.
+  // No grid and no coverage → unknown (omit midpoint; Strong blocked) — never a hard-coded 0.12.
   const landRaw = I.landDataStep ?? X.coverage?.land;
   const landStep = landRaw === true ? 'live' : landRaw === false ? 'estimate' : landRaw;
   const landEstimated = landStep === 'estimate' || landStep === 'unavailable' || landStep == null;
@@ -337,16 +336,20 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   let signUpShare = fin(G.signUpShare) ? G.signUpShare : null;
   let signStep = gridOn ? 'live' : null;
   let signScore;
+  let signUnknown = false;
   if (gridOn) {
     signScore = lin(signUpShare, signScale.good, signScale.bad);
   } else if (!landEstimated && fin(P.coverage)) {
+    // Coverage → implied sign-up = 1.25 / coverage; score on sign-up anchors (≤10% → 100, ≥25% → 0).
+    // Do not reuse the old napierCoverage scale (that saturated ordinary sites at 100).
     signUpShare = P.coverage > 0 ? 1.25 / P.coverage : 1;
-    signScore = lin(P.coverage, covScale.good, covScale.bad);
+    signScore = lin(signUpShare, signScale.good, signScale.bad);
     signStep = landStep || 'live';
   } else {
-    signUpShare = 0.12;
-    signScore = lin(REGIONAL_NAPIER_COVERAGE.value, covScale.good, covScale.bad);
-    signStep = 'estimate';
+    signUpShare = null;
+    signScore = null;
+    signUnknown = true;
+    signStep = 'unavailable';
   }
 
   const haulKm = fin(G.averageHaulKm) ? G.averageHaulKm : (fin(P.averageRoadKm) ? P.averageRoadKm : null);
@@ -371,9 +374,21 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
   const L = X.lfom;
   const rows = [];
   if (napierW) {
-    const band = signUpShare < 0.10 ? 'green' : signUpShare <= 0.25 ? 'amber' : 'red';
-    rows.push(
-      {
+    if (signUnknown) {
+      // Same pattern as power unknown: null value, omit midpoint, block Strong via feedstock.blockStrong.
+      rows.push({
+        label: 'Sign-up share',
+        weight: W.signUpShare ?? 40,
+        value: null,
+        known: false,
+        omitMidpoint: true,
+        step: 'unavailable',
+        basis: 'Napier H3 grid not loaded and catchment coverage unavailable — sign-up share unknown. Score is a min–max range; Strong blocked.',
+        blockStrong: true,
+      });
+    } else {
+      const band = signUpShare < 0.10 ? 'green' : signUpShare <= 0.25 ? 'amber' : 'red';
+      rows.push({
         label: 'Sign-up share',
         weight: W.signUpShare ?? 40,
         value: signScore,
@@ -381,8 +396,10 @@ export function feedstockFactors85(I, P, F, X, otherFeed = []) {
         step: signStep || 'estimate',
         basis: gridOn
           ? `${(signUpShare * 100).toFixed(1)}% of suitable H3 acres at 1.25× reserve (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`
-          : `Implied sign-up ${(signUpShare * 100).toFixed(1)}% from catchment coverage ×${fin(P.coverage) ? P.coverage.toFixed(2) : REGIONAL_NAPIER_COVERAGE.value.toFixed(2)} (legacy coverage scale until Napier H3 tiles load; ${band}).`,
-      },
+          : `Implied sign-up ${(signUpShare * 100).toFixed(1)}% from catchment coverage ×${P.coverage.toFixed(2)} until Napier H3 tiles load (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`,
+      });
+    }
+    rows.push(
       fin(haulKm)
         ? { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km procurement-zone haul (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
         : { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km).` },
@@ -453,15 +470,18 @@ export function siteScore(I) {
       const otherFeed = (F.others || []).map(o => ({ label: o.name, weight: Math.round(o.share * 100), value: o.quantified ? clamp(o.coverage) : 0.5, known: o.quantified, basis: o.auto ? `${o.coverage.toFixed(2)}× estimated supply / requirement (mapped goshalas and dairy farms; herd, collectable and supplied shares are planning priors; unmapped sites would add)` : o.quantified ? `${o.coverage.toFixed(2)}× entered supply / requirement` : 'No quantified surplus: unresolved' }));
       const feedFactors = feedstockFactors85(I, P, F, X, otherFeed);
       const feedComp = composite(feedFactors);
-      const feedV = feedComp.v, feedLow = feedComp.low, feedHigh = feedComp.high;
+      const feedUnknown = feedFactors.some(f => f.blockStrong && f.omitMidpoint && f.known === false);
+      const feedV = feedUnknown ? null : feedComp.v, feedLow = feedComp.low, feedHigh = feedComp.high;
       parts.feedstock = {
         v: feedV, low: feedLow, high: feedHigh,
-        ulow: clamp(landUnresolved ? Math.min(feedV - 0.5, F.low, feedLow) : feedV - share * 0.5),
-        uhigh: clamp(landUnresolved ? Math.max(feedV + 0.5, F.high, feedHigh) : feedV + share * 0.5),
-        unresolvedWeight: Math.min(100, Math.round(share * 100 + landW)), status: E.feedstock ? 'confirmed' : share >= 0.5 || !P.observed ? 'unknown' : 'modelled',
-        short: `₹${Math.round(P.deliveredPerT)}/t delivered; ${P.coverage.toFixed(1)}× screened Napier supply`,
+        ulow: feedUnknown ? feedComp.ulow : clamp(landUnresolved ? Math.min((feedV ?? 0) - 0.5, F.low, feedLow) : (feedV ?? 0) - share * 0.5),
+        uhigh: feedUnknown ? feedComp.uhigh : clamp(landUnresolved ? Math.max((feedV ?? 1) + 0.5, F.high, feedHigh) : (feedV ?? 1) + share * 0.5),
+        unresolvedWeight: feedUnknown ? 100 : Math.min(100, Math.round(share * 100 + landW)),
+        status: feedUnknown ? 'unknown' : (E.feedstock ? 'confirmed' : share >= 0.5 || !P.observed ? 'unknown' : 'modelled'),
+        blockStrong: feedUnknown,
+        short: feedUnknown ? 'Sign-up share unknown (Napier grid not loaded)' : `₹${Math.round(P.deliveredPerT)}/t delivered; ${P.coverage.toFixed(1)}× screened Napier supply`,
         factors: feedFactors,
-        note: 'Prompt B feedstock: sign-up share 40%, haul km 15%, zone water assurance 15%, competition overlap 15%, liquid manure land 15%. Cropland coverage/irrigation/yield factors removed. Delivered ₹/t is scored only in Location cost.',
+        note: 'Prompt B feedstock: sign-up share 40%, haul km 15%, zone water assurance 15%, competition overlap 15%, liquid manure land 15%. Missing grid + coverage → unknown (Strong blocked). Delivered ₹/t is scored only in Location cost.',
       };
     }
     const W = X.water;
@@ -517,8 +537,9 @@ export function siteScore(I) {
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
-  const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown';
-  // Midpoint skips null-v parts (power unknown). Renormalise only when some present parts are null;
+  const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown'
+    || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null);
+  // Midpoint skips null-v parts (power / feedstock unknown). Renormalise only when some present parts are null;
   // incomplete part sets (legacy / missing estimates) keep absolute weights so provisional stays e.g. 35.
   const nullPresent = Object.values(parts).some(p => p.v == null);
   const knownWeight = Object.entries(parts).reduce((s, [k, p]) => s + (p.v == null ? 0 : weights[k]), 0) || 100;

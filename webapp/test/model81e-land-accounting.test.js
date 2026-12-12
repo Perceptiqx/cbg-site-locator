@@ -63,7 +63,14 @@ test('8.5 unresolved band does not collapse when land cover is unavailable', () 
   const A = site(undefined, '8.5'), F = A.score.parts.feedstock;
   assert.ok(F.uhigh - F.ulow > 0.2, `band ${F.ulow}-${F.uhigh}`);
   assert.ok(F.unresolvedWeight > 0);
-  assert.ok(F.ulow <= F.v && F.v <= F.uhigh);
+  // Prompt B: no Napier grid + no live coverage → sign-up unknown (null midpoint; Strong blocked).
+  if (F.v == null) {
+    assert.equal(F.status, 'unknown');
+    assert.equal(F.blockStrong, true);
+    assert.ok(F.ulow < F.uhigh);
+  } else {
+    assert.ok(F.ulow <= F.v && F.v <= F.uhigh);
+  }
   const seen = site(landFor(1), '8.5').score.parts.feedstock;
   assert.equal(seen.unresolvedWeight, 0, 'observed land with every quantity known has nothing unresolved');
 });

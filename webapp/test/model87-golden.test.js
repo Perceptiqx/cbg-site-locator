@@ -17,6 +17,7 @@ import { NAPIER_T_PER_T_CBG, needs } from '../src/engine.js';
 import { MODEL_85_VERSION } from '../src/config/scoring-mode.js';
 import { NAPIER_T_PER_T_CBG as NAPIER_CFG } from '../src/config/model-config.js';
 import { querySnapshot } from '../api/_lib/osm-infra.js';
+import { attachNapierGrid } from './golden/load-napier-grid.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GOLDEN = JSON.parse(readFileSync(path.join(HERE, 'golden.json'), 'utf8'));
@@ -88,6 +89,7 @@ async function liveFor(id, pin) {
       { d: 4.0, voltage_kv: 11, name: `${id}-SS-11`, kind: 'substation', state: pin.state },
     ];
   }
+  attachNapierGrid(live, { pt: [pin.lon, pin.lat] }, { tpd: 15, days: 330, radius: 25 });
   return live;
 }
 
