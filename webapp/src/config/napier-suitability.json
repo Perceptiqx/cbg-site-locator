@@ -1,0 +1,129 @@
+{
+  "version": "1.0",
+  "note": "Every threshold marked planning - confirm with ANGRAU/PJTSAU agronomist.",
+  "planning_confirm": "planning - confirm with ANGRAU/PJTSAU agronomist",
+  "grid": {
+    "h3_res": 8,
+    "parent_res": 5,
+    "approx_cell_km2": 0.74,
+    "tile_fetch_radius_km": 25
+  },
+  "base_yield_t_per_acre_yr": {
+    "default": 150,
+    "alternatives": [100, 60],
+    "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+  },
+  "exclude": {
+    "cropland_acres_eq_0": {
+      "reason": "no cropland",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "slope_pct_gt": {
+      "value": 8,
+      "reason": "slope too steep",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "water_occurrence_pct_gt": {
+      "value": 20,
+      "reason": "waterlogging",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "saline": {
+      "reason": "saline",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "ph_lt": {
+      "value": 5.5,
+      "reason": "pH too low",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "ph_gt": {
+      "value": 8.0,
+      "reason": "pH too high",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "ec_dsm_gt": {
+      "value": 4,
+      "reason": "EC too high",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    },
+    "no_assured_water": {
+      "summer_green_share_lt": 0.15,
+      "canal_km_gt": 2,
+      "gw_category_in": ["Critical", "Over-exploited"],
+      "reason": "no assured water",
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+    }
+  },
+  "factors": {
+    "water": {
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist",
+      "high": {
+        "summer_green_share_gte": 0.5,
+        "or_canal_km_lte": 2,
+        "value": 1.0
+      },
+      "mid": {
+        "summer_green_share_min": 0.15,
+        "summer_green_share_max": 0.5,
+        "gw_category_in": ["Safe", "Semi-critical"],
+        "value": 0.6
+      },
+      "low": {
+        "value": 0.3
+      }
+    },
+    "ph": {
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist",
+      "optimal_min": 6.0,
+      "optimal_max": 7.5,
+      "optimal": 1.0,
+      "marginal_low_min": 5.5,
+      "marginal_low_max": 6.0,
+      "marginal_high_min": 7.5,
+      "marginal_high_max": 8.0,
+      "marginal": 0.85
+    },
+    "ec": {
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist",
+      "lt_2": 1.0,
+      "from_2_to_4": 0.8,
+      "unknown": 0.9
+    },
+    "texture": {
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist",
+      "loam_or_clay_loam": 1.0,
+      "sandy_sand_pct_gt": 70,
+      "sandy": 0.8,
+      "heavy_clay_pct_gt": 50,
+      "heavy_clay": 0.85,
+      "default": 1.0
+    }
+  },
+  "classes": {
+    "green": { "suitability_gte": 0.8 },
+    "amber": { "suitability_gte": 0.5, "suitability_lt": 0.8 },
+    "red": { "suitability_lt": 0.5 },
+    "grey": { "excluded": true }
+  },
+  "sources": {
+    "cropland_acres": "ESA WorldCover 10 m 2021 class 40",
+    "summer_green_share": "Sentinel-2 L2A (Microsoft Planetary Computer STAC), median NDVI 1 Mar–15 May, last 3 years",
+    "canal_km": "OSM waterway=canal",
+    "gw_category": "data/gw_category_ap_tg.json (CGWB GWRA-2025)",
+    "gw_depth_m": "Nearest CGWB / APWRIMS / TGGWD monitoring well",
+    "soil_ph": "SoilGrids 250 m 0–30 cm (or Soil Health Card where available)",
+    "clay_pct": "SoilGrids 250 m 0–30 cm",
+    "sand_pct": "SoilGrids 250 m 0–30 cm",
+    "ec_dsm": "Soil Health Card where available; else unknown (CGWB Saline units flagged saline)",
+    "slope_pct": "Copernicus DEM 30 m",
+    "water_occurrence_pct": "JRC Global Surface Water occurrence",
+    "rain_mm": "CHIRPS long-term annual mean (NOAA ERDDAP mirror of UCSB CHIRPS v2.0)",
+    "village": "Nearest OSM place (Census 2011 population tag when present)"
+  },
+  "spot_checks": [
+    { "id": "A", "lat": 16.875506, "lon": 80.222448, "expect": "scored cell on cropland near PIL MLV-7" },
+    { "id": "Kolleru", "lat": 16.62, "lon": 81.2, "expect_class": "grey", "note": "lake / waterlogging must be grey" },
+    { "id": "Anantapur_dry", "lat": 14.658035, "lon": 77.542317, "expect_class_in": ["red", "grey"], "note": "dry Anantapur cell must be red or grey" }
+  ]
+}
