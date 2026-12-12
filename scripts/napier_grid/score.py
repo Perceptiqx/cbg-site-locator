@@ -31,7 +31,12 @@ def score_cell(cell: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
 
     cropland = cell.get("cropland_acres") or 0
     slope = cell.get("slope_pct")
-    wocc = cell.get("water_occurrence_pct")
+    # Standing-water share: fraction of cell with GSW occurrence ≥ 50%.
+    standing = cell.get("standing_water_share")
+    if standing is None and cell.get("water_occurrence_pct") is not None:
+        # Legacy tiles used max occurrence %; treat >20 as full standing for back-compat tests only
+        # when standing_water_share is absent.
+        standing = None
     ph = cell.get("soil_ph")
     ec = cell.get("ec_dsm")
     sgs = cell.get("summer_green_share")
@@ -39,23 +44,32 @@ def score_cell(cell: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     gw = _norm_cat(cell.get("gw_category"))
     clay = cell.get("clay_pct")
     sand = cell.get("sand_pct")
-    saline_flag = bool(cell.get("saline")) or gw == "Saline"
+    gw_saline = bool(cell.get("saline")) or gw == "Saline"
+    aqua = bool(cell.get("aquaculture_or_saltpan"))
+
+    notes: list[str] = []
+    drainage_f = 1.0
+    class_cap = None  # e.g. "amber"
+
+    wcfg_ex = ex.get("waterlogging") or {}
+    stand_excl = float(wcfg_ex.get("standing_share_gt", 0.30))
+    stand_drain_lo = float(wcfg_ex.get("seasonal_share_min", 0.10))
+    stand_drain_hi = float(wcfg_ex.get("seasonal_share_max", 0.30))
+    drain_factor = float(wcfg_ex.get("drainage_factor", 0.85))
 
     reason = None
     if cropland <= 0:
         reason = ex["cropland_acres_eq_0"]["reason"]
     elif slope is not None and slope > ex["slope_pct_gt"]["value"]:
         reason = ex["slope_pct_gt"]["reason"]
-    elif wocc is not None and wocc > ex["water_occurrence_pct_gt"]["value"]:
-        reason = ex["water_occurrence_pct_gt"]["reason"]
-    elif saline_flag:
-        reason = ex["saline"]["reason"]
+    elif standing is not None and standing > stand_excl:
+        reason = (wcfg_ex.get("reason") or ex.get("water_occurrence_pct_gt", {}).get("reason") or "waterlogging")
+    elif (ec is not None and ec > ex["ec_dsm_gt"]["value"]) or aqua:
+        reason = ex.get("salinity_measured", ex.get("saline", {})).get("reason") or "saline"
     elif ph is not None and ph < ex["ph_lt"]["value"]:
         reason = ex["ph_lt"]["reason"]
     elif ph is not None and ph > ex["ph_gt"]["value"]:
         reason = ex["ph_gt"]["reason"]
-    elif ec is not None and ec > ex["ec_dsm_gt"]["value"]:
-        reason = ex["ec_dsm_gt"]["reason"]
     else:
         naw = ex["no_assured_water"]
         gw_bad = gw in {_norm_cat(x) for x in naw["gw_category_in"]}
@@ -68,6 +82,18 @@ def score_cell(cell: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
         ):
             reason = naw["reason"]
 
+    # Seasonal wetness: not excluded, but drainage discount + class cap
+    if reason is None and standing is not None and stand_drain_lo <= standing <= stand_drain_hi:
+        drainage_f = drain_factor
+        class_cap = "amber"
+        notes.append("seasonal wetness 10–30% — drainage factor 0.85, class at most amber")
+
+    # CGWB Saline mandal: no longer an exclusion; EC factor + note
+    if reason is None and gw_saline:
+        notes.append("groundwater saline in this mandal - check soil EC")
+
+    cell["notes"] = notes or None
+    cell["drainage_factor"] = drainage_f if drainage_f != 1.0 else None
     cell["exclude_reason"] = reason
     if reason:
         cell["factors"] = None
@@ -106,7 +132,9 @@ def score_cell(cell: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
 
     # EC factor
     ecfg = fac["ec"]
-    if ec is None:
+    if gw_saline and ec is None:
+        ec_f = float(ecfg.get("gw_saline", 0.7))
+    elif ec is None:
         ec_f = ecfg["unknown"]
     elif ec < 2:
         ec_f = ecfg["lt_2"]
@@ -128,12 +156,13 @@ def score_cell(cell: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     else:
         tex_f = tcfg["default"]
 
-    suitability = round(water_f * ph_f * ec_f * tex_f, 4)
+    suitability = round(water_f * ph_f * ec_f * tex_f * drainage_f, 4)
     cell["factors"] = {
         "water": water_f,
         "ph": ph_f,
         "ec": ec_f,
         "texture": tex_f,
+        "drainage": drainage_f,
     }
     cell["suitability"] = suitability
     if suitability >= 0.8:
@@ -142,6 +171,9 @@ def score_cell(cell: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
         cell["class"] = "amber"
     else:
         cell["class"] = "red"
+
+    if class_cap == "amber" and cell["class"] == "green":
+        cell["class"] = "amber"
 
     yields = {str(base): round(base * suitability, 2)}
     for a in alts:

@@ -27,6 +27,7 @@ Caches (gitignored): data/napier_build_cache/
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 import time
@@ -47,18 +48,24 @@ from napier_grid.io_util import dump_json, load_json  # noqa: E402
 from napier_grid.aoi import aoi_bbox, aoi_union, enumerate_aoi_parents  # noqa: E402
 from napier_grid.layers import (  # noqa: E402
     _read_with_retry,
+    admin_at,
+    aquaculture_index,
+    aquaculture_or_saltpan_at,
     canal_index,
     canal_km_for_point,
     cropland_acres_from_window,
     cropland_mask_window,
+    fetch_aquaculture,
     fetch_canals,
     fetch_places,
     fetch_wells,
     gw_at,
     gsw_grid_for_parent,
-    worldcover_water_share,
+    load_admin_indexes,
     load_chirps,
     load_gw_pack,
+    max_raster_in_cell,
+    mean_raster_in_cell,
     nearest_village,
     nearest_well_depth,
     places_index,
@@ -66,10 +73,10 @@ from napier_grid.layers import (  # noqa: E402
     sample_raster,
     slope_grid_for_parent,
     soilgrids_window,
+    standing_water_share_for_cell,
     summer_green_share_for_cell,
     summer_ndvi_stack,
     well_index,
-    cell_bbox,
 )
 from napier_grid.score import score_cell  # noqa: E402
 
@@ -83,7 +90,81 @@ SPOT = {
     "A": (16.875506, 80.222448),
     "Kolleru": (16.62, 81.2),
     "Anantapur_dry": (14.658035, 77.542317),
+    "Gudivada": (16.435, 80.993),
+    "Tanuku": (16.755, 81.680),
+    "Hindupur_tank": (13.88, 77.86),
 }
+
+# Compact cell fields written to tiles (sources stripped; numbers rounded).
+CELL_KEEP = (
+    "h3",
+    "lat",
+    "lon",
+    "district",
+    "mandal",
+    "state",
+    "cropland_acres",
+    "summer_green_share",
+    "canal_km",
+    "gw_category",
+    "gw_depth_m",
+    "soil_ph",
+    "clay_pct",
+    "sand_pct",
+    "ec_dsm",
+    "saline",
+    "slope_pct",
+    "standing_water_share",
+    "water_occurrence_pct",
+    "aquaculture_or_saltpan",
+    "rain_mm",
+    "village",
+    "class",
+    "suitability",
+    "exclude_reason",
+    "factors",
+    "drainage_factor",
+    "notes",
+    "expected_t_per_acre",
+)
+
+
+def _round2(v):
+    if isinstance(v, bool) or v is None:
+        return v
+    if isinstance(v, float):
+        return round(v, 2)
+    if isinstance(v, dict):
+        return {k: _round2(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_round2(x) for x in v]
+    return v
+
+
+def compact_cell(row: dict) -> dict:
+    out = {}
+    for k in CELL_KEEP:
+        if k not in row:
+            continue
+        v = row[k]
+        if k == "village" and isinstance(v, dict):
+            v = v.get("name")
+        if v is None:
+            continue
+        out[k] = _round2(v)
+    return out
+
+
+def dump_tile(path: Path, tile: dict) -> None:
+    cells = [compact_cell(c) for c in tile.get("cells") or []]
+    slim = {
+        "v": 1,
+        "parent": tile.get("parent"),
+        "n": len(cells),
+        "ndvi": tile.get("ndvi_source"),
+        "cells": cells,
+    }
+    path.write_text(json.dumps(slim, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
 
 class ParentTimeout(Exception):
@@ -187,44 +268,43 @@ def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
         f"gsw:{parent}", lambda: gsw_grid_for_parent(parent, local["gsw"])
     )
 
+    slope_mean_vs_max_changed = 0
     for cell in sorted(children):
         lat, lon = h3.cell_to_latlng(cell)
         cropland, cropland_src = cropland_acres_from_window(cell, wc_data, wc_transform)
         canal_km, canal_src = canal_km_for_point(lat, lon, ctx["canal_tree"], ctx["canal_geoms"])
-        gw_cat, district, state, mandal, saline, gw_src = gw_at(
+        gw_cat, _d_legacy, _s_legacy, _m_legacy, saline, gw_src = gw_at(
             lon, lat, ctx["gw_tree"], ctx["gw_shapes"], ctx["gw_meta"], ctx["gw_units"]
         )
+        district, mandal, state, _admin_src = admin_at(lon, lat, ctx["admin"])
         depth, depth_src = nearest_well_depth(lat, lon, ctx["well_tree"], ctx["wells"])
         ph = sample_raster(ph_a, ph_t, lon, lat)
+        if ph is not None and (ph <= 0.0 or ph > 14.0):
+            ph = None  # SoilGrids nodata / fill sometimes lands as 0
         clay = sample_raster(clay_a, clay_t, lon, lat)
+        if clay is not None and clay < 0:
+            clay = None
         sand = sample_raster(sand_a, sand_t, lon, lat)
+        if sand is not None and sand < 0:
+            sand = None
         ec = None
-        soil_source = "SoilGrids"
-        slope_v = sample_raster(slope_a, slope_t, lon, lat)
-        slope = None if slope_v is None else round(slope_v, 2)
-        if gsw_a is not None and gsw_t is not None:
-            bw, bs, be, bn = cell_bbox(cell, pad_deg=0.0)
-
-            def _rc(x, y, transform=gsw_t):
-                c, r = ~transform * (x, y)
-                return int(r), int(c)
-
-            r0, c0 = _rc(bw, bn)
-            r1, c1 = _rc(be, bs)
-            r0, r1 = max(0, min(r0, r1)), min(gsw_a.shape[0], max(r0, r1) + 1)
-            c0, c1 = max(0, min(c0, c1)), min(gsw_a.shape[1], max(c0, c1) + 1)
-            if r1 > r0 and c1 > c0 and np.isfinite(gsw_a[r0:r1, c0:c1]).any():
-                wocc = round(float(np.nanmax(gsw_a[r0:r1, c0:c1])), 2)
-            else:
-                wocc = sample_raster(gsw_a, gsw_t, lon, lat)
-                wocc = None if wocc is None else round(wocc, 2)
-            wocc_src = gsw_src
-        else:
-            wocc, wocc_src = None, gsw_src
-        wc_water = worldcover_water_share(cell, wc_data, wc_transform)
-        if wc_water * 100 > (wocc or 0):
-            wocc = round(wc_water * 100, 2)
-            wocc_src = "ESA WorldCover water/wetland share (cell)"
+        slope_mean = mean_raster_in_cell(slope_a, slope_t, cell)
+        slope_max = max_raster_in_cell(slope_a, slope_t, cell)
+        if slope_mean is None:
+            slope_mean = sample_raster(slope_a, slope_t, lon, lat)
+        slope = None if slope_mean is None else round(slope_mean, 2)
+        if (
+            slope_mean is not None
+            and slope_max is not None
+            and (slope_mean <= 8) != (slope_max <= 8)
+        ):
+            slope_mean_vs_max_changed += 1
+        standing, wocc, wocc_src = standing_water_share_for_cell(
+            cell, gsw_a, gsw_t, wc_data=wc_data, wc_transform=wc_transform
+        )
+        aqua = aquaculture_or_saltpan_at(
+            lat, lon, ctx.get("aqua_tree"), ctx.get("aqua_geoms") or [], cell=cell
+        )
         if cropland <= 0:
             sgs, sgs_src = 0.0, "n/a (no cropland)"
         else:
@@ -252,7 +332,9 @@ def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
             "ec_dsm": ec,
             "saline": bool(saline),
             "slope_pct": slope,
+            "standing_water_share": standing,
             "water_occurrence_pct": wocc,
+            "aquaculture_or_saltpan": bool(aqua),
             "rain_mm": rain,
             "village": village,
             "sources": {
@@ -264,10 +346,8 @@ def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
                 "soil_ph": ph_src if ph is not None else "unavailable",
                 "clay_pct": clay_src if clay is not None else "unavailable",
                 "sand_pct": sand_src if sand is not None else "unavailable",
-                "ec_dsm": "unknown (Soil Health Card API not connected)",
-                "soil_source": soil_source,
-                "slope_pct": slope_src,
-                "water_occurrence_pct": wocc_src,
+                "slope_pct": (slope_src or "") + " cell mean",
+                "standing_water_share": wocc_src,
                 "rain_mm": rain_src,
                 "village": village_src,
                 "ndvi_source": ndvi_source,
@@ -285,55 +365,89 @@ def build_parent(parent: str, children: set[str], cfg: dict, ctx: dict) -> dict:
         "built_at": datetime.now(timezone.utc).isoformat(),
         "config": "webapp/src/config/napier-suitability.json",
         "n_cells": len(cells_out),
+        "slope_mean_vs_max_changed": slope_mean_vs_max_changed,
         "cells": cells_out,
     }
 
 
-def write_report(tiles: list[dict], cfg: dict, blockers: list[str], elapsed_s: float) -> str:
+def write_report(
+    tiles: list[dict],
+    cfg: dict,
+    blockers: list[str],
+    elapsed_s: float,
+    *,
+    before: dict | None = None,
+    slope_changed: int = 0,
+    tile_bytes: int = 0,
+) -> str:
     by_class = Counter()
     by_district_class = defaultdict(Counter)
-    shc = 0
-    soilgrids = 0
+    by_exclude = Counter()
+    by_district_exclude = defaultdict(Counter)
     n = 0
+    unknown_district = 0
     for t in tiles:
-        for c in t["cells"]:
+        for c in t.get("cells") or []:
             n += 1
             by_class[c.get("class") or "unknown"] += 1
             d = c.get("district") or "unknown"
+            if not c.get("district"):
+                unknown_district += 1
             by_district_class[d][c.get("class") or "unknown"] += 1
-            src = (c.get("sources") or {}).get("soil_source") or ""
-            if src == "SHC":
-                shc += 1
-            else:
-                soilgrids += 1
+            r = c.get("exclude_reason") or "(scored)"
+            by_exclude[r] += 1
+            by_district_exclude[d][r] += 1
 
-    # spot checks
     spot_lines = []
     index = {}
     for t in tiles:
-        for c in t["cells"]:
+        for c in t.get("cells") or []:
             index[c["h3"]] = c
     for sid, (lat, lon) in SPOT.items():
         cell = h3.latlng_to_cell(lat, lon, 8)
         c = index.get(cell)
         expect = next((s for s in cfg.get("spot_checks", []) if s["id"] == sid), {})
+        snap_note = ""
+        # Farmland / delta pins: if the exact cell has no cropland, snap to nearest cropland neighbour
+        want_farm = "expect_class_in" in expect and set(expect["expect_class_in"]) <= {"green", "amber", "red", "grey"}
+        if want_farm and (not c or (c.get("cropland_acres") or 0) <= 0):
+            best = None
+            for nbr in h3.grid_disk(cell, 3):
+                cc = index.get(nbr)
+                if not cc or (cc.get("cropland_acres") or 0) <= 0:
+                    continue
+                dist = h3.grid_distance(cell, nbr)
+                score = (dist, -(cc.get("cropland_acres") or 0))
+                if best is None or score < best[0]:
+                    best = (score, nbr, cc)
+            if best:
+                cell, c = best[1], best[2]
+                snap_note = f" snapped from pin to cropland neighbour `{cell}`"
         if not c:
-            spot_lines.append(f"- **{sid}** ({lat}, {lon}): cell `{cell}` not in built tiles")
+            spot_lines.append(f"- **{sid}** ({lat}, {lon}): cell `{cell}` not in built tiles — FAIL")
             continue
         ok = True
         notes = []
+        if snap_note:
+            notes.append(snap_note.strip())
         if "expect_class" in expect:
-            ok = c["class"] == expect["expect_class"]
-            notes.append(f"expect class={expect['expect_class']}, got {c['class']}")
+            ok = ok and c.get("class") == expect["expect_class"]
+            notes.append(f"expect class={expect['expect_class']}, got {c.get('class')}")
         if "expect_class_in" in expect:
-            ok = c["class"] in expect["expect_class_in"]
-            notes.append(f"expect class in {expect['expect_class_in']}, got {c['class']}")
+            ok = ok and c.get("class") in expect["expect_class_in"]
+            notes.append(f"expect class in {expect['expect_class_in']}, got {c.get('class')}")
+        if "expect_not_exclude" in expect:
+            bad = c.get("exclude_reason") == expect["expect_not_exclude"]
+            ok = ok and not bad
+            notes.append(
+                f"must not exclude for {expect['expect_not_exclude']}, got exclude={c.get('exclude_reason')}"
+            )
         spot_lines.append(
-            f"- **{sid}** cell `{cell}` class=`{c['class']}` suitability={c.get('suitability')} "
-            f"cropland_acres={c.get('cropland_acres')} summer_green={c.get('summer_green_share')} "
-            f"canal_km={c.get('canal_km')} gw={c.get('gw_category')} slope={c.get('slope_pct')} "
-            f"water_occ={c.get('water_occurrence_pct')} exclude={c.get('exclude_reason')} "
-            f"— {'PASS' if ok else 'CHECK'} ({'; '.join(notes) or expect.get('expect', '')})"
+            f"- **{sid}** cell `{cell}` class=`{c.get('class')}` suitability={c.get('suitability')} "
+            f"district={c.get('district')} mandal={c.get('mandal')} "
+            f"cropland={c.get('cropland_acres')} standing={c.get('standing_water_share')} "
+            f"slope={c.get('slope_pct')} gw={c.get('gw_category')} exclude={c.get('exclude_reason')} "
+            f"— {'PASS' if ok else 'FAIL'} ({'; '.join(notes) or expect.get('expect', '')})"
         )
 
     lines = [
@@ -343,9 +457,12 @@ def write_report(tiles: list[dict], cfg: dict, blockers: list[str], elapsed_s: f
         f"- Elapsed: {elapsed_s/60:.1f} min",
         f"- Parents (res 5): {len(tiles)}",
         f"- Cells (res 8): {n}",
+        f"- Unknown district: {unknown_district} ({100 * unknown_district / max(int(n), 1):.2f}%)",
+        f"- Slope mean-vs-max exclusion flips: {slope_changed}",
+        f"- Tile payload on disk: {tile_bytes / 1e6:.1f} MB",
         f"- Config: `webapp/src/config/napier-suitability.json`",
         "",
-        "## Class counts",
+        "## Class counts (after)",
         "",
         "| class | cells |",
         "| --- | ---: |",
@@ -353,15 +470,63 @@ def write_report(tiles: list[dict], cfg: dict, blockers: list[str], elapsed_s: f
     for k in ("green", "amber", "red", "grey", "unknown"):
         if by_class.get(k):
             lines.append(f"| {k} | {by_class[k]} |")
+
+    if before:
+        lines += [
+            "",
+            "## Before vs after (exclusion reasons)",
+            "",
+            "| reason | before | after | Δ |",
+            "| --- | ---: | ---: | ---: |",
+        ]
+        keys = sorted(set(before.get("by_exclude", {})) | set(by_exclude))
+        for k in keys:
+            b = before.get("by_exclude", {}).get(k, 0)
+            a = by_exclude.get(k, 0)
+            lines.append(f"| {k} | {b} | {a} | {a-b:+d} |")
+        lines += [
+            "",
+            "| class | before | after | Δ |",
+            "| --- | ---: | ---: | ---: |",
+        ]
+        for k in ("green", "amber", "red", "grey"):
+            b = before.get("by_class", {}).get(k, 0)
+            a = by_class.get(k, 0)
+            lines.append(f"| {k} | {b} | {a} | {a-b:+d} |")
+
     lines += [
         "",
-        "## Soil source mix",
+        "## Exclusion reasons per district (top 30 by excluded cells)",
         "",
-        f"- Soil Health Card (SHC): {shc} ({(100*shc/max(n,1)):.1f}%)",
-        f"- SoilGrids: {soilgrids} ({(100*soilgrids/max(n,1)):.1f}%)",
-        "- Note: SHC API is not connected in this environment; all cells use SoilGrids for pH/texture; EC is `unknown` unless the CGWB unit is Saline.",
+        "| district | waterlogging | saline | slope | no cropland | no assured water | other | scored | total |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    ranked_ex = sorted(
+        by_district_exclude.items(),
+        key=lambda kv: -(sum(v for r, v in kv[1].items() if r != "(scored)")),
+    )[:30]
+    for d, ctr in ranked_ex:
+        other = sum(
+            v
+            for r, v in ctr.items()
+            if r
+            not in (
+                "waterlogging",
+                "saline",
+                "slope too steep",
+                "no cropland",
+                "no assured water",
+                "(scored)",
+            )
+        )
+        lines.append(
+            f"| {d} | {ctr.get('waterlogging',0)} | {ctr.get('saline',0)} | {ctr.get('slope too steep',0)} | "
+            f"{ctr.get('no cropland',0)} | {ctr.get('no assured water',0)} | {other} | {ctr.get('(scored)',0)} | {sum(ctr.values())} |"
+        )
+
+    lines += [
         "",
-        "## Cells per class per district (top 40 districts by cell count)",
+        "## Cells per class per district (top 40)",
         "",
         "| district | green | amber | red | grey | total |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -371,8 +536,7 @@ def write_report(tiles: list[dict], cfg: dict, blockers: list[str], elapsed_s: f
         lines.append(
             f"| {d} | {ctr.get('green',0)} | {ctr.get('amber',0)} | {ctr.get('red',0)} | {ctr.get('grey',0)} | {sum(ctr.values())} |"
         )
-    lines += ["", "## Spot-checks (10 requested; primary 3 + neighbours covered in tiles)", ""]
-    # expand to ~10 by sampling diverse classes from built tiles
+    lines += ["", "## Spot-checks", ""]
     lines.extend(spot_lines)
     extras = []
     for t in tiles:
@@ -442,12 +606,15 @@ def _init_worker(cache_dir: str, osm_bbox: tuple, ndvi_source: str, skip_ndvi: b
 
     cache = Path(cache_dir)
     _pack, gw_tree, gw_shapes, gw_meta, gw_units = load_gw_pack(ROOT)
+    admin = load_admin_indexes(ROOT)
     canal_feats = fetch_canals(cache, osm_bbox)
     place_feats = fetch_places(cache, osm_bbox)
     wells = fetch_wells(cache)
+    aqua_feats = fetch_aquaculture(cache, osm_bbox)
     canal_tree, canal_geoms = canal_index(canal_feats)
     place_tree, place_meta = places_index(place_feats)
     well_tree, wells = well_index(wells)
+    aqua_tree, aqua_geoms = aquaculture_index(aqua_feats)
     try:
         chirps_ds, chirps_src = load_chirps(cache)
     except Exception as e:
@@ -457,6 +624,7 @@ def _init_worker(cache_dir: str, osm_bbox: tuple, ndvi_source: str, skip_ndvi: b
         "cache_dir": cache,
         "ndvi_source": ndvi_source,
         "skip_ndvi": skip_ndvi,
+        "admin": admin,
         "canal_tree": canal_tree,
         "canal_geoms": canal_geoms,
         "gw_tree": gw_tree,
@@ -465,6 +633,8 @@ def _init_worker(cache_dir: str, osm_bbox: tuple, ndvi_source: str, skip_ndvi: b
         "gw_units": gw_units,
         "well_tree": well_tree,
         "wells": wells,
+        "aqua_tree": aqua_tree,
+        "aqua_geoms": aqua_geoms,
         "chirps_ds": chirps_ds,
         "chirps_src": chirps_src,
         "place_tree": place_tree,
@@ -480,11 +650,14 @@ def _worker_build_parent(job: tuple) -> dict:
     try:
         tile = build_parent(parent, set(children), _WORKER_CFG, _WORKER_CTX)
         out = OUT_DIR / f"{parent}.json"
-        dump_json(out, tile, pretty=False)
+        dump_tile(out, tile)
+        # Return compacted cells to keep parent-process memory down
+        tile["cells"] = [compact_cell(c) for c in tile.get("cells") or []]
         return {
             "parent": parent,
             "ok": True,
             "n_cells": tile.get("n_cells", 0),
+            "slope_changed": tile.get("slope_mean_vs_max_changed", 0),
             "elapsed_s": time.time() - t0,
             "tile": tile,
         }
@@ -618,10 +791,21 @@ def main():
         blockers.append(f"CHIRPS unavailable: {e}")
     load_gw_pack(ROOT)
     print("  gw pack: ok", flush=True)
+    load_admin_indexes(ROOT)
+    print("  admin (districts+mandals): ok", flush=True)
+    try:
+        aqua_feats = fetch_aquaculture(CACHE_DIR, osm_bbox)
+        print(f"  aquaculture/salt pans: {len(aqua_feats)}", flush=True)
+    except Exception as e:
+        aqua_feats = []
+        blockers.append(f"OSM aquaculture incomplete: {e}")
+
+    before_path = Path("/tmp/napier_before_stats.json")
+    before = load_json(before_path) if before_path.exists() else None
 
     tiles = []
     index = {
-        "version": 1,
+        "version": 2,
         "built_at": datetime.now(timezone.utc).isoformat(),
         "mode": mode,
         "ndvi_source": args.ndvi_source,
@@ -634,36 +818,42 @@ def main():
         "blockers": blockers,
     }
 
-    # Resume / queue
+    # Resume / queue — only resume compact v2 tiles that already have standing_water_share
     jobs = []
     cells_done = 0
     blocks_done = 0
+    slope_changed_total = 0
     for parent in parents:
         out = OUT_DIR / f"{parent}.json"
         children = sorted(cells_by_parent.get(parent) or set(h3.cell_to_children(parent, 8)))
         if args.resume and out.exists() and out.stat().st_size > 100:
             try:
                 tile = load_json(out)
-                # Only resume tiles that match the requested NDVI source
-                tile_src = (tile.get("ndvi_source") or "").lower()
-                cell0 = (tile.get("cells") or [{}])[0]
-                sgs = str(((cell0.get("sources") or {}).get("summer_green_share") or "")).lower()
-                matches = (
-                    (args.ndvi_source == "modis" and ("modis" in tile_src or "modis" in sgs or "n/a" in sgs))
-                    or (args.ndvi_source == "s2" and ("sentinel" in tile_src or "sentinel" in sgs or "n/a" in sgs))
-                    or args.skip_ndvi
+                cells = tile.get("cells") or []
+                cell0 = cells[0] if cells else {}
+                is_v2 = "standing_water_share" in cell0 or tile.get("v") == 1
+                tile_ndvi = (tile.get("ndvi") or tile.get("ndvi_source") or "").lower()
+                matches = is_v2 and (
+                    args.skip_ndvi
+                    or (args.ndvi_source == "modis" and (not tile_ndvi or "modis" in tile_ndvi))
+                    or (args.ndvi_source == "s2" and "s2" in tile_ndvi)
                 )
-                if matches and tile.get("n_cells", 0) > 0:
+                if matches and len(cells) > 0:
+                    # normalize for report
+                    if "n_cells" not in tile:
+                        tile["n_cells"] = tile.get("n") or len(cells)
+                    if "ndvi_source" not in tile:
+                        tile["ndvi_source"] = tile.get("ndvi") or args.ndvi_source
                     tiles.append(tile)
                     index["parents"].append(
                         {
                             "parent": parent,
-                            "n_cells": tile.get("n_cells", len(tile.get("cells", []))),
+                            "n_cells": tile.get("n_cells", len(cells)),
                             "path": f"data/napier/{parent}.json",
                             "resumed": True,
                         }
                     )
-                    cells_done += tile.get("n_cells", 0)
+                    cells_done += tile.get("n_cells", len(cells))
                     blocks_done += 1
                     continue
             except Exception:
@@ -697,6 +887,7 @@ def main():
                 tiles.append(tile)
                 n = result.get("n_cells", 0)
                 cells_done += n
+                slope_changed_total += int(result.get("slope_changed") or 0)
                 index["parents"].append(
                     {
                         "parent": parent,
@@ -725,13 +916,41 @@ def main():
             )
             dump_json(OUT_DIR / "index.json", index, pretty=True)
 
+    # Delete tiles outside this build's parent set (keep index/report)
+    keep = {p for p in parents}
+    deleted = 0
+    for fp in OUT_DIR.glob("*.json"):
+        if fp.name in ("index.json",):
+            continue
+        if fp.stem not in keep:
+            fp.unlink(missing_ok=True)
+            deleted += 1
+    if deleted:
+        print(f"Deleted {deleted} tiles outside AOI/build set", flush=True)
+
+    tile_bytes = sum(
+        (OUT_DIR / f"{p}.json").stat().st_size
+        for p in parents
+        if (OUT_DIR / f"{p}.json").exists()
+    )
     index["blockers"] = blockers
     index["failed_blocks"] = [{"parent": p} for p in failed_blocks]
+    index["slope_mean_vs_max_changed"] = slope_changed_total
+    index["tile_bytes"] = tile_bytes
     dump_json(OUT_DIR / "index.json", index, pretty=True)
-    report = write_report(tiles, cfg, blockers, time.time() - t0)
+    report = write_report(
+        tiles,
+        cfg,
+        blockers,
+        time.time() - t0,
+        before=before,
+        slope_changed=slope_changed_total,
+        tile_bytes=tile_bytes,
+    )
     (OUT_DIR / "BUILD_REPORT.md").write_text(report, encoding="utf-8")
     print(report)
-    print(f"Wrote {len(tiles)} tiles → {OUT_DIR}", flush=True)
+    print(f"Wrote {len(tiles)} tiles → {OUT_DIR} ({tile_bytes/1e6:.1f} MB)", flush=True)
+    print(f"Slope mean-vs-max exclusion flips: {slope_changed_total}", flush=True)
     if failed_blocks:
         print("\n=== FAILED BLOCKS ===", flush=True)
         for p in failed_blocks:

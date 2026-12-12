@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "note": "Every threshold marked planning - confirm with ANGRAU/PJTSAU agronomist.",
   "planning_confirm": "planning - confirm with ANGRAU/PJTSAU agronomist",
   "grid": {
@@ -21,16 +21,29 @@
     "slope_pct_gt": {
       "value": 8,
       "reason": "slope too steep",
-      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+      "note": "planning - confirm with ANGRAU/PJTSAU agronomist; slope is cell mean"
+    },
+    "waterlogging": {
+      "standing_share_gt": 0.30,
+      "seasonal_share_min": 0.10,
+      "seasonal_share_max": 0.30,
+      "drainage_factor": 0.85,
+      "gsw_occurrence_gte": 50,
+      "reason": "waterlogging",
+      "note": "Exclude only if share of cell with GSW occurrence ≥50% is above 30%. 10–30% → drainage 0.85, class ≤ amber."
     },
     "water_occurrence_pct_gt": {
       "value": 20,
       "reason": "waterlogging",
-      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+      "note": "deprecated — use exclude.waterlogging standing_water_share"
     },
     "saline": {
       "reason": "saline",
-      "note": "planning - confirm with ANGRAU/PJTSAU agronomist"
+      "note": "CGWB Saline mandal is NOT an exclusion; it sets EC factor 0.7 + note."
+    },
+    "salinity_measured": {
+      "reason": "saline",
+      "note": "Exclude only for soil EC > 4 dS/m (SHC) or aquaculture / salt-pan land cover"
     },
     "ph_lt": {
       "value": 5.5,
@@ -88,7 +101,8 @@
       "note": "planning - confirm with ANGRAU/PJTSAU agronomist",
       "lt_2": 1.0,
       "from_2_to_4": 0.8,
-      "unknown": 0.9
+      "unknown": 0.9,
+      "gw_saline": 0.7
     },
     "texture": {
       "note": "planning - confirm with ANGRAU/PJTSAU agronomist",
@@ -115,15 +129,21 @@
     "soil_ph": "SoilGrids 250 m 0–30 cm (or Soil Health Card where available)",
     "clay_pct": "SoilGrids 250 m 0–30 cm",
     "sand_pct": "SoilGrids 250 m 0–30 cm",
-    "ec_dsm": "Soil Health Card where available; else unknown (CGWB Saline units flagged saline)",
-    "slope_pct": "Copernicus DEM 30 m",
-    "water_occurrence_pct": "JRC Global Surface Water occurrence",
+    "ec_dsm": "Soil Health Card where available; else unknown",
+    "slope_pct": "Copernicus DEM 30 m cell mean",
+    "standing_water_share": "Share of cell with JRC GSW occurrence ≥ 50%",
+    "water_occurrence_pct": "Mean JRC GSW occurrence in cell",
     "rain_mm": "CHIRPS long-term annual mean (NOAA ERDDAP mirror of UCSB CHIRPS v2.0)",
+    "district": "geoBoundaries ADM2 (AP+TG)",
+    "mandal": "data/mandals_ap_tg.geojson (geoBoundaries ADM3)",
     "village": "Nearest OSM place (Census 2011 population tag when present)"
   },
   "spot_checks": [
-    { "id": "A", "lat": 16.875506, "lon": 80.222448, "expect_class_in": ["green", "amber"], "expect": "scored cell on cropland near PIL MLV-7" },
+    { "id": "A", "lat": 16.875506, "lon": 80.222448, "expect_class_in": ["green"], "expect": "Pin A green" },
     { "id": "Kolleru", "lat": 16.62, "lon": 81.2, "expect_class": "grey", "note": "lake / waterlogging must be grey" },
-    { "id": "Anantapur_dry", "lat": 14.658035, "lon": 77.542317, "expect_class_in": ["red", "grey"], "note": "dry Anantapur cell must be red or grey" }
+    { "id": "Anantapur_dry", "lat": 14.658035, "lon": 77.542317, "expect_class_in": ["red", "grey"], "note": "dry Anantapur cell must be red or grey" },
+    { "id": "Gudivada", "lat": 16.435, "lon": 80.993, "expect_class_in": ["green", "amber"], "note": "delta paddy" },
+    { "id": "Tanuku", "lat": 16.755, "lon": 81.680, "expect_class_in": ["green", "amber"], "note": "delta paddy" },
+    { "id": "Hindupur_tank", "lat": 13.88, "lon": 77.86, "expect_not_exclude": "waterlogging", "note": "tank area must not be grey from waterlogging alone" }
   ]
 }

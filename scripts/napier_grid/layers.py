@@ -555,7 +555,10 @@ def load_gw_pack(repo: Path):
 
 
 def gw_at(lon: float, lat: float, tree, shapes, meta, units) -> tuple[str | None, str | None, str | None, str | None, bool, str]:
-    """Return (category, district, state, mandal, saline, source)."""
+    """Return (category, district, state, mandal, saline, source).
+
+    District/mandal from this helper are legacy; prefer admin_at() for place names.
+    """
     p = Point(lon, lat)
     hits = tree.query(p)
     props = None
@@ -571,7 +574,7 @@ def gw_at(lon: float, lat: float, tree, shapes, meta, units) -> tuple[str | None
     row = units.get(key) or units.get(mandal)
     if not row:
         return None, props.get("district"), state, mandal, False, "data/gw_category_ap_tg.json"
-    district = row.get("district") or props.get("district") or mandal
+    district = row.get("district") or props.get("district")
     return (
         row.get("category"),
         district,
@@ -580,6 +583,192 @@ def gw_at(lon: float, lat: float, tree, shapes, meta, units) -> tuple[str | None
         (row.get("category") or "").lower() == "saline",
         "data/gw_category_ap_tg.json (CGWB GWRA-2025)",
     )
+
+
+def load_admin_indexes(repo: Path):
+    """Point-in-polygon indexes for mandals (ADM3) and districts (ADM2)."""
+    from shapely.validation import make_valid
+
+    mandals = load_json(repo / "data" / "mandals_ap_tg.geojson")
+    districts_path = repo / "data" / "districts_ap_tg.geojson"
+    if not districts_path.exists():
+        raise FileNotFoundError(f"Missing {districts_path} — filter geoBoundaries ADM2 to AP+TG first")
+    districts = load_json(districts_path)
+
+    m_shapes, m_meta = [], []
+    for f in mandals.get("features", []):
+        try:
+            g = make_valid(shape(f["geometry"]))
+            if g.is_empty:
+                continue
+            m_shapes.append(g)
+            m_meta.append(f["properties"])
+        except Exception:
+            continue
+
+    d_shapes, d_meta = [], []
+    for f in districts.get("features", []):
+        try:
+            g = make_valid(shape(f["geometry"]))
+            if g.is_empty:
+                continue
+            d_shapes.append(g)
+            d_meta.append(f["properties"])
+        except Exception:
+            continue
+
+    return {
+        "mandal_tree": STRtree(m_shapes) if m_shapes else None,
+        "mandal_shapes": m_shapes,
+        "mandal_meta": m_meta,
+        "district_tree": STRtree(d_shapes) if d_shapes else None,
+        "district_shapes": d_shapes,
+        "district_meta": d_meta,
+    }
+
+
+def _pip_props(lon: float, lat: float, tree, shapes, meta, *, pad_deg: float = 0.08) -> dict | None:
+    """Point-in-polygon with a nearest fallback for simplified ADM edges / AOI spill."""
+    if tree is None:
+        return None
+    p = Point(lon, lat)
+    for i in tree.query(p):
+        if shapes[int(i)].contains(p) or shapes[int(i)].intersects(p):
+            return meta[int(i)]
+    best_i, best_d = None, None
+    for i in tree.query(p.buffer(pad_deg)):
+        d = shapes[int(i)].distance(p)
+        if best_d is None or d < best_d:
+            best_d, best_i = d, int(i)
+    if best_i is not None and best_d is not None and best_d <= pad_deg:
+        return meta[best_i]
+    return None
+
+
+def admin_at(lon: float, lat: float, admin: dict) -> tuple[str | None, str | None, str | None, str]:
+    """Return (district, mandal, state, source) from district + mandal polygons."""
+    m = _pip_props(lon, lat, admin.get("mandal_tree"), admin.get("mandal_shapes"), admin.get("mandal_meta"))
+    d = _pip_props(lon, lat, admin.get("district_tree"), admin.get("district_shapes"), admin.get("district_meta"))
+    # Absolute nearest district within ~55 km for offshore / border AOI cells
+    if d is None and admin.get("district_shapes"):
+        p = Point(lon, lat)
+        best_i, best_d = None, None
+        tree = admin.get("district_tree")
+        shapes = admin["district_shapes"]
+        meta = admin["district_meta"]
+        cand = tree.query(p.buffer(0.5)) if tree is not None else range(len(shapes))
+        for i in cand:
+            dist = shapes[int(i)].distance(p)
+            if best_d is None or dist < best_d:
+                best_d, best_i = dist, int(i)
+        if best_i is not None and best_d is not None and best_d <= 0.5:
+            d = meta[best_i]
+    mandal = (m or {}).get("name")
+    state = (m or {}).get("state")
+    district = (d or {}).get("shapeName")
+    if district and mandal and district == mandal:
+        district = (d or {}).get("shapeName")
+    return (
+        district,
+        mandal,
+        state,
+        "data/districts_ap_tg.geojson + data/mandals_ap_tg.geojson",
+    )
+
+
+def fetch_aquaculture(cache_dir: Path, bbox: tuple[float, float, float, float]) -> list:
+    """OSM aquaculture / salt-pan polygons for salinity exclusion."""
+    tag = "_".join(f"{x:.2f}" for x in bbox)
+    path = cache_dir / f"aquaculture_{tag}.geojson"
+    full = cache_dir / "aquaculture_76.50_12.50_84.80_19.95.geojson"
+    if path.exists() and path.stat().st_size > 50:
+        return load_json(path)["features"]
+    if full.exists() and path != full:
+        return load_json(full)["features"]
+    min_lon, min_lat, max_lon, max_lat = bbox
+    features = []
+    step = 2.0
+    lat = min_lat
+    while lat < max_lat - 1e-9:
+        lon = min_lon
+        nlat = min(max_lat, lat + step)
+        while lon < max_lon - 1e-9:
+            nlon = min(max_lon, lon + step)
+            q = (
+                f'[out:json][timeout:60];('
+                f'way["landuse"="aquaculture"]({lat},{lon},{nlat},{nlon});'
+                f'way["landuse"="salt_pond"]({lat},{lon},{nlat},{nlon});'
+                f'way["natural"="salt_pond"]({lat},{lon},{nlat},{nlon});'
+                f'relation["landuse"="aquaculture"]({lat},{lon},{nlat},{nlon});'
+                f');out geom;'
+            )
+            from .io_util import SESSION
+
+            for attempt in range(3):
+                try:
+                    resp = SESSION.post(OVERPASS, data=q, timeout=90)
+                    if resp.ok:
+                        for el in resp.json().get("elements") or []:
+                            coords = el.get("geometry") or []
+                            if len(coords) < 3:
+                                continue
+                            ring = [(c["lon"], c["lat"]) for c in coords]
+                            if ring[0] != ring[-1]:
+                                ring.append(ring[0])
+                            features.append(
+                                {
+                                    "type": "Feature",
+                                    "properties": {
+                                        "osm_id": el.get("id"),
+                                        "tags": el.get("tags") or {},
+                                    },
+                                    "geometry": {"type": "Polygon", "coordinates": [ring]},
+                                }
+                            )
+                        break
+                except Exception:
+                    time.sleep(1 + attempt)
+            lon = nlon
+        lat = nlat
+    dump_json(path, {"type": "FeatureCollection", "features": features})
+    return features
+
+
+def aquaculture_index(features: list):
+    geoms = []
+    for f in features:
+        try:
+            g = shape(f["geometry"])
+            if not g.is_empty:
+                geoms.append(g)
+        except Exception:
+            continue
+    if not geoms:
+        return None, []
+    return STRtree(geoms), geoms
+
+
+def aquaculture_or_saltpan_at(lat: float, lon: float, tree, geoms, cell: str | None = None) -> bool:
+    """True if cell centre (or cell bbox) intersects OSM aquaculture / salt pan."""
+    if tree is None:
+        return False
+    if cell:
+        w, s, e, n = cell_bbox(cell, pad_deg=0.0)
+        from shapely.geometry import box
+
+        probe = box(w, s, e, n)
+    else:
+        probe = Point(lon, lat).buffer(0.002)
+    for i in tree.query(probe):
+        if geoms[int(i)].intersects(probe):
+            return True
+    return False
+
+
+def worldcover_aquaculture_hint(cell: str, wc_data, wc_transform) -> bool:
+    """WorldCover has no aquaculture class; treat dense permanent water + bare as salt-pan hint only when cropland=0 elsewhere."""
+    # Kept for API completeness — primary signal is OSM. Return False here.
+    return False
 
 
 def fetch_wells(cache_dir: Path) -> list[dict]:
@@ -777,12 +966,14 @@ def slope_grid_for_parent(parent: str, cache: dict) -> tuple[np.ndarray | None, 
 
 
 def slope_pct_for_cell(cell: str, cache: dict) -> tuple[float | None, str]:
-    """Legacy single-cell slope (prefer slope_grid_for_parent + sample_raster)."""
-    lat, lon = h3.cell_to_latlng(cell)
+    """Cell-mean slope % from the parent DEM grid."""
     parent = h3.cell_to_parent(cell, 5)
     grid, transform, src = slope_grid_for_parent(parent, cache)
-    v = sample_raster(grid, transform, lon, lat)
-    return (None if v is None else round(v, 2)), src
+    v = mean_raster_in_cell(grid, transform, cell)
+    if v is None:
+        lat, lon = h3.cell_to_latlng(cell)
+        v = sample_raster(grid, transform, lon, lat)
+    return (None if v is None else round(v, 2)), src + " cell mean"
 
 
 # ---- JRC GSW occurrence -------------------------------------------------------
@@ -817,30 +1008,28 @@ def gsw_grid_for_parent(parent: str, cache: dict) -> tuple[np.ndarray | None, An
         cache[key] = (None, None, "JRC Global Surface Water occurrence")
         return cache[key]
     try:
+        # ~60 m over a ~16 km parent — keep high-occurrence lake/pond pixels
         data = ds.read(
             1,
             window=rasterio.windows.from_bounds(w, s, e, n, ds.transform),
-            out_shape=(64, 64),
+            out_shape=(256, 256),
             resampling=Resampling.nearest,
             boundless=True,
             fill_value=0,
         ).astype("float32")
         data[(data < 0) | (data > 100)] = np.nan
         transform = from_bounds(w, s, e, n, data.shape[1], data.shape[0])
-        cache[key] = (data, transform, "JRC Global Surface Water occurrence (cell max)")
+        cache[key] = (data, transform, "JRC Global Surface Water occurrence")
         return cache[key]
     except Exception:
         cache[key] = (None, None, "JRC Global Surface Water occurrence")
         return cache[key]
 
 
-def gsw_occurrence_for_cell(cell: str, cache: dict) -> tuple[float | None, str]:
-    """Max JRC occurrence inside the cell (waterlogging uses the wettest pixel)."""
-    lat, lon = h3.cell_to_latlng(cell)
-    parent = h3.cell_to_parent(cell, 5)
-    grid, transform, src = gsw_grid_for_parent(parent, cache)
+def _cell_window(grid, transform, cell: str):
+    """Return (window ndarray, ok) for the cell bbox inside a parent grid."""
     if grid is None or transform is None:
-        return None, src
+        return None, False
     w, s, e, n = cell_bbox(cell, pad_deg=0.0)
 
     def rowcol(x, y):
@@ -852,12 +1041,57 @@ def gsw_occurrence_for_cell(cell: str, cache: dict) -> tuple[float | None, str]:
     r0, r1 = max(0, min(r0, r1)), min(grid.shape[0], max(r0, r1) + 1)
     c0, c1 = max(0, min(c0, c1)), min(grid.shape[1], max(c0, c1) + 1)
     if r1 <= r0 or c1 <= c0:
+        return None, False
+    return grid[r0:r1, c0:c1], True
+
+
+def mean_raster_in_cell(grid, transform, cell: str) -> float | None:
+    win, ok = _cell_window(grid, transform, cell)
+    if not ok or win is None or not np.isfinite(win).any():
+        return None
+    return float(np.nanmean(win))
+
+
+def max_raster_in_cell(grid, transform, cell: str) -> float | None:
+    win, ok = _cell_window(grid, transform, cell)
+    if not ok or win is None or not np.isfinite(win).any():
+        return None
+    return float(np.nanmax(win))
+
+
+def standing_water_share_for_cell(
+    cell: str,
+    gsw_a,
+    gsw_t,
+    *,
+    occurrence_gte: float = 50.0,
+    wc_data=None,
+    wc_transform=None,
+) -> tuple[float | None, float | None, str]:
+    """Share of cell that is standing water: GSW≥threshold and/or WorldCover water/wetland."""
+    src = "JRC GSW ≥50% share + ESA WorldCover water/wetland"
+    gsw_share = 0.0
+    mean_occ = None
+    win, ok = _cell_window(gsw_a, gsw_t, cell)
+    if ok and win is not None:
+        finite = win[np.isfinite(win)]
+        if finite.size:
+            gsw_share = float(np.count_nonzero(finite >= occurrence_gte) / finite.size)
+            mean_occ = float(np.mean(finite))
+    wc_share = worldcover_water_share(cell, wc_data, wc_transform) if wc_data is not None else 0.0
+    share = max(gsw_share, wc_share)
+    return round(share, 4), (None if mean_occ is None else round(mean_occ, 2)), src
+
+
+def gsw_occurrence_for_cell(cell: str, cache: dict) -> tuple[float | None, str]:
+    """Mean JRC occurrence inside the cell (legacy helper)."""
+    lat, lon = h3.cell_to_latlng(cell)
+    parent = h3.cell_to_parent(cell, 5)
+    grid, transform, src = gsw_grid_for_parent(parent, cache)
+    v = mean_raster_in_cell(grid, transform, cell)
+    if v is None:
         v = sample_raster(grid, transform, lon, lat)
-        return (None if v is None else round(v, 2)), src
-    win = grid[r0:r1, c0:c1]
-    if not np.isfinite(win).any():
-        return None, src
-    return round(float(np.nanmax(win)), 2), src
+    return (None if v is None else round(v, 2)), src
 
 
 def worldcover_water_share(cell: str, wc_data, wc_transform) -> float:
