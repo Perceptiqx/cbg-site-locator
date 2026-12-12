@@ -60,8 +60,60 @@ test('Pin A score ledger attaches dataConfidence and factor points without chang
     assert.ok(Math.abs(f.earned + f.lost - f.available) < 0.05, f.label);
   }
   assert.ok(ledger.topLost.length <= 3);
-  const rebuilt = buildScoreLedger(A.score, A.inputs);
+  // Rebuild from scoreInputs (has gwCat / estimates), not thin A.inputs.
+  const rebuilt = buildScoreLedger(A.score, A.scoreInputs || A.inputs);
   assert.equal(rebuilt.factors.length, ledger.factors.length);
+});
+
+test('Pin A ledger measured values, statuses, earned-point confidence, and top-lost fixes', () => {
+  const A = pinA();
+  const by = Object.fromEntries(A.score.ledger.factors.map(f => [f.label, f]));
+  const near = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
+
+  // Measured = raw observation (not scaled score).
+  assert.ok(near(by['Net all-in ₹/kg'].measured, 60.14, 0.05), `all-in ${by['Net all-in ₹/kg'].measured}`);
+  assert.equal(by['Net all-in ₹/kg'].unit, '₹/kg');
+  assert.ok(near(by['Offtake certainty'].measured, 0.87, 0.02));
+  assert.match(by['Offtake certainty'].measuredText || '', /pipe.*cascade/i);
+  assert.ok(near(by['Sign-up share'].measured, 3.8, 0.15));
+  assert.equal(by['Sign-up share'].unit, '%');
+  assert.ok(near(by['Liquid manure land'].measured, 17, 1));
+  assert.equal(by['Liquid manure land'].unit, '%');
+  assert.match(String(by['Extraction category'].measured), /Safe \(default - mandal not listed\)/i);
+  assert.ok(near(by['Average haul road km'].measured, 3.8, 0.15));
+  assert.equal(by['Average haul road km'].unit, 'km');
+  assert.ok(near(by['Zone water assurance'].measured, 100, 0.5));
+  assert.equal(by['Zone water assurance'].unit, '%');
+  assert.ok(near(by['Competition overlap'].measured, 0, 0.5));
+  assert.equal(by['Competition overlap'].unit, '%');
+  assert.ok(near(by['Road km to ≥33 kV'].measured, 5.8, 0.15));
+  assert.equal(by['Road km to ≥33 kV'].unit, 'km');
+
+  // Status from each factor's own source (not the part).
+  assert.equal(by['Net all-in ₹/kg'].status, 'Estimate');
+  assert.equal(by['Offtake certainty'].status, 'Estimate');
+  assert.equal(by['Sign-up share'].status, 'Mapped');
+  assert.equal(by['Farmer economics'].status, 'Estimate');
+  assert.equal(by['Average haul road km'].status, 'Mapped');
+  assert.equal(by['Zone water assurance'].status, 'Mapped');
+  assert.equal(by['Competition overlap'].status, 'Mapped');
+  assert.equal(by['Liquid manure land'].status, 'Mapped');
+  assert.equal(by['Extraction category'].status, 'Estimate');
+  assert.equal(by['Road km to ≥33 kV'].status, 'Mapped');
+  assert.equal(by['Voltage ≥33 kV'].status, 'Mapped');
+
+  // dataConfidence = share of points EARNED (~86.8), ≈28% mapped / 72% estimate.
+  const dc = A.score.dataConfidence;
+  assert.ok(near(dc.points.total, 86.8, 0.5), `earned total ${dc.points.total}`);
+  assert.ok(near(dc.mapped, 28, 3), `mapped% ${dc.mapped}`);
+  assert.ok(near(dc.estimate, 72, 3), `estimate% ${dc.estimate}`);
+
+  // Top-lost fix text names specific drivers.
+  const fixes = A.score.ledger.topLost.map(t => t.fix).join(' | ');
+  assert.match(fixes, /capital.*₹|EPC quote/i);
+  assert.match(fixes, /power.*₹|power letter|DISCOM/i);
+  assert.match(fixes, /uptake letters from the 9 cascade stations/i);
+  assert.match(fixes, /dry-season bore test/i);
 });
 
 test('Pin A ≈ 86.8 / ₹25.38 on best route; route selector forces recalculation', () => {

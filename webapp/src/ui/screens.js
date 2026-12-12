@@ -22,6 +22,15 @@ const fin = Number.isFinite;
 const num = (x, d = 0) => fin(x) ? x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
 const unit = (x, suffix, d = 0) => fin(x) ? `${num(x, d)}${suffix}` : '—';
 const rs = (x, d = 1) => fin(x) ? `${x < 0 ? '−' : ''}₹${num(Math.abs(x), d)}` : '—';
+/** Ledger Measured column: raw observation (string or number+unit), never the scaled score. */
+const formatMeasured = (f, { decimals } = {}) => {
+  if (f?.measuredText) return String(f.measuredText);
+  if (typeof f?.measured === 'string' && f.measured) return f.measured;
+  if (!fin(f?.measured)) return '—';
+  const d = decimals != null ? decimals
+    : (f.unit === '₹/kg' || f.unit === '×' || (f.measured < 10 && !f.unit) ? 2 : 1);
+  return `${num(f.measured, d)}${f.unit ? ` ${f.unit}` : ''}`;
+};
 const cr = x => fin(x) ? `${rs(x)} cr` : '—';
 const pct = r => fin(r) ? unit(r * 100, '%', 1) : '—';
 const signed = (x, d = 0) => fin(x) ? `${x < 0 ? '−' : x > 0 ? '+' : ''}${num(Math.abs(x), d)}` : '—';
@@ -279,13 +288,12 @@ export function ledgerHTML(vm, A, opts = {}) {
       `<button type="button" class="m88-btn${sort === id ? ' m88-primary' : ''}" data-m88-ledger-sort="${id}">${esc(label)}</button>`).join('')}
   </div>`;
   const rows = factors.map(f => {
-    const measured = fin(f.measured) ? `${num(f.measured, f.unit === '₹/kg' || f.unit === '×' ? 2 : 1)}${f.unit ? ` ${f.unit}` : ''}` : '—';
     return {
       id: f.id,
       title: f.label,
       cells: [
         esc(f.partLabel),
-        esc(measured),
+        esc(formatMeasured(f)),
         `<span class="m88-num">${num(f.earned, 1)}</span> / ${num(f.available, 1)}`,
         `<span class="m88-num">${num(f.lost, 1)}</span>`,
         statusChipHTML(f.status),
@@ -300,7 +308,7 @@ export function ledgerHTML(vm, A, opts = {}) {
       <h3>${esc(f.label)} ${statusChipHTML(f.status)}</h3>
       <div class="m88-kv-list">
         <div class="m88-kv"><span class="m88-lbl">Part</span><div class="m88-kv-val">${esc(f.partLabel)}</div></div>
-        <div class="m88-kv"><span class="m88-lbl">Measured</span><div class="m88-kv-val">${esc(fin(f.measured) ? `${num(f.measured, 2)}${f.unit ? ` ${f.unit}` : ''}` : '—')}</div></div>
+        <div class="m88-kv"><span class="m88-lbl">Measured</span><div class="m88-kv-val">${esc(formatMeasured(f))}</div></div>
         <div class="m88-kv"><span class="m88-lbl">Earned / available</span><div class="m88-kv-val m88-num">${num(f.earned, 1)} / ${num(f.available, 1)}</div></div>
         <div class="m88-kv"><span class="m88-lbl">Lost</span><div class="m88-kv-val m88-num">${num(f.lost, 1)}</div></div>
       </div>
@@ -312,7 +320,7 @@ export function ledgerHTML(vm, A, opts = {}) {
     <div class="m88-heading"><h2>${esc(detail.label)}</h2>${statusChipHTML(detail.status)}</div>
     <p>${esc(detail.basis || detail.rule || '')}</p>
     <dl class="m88-ledger-dl">
-      <div><dt>Measured</dt><dd class="m88-num">${esc(fin(detail.measured) ? `${num(detail.measured, 2)}${detail.unit ? ` ${detail.unit}` : ''}` : '—')}</dd></div>
+      <div><dt>Measured</dt><dd class="m88-num">${esc(formatMeasured(detail))}</dd></div>
       <div><dt>Rule</dt><dd>${esc(detail.rule || '—')}</dd></div>
       <div><dt>Formula</dt><dd>${esc(detail.formula || '—')}</dd></div>
       <div><dt>Points</dt><dd class="m88-num">${num(detail.earned, 1)} earned of ${num(detail.available, 1)} · lost ${num(detail.lost, 1)}</dd></div>

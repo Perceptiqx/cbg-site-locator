@@ -166,10 +166,15 @@ export function waterAssessment(G,category,plantHamYr,I={}) {
   // When trend unknown, move its weight onto category.
   const catW=trendKnown?W.category:(W.category+W.trend);
   const trendW=trendKnown?W.trend:0;
+  const listed=category?.listed===true||category?.match==='exact'||category?.match==='listed';
+  const catTitle=category?.category||(G.category?String(G.category).replace(/\b\w/g,c=>c.toUpperCase()):null);
+  const catMeasured=!listed&&catTitle?`${catTitle} (default - mandal not listed)`:(category?.displayCategory||catTitle||null);
   const f=[
-    {label:'Extraction category',weight:catW,value:G.stress,known:knownCat,basis:knownCat?`${G.category} (${category?.from_static?'GWRA-2025 static':(category?.from_district?'district fallback':'assessment unit')}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15${trendKnown?'':'; trend weight folded here'}`:'Category unavailable'},
+    {label:'Extraction category',weight:catW,value:G.stress,known:knownCat,
+      measured:catMeasured,measuredText:catMeasured,status:listed?'Mapped':'Estimate',
+      basis:knownCat?`${G.category} (${category?.from_static?'GWRA-2025 static':(category?.from_district?'district fallback':'assessment unit')}); safe .8, semi-critical .6, critical .4, over-exploited .2, saline .15${trendKnown?'':'; trend weight folded here'}`:'Category unavailable'},
     {label:'Pre-monsoon trend (Theil–Sen)',weight:trendW,value:trendValue??0.5,known:trendKnown,basis:trendKnown?`${G.trendLabel}; 1 m/yr decline → 0`:'trend unknown (<5 same-season years within 10 km); weight moved to category'},
-    {label:'Need vs source',weight:W.needVsSource,value:needValue,known:needKnown,basis:needBasis},
+    {label:'Need vs source',weight:W.needVsSource,value:needValue,known:needKnown,basis:needBasis,status:'Estimate'},
   ].filter(x=>x.weight>0);
   const sum=side=>f.reduce((s,x)=>s+x.weight/100*(x.known?clamp(x.value+(side==='low'?-.12:side==='high'?.1:0)):side==='low'?0:side==='high'?1:.5),0);
   const unresolved=f.filter(x=>!x.known).reduce((s,x)=>s+x.weight,0);

@@ -362,6 +362,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         known: f.known,
         weight: f.weight,
         measured: f.measured ?? null,
+        measuredText: f.measuredText ?? null,
         unit: f.unit ?? null,
         rule: f.rule ?? null,
         earned: f.earned ?? null,
