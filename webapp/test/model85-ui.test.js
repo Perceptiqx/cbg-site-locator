@@ -31,7 +31,7 @@ test('8.7 brief shows cash payback, Why positives and Watch-outs', () => {
   assert.match(html, /Why/);
   assert.match(html, /Watch-outs/);
   assert.match(html, /Running cost|Location cost/);
-  assert.match(whyThisSiteHTML(A), /Offtake certainty|Net all-in|Napier coverage|GAIL injection|Running cost/);
+  assert.match(whyThisSiteHTML(A), /Offtake certainty|Net all-in|Sign-up share|Napier coverage|GAIL injection|Running cost/);
 });
 
 test('What changed lists score/part deltas vs previous pin', () => {

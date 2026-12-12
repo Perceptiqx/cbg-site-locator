@@ -57,6 +57,12 @@ function spearman(xs, ys) {
   return dx && dy ? num / Math.sqrt(dx * dy) : null;
 }
 
+function partPts(parts, key, weight) {
+  const p = parts?.[key];
+  if (!p || p.v == null) return null;
+  return Math.round(p.v * weight);
+}
+
 function evalPin(p) {
   const fix = loadFixture(p.id);
   const live = { ...fix.live };
@@ -210,6 +216,7 @@ describe('Model 9.0 Part 3 — road / setback / bankability / verdict / loading 
 describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
   it('prints pin table and enforces Spearman / band / resolution / Kolleru / Guntur_centre / ≥10 pass', () => {
     const rows = [];
+    const W = { economics: 30, offtake: 25, feedstock: 25, water: 12, power: 8 };
     for (const p of PINS) {
       const { A, live, cat, fix } = evalPin(p);
       const power = nearest33kvSubstation([p.lon, p.lat], { maxKm: 15 });
@@ -227,6 +234,15 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
       const pSrc = powerSourceLabel(power, live.osm);
       const wMatch = waterMatchLabel(cat);
       const setbackSource = A.scoreInputs?.habitation?.basis || fix.setbackSource || live.openBuildings?.[0] && 'open_buildings' || null;
+      const G = A.estimate?.napierGrid?.scoreInputs || {};
+      const parts = A.score?.parts || {};
+      const pts = {
+        economics: partPts(parts, 'economics', W.economics),
+        offtake: partPts(parts, 'offtake', W.offtake),
+        feedstock: partPts(parts, 'feedstock', W.feedstock),
+        water: partPts(parts, 'water', W.water),
+        power: partPts(parts, 'power', W.power),
+      };
       rows.push({
         id: p.id, lat: p.lat, lon: p.lon, score, marginKg: margin, verdict, route,
         runnerUp: runner?.mode || null, runnerUpGapKg: runner?.gapKg ?? null,
@@ -239,8 +255,13 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
         setbackSource,
         setbackKm: A.scoreInputs?.habitation?.km ?? fix.setbackKm ?? null,
         flipsIf: plan?.flipsIf || null,
+        gridLoaded: G.gridLoaded === true,
+        signUpShare: Number.isFinite(G.signUpShare) ? G.signUpShare : null,
+        signUpBand: G.signUpBand || null,
+        partPts: pts,
+        blockStrong: !!A.score?.blockStrong,
       });
-      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}`);
+      console.log(`GOLDEN\t${p.id}\t${p.lat},${p.lon}\tscore=${score}\tmargin=${margin?.toFixed?.(2)}\tverdict=${verdict}\troute=${route}\tsetback=${setbackSource}@${rows.at(-1).setbackKm}\tpower=${pSrc}\twater=${wMatch}\tgrid=${G.gridLoaded}\tsignUp=${Number.isFinite(G.signUpShare) ? (G.signUpShare * 100).toFixed(1) + '%' : 'null'}(${G.signUpBand || '—'})\tpts=e${pts.economics}/o${pts.offtake}/f${pts.feedstock}/w${pts.water}/p${pts.power}`);
     }
 
     const kolleru = rows.find(r => r.id === 'Kolleru');
@@ -262,15 +283,33 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
         continue;
       }
       if (!Number.isFinite(r.score)) continue;
-      const band = scoreBand(r.score, {});
+      const band = scoreBand(r.score, { blockStrong: r.blockStrong, bandCap: r.blockStrong ? 79 : null });
       assert.equal(r.verdict, band.verdict, `${r.id}: verdict ${r.verdict} vs band ${band.verdict} (score ${r.score})`);
     }
 
     const passing = rows.filter(r => !r.gateFail && Number.isFinite(r.score) && Number.isFinite(r.marginKg));
     assert.ok(passing.length >= 10, `need ≥10 gate-passing pins for Spearman, got ${passing.length}`);
+
+    for (const r of passing) {
+      assert.equal(r.gridLoaded, true, `${r.id}: gate-passing pin must have Napier gridLoaded`);
+      assert.ok(Number.isFinite(r.signUpShare), `${r.id}: gate-passing pin must have signUpShare`);
+    }
+
     const rho = spearman(passing.map(r => r.score), passing.map(r => r.marginKg));
     console.log(`GOLDEN_SPEARMAN\tn=${passing.length}\trho=${rho}`);
     assert.ok(rho != null && rho >= 0.6, `Spearman ${rho} < 0.6 over ${passing.length} gate-passing pins`);
+
+    const top = passing.filter(r => r.score >= 60);
+    if (top.length >= 2) {
+      const rhoTop = spearman(top.map(r => r.score), top.map(r => r.marginKg));
+      console.log(`GOLDEN_SPEARMAN_60+\tn=${top.length}\trho=${rhoTop}`);
+      assert.ok(rhoTop != null && rhoTop >= 0.5, `Spearman among 60+ ${rhoTop} < 0.5 over ${top.length} pins`);
+    }
+
+    const strongN = passing.filter(r => /strong/i.test(r.verdict || '')).length;
+    const strongPct = strongN / passing.length;
+    console.log(`GOLDEN_STRONG\tn=${strongN}/${passing.length}\tpct=${(strongPct * 100).toFixed(1)}`);
+    assert.ok(strongPct <= 0.4, `Strong on ${(strongPct * 100).toFixed(1)}% of gate-passing pins (max 40%)`);
 
     const pinA = rows.find(r => r.id === 'A');
     if (pinA?.flipsIf) {

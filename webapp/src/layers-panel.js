@@ -110,6 +110,8 @@ export function refreshLayersPanel() {
       <div class="row-btns"><button class="chip" id="opp-recalc">Recompute for this view</button></div>
       <label class="sw"><input type="checkbox" data-vis="_rings" ${app.visible._rings !== false ? 'checked' : ''}><span></span>Distance rings</label>
       <div class="row-btns"><button class="chip" id="rings-clear">Clear my rings</button></div>
+      <label class="sw"><input type="checkbox" data-vis="_napierLand" ${app.visible._napierLand !== false ? 'checked' : ''}><span></span>Napier land (H3)</label>
+      <div class="grad napier-grad"><span style="color:#34a853">green</span><span style="color:#f9ab00">amber</span><span style="color:#ea4335">red</span><span style="color:#9aa0a6">grey</span></div>
     </section>
     ${Object.entries(groups).map(([g, ids]) => `<section><h4>${esc(g)}</h4>${ids.map(id => {
       const c = app.cfg[id], n = app.view[id]?.features.length ?? 0, N = app.raw[id]?.features.length ?? 0;

@@ -1,10 +1,12 @@
 /**
  * Load a recorded golden fixture and return { live, analysis } for evaluateSite.
  * CI must use fixtures only — never call live APIs.
+ * Attaches Napier H3 tiles from webapp/public/data/napier so Prompt B sign-up share is scored.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachNapierGrid } from './load-napier-grid.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(HERE, 'fixtures');
@@ -13,7 +15,7 @@ export function fixturePath(id) {
   return path.join(FIXTURES, `${id}.json`);
 }
 
-export function loadFixture(id) {
+export function loadFixture(id, opts = {}) {
   const p = fixturePath(id);
   if (!fs.existsSync(p)) throw new Error(`Missing golden fixture ${p} — run npm run golden:record`);
   const fix = JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -23,12 +25,16 @@ export function loadFixture(id) {
   if (!Array.isArray(analysis.plants75)) analysis.plants75 = [];
   if (!Array.isArray(analysis.cascadeOutlets)) analysis.cascadeOutlets = [];
   if (!Array.isArray(analysis.gaOptions)) analysis.gaOptions = analysis.gaOptions ? [analysis.gaOptions].flat() : [];
+  const live = { ...(fix.live || {}) };
+  if (opts.attachNapier !== false) {
+    attachNapierGrid(live, analysis, { radius: opts.radius || 25, napierLossPct: 10, signUpCapPct: 15, tpd: opts.tpd || 15, days: opts.days || 330 });
+  }
   return {
     id: fix.id,
     lat: fix.lat,
     lon: fix.lon,
     label: fix.label,
-    live: fix.live || {},
+    live,
     analysis,
     recordedAt: fix.recordedAt,
   };

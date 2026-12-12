@@ -315,69 +315,105 @@ export function offtakeFactors(I, R = strategicRoute(I)) {
   }];
 }
 
-/** Model 8.9 feedstock factors (availability/reliability — no ₹/kg). Liquid manure land 15%; others scaled ×0.85. */
+/** Prompt B feedstock factors (25 pts): sign-up share 40%, haul 15%, zone water 15%, competition 15%, LFOM 15%. */
 export function feedstockFactors85(I, P, F, X, otherFeed = []) {
-  const W = SITE_SCORE_WEIGHTS.feedstock_factors || { coverage: 29.75, irrigation: 21.25, yield: 12.75, haulKm: 12.75, competition: 8.5, liquidManure: 15 };
+  const W = SITE_SCORE_WEIGHTS.feedstock_factors || { signUpShare: 40, haulKm: 15, waterAssured: 15, competition: 15, liquidManure: 15 };
   const Sc = SITE_SCORE_SCALES;
-  const covScale = Sc.napierCoverage || { good: 2, bad: 1 };
-  const yieldScale = Sc.napierYieldTAcre || { good: 160, bad: 90 };
+  const signScale = Sc.signUpShare || { good: 0.10, bad: 0.25 };
   const haulScale = Sc.haulRoadKm || { good: 8, bad: 30 };
   const compScale = Sc.competitionShare || { good: 0, bad: 0.5 };
+  const waterScale = Sc.waterAssured || { good: 1, bad: 0.3 };
   const napierW = F.napierFraction > 0 ? 1 : 0;
+  const G = X.napierGrid?.scoreInputs || {};
+  const gridOn = G.gridLoaded === true && fin(G.signUpShare);
+
+  // Sign-up share: acresNeeded × 1.25 / suitable acres (Prompt B). H3 grid is authoritative.
+  // No grid and no coverage → unknown (omit midpoint; Strong blocked) — never a hard-coded 0.12.
   const landRaw = I.landDataStep ?? X.coverage?.land;
   const landStep = landRaw === true ? 'live' : landRaw === false ? 'estimate' : landRaw;
-  const coverageEstimated = landStep === 'estimate' || landStep === 'unavailable' || !fin(P.coverage);
-  const coverageRatio = coverageEstimated ? REGIONAL_NAPIER_COVERAGE.value : P.coverage;
-  const coverage = lin(coverageRatio, covScale.good, covScale.bad);
-  // Irrigation reliability: canal / GW category / rainfall stress proxy when mapped.
-  const G = X.groundwater || {};
-  const canal = I.irrigationSource === 'canal' || (I.canalMonths || []).length >= 4;
-  const irr = canal ? 1
-    : (G.category && G.category !== 'unknown' && fin(G.stress) ? G.stress
-      : (fin(P.criteria?.irrigation) ? P.criteria.irrigation : 0.5));
-  const irrKnown = canal || (G.category && G.category !== 'unknown') || fin(P.criteria?.irrigation);
-  // Yield: 150 × water × soil (0.8–1.1) × 1.05 if canal; score 90→0, 160→100.
-  const waterF = fin(P.averageWater) ? P.averageWater : (fin(G.stress) ? G.stress : 0.85);
-  // Model 8.5.2: missing / pH 0 → soil factor 1.0 (regional estimate), never score as acidic.
-  const rawPh = I.soilPh ?? X.inputs?.soilPh ?? I.estimates?.inputs?.soilPh;
-  const ph = fin(rawPh) && rawPh > 0 && rawPh <= 14 ? rawPh : null;
-  const soilF = fin(I.soilFactor) && I.soilFactor > 0 ? clamp(I.soilFactor, 0.8, 1.1) : 1;
-  const soilFromPh = ph != null ? clamp(0.8 + (Math.min(7.5, Math.max(5.5, ph)) - 5.5) / 2 * 0.3, 0.8, 1.1) : soilF;
-  const yieldT = fin(P.yieldT) ? P.yieldT : 150 * waterF * soilFromPh * (canal ? 1.05 : 1);
-  const yieldScore = lin(yieldT, yieldScale.good, yieldScale.bad);
-  const haulKm = fin(P.averageRoadKm) ? P.averageRoadKm : null;
+  const landEstimated = landStep === 'estimate' || landStep === 'unavailable' || landStep == null;
+  const covScale = Sc.napierCoverage || { good: 2, bad: 1 };
+  let signUpShare = fin(G.signUpShare) ? G.signUpShare : null;
+  let signStep = gridOn ? 'live' : null;
+  let signScore;
+  let signUnknown = false;
+  if (gridOn) {
+    signScore = lin(signUpShare, signScale.good, signScale.bad);
+  } else if (!landEstimated && fin(P.coverage)) {
+    // Coverage → implied sign-up = 1.25 / coverage; score on sign-up anchors (≤10% → 100, ≥25% → 0).
+    // Do not reuse the old napierCoverage scale (that saturated ordinary sites at 100).
+    signUpShare = P.coverage > 0 ? 1.25 / P.coverage : 1;
+    signScore = lin(signUpShare, signScale.good, signScale.bad);
+    signStep = landStep || 'live';
+  } else {
+    signUpShare = null;
+    signScore = null;
+    signUnknown = true;
+    signStep = 'unavailable';
+  }
+
+  const haulKm = fin(G.averageHaulKm) ? G.averageHaulKm : (fin(P.averageRoadKm) ? P.averageRoadKm : null);
   const regionalHaul = { value: 18, low: 12, high: 28 };
   const haulScore = lin(fin(haulKm) ? haulKm : regionalHaul.value, haulScale.good, haulScale.bad);
-  // Competing % lives on estimate.inputs (and optionally scoreInputs).
+
+  const gw = X.groundwater || {};
+  const waterAssured = fin(G.waterAssured) ? G.waterAssured
+    : (fin(P.averageWater) ? P.averageWater
+      : (fin(gw.stress) ? gw.stress : null));
+  const waterScore = fin(waterAssured) ? lin(waterAssured, waterScale.good, waterScale.bad) : 0.5;
+
   const SI = X.inputs || I;
-  // Model 8.9: when the GOBARdhan registry was loaded, competition is known (no 0.5 prior).
   const registryLoaded = X.competition?.registryLoaded === true
     || Array.isArray(I.analysis?.cascadePlants) || Array.isArray(I.analysis?.plants75)
     || Array.isArray(X.competition?.plants);
-  const compPct = fin(SI.competingByFeed?.napier) ? SI.competingByFeed.napier / 100
-    : (fin(SI.competingSupplyPct) ? SI.competingSupplyPct / 100 : (registryLoaded ? 0 : null));
+  const gridComp = fin(G.competitionShare) ? G.competitionShare : null;
+  const compPct = fin(gridComp) ? gridComp
+    : (fin(SI.competingByFeed?.napier) ? SI.competingByFeed.napier / 100
+      : (fin(SI.competingSupplyPct) ? SI.competingSupplyPct / 100 : (registryLoaded ? 0 : null)));
   const compScore = fin(compPct) ? lin(compPct, compScale.good, compScale.bad) : 0.5;
   const L = X.lfom;
   const rows = [];
   if (napierW) {
+    if (signUnknown) {
+      // Same pattern as power unknown: null value, omit midpoint, block Strong via feedstock.blockStrong.
+      rows.push({
+        label: 'Sign-up share',
+        weight: W.signUpShare ?? 40,
+        value: null,
+        known: false,
+        omitMidpoint: true,
+        step: 'unavailable',
+        basis: 'Napier H3 grid not loaded and catchment coverage unavailable — sign-up share unknown. Score is a min–max range; Strong blocked.',
+        blockStrong: true,
+      });
+    } else {
+      const band = signUpShare < 0.10 ? 'green' : signUpShare <= 0.25 ? 'amber' : 'red';
+      rows.push({
+        label: 'Sign-up share',
+        weight: W.signUpShare ?? 40,
+        value: signScore,
+        known: true,
+        step: signStep || 'estimate',
+        basis: gridOn
+          ? `${(signUpShare * 100).toFixed(1)}% of suitable H3 acres at 1.25× reserve (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`
+          : `Implied sign-up ${(signUpShare * 100).toFixed(1)}% from catchment coverage ×${P.coverage.toFixed(2)} until Napier H3 tiles load (${band}; ≤${signScale.good * 100}% → 100, ≥${signScale.bad * 100}% → 0).`,
+      });
+    }
     rows.push(
-      coverageEstimated
-        ? { label: 'Napier coverage ×', weight: W.coverage, value: coverage, low: lin(REGIONAL_NAPIER_COVERAGE.low, covScale.good, covScale.bad), high: lin(REGIONAL_NAPIER_COVERAGE.high, covScale.good, covScale.bad), known: true, step: 'estimate', basis: `${REGIONAL_NAPIER_COVERAGE.value.toFixed(2)}× regional prior (${REGIONAL_NAPIER_COVERAGE.low.toFixed(1)}–${REGIONAL_NAPIER_COVERAGE.high.toFixed(1)}×): ${REGIONAL_NAPIER_COVERAGE.source}.` }
-        : { label: 'Napier coverage ×', weight: W.coverage, value: coverage, known: true, step: landStep || 'live', basis: `${P.coverage.toFixed(2)}× screened Napier within ${P.radius} km (${covScale.good}× → 100, ${covScale.bad}× → 0).` },
-      { label: 'Irrigation reliability', weight: W.irrigation, value: irr, known: irrKnown, basis: canal ? 'Canal-backed months ≥ 4 → 100.' : `GW category ${G.category || 'unknown'} / rainfall proxy; safe .8 … saline .15.` },
-      { label: 'Napier yield', weight: W.yield, value: yieldScore, basis: `${yieldT.toFixed(0)} t/acre/yr (150 × water × soil${canal ? ' × 1.05 canal' : ''}); ${yieldScale.bad} → 0, ${yieldScale.good} → 100.` },
       fin(haulKm)
-        ? { label: 'Average haul road km', weight: W.haulKm, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km cost-weighted farm-to-plant (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
-        : { label: 'Average haul road km', weight: W.haulKm, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km); no routed farm haul available.` },
+        ? { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, known: true, basis: `${haulKm.toFixed(1)} km procurement-zone haul (${haulScale.good} → 100, ${haulScale.bad} → 0).` }
+        : { label: 'Average haul road km', weight: W.haulKm ?? 15, value: haulScore, low: lin(regionalHaul.high, haulScale.good, haulScale.bad), high: lin(regionalHaul.low, haulScale.good, haulScale.bad), known: true, step: 'estimate', basis: `${regionalHaul.value} km regional planning midpoint (${regionalHaul.low}–${regionalHaul.high} km).` },
+      fin(waterAssured)
+        ? { label: 'Zone water assurance', weight: W.waterAssured ?? 15, value: waterScore, known: true, basis: `Mean water factor ${waterAssured.toFixed(2)} across procurement-zone cells (${waterScale.good} → 100, ${waterScale.bad} → 0).` }
+        : { label: 'Zone water assurance', weight: W.waterAssured ?? 15, value: 0.5, known: false, basis: 'Zone water assurance unresolved.' },
       fin(compPct)
-        ? { label: 'Competition share', weight: W.competition, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% competing Napier demand within 100 km (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
-        : { label: 'Competition share', weight: W.competition, value: 0.5, known: false, basis: 'GOBARdhan registry not loaded — unresolved 0.5 midpoint.' },
+        ? { label: 'Competition overlap', weight: W.competition ?? 15, value: compScore, known: true, basis: `${Math.round(compPct * 100)}% competing demand / cell overlap within 100 km (${compScale.good * 100}% → 100, ${compScale.bad * 100}% → 0).` }
+        : { label: 'Competition overlap', weight: W.competition ?? 15, value: 0.5, known: false, basis: 'GOBARdhan registry not loaded — unresolved 0.5 midpoint.' },
       L && fin(L.score)
         ? { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: L.score, known: true, basis: `Surplus LFOM ${Math.round(L.surplusM3Yr).toLocaleString('en-IN')} m³/yr needs ${Math.round(L.landNeededAcres).toLocaleString('en-IN')} acres (${Math.round(L.share25 * 100)}% of cultivated within 25 km). ≤10% → 100, ≥60% → 0.` }
         : { label: 'Liquid manure land', weight: W.liquidManure ?? 15, value: 0.5, known: false, basis: 'LFOM land share unresolved.' },
     );
   }
-  // Re-weight other feeds into remaining share so Napier factors keep their relative weights.
   const otherShare = otherFeed.reduce((s, o) => s + o.weight, 0);
   if (otherShare > 0 && !napierW) return otherFeed;
   return rows.length ? rows : otherFeed;
@@ -434,15 +470,18 @@ export function siteScore(I) {
       const otherFeed = (F.others || []).map(o => ({ label: o.name, weight: Math.round(o.share * 100), value: o.quantified ? clamp(o.coverage) : 0.5, known: o.quantified, basis: o.auto ? `${o.coverage.toFixed(2)}× estimated supply / requirement (mapped goshalas and dairy farms; herd, collectable and supplied shares are planning priors; unmapped sites would add)` : o.quantified ? `${o.coverage.toFixed(2)}× entered supply / requirement` : 'No quantified surplus: unresolved' }));
       const feedFactors = feedstockFactors85(I, P, F, X, otherFeed);
       const feedComp = composite(feedFactors);
-      const feedV = feedComp.v, feedLow = feedComp.low, feedHigh = feedComp.high;
+      const feedUnknown = feedFactors.some(f => f.blockStrong && f.omitMidpoint && f.known === false);
+      const feedV = feedUnknown ? null : feedComp.v, feedLow = feedComp.low, feedHigh = feedComp.high;
       parts.feedstock = {
         v: feedV, low: feedLow, high: feedHigh,
-        ulow: clamp(landUnresolved ? Math.min(feedV - 0.5, F.low, feedLow) : feedV - share * 0.5),
-        uhigh: clamp(landUnresolved ? Math.max(feedV + 0.5, F.high, feedHigh) : feedV + share * 0.5),
-        unresolvedWeight: Math.min(100, Math.round(share * 100 + landW)), status: E.feedstock ? 'confirmed' : share >= 0.5 || !P.observed ? 'unknown' : 'modelled',
-        short: `₹${Math.round(P.deliveredPerT)}/t delivered; ${P.coverage.toFixed(1)}× screened Napier supply`,
+        ulow: feedUnknown ? feedComp.ulow : clamp(landUnresolved ? Math.min((feedV ?? 0) - 0.5, F.low, feedLow) : (feedV ?? 0) - share * 0.5),
+        uhigh: feedUnknown ? feedComp.uhigh : clamp(landUnresolved ? Math.max((feedV ?? 1) + 0.5, F.high, feedHigh) : (feedV ?? 1) + share * 0.5),
+        unresolvedWeight: feedUnknown ? 100 : Math.min(100, Math.round(share * 100 + landW)),
+        status: feedUnknown ? 'unknown' : (E.feedstock ? 'confirmed' : share >= 0.5 || !P.observed ? 'unknown' : 'modelled'),
+        blockStrong: feedUnknown,
+        short: feedUnknown ? 'Sign-up share unknown (Napier grid not loaded)' : `₹${Math.round(P.deliveredPerT)}/t delivered; ${P.coverage.toFixed(1)}× screened Napier supply`,
         factors: feedFactors,
-        note: 'Model 8.9 feedstock: Napier coverage × 29.75%, irrigation 21.25%, yield 12.75%, haul km 12.75%, competition 8.5%, liquid manure land 15%. Delivered ₹/t is scored only in Location cost.',
+        note: 'Prompt B feedstock: sign-up share 40%, haul km 15%, zone water assurance 15%, competition overlap 15%, liquid manure land 15%. Missing grid + coverage → unknown (Strong blocked). Delivered ₹/t is scored only in Location cost.',
       };
     }
     const W = X.water;
@@ -498,8 +537,9 @@ export function siteScore(I) {
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
-  const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown';
-  // Midpoint skips null-v parts (power unknown). Renormalise only when some present parts are null;
+  const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown'
+    || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null);
+  // Midpoint skips null-v parts (power / feedstock unknown). Renormalise only when some present parts are null;
   // incomplete part sets (legacy / missing estimates) keep absolute weights so provisional stays e.g. 35.
   const nullPresent = Object.values(parts).some(p => p.v == null);
   const knownWeight = Object.entries(parts).reduce((s, [k, p]) => s + (p.v == null ? 0 : weights[k]), 0) || 100;

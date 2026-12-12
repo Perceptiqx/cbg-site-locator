@@ -20,6 +20,7 @@ test('site_score_scales has calibrated p10/p90 with pin count', () => {
 test('calibration pin A (MLV-7) is top-decile on the synthetic grid', async () => {
   // Mirror calibrate-site-score.mjs dry-run claim used in IMPLEMENTATION_STATUS.
   const { evaluateSite } = await import('../src/assessment.js');
+  const { attachNapierGrid } = await import('./golden/load-napier-grid.js');
   const wells = Array.from({ length: 6 }, (_, i) => ({
     name: `W${i}`, d: 1 + i * 2, lat: 16.883371, lon: 80.249547,
     latest: { depth: 8 + i, t: '2026-11-25' }, deepest: { depth: 12 + i }, dry_est: 10 + i,
@@ -40,6 +41,7 @@ test('calibration pin A (MLV-7) is top-decile on the synthetic grid', async () =
     tapCluster: { plants: 1, tpd: 12, radiusKm: 25 },
     cascadeOutlets: Array.from({ length: 6 }, (_, i) => ({ d: 10 + i * 8, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
+  attachNapierGrid(live, analysis, { tpd: 15, days: 330, radius: 25 });
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, analysis, null, {});
   assert.ok(A.score.score >= 80, `pin A top-decile band, got ${A.score.score}`);
 });

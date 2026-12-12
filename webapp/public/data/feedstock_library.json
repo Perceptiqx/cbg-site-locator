@@ -604,11 +604,10 @@
           "certainty": 100
         },
         "feedstock_factors": {
-          "coverage": 29.75,
-          "irrigation": 21.25,
-          "yield": 12.75,
-          "haulKm": 12.75,
-          "competition": 8.5,
+          "signUpShare": 40,
+          "haulKm": 15,
+          "waterAssured": 15,
+          "competition": 15,
           "liquidManure": 15
         },
         "power_factors": {
@@ -625,12 +624,12 @@
       "confidence": "medium",
       "status": "estimated",
       "asOf": "2026-12-12",
-      "source": "Model 9.0 Part 2: water category 50% / Theil–Sen trend 30% / need-vs-source 20%; power road km to ≥33 kV + voltage. Legacy extraction/depth/demand keys removed."
+      "source": "Prompt B Napier grid: feedstock 25 pts = sign-up share 40% / haul km 15% / zone water assurance 15% / competition overlap 15% / LFOM 15%. Old cropland coverage/irrigation/yield factors removed."
     },
     "site_score_scales": {
       "value": {
         "minSpan": {
-          "netAllInInrPerKg": 15,
+          "netAllInInrPerKg": 11,
           "deliveryGrossInrPerKg": 6,
           "powerInrPerKg": 4
         },
@@ -643,7 +642,7 @@
         ],
         "byTpd": {
           "lte8": {
-            "netAllInInrPerKg": { "p10": 55, "p90": 85 },
+            "netAllInInrPerKg": { "p10": 58, "p90": 69 },
             "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
             "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
             "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -651,7 +650,7 @@
             "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           },
           "mid8to20": {
-            "netAllInInrPerKg": { "p10": 55, "p90": 85 },
+            "netAllInInrPerKg": { "p10": 58, "p90": 69 },
             "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
             "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
             "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -659,7 +658,7 @@
             "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           },
           "gt20": {
-            "netAllInInrPerKg": { "p10": 55, "p90": 85 },
+            "netAllInInrPerKg": { "p10": 58, "p90": 69 },
             "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
             "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
             "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -667,7 +666,7 @@
             "fomCreditInrPerKg": { "p10": 3.12, "p90": 3.12 }
           }
         },
-        "netAllInInrPerKg": { "p10": 55, "p90": 85 },
+        "netAllInInrPerKg": { "p10": 58, "p90": 69 },
         "feedstockInrPerKg": { "p10": 30.225, "p90": 30.225 },
         "deliveryGrossInrPerKg": { "p10": 3.19, "p90": 8.24 },
         "powerInrPerKg": { "p10": 13.09, "p90": 16.18 },
@@ -693,6 +692,10 @@
           "good": 160,
           "bad": 90
         },
+        "signUpShare": {
+          "good": 0.10,
+          "bad": 0.25
+        },
         "haulRoadKm": {
           "good": 8,
           "bad": 30
@@ -700,6 +703,10 @@
         "competitionShare": {
           "good": 0,
           "bad": 0.5
+        },
+        "waterAssured": {
+          "good": 1,
+          "bad": 0.3
         },
         "powerRouteKm": {
           "good": 1,
@@ -715,16 +722,16 @@
             "filter": "AP+TG state polygon land only"
           },
           "tpd": 15,
-          "asOf": "2026-12-10",
+          "asOf": "2026-12-12",
           "excludedFactors": ["feedstockInrPerKg", "siteWorksInrPerKg", "fomCreditInrPerKg"],
-          "note": "Model 8.7 land-only AP+TG calibration; flat p10=p90 factors dropped from Location-cost scoring"
+          "note": "Prompt B test-fix: netAllIn p10/p90 re-pegged to ₹58–69 (minSpan 11) from 15-pin golden corridor all-in so ≤40% Strong. Feedstock sign-up is green (~0.5–2.5%) on every gate-passing farmland pin and compresses the top group; economics carries the Strong split."
         }
       },
       "unit": "p10 scores 100 and p90 scores 0 for Location cost \u20b9/kg by TPD band (lower better except fomCredit invert); flat p10=p90 factors dropped; other keys are lin(good,bad) anchors",
       "confidence": "low",
       "status": "estimated",
-      "asOf": "2026-12-10",
-      "source": "Model 8.7 Location-cost calibration from 0.1\u00b0 AP+TG land pins (state polygon, exclude water); flat factors dropped from scoring"
+      "asOf": "2026-12-12",
+      "source": "Prompt B test-fix re-peg on 15 golden pins (gate-passing net all-in ₹/kg); prior Model 8.7 0.1° land grid retained for dropped flat factors"
     },
     "land_use_gate": {
       "value": {

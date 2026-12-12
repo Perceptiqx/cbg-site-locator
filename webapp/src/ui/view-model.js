@@ -283,7 +283,14 @@ function siteFields(A, I, C, parts, plots) {
   grass.coverDefinition = SUPPLY_COVER_DEFINITION;
   grass.lfom = lfom || null;
   grass.competingSupplyPct = compPct;
-  const factorLabels = { 'Napier coverage ×': 'Land available', 'Irrigation reliability': 'Irrigation', 'Average haul road km': 'Haul distance', 'Napier yield': 'Yield', 'Competition share': 'Competition', 'Liquid manure land': 'Liquid manure' };
+  // Prompt B feedstock factors (sitescore feedstockFactors85 labels → short UI bars).
+  const factorLabels = {
+    'Sign-up share': 'Sign-up share',
+    'Average haul road km': 'Haul distance',
+    'Zone water assurance': 'Zone water',
+    'Competition overlap': 'Competition',
+    'Liquid manure land': 'Liquid manure',
+  };
   grass.factorBars = Object.entries(factorLabels).flatMap(([key, label]) => {
     const fac = by.feedstock.factors.find(x => x.label === key);
     return fac ? [{ ...fac, label: label + (fac.known === false ? ' (not yet known)' : '') }] : [];
