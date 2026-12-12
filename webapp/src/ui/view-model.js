@@ -460,7 +460,13 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const yearlyProfitCr = fin(margin) && fin(C.annualKg) ? margin * C.annualKg / 1e7 : K.yearlyProfitCr ?? null;
   const routeRows = Array.isArray(A?.routes) ? A.routes : [];
   const selectedRouteId = A?.selectedRouteId || I.route || 'best';
-  const chosenRoute = routeRows.find(r => r.chosen) || routeRows.find(r => r.id === selectedRouteId) || null;
+  // Labels always name the selected route (best → score-basis chosen). Numbers already follow Show / I.route.
+  const chosenRoute = (selectedRouteId && selectedRouteId !== 'best'
+    ? routeRows.find(r => r.id === selectedRouteId)
+    : null)
+    || routeRows.find(r => r.chosen)
+    || routeRows.find(r => r.id === selectedRouteId)
+    || null;
   // Prefer one-decimal route score (Pin A ≈ 86.8) when present; else rounded site score.
   const displayScore = sourcesIncomplete ? null
     : (fin(chosenRoute?.siteScore) ? chosenRoute.siteScore : score);
@@ -478,6 +484,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const siteVerdictLabel = fails ? 'Not feasible'
     : cannotDecide ? 'Not enough evidence'
     : (band.label || band.word || 'Screening');
+  const fund = buildAndFund(A);
   return {
     shell: {
       placeName: place?.village || place?.name || place?.mandal || place?.display_name || place?.display || null,
@@ -589,14 +596,17 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       downsideMarginKg: C.downsideMargin ?? null,
       yearlyProfitCr, badYear: bad, annualKg: C.annualKg, output: I.utilisationPct,
       isAP: I.plantState === 'AP', incentiveOn: C.capitalAid?.stateIncentiveOn === true,
-      equityCr: base.peakEquityCr, grantCr: C.aidCr, epcCr: I.plantCapexCr, cashInCr: A?.basisNeeds?.revenueCr ?? A?.needs?.revenueCr,
+      equityCr: fund.peakEquityCr ?? base.peakEquityCr,
+      equityAtCloseCr: fund.fundingEquityCr,
+      fundingEquityCr: fund.fundingEquityCr,
+      grantCr: C.aidCr, epcCr: I.plantCapexCr, cashInCr: A?.basisNeeds?.revenueCr ?? A?.needs?.revenueCr,
       worksCr: fin(C.upfrontCr) && fin(I.plantCapexCr) ? C.upfrontCr - I.plantCapexCr : null,
       grantDelay: C.aidSchedule?.at(-1)?.monthFromCod, base, loanCover, grassPrice: P.deliveredPerT,
       escalation: CASHFLOW.escalation, fixedUntil: CASHFLOW.acpFixedUntil, afterFixedPct: CASHFLOW.priceEscalationAfterAcpPct,
       scenarios: Object.entries(scenarioNames).filter(([id]) => V.scenarios?.[id]).map(([id, label]) => ({ id, label, run: V.scenarios[id] })),
       moneyScenarios: moneyScenarios(A),
       tornado: marginTornado(A),
-      buildFund: buildAndFund(A),
+      buildFund: fund,
       baseLoanCover: baseCover,
       badYearLoanCover: badCover,
       minDscrRequired: minBase,

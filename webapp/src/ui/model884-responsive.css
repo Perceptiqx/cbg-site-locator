@@ -169,10 +169,17 @@ html, body {
   [data-analysis-view="decision"] .m88-scroll:has(+ .m88-table-cards),
   [data-analysis-view="money"] .m88-scroll:has(+ .m88-table-cards),
   [data-analysis-view="site"] .m88-scroll:has(+ .m88-table-cards),
+  [data-analysis-view="supply"] .m88-scroll:has(+ .m88-table-cards),
+  [data-analysis-view="insights"] .m88-scroll:has(+ .m88-table-cards),
+  [data-analysis-view="checks"] .m88-scroll:has(+ .m88-table-cards),
+  [data-analysis-view="compare"] .m88-scroll:has(+ .m88-table-cards),
   [data-analysis-view="todo"] .m88-scroll:has(+ .m88-table-cards),
   [data-analysis-view="decision"] .tbl-wrap:has(+ .m88-table-cards),
   [data-analysis-view="money"] .tbl-wrap:has(+ .m88-table-cards),
   [data-analysis-view="site"] .tbl-wrap:has(+ .m88-table-cards),
+  [data-analysis-view="supply"] .tbl-wrap:has(+ .m88-table-cards),
+  [data-analysis-view="checks"] .tbl-wrap:has(+ .m88-table-cards),
+  [data-analysis-view="compare"] .tbl-wrap:has(+ .m88-table-cards),
   [data-analysis-view="todo"] .tbl-wrap:has(+ .m88-table-cards),
   [data-analysis-view="money"] .m88-scroll:has(+ .m88-bank-cards) {
     display: none;
@@ -180,6 +187,9 @@ html, body {
   [data-analysis-view="decision"] .m88-table-cards,
   [data-analysis-view="money"] .m88-table-cards,
   [data-analysis-view="site"] .m88-table-cards,
+  [data-analysis-view="supply"] .m88-table-cards,
+  [data-analysis-view="checks"] .m88-table-cards,
+  [data-analysis-view="compare"] .m88-table-cards,
   [data-analysis-view="todo"] .m88-table-cards {
     display: grid;
   }
@@ -187,6 +197,9 @@ html, body {
   [data-analysis-view="decision"] table,
   [data-analysis-view="money"] table,
   [data-analysis-view="site"] table,
+  [data-analysis-view="supply"] table,
+  [data-analysis-view="checks"] table,
+  [data-analysis-view="compare"] table,
   [data-analysis-view="todo"] table {
     display: none !important;
   }

@@ -95,7 +95,7 @@ export function marginTornado(A) {
     };
     push('napierPrice', 'Napier price ±10%', marginOf(scaleNapier(0.9)), marginOf(scaleNapier(1.1)), 'Farm-gate / delivered ₹/t');
   }
-  // Gas per tonne Napier (±10% on napierRatio — more grass per kg gas scales Napier tonnes/cost)
+  // Gas yield ±10% via napierRatio (Napier t / t CBG). Uneven: more grass per kg scales tonnes and cost.
   {
     const r = I0.napierRatio;
     if (fin(r) && r > 0) {
@@ -110,7 +110,8 @@ export function marginTornado(A) {
         }
         return I;
       };
-      push('gasPerTonne', 'Gas per tonne Napier ±10%', marginOf(scaleRatio(0.9)), marginOf(scaleRatio(1.1)), 'Napier tonnes per tonne CBG');
+      // Low yield (+ratio) hurts margin; high yield (−ratio) helps — swings are uneven.
+      push('gasYield', 'Gas yield ±10%', marginOf(scaleRatio(1.1)), marginOf(scaleRatio(0.9)), 'Napier t per t CBG (inverse of gas yield)');
     }
   }
   // Build cost ±10%

@@ -3,6 +3,7 @@ import { app, $, $$, esc, toast } from './app.js';
 import { BASEMAPS } from './config/basemaps.js';
 import { iconURL } from './lib/icons.js';
 import { setVisible, applyFilters, setBasemap, setTerrain, setOpportunity, clearRings } from './mapcore.js';
+import { setNapierShowExcluded } from './napier-map.js';
 import { scoreGrid } from './analysis.js';
 import { removeUserLayer, resetPortalView } from './tools.js';
 import {
@@ -108,10 +109,13 @@ export function refreshLayersPanel() {
       <label class="sw"><input type="checkbox" data-vis="_opp" ${app.visible._opp ? 'checked' : ''}><span></span>Opportunity surface (offtake score)</label>
       <div class="grad"><span>20</span><i></i><span>80+</span></div>
       <div class="row-btns"><button class="chip" id="opp-recalc">Recompute for this view</button></div>
-      <label class="sw"><input type="checkbox" data-vis="_rings" ${app.visible._rings !== false ? 'checked' : ''}><span></span>Distance rings</label>
+      <label class="sw"><input type="checkbox" data-vis="_rings" ${app.visible._rings !== false ? 'checked' : ''}><span></span>Distance rings (10 / 25 km)</label>
       <div class="row-btns"><button class="chip" id="rings-clear">Clear my rings</button></div>
-      <label class="sw"><input type="checkbox" data-vis="_napierLand" ${app.visible._napierLand !== false ? 'checked' : ''}><span></span>Napier land (H3)</label>
-      <div class="grad napier-grad"><span style="color:#34a853">green</span><span style="color:#f9ab00">amber</span><span style="color:#ea4335">red</span><span style="color:#9aa0a6">grey</span></div>
+      <label class="sw"><input type="checkbox" data-vis="_napierLand" ${app.visible._napierLand ? 'checked' : ''}><span></span>Napier land</label>
+      <label class="sw"><input type="checkbox" data-vis="_napierZone" ${app.visible._napierZone !== false ? 'checked' : ''}><span></span>Procurement zone outline</label>
+      <label class="sw"><input type="checkbox" id="napier-show-excluded" ${app.napierShowExcluded ? 'checked' : ''} ${app.visible._napierLand ? '' : 'disabled'}><span></span>Show excluded (red / grey)</label>
+      <div class="grad napier-grad"><span style="color:#34a853">green</span><span style="color:#f9ab00">amber</span>${app.napierShowExcluded ? '<span style="color:#ea4335">red</span><span style="color:#9aa0a6">grey</span>' : ''}</div>
+      <p class="hint">Napier land: smooth fill below zoom 12; H3 cells from zoom 12. Red/grey only with Show excluded.</p>
     </section>
     ${Object.entries(groups).map(([g, ids]) => `<section><h4>${esc(g)}</h4>${ids.map(id => {
       const c = app.cfg[id], n = app.view[id]?.features.length ?? 0, N = app.raw[id]?.features.length ?? 0;
@@ -169,9 +173,15 @@ export function initLayersPanel() {
       refreshLayersPanel();
       return;
     }
+    if (t.id === 'napier-show-excluded') {
+      setNapierShowExcluded(t.checked);
+      refreshLayersPanel();
+      return;
+    }
     if (t.dataset.vis) {
       setVisible(t.dataset.vis, t.checked);
       if (t.dataset.vis === '_opp' && t.checked) computeOpportunity();
+      if (t.dataset.vis === '_napierLand') refreshLayersPanel();
       document.dispatchEvent(new CustomEvent('map-visibility'));
     } else if (t.id === 't-3d') setTerrain(t.checked);
     else if (t.dataset.facet) {
