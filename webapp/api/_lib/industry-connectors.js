@@ -1,10 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import {fetchJSON,fetchT} from './util.js';
+import {fetchApiicJson} from './apiic-fetch.js';
 import {bounds,normalizeIndustry,field,text,safeURL} from '../../shared/industry-model.js';
+import {fetchDataset} from './datagov.js';
 export const TGRAC='https://tgrac.telangana.gov.in/arcgis/rest/services/TGIIC_Folder/Industrial_Infrastructure_Layers/MapServer/4';
 export const APIIC='https://gisviewer.apiic.in/geoserver/apiic/ows';
-import {fetchDataset} from './datagov.js';
 export const UDYAM_RESOURCE='8b68ae56-84cf-4728-a0a6-1be11028dea7';
 const env=k=>globalThis.process?.env?.[k];
+function readSnapshotJson(name){
+ try{return JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),`../../public/data/snapshots/${name}`),'utf8'));}
+ catch{return null;}
+}
 export async function arcgisPlots(pt,r){
  const query={f:'json',where:'1=1',geometry:JSON.stringify({xmin:bounds(pt,r)[0],ymin:bounds(pt,r)[1],xmax:bounds(pt,r)[2],ymax:bounds(pt,r)[3],spatialReference:{wkid:4326}}),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects'};
  const ids=await fetchJSON(TGRAC+'/query?'+new URLSearchParams({...query,returnIdsOnly:'true'}),{},9000);
@@ -21,7 +29,8 @@ export async function wfs(layer,pt,r,{limit=500,pages=3}={}){
  const records=[];let limited=false,offset=0,total;const seen=new Set();
  for(let n=0;n<pages;n++){
   const q=new URLSearchParams({service:'WFS',version:'2.0.0',request:'GetFeature',typeNames:'apiic:'+layer,outputFormat:'application/json',srsName:'EPSG:4326',bbox:bounds(pt,r).join(',')+',EPSG:4326',count:String(limit),...(layer==='plots'?{sortBy:'OGR_FID A'}:{}),...(n?{startIndex:String(offset)}:{})});
-  const j=await fetchJSON(APIIC+'?'+q,{},8500);if(j.type!=='FeatureCollection'||!Array.isArray(j.features))throw Error('APIIC '+layer+' schema unavailable');
+  // Pin APIIC cert chain only; never disable TLS globally.
+  const j=await fetchApiicJson(APIIC+'?'+q,{timeoutMs:8500});if(j.type!=='FeatureCollection'||!Array.isArray(j.features))throw Error('APIIC '+layer+' schema unavailable');
   let added=0;for(const f of j.features){const id=f.id??JSON.stringify([f.properties,f.geometry]);if(!seen.has(id)){seen.add(id);records.push(f);added++;}}
   if(n&&!added&&j.features.length)throw Error('APIIC pagination repeated a page');
   offset+=j.features.length;total=Number(j.numberMatched??j.totalFeatures);
@@ -41,13 +50,23 @@ export function parseTables(html){
  }
  return tables;
 }
+async function ocmmsSnapshot(state,district){
+ const j=readSnapshotJson('ocmms.json'); if(!j) return null;
+ const key=`${state}|${district}`;
+ const rows=(j.records||[]).filter(x=>x._state===state&&x._district===district);
+ if(!rows.length && j.districts?.[key]) return {records:[],status:'snapshot',snapshotDate:j.snapshotDate||j.districts[key].snapshotDate,message:`OCMMS snapshot ${j.snapshotDate||''} (empty for this district). Refresh with scripts/data/fetchers/ocmms_snapshot.mjs.`};
+ if(!rows.length) return {records:[],status:'snapshot',snapshotDate:j.snapshotDate||null,message:`OCMMS snapshot ${j.snapshotDate||'dated'}; no rows for this district yet.`};
+ return {records:rows,status:'snapshot',snapshotDate:j.snapshotDate||null,message:`OCMMS snapshot ${j.snapshotDate||'dated'}; live portal blocked from this host.`};
+}
 export async function ocmms(state,district){
  if(!['Telangana','Andhra Pradesh'].includes(state)||!district) return {records:[],status:'needs-district',message:'District resolution needed before consent lookup'};
  const q=new URLSearchParams({application:'totalApp',district:district.toUpperCase(),state,status:'consent',yearFrom:'2014',yearTo:String(new Date().getUTCFullYear())});
  let last;
  for(const host of ['https://ocmms.nic.in','https://www.ocmms.nic.in']){
-  try{const r=await fetchT(host+'/OCMMS_NEW/getData.action?'+q,{},7500);if(!r.ok)throw Error('HTTP '+r.status);const html=await r.text();if(html.length>5e6)throw Error('OCMMS report too large');const records=parseTables(html);if(!records.length)throw Error('No validated industry table returned; portal may require an export');return {records,limited:/next|pagination|page\s+\d+\s+of/i.test(html),message:'Consent application addresses may be offices; unlocated rows are not map pins.'};}catch(e){last=e;}
+  try{const r=await fetchT(host+'/OCMMS_NEW/getData.action?'+q,{},7500);if(!r.ok)throw Error('HTTP '+r.status);const html=await r.text();if(html.length>5e6)throw Error('OCMMS report too large');const records=parseTables(html);if(!records.length)throw Error('No validated industry table returned; portal may require an export');return {records,limited:/next|pagination|page\s+\d+\s+of/i.test(html),status:'updated',message:'Consent application addresses may be offices; unlocated rows are not map pins.'};}catch(e){last=e;}
  }
+ const snap=await ocmmsSnapshot(state,district);
+ if(snap) return snap;
  throw Error('OCMMS public report unavailable: '+last.message);
 }
 export async function udyam(state,district){

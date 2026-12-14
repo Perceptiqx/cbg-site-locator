@@ -9,17 +9,30 @@
     "build": "vite build",
     "preview": "vite preview",
     "data": "node scripts/build-data.mjs",
+    "data:live": "node scripts/data/run.mjs --cadence live",
+    "data:monthly": "node scripts/data/run.mjs --cadence monthly",
+    "data:heavy": "node scripts/data/run.mjs --cadence heavy",
+    "data:all": "node scripts/data/run.mjs --cadence all",
     "geocode": "node scripts/geocode.mjs",
     "deploy": "npx vercel --prod",
     "test": "node --test test/*.test.js",
+    "test:e2e": "playwright test",
+    "test:e2e:shots": "playwright test e2e/model884-responsive.spec.js --grep '390x844|820x1180|1180x820'",
     "refresh-data": "node scripts/refresh-data.mjs",
-    "industry:refresh": "node --env-file-if-exists=.env.local scripts/refresh-industries.mjs"
+    "industry:refresh": "node --env-file-if-exists=.env.local scripts/refresh-industries.mjs",
+    "golden:record": "node scripts/record-golden-fixtures.mjs",
+    "golden:snapshot": "node scripts/audit-golden-snapshot.mjs",
+    "golden:before": "node scripts/audit-golden-snapshot.mjs test/golden/before-snapshot.json --model 8.9",
+    "golden:prefetch-ob": "node scripts/prefetch-open-buildings.mjs",
+    "golden:pick": "node scripts/pick-golden-farmland-pins.mjs"
   },
   "dependencies": {
     "geotiff": "^2.1.3",
+    "h3-js": "^4.5.0",
     "maplibre-gl": "^5.24.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "vite": "^7.3.8"
   }
 }

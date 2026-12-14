@@ -13,11 +13,17 @@ const fixture=()=>({land:{byRadius:Object.fromEntries([10,15,20,25,50].map(r=>[r
 const analyse=(raw={},live=fixture())=>estimateSite(raw,live,{pt:[80.4,17],score:80,cng:{d:10},tapoff:{d:5}});
 const score=E=>siteScore({estimates:E,analysis:{score:80},needAcres:needs(E.inputs).acres,napierAble25:E.potentialAcres,waterM3Day:150,feedCoverage:null});
 test('large mapped crop acreage cannot alone give Napier a perfect score',()=>{
- const E=analyse();assert.ok(E.procurement.selected.coverage>1);assert.ok(score(E).parts.feedstock.v<=.8);assert.equal(E.procurement.zones.length,20);assert.equal(E.procurement.zones[0].geometryKind.includes('not a surveyed parcel'),true);
+ const E=analyse();assert.ok(E.procurement.selected.coverage>1);
+ // Model 8.5 feedstock drops delivered ₹/t (now in Location cost); acreage alone still cannot hit 100.
+ assert.ok(score(E).parts.feedstock.v<1);assert.equal(E.procurement.zones.length,20);assert.equal(E.procurement.zones[0].geometryKind.includes('not a surveyed parcel'),true);
 });
 test('higher lease costs increase full procurement cost and reduce affordability/score',()=>{
  const a=analyse({leaseRateAcreYr:15000,manualOverrides:{leaseRateAcreYr:true}}),b=analyse({leaseRateAcreYr:100000,manualOverrides:{leaseRateAcreYr:true}});
- assert.ok(b.procurement.selected.deliveredPerT>a.procurement.selected.deliveredPerT);assert.ok(b.procurement.selected.criteria.affordability<a.procurement.selected.criteria.affordability);assert.ok(score(b).parts.feedstock.v<score(a).parts.feedstock.v);assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
+ assert.ok(b.procurement.selected.deliveredPerT>a.procurement.selected.deliveredPerT);
+ // Under the mill-price model both cases can sit at the affordability floor after 7.3l; still require worse delivered cost, feedstock score and margin.
+ assert.ok(b.procurement.selected.criteria.affordability<=a.procurement.selected.criteria.affordability);
+ assert.ok(score(b).parts.feedstock.v<=score(a).parts.feedstock.v);
+ assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
 });
 test('farm groundwater is evaluated across the radius and worsens pumping costs and suitability',()=>{
  const wet=fixture(),dry=fixture();dry.gw.stations.forEach(s=>{s.latest.depth=55;s.dry_est=65;});
@@ -39,9 +45,13 @@ test('Napier surplus does not hide missing supply for another selected feedstock
 test('unobserved land has a conservative ceiling and never claims survey parcels',()=>{
  const E=analyse({},{});assert.ok(E.feedstock.value<=.5);assert.equal(E.procurement.selected.observed,false);assert.equal(E.inputs.farmParcels.length,0);
 });
-test('buyer delays reduce the base margin; sales deductions reduce only the downside',()=>{
- const a=analyse({buyerPaymentDays:7,salesDeductionPct:0}),b=analyse({buyerPaymentDays:90,salesDeductionPct:8});
- assert.ok(economics(b.inputs).financeCostKg>economics(a.inputs).financeCostKg);assert.equal(economics(b.inputs).priceKg,economics(a.inputs).priceKg,'base carries the full top-line price: no allowance deducted');assert.ok(economics(b.inputs).downsideMargin<economics(a.inputs).downsideMargin,'the sales allowance is charged in the downside only');assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg,'longer buyer payment adds financing cost to the base');
+test('buyer delays and sales deductions both reduce the base margin under Model 8.7',()=>{
+ const a=analyse({buyerPaymentDays:7,salesDeductionPct:0,manualOverrides:{buyerPaymentDays:true,salesDeductionPct:true}});
+ const b=analyse({buyerPaymentDays:90,salesDeductionPct:8,manualOverrides:{buyerPaymentDays:true,salesDeductionPct:true}});
+ assert.ok(economics(b.inputs).financeCostKg>economics(a.inputs).financeCostKg);
+ assert.ok(economics(b.inputs).priceKg<economics(a.inputs).priceKg,'sales deduction is in the base net price');
+ assert.ok(economics(b.inputs).downsideMargin<economics(a.inputs).downsideMargin);
+ assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg,'longer buyer payment and sales deduction lower base margin');
 });
 test('parcel import retains explicit owner/survey provenance and drops identity/contact fields',()=>{
  const [p]=parseFarmRecords({type:'Feature',geometry:{type:'Polygon',coordinates:[[[80,17],[80.001,17],[80.001,17.001],[80,17.001],[80,17]]]},properties:{survey_no:'12/A',pattadar_name:'Test owner',source_url:'https://bhubharati.telangana.gov.in/knowLandStatus',record_date:'2026-11-28',aadhaar:'private-id',phone:'private-phone'}});

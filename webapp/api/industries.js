@@ -4,6 +4,7 @@ import {withRequestBudget} from './_lib/upstream.js';
 import {connector} from './_lib/industry-connectors.js';
 import {checkDataGov} from './_lib/datagov.js';
 import {authenticated} from './_lib/research-auth.js';
+import {loadOvertureNear,mergeIndustryLeads} from './_lib/overture.js';
 import {SOURCE_IDS,normalizeIndustry,selectIndustries,industrySummary} from '../shared/industry-model.js';
 import SNAPSHOT from '../public/data/industry_snapshot.json' with {type:'json'};
 const cache=new Map(),inflight=new Map(),TTL=6*3600000;
@@ -21,7 +22,18 @@ export async function fetchIndustries(ctx,{refresh=false,parts=SOURCE_IDS}={}){
  });
  let cursor=0;await Promise.all([0,1].map(async()=>{while(cursor<jobs.length)await jobs[cursor++]();}));
  const selected=selectIndustries(records,ctx.pt,ctx.radius),mapped=selected.filter(x=>x.point),addressOnly=selected.filter(x=>!x.point&&ctx.district&&x.district.toLowerCase()===ctx.district.toLowerCase());
- return {version:1,checkedAt:new Date().toISOString(),snapshotAt:SNAPSHOT.generatedAt,point:ctx.pt,radiusKm:ctx.radius,records:[...mapped.slice(0,1200),...addressOnly.slice(0,300)],summary:industrySummary([...mapped,...addressOnly]),truncated:mapped.length>1200||addressOnly.length>300,sources:sources.sort((a,b)=>SOURCE_IDS.indexOf(a.id)-SOURCE_IDS.indexOf(b.id)),notes:['Address-only records are district discovery leads, not factories proven inside the radius.','Business classification is an inference; available residue and buyer acceptance remain unconfirmed.']};
+ // Model 8.6: Overture places + gov connectors, deduped at 250 m (gov wins).
+ let overture=null,merged=[];
+ try{
+  overture=await loadOvertureNear(ctx.pt,{radiusKm:ctx.radius});
+  merged=mergeIndustryLeads(mapped,overture.industryLeads||[],[],250);
+  sources.push({id:'overture',status:overture.step==='missing'?'unavailable':'snapshot',records:(overture.industryLeads||[]).length,checkedAt:new Date().toISOString(),message:'Overture places industrial categories; 250 m dedupe vs APIIC/TGRAC/OCMMS/Udyam'});
+ }catch(e){
+  sources.push({id:'overture',status:'unavailable',records:0,error:String(e.message).slice(0,200)});
+  merged=mapped;
+ }
+ const sourceOrder=id=>{const i=SOURCE_IDS.indexOf(id);return i<0?SOURCE_IDS.length+1:i;};
+ return {version:1,checkedAt:new Date().toISOString(),snapshotAt:SNAPSHOT.generatedAt,point:ctx.pt,radiusKm:ctx.radius,records:[...mapped.slice(0,1200),...addressOnly.slice(0,300)],mergedLeads:merged.slice(0,400),overture:{step:overture?.step||'missing',places:overture?.places?.length||0,industryLeads:(overture?.industryLeads||[]).length},summary:industrySummary([...mapped,...addressOnly]),truncated:mapped.length>1200||addressOnly.length>300,sources:sources.sort((a,b)=>sourceOrder(a.id)-sourceOrder(b.id)),notes:['Address-only records are district discovery leads, not factories proven inside the radius.','Business classification is an inference; available residue and buyer acceptance remain unconfirmed.','Overture industrial places merge with government leads at 250 m (government preferred).']};
 }
 // Admin-only integration check. Results are summaries (status, fields, dates); never records or the key.
 let datagovCheck=null,datagovFlight=null;

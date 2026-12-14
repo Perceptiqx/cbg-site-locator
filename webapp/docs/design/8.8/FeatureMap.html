@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where every current feature went</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F4F5F2;font-family:Inter,system-ui,sans-serif;color:#17201B}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;background:#fff;border:1px solid #E2E5DF;border-radius:14px}
+.t th,.t td{padding:9px 12px;border-bottom:1px solid #E2E5DF;text-align:left;vertical-align:top;line-height:1.4}
+.t thead th{background:#EEF1EC;font-size:12px;color:#56635B;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="max-width: 1280px; margin: 0 auto; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-size: 28px; font-family: 'Space Grotesk', Inter, sans-serif">Nothing removed: where each current feature lives</h1>
+<p style="margin: 0; font-size: 15px; color: #3D4A43">Left: today's tab and block. Middle: its new home. Right: what changes for the reader.</p>
+<table class="t">
+<thead><tr><th scope="col" style="width: 32%">Today</th><th scope="col" style="width: 20%">New home</th><th scope="col" style="width: 48%">Change</th></tr></thead>
+<tbody>
+<tr><th scope="row">Header: coordinates, GA, Directions, Analyse, Copy, Street View, Save site, Site actions/export, plant capacity</th><td>Top bar, every tab</td><td>One bar; place name first; capacity in plain units</td></tr>
+<tr><th scope="row">Source progress (11 checks, gaps)</th><td>Workings header</td><td>One line; full list under Data sources</td></tr>
+<tr><th scope="row">Rank score 92 + verdict</th><td>Decision: score ring</td><td>Colour band, word label, plain headline, range 81–96</td></tr>
+<tr><th scope="row">Why / Watch-outs / Conditions / Next checks</th><td>Decision + To-do</td><td>Why = positives only; risks tagged BANK / LAND / FLOOD / ROAD; tasks move to To-do</td></tr>
+<tr><th scope="row">Key numbers (investment, profit/kg, yearly cash, payback, injection, Napier, water, substation)</th><td>Decision: 6 tiles</td><td>Each with a one-line meaning; site facts move to Site checks; duplicates removed</td></tr>
+<tr><th scope="row">Why this site: 5 parts and every factor</th><td>Decision bars + Site checks + Workings</td><td>Bars with plain reason; factor maths in Workings</td></tr>
+<tr><th scope="row">Score parts bars, base/downside margin, delivery path, gates</th><td>Decision + Site checks › The plot</td><td>Gates become 4 named ground checks</td></tr>
+<tr><th scope="row">Catchment radius, map overlays</th><td>Site checks top bar</td><td>Radius select + Map layers button</td></tr>
+<tr><th scope="row">Land intelligence, land due diligence (7 checks)</th><td>Site checks › The plot</td><td>Summary count + list</td></tr>
+<tr><th scope="row">Gas offtake: buyers, GA intake, competition, CNG pumps, registered plants</th><td>Site checks › Selling the gas</td><td>4 facts + "Everything we checked"</td></tr>
+<tr><th scope="row">Napier procurement: book, buy/lease mix, sensitivity, rules, CSV, farm budget, land accounting, score scrutiny, 16 zones, overrides</th><td>Site checks › Napier grass</td><td>4 facts + factor bars + all tools inside</td></tr>
+<tr><th scope="row">Competing plants, cow dung, feedstock mix and seasonality, suggest mix, storage plan</th><td>Site checks › Napier grass</td><td>Inside "Everything we checked"</td></tr>
+<tr><th scope="row">Industry intelligence (filters, refresh, export leads)</th><td>Site checks › Napier grass</td><td>Same tools</td></tr>
+<tr><th scope="row">Survey parcels, farm GeoJSON, land records and 25+ sources</th><td>Site checks + Workings › Data sources</td><td>Import stays; source list moves to Workings</td></tr>
+<tr><th scope="row">Cascade and pipeline delivery costs, outlet plan, radius ladder, route inputs</th><td>Site checks › Selling the gas</td><td>Only shown in full when injection is out of reach</td></tr>
+<tr><th scope="row">Water score factors, pin water inputs, irrigation, rainfall, soil, flood, wells table, CGWB unit</th><td>Site checks › Water</td><td>4 facts; falling water flagged in amber</td></tr>
+<tr><th scope="row">Power: load table, connection candidates, cost build-up, excluded assets, tariff basis, inputs</th><td>Site checks › Power</td><td>4 facts + all tables inside</td></tr>
+<tr><th scope="row">Habitation and site access</th><td>Site checks › The plot</td><td>Named check with the distance rule</td></tr>
+<tr><th scope="row">Base / downside margin cards</th><td>Money: price-to-profit bars + what-if</td><td>Bars show every rupee; sliders replace fixed scenarios</td></tr>
+<tr><th scope="row">Gas price and delivery payments table + notes</th><td>Money: first bar + Workings</td><td>One line on screen; policy notes in Workings</td></tr>
+<tr><th scope="row">Delivered cost breakdown</th><td>Money: price-to-profit bars</td><td>Same numbers, drawn; FOM shown once</td></tr>
+<tr><th scope="row">Cost and margin score by route</th><td>Workings</td><td>Analyst detail</td></tr>
+<tr><th scope="row">What moves the margin and score</th><td>Money: what-if + "biggest movers"</td><td>Interactive</td></tr>
+<tr><th scope="row">Compare plant sizes and routes, use scenario, CSV</th><td>Money: Which plant size?</td><td>Same actions</td></tr>
+<tr><th scope="row">Investment case (7 scenarios), break-even, notes</th><td>Money: Will a bank lend?</td><td>Plain names; colour on return and loan cover</td></tr>
+<tr><th scope="row">Project cost, margin and risk inputs; revenue and assumptions; reset</th><td>Money: Change an assumption + Workings</td><td>8 common inputs up front; all 40+ in Workings</td></tr>
+<tr><th scope="row">Calculated assumptions, why this score, 107 inputs, monitoring, restore</th><td>Workings</td><td>Score table on top</td></tr>
+<tr><th scope="row">Decision checks, confirmations and quotes</th><td>To-do</td><td>Checklist with type, reason, who to ask, upload proof</td></tr>
+<tr><th scope="row">AI research findings, run AI field research</th><td>To-do button + Workings</td><td>Same</td></tr>
+</tbody>
+</table>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -10,10 +10,67 @@ import { addUserSite, removeUserSite, renameUserSite } from './tools.js';
 import { mountFeasibility } from './feasibility.js';
 import { resetFocus } from './sitemap.js';
 import {jumpToAnalysis} from './panel-navigation.js';
+import { closeInspect } from './site-inspect.js';
+import { openSheet } from './ui/responsive-shell.js';
+import { store } from './lib/store.js';
 
 let pin = null;
+const FLOAT_RADII = [10, 15, 20, 25, 30, 40, 50];
+const PANEL_EXPAND_KEY = 'panelExpanded';
 const panel = () => $('#panel');
 const body = () => $('#panel-body');
+const siteFloat = () => document.getElementById('site-float');
+
+/** Desktop (≥1200) expands by default; remembered choice wins once the user toggles. */
+function preferredExpanded() {
+  const saved = store.get(PANEL_EXPAND_KEY, null);
+  if (typeof saved === 'boolean') return saved;
+  return typeof window !== 'undefined' && window.matchMedia('(min-width: 1200px)').matches;
+}
+function setExpanded(on) {
+  panel().classList.toggle('expanded', !!on);
+  const btn = document.getElementById('panel-expand');
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!!on));
+    btn.setAttribute('aria-label', on ? 'Collapse analysis' : 'Expand analysis');
+  }
+}
+
+function siteTitle() {
+  return panel().querySelector('.m88-place, .card-head h2')?.textContent?.trim() || 'Current site';
+}
+
+function syncSiteFloat(radiusKm) {
+  const el = siteFloat(); if (!el) return;
+  const fromDom = +el.querySelector('.seg button.on')?.dataset.floatRad;
+  const activeR = Number.isFinite(+radiusKm) ? +radiusKm : (Number.isFinite(fromDom) ? fromDom : 15);
+  el.innerHTML = `
+    <button type="button" class="chip primary" data-float-restore>Restore analysis</button>
+    <div class="site-float-meta"><b>${esc(siteTitle())}</b><small>Map workspace · site stays pinned</small></div>
+    <div class="seg" title="Catchment radius">${FLOAT_RADII.map(x => `<button type="button" class="${x === activeR ? 'on' : ''}" data-float-rad="${x}">${x}</button>`).join('')}<label class="float-custom">Custom <input type="number" data-float-custom min="5" max="75" step="1" value="${activeR}" aria-label="Custom catchment radius km"></label></div>`;
+}
+
+export function minimizePanel() {
+  if (!panel().classList.contains('open') || !document.getElementById('feas')) return;
+  panel().classList.add('minimized');
+  panel().classList.remove('expanded');
+  document.getElementById('panel-expand')?.setAttribute('aria-expanded', 'false');
+  const float = siteFloat();
+  if (float) {
+    float.hidden = false;
+    syncSiteFloat(document.getElementById('feas')?._scenario?.inputs.radius);
+  }
+  document.body.classList.add('site-map-workspace');
+  document.dispatchEvent(new CustomEvent('analysis-minimized'));
+}
+
+export function restorePanel() {
+  panel().classList.remove('minimized');
+  const float = siteFloat();
+  if (float) float.hidden = true;
+  document.body.classList.remove('site-map-workspace');
+  document.dispatchEvent(new CustomEvent('analysis-restored'));
+}
 
 export function initPanel() {
   $('#panel-close').addEventListener('click', closePanel);
@@ -21,13 +78,48 @@ export function initPanel() {
   document.getElementById('panel-top').onclick=()=>jumpToAnalysis('overview');
   panel().querySelector('.panel-nav').addEventListener('click',e=>{const b=e.target.closest('[data-panel-jump]');if(!b)return;const detail={section:b.dataset.panelJump,tab:true};body().dispatchEvent(new CustomEvent('analysis-navigate',{bubbles:true,detail}));if(detail.restored)return;const view=body().querySelector('[data-analysis-view]:not([hidden])');const top=b.dataset.panelJump==='overview'?0:view?body().scrollTop+view.getBoundingClientRect().top-body().getBoundingClientRect().top-12:0;body().scrollTo({top:Math.max(0,top),behavior:'instant'});});
   panel().querySelector('.panel-nav').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const items=[...panel().querySelectorAll('.panel-nav button')],i=items.indexOf(e.target);if(i<0)return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowRight'?1:-1)+items.length)%items.length;items[next].click();items[next].focus();});
-  document.getElementById('panel-expand').onclick=()=>{const on=panel().classList.toggle('expanded');document.getElementById('panel-expand').setAttribute('aria-expanded',String(on));document.getElementById('panel-expand').setAttribute('aria-label',on?'Collapse analysis':'Expand analysis');};
-  document.addEventListener('site-data-refresh',()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);});
+  document.getElementById('panel-expand').onclick=()=>{
+    panel().classList.remove('minimized');
+    document.body.classList.remove('site-map-workspace');
+    if (siteFloat()) siteFloat().hidden = true;
+    const on = !panel().classList.contains('expanded');
+    setExpanded(on);
+    store.set(PANEL_EXPAND_KEY, on);
+  };
+  document.getElementById('panel-minimize')?.addEventListener('click', minimizePanel);
+  siteFloat()?.addEventListener('click', e => {
+    const b = e.target.closest('[data-float-restore],[data-float-rad]');
+    if (b?.hasAttribute('data-float-restore')) { restorePanel(); return; }
+    if (b?.dataset.floatRad) {
+      const km = +b.dataset.floatRad;
+      syncSiteFloat(km);
+      document.dispatchEvent(new CustomEvent('catchment-radius', { detail: { km } }));
+    }
+  });
+  siteFloat()?.addEventListener('change', e => {
+    if (!e.target.hasAttribute('data-float-custom')) return;
+    const km = Math.max(5, Math.min(75, Math.round(+e.target.value || 15)));
+    e.target.value = km;
+    syncSiteFloat(km);
+    document.dispatchEvent(new CustomEvent('catchment-radius', { detail: { km } }));
+  });
+  document.addEventListener('analyse-point', e => {
+    if (e.detail?.pt) showPoint(e.detail.pt, e.detail.title || null);
+  });
+  document.addEventListener('catchment-radius-sync', e => {
+    if (panel().classList.contains('minimized')) syncSiteFloat(e.detail?.km);
+  });
+  const refreshOpen=()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);};
+  document.addEventListener('site-data-refresh',refreshOpen);
+  document.addEventListener('scoring-model-changed',refreshOpen);
 }
 
 export function closePanel() {
   document.getElementById('feas')?._dispose?.();
-  panel().classList.remove('open');
+  panel().classList.remove('open', 'expanded', 'minimized');
+  document.body.classList.remove('site-map-workspace');
+  const float = siteFloat(); if (float) float.hidden = true;
+  closeInspect();
   document.dispatchEvent(new CustomEvent('analysis-closed'));
   clearSelection(); resetFocus(); app.selected = null;
   pin?.remove(); pin = null;
@@ -37,6 +129,16 @@ function open(html) {
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
+  panel().classList.remove('minimized');
+  document.body.classList.remove('site-map-workspace');
+  setExpanded(preferredExpanded());
+  const float = siteFloat(); if (float) float.hidden = true;
+  closeInspect();
+  const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+  document.getElementById('layers')?.classList.remove('open');
+  document.getElementById('btn-layers')?.classList.remove('active');
+  document.dispatchEvent(new CustomEvent('analysis-opened'));
+  openSheet(panel());
 }
 
 function dropPin(pt) {
@@ -102,6 +204,13 @@ export function showFeature(lid, f, { fly = false } = {}) {
   const siteTools = lid === 'sites' && p.user ? `
     <div class="row-btns"><button class="chip" data-act="rename-site" data-id="${esc(p.id)}">Rename</button>
     <button class="chip danger" data-act="remove-site" data-id="${esc(p.id)}">Remove site</button></div>` : '';
+  if (pt && lid === 'sites') {
+    open(`<div id="feas"></div><table class="fields">${fieldRows(c,p)}</table>`);
+    const a = analyse(pt, p.ga_code);
+    const reanalyse = (code, how,place,excludePlantId) => { const b = analyse(pt, code, how,excludePlantId); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
+    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.user?p.id:null, title:p.name, siteTools, saveSite, liveSnapshots:p.liveSnapshots });
+    return;
+  }
   open(`
     <div class="card-head">
       <img class="card-icon" src="${iconFor(lid, p)}" alt="">
@@ -110,19 +219,11 @@ export function showFeature(lid, f, { fly = false } = {}) {
       ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     </div>
     ${pt ? actions(pt) : ''}
-    ${siteTools}
     ${pt ? `<div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>` : ''}
-    ${pt && lid === 'sites' ? '<div id="feas"></div>' : ''}
     <table class="fields">${fieldRows(c, p)}</table>
     ${extra}
     ${pt && lid !== 'sites' ? `<button class="wide" data-act="analyse" data-pt="${pt}">◎ Run site analysis here</button>` : ''}
   `);
-  if (pt && lid === 'sites') {
-    const a = analyse(pt, p.ga_code);
-    const reanalyse = (code, how,place,excludePlantId) => { const b = analyse(pt, code, how,excludePlantId); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
-    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.id }); // analysisHTML sets the selection lines
-    return;
-  }
   setSelection(sel);
 }
 
@@ -154,21 +255,19 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);
   const a = analyse(pt, ga);
-  open(`
-    <div class="card-head"><img class="card-icon" src="${iconURL({ shape: 'pin', color: '#d93025', glyph: '' })}" alt="">
-      <div><h2>${esc(title || 'Your candidate site')}</h2><div class="kind">${esc(a.state || 'Outside AP/TG')}${a.ga ? ` · GA ${esc(a.ga.code)} ${esc(a.ga.name || '')}` : ''}</div>
-      <div class="sub">Drag the pin to compare nearby locations</div></div></div>
-    ${actions(pt, `<button class="act" data-act="save-site" data-pt="${pt}"><span class="ai">＋</span>Save site</button>`)}
-    <div class="coord" data-act="copy" data-txt="${fmtLL(pt)}">📍 ${fmtLL(pt)}</div>
-    <div id="feas"></div>
-  `);
+  open('<div id="feas"></div>');
   const reanalyse = (code, how, place,excludePlantId) => {
     const b = analyse(pt, code, how,excludePlantId);
-    const kind = document.querySelector('#panel .card-head .kind');
-    if (kind && app.selected?.point === pt) kind.textContent = `${place?.state || b.state || 'Outside AP/TG'}${b.ga ? ` · GA ${b.ga.code} ${b.ga.name || ''}` : ''}`;
     return { analysis: b, offtakeHTML: analysisHTML(b) };
   };
-  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse });
+  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse, title, saveSite });
+}
+
+function saveSite(pt) {
+  const name = prompt('Name this candidate site', `Site ${app.raw.sites.features.filter(f => f.properties.user).length + 1}`);
+  if (!name) return;
+  const f = addUserSite(pt,name);
+  if (f) showFeature('sites', f);
 }
 
 function analysisHTML(a, base = {}) {
@@ -234,11 +333,7 @@ function onBodyClick(e) {
       break;
     }
     case 'ring': addRing(pt, +b.dataset.r); toast(`${b.dataset.r} km ring added. Clear it from Layers.`); break;
-    case 'save-site': {
-      const name = prompt('Name this candidate site', `Site ${app.raw.sites.features.filter(f => f.properties.user).length + 1}`);
-      if (name) { const f = addUserSite(pt, name); if(f){pin?.remove(); pin = null; showFeature('sites', f);} }
-      break;
-    }
+    case 'save-site': saveSite(pt); break;
     case 'rename-site': { const n = prompt('New name'); if (n) { const f = renameUserSite(b.dataset.id, n); if (f) showFeature('sites', f); } break; }
     case 'remove-site': if (confirm('Remove this saved site?')) { removeUserSite(b.dataset.id); closePanel(); } break;
   }

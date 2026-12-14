@@ -18,6 +18,8 @@ test('disposed selections cannot advance progress from late source responses',()
 test('partial provider results and missing credentials are distinct from a ready check',()=>{
  assert.equal(sourceState({parts:{power:{ok:true},industry:{ok:false}}}),'partial');
  assert.equal(sourceState({sources:[{status:'needs-key'}]}),'partial');assert.equal(sourceState({sources:[{status:'updated'}]}),'ready');
+ assert.equal(sourceState({sources:[{status:'snapshot',snapshotDate:'2026-12-08'}]}),'ready');
+ assert.equal(sourceState({stationCount:15,errors:[],sources:[{status:'updated'},{status:'updated'}]}),'ready');
 });
 test('a known AP utility is not silently used as a Telangana connection candidate',()=>{
  const c=powerCandidates({place:{state:'Telangana'},osm:{substations:[{name:'AP substation',kind:'substation',state:'Andhra Pradesh',d:.1,voltages_kv:[33,11]}],lines:[{name:'TG feeder',operator:'TGNPDCL',d:2,voltage_kv:11}]}});
@@ -26,7 +28,7 @@ test('a known AP utility is not silently used as a Telangana connection candidat
 test('unknown voltage is never guessed from a nearby factory or high-voltage tower',()=>{
  const c=powerCandidates({osm:{lines:[{d:.01,voltage_kv:null},{d:.02,voltage_kv:400}],industries:[{name:'Steel works',d:.01}]}});
  assert.equal(c.eligible.length,0);const p=assessPower(budget,{candidates:c,industry:{name:'Steel works',d:.01}});
- assert.equal(p.status,'unknown');assert.equal(p.value,.5);assert.deepEqual([p.low,p.high],[.05,.95]);assert.equal(p.factors.length,0);
+ assert.equal(p.status,'unknown');assert.equal(p.value,null);assert.deepEqual([p.low,p.high],[0,1]);assert.equal(p.label,'Power unknown');
 });
 test('secondary connection voltage is retained instead of scoring a 132 kV terminal as 33 kV',()=>{
  const c=powerCandidates({osm:{substations:[{name:'132/33 kV',kind:'substation',d:1,voltage_kv:132,voltages_kv:[132,33]}]}});
@@ -47,8 +49,16 @@ test('a confirmed zero buyer acceptance scores zero, independently of GA residua
  const E=estimateSite({},{});const a=siteScore({estimates:E,analysis:{score:100,ga:{residual:999}},offtakeCoverage:0,evidence:{offtake:true}});
  assert.equal(a.parts.offtake.v,0);assert.equal(a.parts.offtake.high,0);const b=siteScore({estimates:E,analysis:{score:100,ga:{residual:0}},offtakeCoverage:0,evidence:{offtake:true}});assert.equal(a.score,b.score);
 });
-test('analysis links reveal the appropriate view while preserving all hidden detail nodes',()=>{
- assert.equal(viewFor('power'),'utilities');assert.equal(viewFor('sources'),'supply');assert.equal(viewFor('score'),'evidence');assert.equal(viewFor('workbench'),'economics');
- const nodes=['summary','utilities','evidence'].map(v=>({dataset:{analysisView:v},setAttribute(){}}));const el={querySelectorAll:()=>nodes,closest:()=>null};
- applyAnalysisView(el,'evidence');assert.equal(nodes[0].hidden,true);assert.equal(nodes[2].hidden,false);assert.equal(nodes.length,3);
+test('legacy links open the new screens; both navigation bars track the sole visible view',()=>{
+ for(const [id,view] of Object.entries({summary:'decision',overview:'decision',feed:'site',power:'site',sources:'site',score:'todo',workbench:'money',investment:'money',pricestack:'workings',strategy:'workings'}))assert.equal(viewFor(id),view);
+ const make=dataset=>({dataset,attrs:{},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];},classList:{toggle(){}}});
+ const views=['decision','money','site','todo','workings'];
+ const nodes=views.map(analysisView=>make({analysisView})),tabs=views.map(m88Tab=>make({m88Tab})),outer=['overview','economics','feed','score','workings'].map(panelJump=>make({panelJump}));
+ const el={querySelectorAll:s=>s.includes('m88')?tabs:nodes,closest:()=>({querySelectorAll:()=>outer})};
+ for(const view of views){
+   applyAnalysisView(el,view);
+   assert.deepEqual(nodes.filter(n=>!n.hidden).map(n=>n.id),['analysis-view-'+view]);
+   assert.deepEqual(tabs.filter(n=>n.attrs['aria-current']==='page').map(n=>n.dataset.m88Tab),[view]);
+   assert.deepEqual(outer.filter(n=>n.tabIndex===0).map(n=>n.attrs['aria-controls']),['analysis-view-'+view]);
+ }
 });

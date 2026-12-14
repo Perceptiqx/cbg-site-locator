@@ -59,7 +59,7 @@ function segDist(p, a, b) {
 export async function osmAround(pt, { signal, force = false } = {}) {
   const key = `${pt}`;
   if(!force && cache.has(key) && Date.now()-cache.get(key).t<300000)return cache.get(key).v;
-  const q=new URLSearchParams({lat:pt[1],lon:pt[0],parts:'power,places,industry,water',...(force||refreshEpoch?{refresh:force?Date.now():refreshEpoch}: {})});
+  const q=new URLSearchParams({lat:pt[1],lon:pt[0],parts:'power,places,industry,water,roads',...(force||refreshEpoch?{refresh:force?Date.now():refreshEpoch}: {})});
   const r=await fetch(`${import.meta.env.BASE_URL}api/osm?${q}`,{signal,cache:force?'no-store':'default'});
   const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||`OSM HTTP ${r.status}`);
   const out={fetched:d.fetched,parts:d.parts,industryCount:d.industryCount??d.industries?.length??0,industryTruncated:!!d.industryTruncated,errors:Object.entries(d.parts||{}).filter(([,v])=>!v.ok||v.limited).map(([k,v])=>`${k}: ${v.error||'Reduced search radius after fallback'}`),
@@ -67,7 +67,8 @@ export async function osmAround(pt, { signal, force = false } = {}) {
     substations:(d.substations||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
     industries:(d.industries||[]).map(x=>({...x,c:x.at,...classify({name:x.name,industrial:x.type,product:x.product})})),
     lines:(d.powerLines||[]).map(x=>({...x,c:x.at,voltage:x.voltage_kv==null?'':String(x.voltage_kv*1000)})),
-    water:(d.water||[]).map(x=>({...x,c:x.at}))};
+    water:(d.water||[]).map(x=>({...x,c:x.at})),
+    roads:(d.roads||[]).map(x=>({...x,c:x.at,class:x.class||x.highway}))};
   if(Object.values(d.parts||{}).every(p=>p.ok&&!p.limited))cache.set(key,{t:Date.now(),v:out});return out;
 }
 export const clearOsmCache=()=>{cache.clear();refreshEpoch=Date.now();};

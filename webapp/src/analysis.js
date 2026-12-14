@@ -6,6 +6,7 @@
 import { km, inPolygonFeature } from './lib/geo.js';
 import { CLUSTER_RADIUS_KM } from './config/layers.js';
 import { GAIL_OFFTAKE } from './config/model-config.js';
+import { scoreBandColor } from './ui/score-band.js';
 
 export const WEIGHTS = { tapoff: 0.45, cng: 0.35, cgs: 0.2 };
 export const LIMITS = { tapoffKm: 25, cngKm: 25, cngFull: 6, cgsKm: 50 };
@@ -117,11 +118,13 @@ export function analyse(pt, gaOverride, gaHowOverride, excludePlantId) {
     cng25: within(IDX.cngOp, pt, 25),
     cng50: within(IDX.cngOp, pt, 50).length,
     cascadeOutlets: [...IDX.cngOp.map(f => ({ f, type: 'cng' })), ...IDX.mother.map(f => ({ f, type: 'mother' }))]
-      .map(({ f, type }) => ({ d: +km(pt, coords(f)).toFixed(2), type, name: f.properties.name, operator: f.properties.operator }))
+      .map(({ f, type }) => { const c = coords(f); return { d: +km(pt, c).toFixed(2), type, name: f.properties.name, operator: f.properties.operator, lon: c[0], lat: c[1] }; })
       .filter(o => o.d <= 120).sort((a, b) => a.d - b.d).slice(0, 80),
     plant: nearest(candidates, pt),
     plants75,
     plants75Tpd: plants75.reduce((a, x) => a + (x.f.properties.tpd || 0), 0),
+    // All registered plants (for cascade outlet competition within 75 km of each station).
+    cascadePlants: IDX.plants.map(f => { const c = coords(f); return { id: f.properties.id, name: f.properties.name, tpd: +f.properties.tpd || 0, status: f.properties.status, feedstock: f.properties.feedstock, lon: c[0], lat: c[1], d: +km(pt, c).toFixed(2) }; }),
     tapCluster: { radiusKm: TAP_CLUSTER_KM, plants: tapPlants.length, tpd: tapPlants.reduce((a, x) => a + (x.f.properties.tpd || 0), 0) },
   };
 }
@@ -141,4 +144,5 @@ export function scoreGrid([w, s, e, n], step) {
   return { type: 'FeatureCollection', features: feats };
 }
 
-export const scoreColor = v => (v >= 70 ? '#188038' : v >= 50 ? '#7cb342' : v >= 35 ? '#f9ab00' : '#e8710a');
+/** Model 8.8 score colours (Strong / Good / Watch / Problem). */
+export const scoreColor = v => scoreBandColor(v);

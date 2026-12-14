@@ -1,0 +1,20 @@
+{
+ "asOf": "2026-12-09T10:08:54.916Z",
+ "snapshotDate": "2026-12-09",
+ "source": "Telangana DISCOM / TRANSCO public GIS (Mac harvest)",
+ "sourceUrl": "https://www.tstransco.in/",
+ "step": "estimate",
+ "state": "Telangana",
+ "records": 0,
+ "substations": [],
+ "lines": [],
+ "gati_shakti": {
+  "enabled": false,
+  "layers": []
+ },
+ "notes": [
+  "Cloud harvest blocked — run this script on a Mac with a browser export.",
+  "Untagged voltages must stay estimate + DISCOM check; never invent kV.",
+  "Scaffold written; no --in file yet."
+ ]
+}

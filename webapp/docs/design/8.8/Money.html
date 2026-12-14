@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site analysis — Money</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+body{margin:0;background:#F4F5F2;font-family:Inter,system-ui,sans-serif;color:#17201B}
+a{color:#1E5A40}a:hover{color:#12402C}
+.card{background:#fff;border:1px solid #E2E5DF;border-radius:14px}
+.num{font-family:'Space Grotesk',Inter,sans-serif}
+.tab{padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;color:#3D4A43}
+.tab:hover{background:#EEF1EC;color:#17201B}
+.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#56635B;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:10px 12px;border-bottom:1px solid #E2E5DF;text-align:left}
+.t thead th{background:#F4F5F2;font-size:12px;color:#56635B;font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+input[type=range]{width:100%;accent-color:#1E5A40;height:28px}
+</style>
+</helmet>
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<div class="card" style="padding: 14px 22px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 12px"><span class="num" style="background: #1B7F4C; color: #fff; font-weight: 700; border-radius: 10px; padding: 6px 10px; font-size: 18px">92</span><div style="font-weight: 700">Penuganchiprolu site · 15 tonnes gas / day</div></div>
+<div style="font-size: 13px; color: #56635B">All figures per kg of gas unless marked · ₹1 cr = ₹100 lakh</div>
+</div>
+<nav aria-label="Analysis sections" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<a class="tab" href="Main.dc.html">Decision</a>
+<a class="tab" href="Money.dc.html" style="background: #17201B; color: #fff">Money</a>
+<a class="tab" href="Site.dc.html">Site checks</a>
+<a class="tab" href="Todo.dc.html">To-do <span style="background: #F6E3C7; color: #7A4300; border-radius: 99px; padding: 2px 8px; font-size: 12px">7</span></a>
+<a class="tab" href="Workings.dc.html" style="margin-left: auto; font-weight: 500; color: #56635B">Show workings (analysts)</a>
+</nav>
+
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline">
+<h1 style="margin: 0; font-size: 24px; font-family: 'Space Grotesk', Inter, sans-serif">Where each ₹94 of gas sales goes</h1>
+<div style="font-size: 14px; color: #56635B">Score for running cost: <b style="color: #14603A">100 · Strong</b></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div><b>Gas price you receive</b><div style="font-size: 12px; color: #56635B">₹98 govt price, less 3% quality and 1% bad-debt allowance</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 0; width: 94.12%; height: 24px; background: #17201B; border-radius: 4px"></div></div><div class="num" style="text-align: right; font-weight: 700">₹94.12</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Napier grass, bought and hauled<div style="font-size: 12px; color: #56635B">28.6 t grass per t gas · ₹987/t at the gate</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 65.9%; width: 28.22%; height: 24px; background: #C9772B; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #8A4A0D">−28.22</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Electricity<div style="font-size: 12px; color: #56635B">units ₹10.60 + connection charge ₹2.49</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 52.81%; width: 13.09%; height: 24px; background: #C9772B; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #8A4A0D">−13.09</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Staff, repairs, chemicals, insurance<div style="font-size: 12px; color: #56635B">₹4.71 + ₹4.46 + ₹4.60</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 39.04%; width: 13.77%; height: 24px; background: #C9772B; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #8A4A0D">−13.77</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Water, bad debts, stock financing<div style="font-size: 12px; color: #56635B">₹0.08 + ₹0.95 + ₹0.53</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 37.48%; width: 1.56%; height: 24px; background: #C9772B; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #8A4A0D">−1.56</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Pipeline delivery, net<div style="font-size: 12px; color: #56635B">GAIL pays ₹2 compression; running cost is less</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 37.48%; width: 1.09%; height: 24px; background: #2E8A57; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #14603A">+1.09</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Paying back the plant<div style="font-size: 12px; color: #56635B">₹93.8 cr less ₹22.7 cr grant, over 15 yrs at 10%</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 17.59%; width: 20.98%; height: 24px; background: #8C5A2B; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #8A4A0D">−20.98</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>Fertiliser (FOM) sales<div style="font-size: 12px; color: #56635B">3.2 kg per kg gas, half sold</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 17.59%; width: 3.12%; height: 24px; background: #2E8A57; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #14603A">+3.12</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center"><div>AP state incentive<div style="font-size: 12px; color: #56635B">20% of plant cost over 5 yrs · to be confirmed</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 20.71%; width: 3.36%; height: 24px; background: #2E8A57; border-radius: 4px"></div></div><div class="num" style="text-align: right; color: #14603A">+3.36</div></div>
+<div style="display: grid; grid-template-columns: 260px 1fr 90px; gap: 14px; align-items: center; border-top: 2px solid #17201B; padding-top: 8px"><div><b>Your profit</b><div style="font-size: 12px; color: #56635B">₹10.7 cr a year at 90% output</div></div><div style="position: relative; height: 24px"><div style="position: absolute; left: 0; width: 24.07%; height: 24px; background: #1B7F4C; border-radius: 4px"></div></div><div class="num" style="text-align: right; font-weight: 700; color: #14603A; font-size: 18px">₹24.07</div></div>
+</div>
+</div>
+
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; align-items: center">
+<h2 style="margin: 0; font-size: 22px">What if things change?</h2>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button onClick="{{badYear}}" style="height: 44px; padding: 0 14px; border: 1px solid #C9CFC6; background: #fff; border-radius: 10px; font-weight: 600">Bad year</button>
+<button onClick="{{priceDrop}}" style="height: 44px; padding: 0 14px; border: 1px solid #C9CFC6; background: #fff; border-radius: 10px; font-weight: 600">Gas price −10%</button>
+<button onClick="{{reset}}" style="height: 44px; padding: 0 14px; border: 0; background: #1E5A40; color: #fff; border-radius: 10px; font-weight: 600">Back to base case</button>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 28px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px"><span style="display: flex; justify-content: space-between"><b>Gas price</b><span>{{priceLbl}}</span></span><input type="range" min="-20" max="10" step="1" value="{{price}}" onChange="{{setPrice}}"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px"><span style="display: flex; justify-content: space-between"><b>Napier grass cost</b><span>{{grassLbl}}</span></span><input type="range" min="-20" max="40" step="5" value="{{grass}}" onChange="{{setGrass}}"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px"><span style="display: flex; justify-content: space-between"><b>Electricity cost</b><span>{{powerLbl}}</span></span><input type="range" min="-10" max="30" step="5" value="{{power}}" onChange="{{setPower}}"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px"><span style="display: flex; justify-content: space-between"><b>Plant output (share of capacity)</b><span>{{outLbl}}</span></span><input type="range" min="60" max="100" step="5" value="{{out}}" onChange="{{setOut}}"></label>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px; min-height: 44px"><input type="checkbox" checked="{{inc}}" onChange="{{toggleInc}}" style="width: 22px; height: 22px; accent-color: #1E5A40"> Count the AP state incentive (not yet confirmed)</label>
+</div>
+<div style="border-radius: 14px; padding: 24px; background: {{bandBg}}; display: flex; flex-direction: column; gap: 8px">
+<div class="lbl" style="color: {{bandFg}}">Profit per kg</div>
+<div class="num" style="font-size: 56px; font-weight: 700; line-height: 1; color: {{bandFg}}">{{marginLbl}}</div>
+<div style="font-size: 16px; font-weight: 600; color: {{bandFg}}">{{yearLbl}}</div>
+<div style="font-size: 15px; line-height: 1.45; color: #17201B">{{verdict}}</div>
+</div>
+</div>
+<div style="font-size: 13px; color: #56635B">Biggest movers, in order: gas price · government price not active · grass volume and cost · plant cost (EPC) · output · interest rate · staff cost · power tariff.</div>
+</div>
+
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 22px">Will a bank lend? Return in each situation</h2>
+<span style="background: #F6E3C7; color: #7A4300; font-weight: 700; font-size: 13px; padding: 5px 12px; border-radius: 99px">NOT YET BANKABLE: WORST CASE COVER 0.65×, BANKS WANT 1.2×</span>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 900px">
+<thead><tr><th scope="col" style="width: 34%">Situation</th><th scope="col" style="width: 13%">Your return, after tax</th><th scope="col" style="width: 13%">Whole-project return</th><th scope="col" style="width: 14%">Loan cover (lowest year)</th><th scope="col" style="width: 13%">Value today at 12%</th><th scope="col" style="width: 13%">Cash back in</th></tr></thead>
+<tbody>
+<tr><th scope="row">Base case</th><td style="color: #14603A; font-weight: 700">25.6%</td><td>19.6%</td><td style="color: #14603A; font-weight: 700">1.78×</td><td>₹33.5 cr</td><td>4.2 yrs</td></tr>
+<tr><th scope="row">Everything goes right (100% output)</th><td style="color: #14603A; font-weight: 700">30.0%</td><td>22.0%</td><td style="color: #14603A; font-weight: 700">1.79×</td><td>₹46.4 cr</td><td>4.0 yrs</td></tr>
+<tr><th scope="row">Grant paid 12 months late</th><td style="color: #14603A; font-weight: 700">24.0%</td><td>18.8%</td><td style="color: #14603A; font-weight: 700">1.78×</td><td>₹31.6 cr</td><td>4.4 yrs</td></tr>
+<tr><th scope="row">No fertiliser sales</th><td style="color: #14603A; font-weight: 700">20.7%</td><td>17.1%</td><td style="color: #14603A; font-weight: 700">1.53×</td><td>₹22.3 cr</td><td>4.8 yrs</td></tr>
+<tr><th scope="row">Bad year, every year</th><td style="color: #8A4A0D; font-weight: 700">7.9%</td><td>10.0%</td><td style="color: #8A4A0D; font-weight: 700">0.88×</td><td>−₹4.4 cr</td><td>12.4 yrs</td></tr>
+<tr><th scope="row">Govt price not available (market price ₹77/kg)</th><td style="color: #B3261E; font-weight: 700">Loss</td><td>4.3%</td><td style="color: #B3261E; font-weight: 700">0.55×</td><td>−₹21.5 cr</td><td>Never</td></tr>
+<tr><th scope="row">Worst case: bad year + late grant + no fertiliser</th><td style="color: #B3261E; font-weight: 700">0.6%</td><td>6.4%</td><td style="color: #B3261E; font-weight: 700">0.65×</td><td>−₹16.4 cr</td><td>16 yrs</td></tr>
+</tbody>
+</table>
+</div>
+<div style="font-size: 13px; color: #56635B; line-height: 1.5">Loan cover = cash left each year ÷ loan repayment. In year 3 the plant earns ₹19.8 cr against ₹9.8 cr of repayments. Break-even: grass can cost up to ₹1,351/t (today ₹987) or output can fall to 67% before your return hits zero. Costs rise 3–5% a year; gas price is fixed until March 2036, then +3% a year.</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 20px">
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 20px">Money in and out, once</h2>
+<table class="t">
+<thead><tr><th scope="col" style="width: 62%">Item</th><th scope="col" style="width: 38%">Amount</th></tr></thead>
+<tbody>
+<tr><th scope="row">Plant (EPC, ₹5.3 cr per tonne/day)</th><td>₹79.5 cr</td></tr>
+<tr><th scope="row">Pipeline spur 0.9 km, power line 33 kV, water, other</th><td>₹14.3 cr</td></tr>
+<tr><th scope="row">Total to build</th><td><b>₹93.8 cr</b></td></tr>
+<tr><th scope="row">Central grant (GOBARdhan), paid a year after start</th><td style="color: #14603A">−₹22.7 cr</td></tr>
+<tr><th scope="row">Your equity, at peak</th><td><b>₹27.5 cr</b></td></tr>
+<tr><th scope="row">Sales a year</th><td>₹43.7 cr</td></tr>
+</tbody>
+</table>
+</div>
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 20px">Which plant size?</h2>
+<table class="t">
+<thead><tr><th scope="col" style="width: 22%">Size</th><th scope="col" style="width: 20%">Profit /kg</th><th scope="col" style="width: 20%">Bad year /kg</th><th scope="col" style="width: 18%">To build</th><th scope="col" style="width: 20%">Grass cover</th></tr></thead>
+<tbody>
+<tr><th scope="row">10 t/day</th><td>₹21.7</td><td>₹7.9</td><td>₹65 cr</td><td>7.7×</td></tr>
+<tr><th scope="row">12 t/day</th><td>₹23.0</td><td>₹9.3</td><td>₹76 cr</td><td>6.4×</td></tr>
+<tr><th scope="row" style="color: #14603A">15 t/day (yours)</th><td style="color: #14603A; font-weight: 700">₹24.1</td><td>₹10.5</td><td>₹94 cr</td><td>5.1×</td></tr>
+<tr><th scope="row">20 t/day</th><td>live</td><td>live</td><td>live</td><td>live</td></tr>
+</tbody>
+</table>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><button style="height: 44px; padding: 0 14px; border: 1px solid #C9CFC6; background: #fff; border-radius: 10px; font-weight: 600">Use 12 t/day</button><button style="height: 44px; padding: 0 14px; border: 1px solid #C9CFC6; background: #fff; border-radius: 10px; font-weight: 600">Download comparison (CSV)</button></div>
+</div>
+</div>
+
+<details class="card" style="padding: 20px 24px">
+<summary style="font-weight: 700; font-size: 17px; cursor: pointer; min-height: 32px">Change an assumption (EPC quote, interest, loan years, staff, power tariff…)</summary>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; margin-top: 16px; font-size: 14px">
+<label style="display: flex; flex-direction: column; gap: 6px">Plant EPC cost, ₹ cr<input value="79.5" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Output, % of capacity<input value="90" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Interest rate, %<input value="10" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Loan share of cost, %<input value="70" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Loan years<input value="10" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Staff, ₹ lakh a year<input value="210" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Power tariff, ₹ per unit<input value="5.85" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px">Approved grant, ₹ cr (if you have the letter)<input placeholder="22.7 modelled" style="height: 40px; border: 1px solid #C9CFC6; border-radius: 8px; padding: 0 10px"></label>
+</div>
+<div style="font-size: 13px; color: #56635B; margin-top: 12px">All 40+ inputs, ranges and sources live in Show workings.</div>
+</details>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2200}}'>
+class Component extends DCLogic {
+constructor(p){ super(p); this.state = { price: 0, grass: 0, power: 0, out: 90, inc: true }; }
+renderVals() {
+const s = this.state;
+const U = s.out / 100;
+const m = 24.07 + 94.12 * s.price / 100 - 28.22 * s.grass / 100 - 13.09 * s.power / 100 - 37.24 * (0.9 / U - 1) - (s.inc ? 0 : 3.36);
+const yr = m * 15000 * 330 * U / 1e7;
+const band = m >= 15 ? ['#DCF0E3', '#14603A', 'Strong. Comfortable profit even before upside.']
+  : m >= 5 ? ['#DDEBF4', '#1F5F85', 'Good. Profitable, but less room for surprises.']
+  : m >= 0 ? ['#F6E3C7', '#7A4300', 'Thin. One more bad turn and the plant loses money.']
+  : ['#F5D9D6', '#8F1D17', 'Loss-making. The plant would not pay back its loan.'];
+const pct = v => (v > 0 ? '+' : '') + v + '%';
+const set = k => e => this.setState({ [k]: +e.target.value });
+return {
+  price: s.price, grass: s.grass, power: s.power, out: s.out, inc: s.inc,
+  priceLbl: pct(s.price) + ' · ₹' + (94.12 * (1 + s.price / 100)).toFixed(1) + '/kg',
+  grassLbl: pct(s.grass) + ' · ₹' + Math.round(987 * (1 + s.grass / 100)) + '/t',
+  powerLbl: pct(s.power), outLbl: s.out + '%',
+  marginLbl: (m < 0 ? '−₹' : '₹') + Math.abs(m).toFixed(1),
+  yearLbl: (yr < 0 ? '−₹' : '₹') + Math.abs(yr).toFixed(1) + ' cr a year',
+  bandBg: band[0], bandFg: band[1], verdict: band[2],
+  setPrice: set('price'), setGrass: set('grass'), setPower: set('power'), setOut: set('out'),
+  toggleInc: () => this.setState({ inc: !s.inc }),
+  badYear: () => this.setState({ price: -5, grass: 15, power: 0, out: 80 }),
+  priceDrop: () => this.setState({ price: -10, grass: 0, power: 0, out: 90 }),
+  reset: () => this.setState({ price: 0, grass: 0, power: 0, out: 90, inc: true })
+};
+}
+}
+</script>
+</body>
+</html>

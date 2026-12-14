@@ -1,0 +1,247 @@
+{
+  "_about": "Model 9.1.1 golden pins with numeric expected values (\u00b12%). Money uses the selected route (shared cost lines). Tap-off distances: A 0.8, Shaligouraram 5.6, Kadiri 120, Korutla 88 km. Kadiri = landcover water fail. TG pins load real snapshot power tiles. Cash-flow: line opex escalation + ACP flat to 2036-03-31 then +3%/yr. LFOM share on Pin A.",
+  "model": "9.1.1",
+  "asOf": "2026-12-12",
+  "tpd": 15,
+  "tolerance": 0.02,
+  "tapKm": {
+    "A": 0.8,
+    "Shaligouraram": 5.6,
+    "Kadiri": 120,
+    "Korutla": 88
+  },
+  "pins": {
+    "A": {
+      "label": "A (MLV-7 / Penuganchiprolu)",
+      "lat": 16.883371,
+      "lon": 80.249547,
+      "state": "Andhra Pradesh",
+      "district": "NTR",
+      "assert": {
+        "napierRatio": 28.6,
+        "epcCr": 79.5,
+        "landCapexCr": 0,
+        "basisInjectionFromCod": true,
+        "centralAidDeducted": true,
+        "oneFomValue": true,
+        "powerFactor": 0.95,
+        "contractedKva": 1950,
+        "supplyKv": 33,
+        "downsideTornado": true
+      }
+    },
+    "Shaligouraram": {
+      "label": "Shaligouraram",
+      "lat": 17.2924,
+      "lon": 79.4022,
+      "state": "Telangana",
+      "district": "Yadadri Bhuvanagiri",
+      "assert": {
+        "stateIncentive": 0,
+        "substationRequired": true,
+        "powerTiles": "snapshot"
+      }
+    },
+    "Kadiri": {
+      "label": "Kadiri",
+      "lat": 14.1716,
+      "lon": 78.1722,
+      "state": "Andhra Pradesh",
+      "district": "Sri Sathya Sai",
+      "assert": {
+        "verdict": "Not feasible",
+        "reason": "landcover water",
+        "landUse": "fail"
+      }
+    },
+    "Korutla": {
+      "label": "Korutla",
+      "lat": 18.8331,
+      "lon": 78.7016,
+      "state": "Telangana",
+      "district": "Jagtial",
+      "assert": {
+        "landUse": "review",
+        "stateIncentive": 0,
+        "powerTiles": "snapshot"
+      }
+    }
+  },
+  "expected": {
+    "A": {
+      "marginKg": 23.990182711874517,
+      "downsideMargin": 10.383162279364674,
+      "powerKg": 13.090149494949495,
+      "capitalKg": 19.921193083178828,
+      "equityIrr": 0.3153703444342486,
+      "equityIrrPostTax": 0.25599744693838167,
+      "minDscr": 1.777160496794398,
+      "minDscrPostRamp": 1.777160496794398,
+      "year3CfadsCr": 19.75185700506891,
+      "year3DebtServiceCr": 9.788720940254306,
+      "verdict": "Strong",
+      "landUse": "pass",
+      "lfomShare25": 0.22983079060074826
+    },
+    "Shaligouraram": {
+      "marginKg": 16.049404926708206,
+      "downsideMargin": 2.2544673280038108,
+      "powerKg": 16.389995959595957,
+      "capitalKg": 19.623690502387824,
+      "equityIrr": 0.1401045696831893,
+      "equityIrrPostTax": 0.12096290641136398,
+      "minDscr": 1.2098852462092293,
+      "minDscrPostRamp": 1.2180328705868626,
+      "year3CfadsCr": 14.60449087462019,
+      "year3DebtServiceCr": 10.4872897852389,
+      "verdict": "Feasible with conditions",
+      "landUse": "pass"
+    },
+    "Kadiri": {
+      "marginKg": 1.3664280620092146,
+      "downsideMargin": -15.586205980084609,
+      "powerKg": 13.582949494949496,
+      "capitalKg": 19.676837780681087,
+      "equityIrr": -0.2661134372823424,
+      "equityIrrPostTax": -0.2661134372823424,
+      "minDscr": -0.14286287531041172,
+      "minDscrPostRamp": -0.14286287531041172,
+      "year3CfadsCr": 8.661036436053463,
+      "year3DebtServiceCr": 9.844577876530167,
+      "verdict": "Not feasible",
+      "landUse": "fail"
+    },
+    "Korutla": {
+      "marginKg": 16.42767918066292,
+      "downsideMargin": 2.6661626578597115,
+      "powerKg": 16.810262626262627,
+      "capitalKg": 20.584617729460195,
+      "equityIrr": 0.14822679922607107,
+      "equityIrrPostTax": 0.1276227940079364,
+      "minDscr": 1.2415513521831008,
+      "minDscrPostRamp": 1.2470400239946138,
+      "year3CfadsCr": 14.634779606325194,
+      "year3DebtServiceCr": 10.269147734872549,
+      "verdict": "Not feasible",
+      "landUse": "review"
+    }
+  },
+  "beforeAfter87": {
+    "_note": "8.7 \u2192 8.7.1 cash-flow (fixture path; 8.7 from merged #14 golden)",
+    "A": {
+      "equityIrr": [
+        0.201,
+        0.316
+      ],
+      "equityIrrPostTax": [
+        0.125,
+        0.257
+      ],
+      "minDscr": [
+        null,
+        1.779
+      ]
+    },
+    "Shaligouraram": {
+      "equityIrr": [
+        null,
+        0.159
+      ],
+      "equityIrrPostTax": [
+        null,
+        0.137
+      ],
+      "minDscr": [
+        null,
+        1.272
+      ]
+    },
+    "Kadiri": {
+      "equityIrr": [
+        null,
+        -0.258
+      ],
+      "equityIrrPostTax": [
+        null,
+        -0.258
+      ],
+      "minDscr": [
+        null,
+        -0.142
+      ]
+    },
+    "Korutla": {
+      "equityIrr": [
+        null,
+        0.206
+      ],
+      "equityIrrPostTax": [
+        null,
+        0.175
+      ],
+      "minDscr": [
+        null,
+        1.431
+      ]
+    }
+  },
+  "beforeAfter86": {
+    "_note": "8.6 \u2192 8.7 screening (fixture path; 8.6 from ship handoff)",
+    "A": {
+      "marginKg": [
+        20.0,
+        24.0
+      ],
+      "downsideMargin": [
+        -2.6,
+        10.4
+      ],
+      "equityIrr": [
+        0.577,
+        0.201
+      ]
+    },
+    "Shaligouraram": {
+      "marginKg": [
+        18.9,
+        15.7
+      ],
+      "downsideMargin": [
+        -9.2,
+        1.8
+      ],
+      "equityIrr": [
+        0.588,
+        null
+      ]
+    },
+    "Kadiri": {
+      "marginKg": [
+        -3.9,
+        1.7
+      ],
+      "downsideMargin": [
+        -34.9,
+        -15.3
+      ],
+      "equityIrr": [
+        0.122,
+        null
+      ]
+    },
+    "Korutla": {
+      "marginKg": [
+        18.9,
+        18.3
+      ],
+      "downsideMargin": [
+        -9.2,
+        4.6
+      ],
+      "equityIrr": [
+        0.588,
+        null
+      ]
+    }
+  }
+}

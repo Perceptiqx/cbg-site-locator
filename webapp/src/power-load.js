@@ -19,7 +19,11 @@ export function compressionKwhKg(dischargeBar, { suctionBar = 7, efficiency = 0.
 export const nextTransformerKva = kva => STANDARD_TRANSFORMERS_KVA.find(s => s >= kva) ?? Math.ceil(kva / 500) * 500;
 
 function deliveryShares(I) {
-  if (I.deliveryMode === 'interim') { const f = Math.min(1, (I.interimDays || 0) / Math.max(1, I.days)); return { cascade: f, [I.pipelineTarget === 'cgd' ? 'cgd' : 'trunk']: 1 - f }; }
+  if (I.deliveryMode === 'interim') {
+    const days = Math.max(1, I.days || 330), years = Math.max(1, I.years || 15);
+    const f = Math.max(0, (I.interimDays || 0) / (days * years));
+    return { cascade: f, [I.pipelineTarget === 'cgd' ? 'cgd' : 'trunk']: 1 - f };
+  }
   return { [I.deliveryMode === 'cgd' ? 'cgd' : I.deliveryMode === 'trunk' ? 'trunk' : 'cascade']: 1 };
 }
 

@@ -1,10 +1,12 @@
 // Site focus on the map: everything inside the analysis radius around a site.
 // Dims the map outside the radius, shades farmland and convertible open land (satellite land cover),
 // and highlights gas network points, mills, substations and groundwater wells with distances.
+import {LIVESTOCK_LABEL} from '../shared/livestock-classify.js';
 import { app } from './app.js';
 import { circle, km, destination } from './lib/geo.js';
 import { setFocus, setFocusView, clearFocus } from './mapcore.js';
 import { toAcres } from './live/landcover.js';
+import { landAreaAt } from './land-accounts.js';
 import {mergeIndustryLeads,selectIndustries} from '../shared/industry-model.js';
 
 export const LAND_STYLE = {
@@ -20,6 +22,7 @@ export const GROUPS = {
   power: { label: 'Substations / lines', hex: '#f9ab00' },
   water: { label: 'Groundwater wells', hex: '#1967d2' },
   plants: { label: 'Other CBG plants', hex: '#e8710a' },
+  livestock: { label: 'Goshalas and dairy farms', hex: '#8d6e63' },
 };
 const SRC_KIND = {
   sugar: ['feed', '#a142f4', 'Sugar mill'], palm: ['feed', '#e8710a', 'Oil palm mill'], distillery: ['feed', '#c5221f', 'Distillery'],
@@ -39,7 +42,7 @@ function maskFC(center, r) {
 }
 
 /** All points of interest inside r km, each with group, color, label and distance. */
-export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=[] } = {}) {
+export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=[], livestock } = {}) {
   const out = [];
   const add = (c, group, color, name, kind, rank, extra = {}) => {
     const d = km(center, c); if (d > r) return;
@@ -51,6 +54,7 @@ export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=
   for (const f of feats('mother')) add(f.geometry.coordinates, 'gas', '#174ea6', `Mother station ${f.properties.name || ''}`, 'Mother station', 2);
   for (const f of feats('cng')) add(f.geometry.coordinates, 'gas', '#1a73e8', f.properties.name || 'CNG station', 'CNG station', 4, { size: 5 });
   for (const f of feats('plants')) add(f.geometry.coordinates, 'plants', '#e8710a', `${f.properties.name || 'CBG plant'} (${f.properties.tpd ?? '?'} TPD)`, 'Registered CBG plant', 3);
+  for (const f of feats('kvks')) add(f.geometry.coordinates, 'plants', '#00695c', f.properties.name || 'KVK', 'Krishi Vigyan Kendra', 4, { size: 7, mapped_plants: f.properties.mapped_plants, host: f.properties.host, district: f.properties.district, state: f.properties.state, primary_plant: f.properties.primary_plant });
   for (const f of feats('sources')) {
     // Industry records are drawn from the selected pin's industry list below; only researched references here.
     const k = f.properties.origin === 'reference' && SRC_KIND[f.properties.kind]; if (!k) continue;
@@ -60,14 +64,16 @@ export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=
   for(const s of osm?.lines||[])if(s.c)add(s.c,'power','#f9ab00',`${s.voltage_kv??'?'} kV line`,'Power line, capacity unconfirmed',2);
   for(const s of selectIndustries(mergeIndustryLeads(industries?.records||[],osm?.industries||[]),center,r))if(s.point)add(s.point,'industry',s.statusKind==='inactive'?'#9aa0a6':s.profile.role==='buyer'?'#00897b':'#7b61a8',s.name,s.profile.label+' · '+s.statusKind,4,{size:5});
   for(const g of (utilities?.gas||[]).slice().sort((a,b)=>a.d-b.d).slice(0,25))add(g.at,'grid','#168d7b',g.name,'Government gas segment; acceptance unverified',5,{size:4});
+  for(const s of livestock?.sites||[])if(s.c)add(s.c,'livestock',s.kind==='goshala'?'#6d4c41':'#8d6e63',s.name||LIVESTOCK_LABEL[s.kind],LIVESTOCK_LABEL[s.kind]+' · dung source, herd and supply unconfirmed',4,{size:5});
   for(const p of farms)add([+p.lon,+p.lat],'farms','#558b2f',p.name||'Farm parcel','User farm parcel',1);
   for (const s of gw?.stations || []) {
     if (!s.latest || s.qc) continue;
     const d = km(center, [s.lon, s.lat]); if (d > r) continue;
     const stale = (s.age_days ?? 0) > 60;
-    const when = stale ? ` (${new Date(s.latest.t.slice(0, 10)).toLocaleDateString('en-IN', { month: 'short' })})` : '';
+    const tStr = s.latest.t ? String(s.latest.t).slice(0, 10) : '';
+    const when = stale && tStr ? ` (${new Date(tStr).toLocaleDateString('en-IN', { month: 'short' })})` : '';
     out.push(pt([s.lon, s.lat], { group: 'water', color: stale ? '#9aa0a6' : depthColor(s.latest.depth), name: s.name, kind: `Groundwater well (${s.source})`, d: +d.toFixed(2), rank: stale ? 3 : 1, size: stale ? 6 : 9,
-      depth: s.latest.depth, date: s.latest.t.slice(0, 10), stale, label: `${s.latest.depth.toFixed(1)} m${when} · ${short(s.name.replace(/_\d+$/, ''))}` }));
+      depth: s.latest.depth, date: tStr, stale, label: `${s.latest.depth.toFixed(1)} m${when} · ${short(s.name.replace(/_\d+$/, ''))}` }));
   }
   return out.sort((a, b) => a.properties.d - b.properties.d);
 }
@@ -102,11 +108,12 @@ async function landImage(center, r, grid) {
   return { url: URL.createObjectURL(blob), coordinates: [[w, n], [e, n], [e, s], [w, s]] };
 }
 
-/** Acres of each land group inside r km (from the precomputed radius stats). */
+/** Acres of each land group inside r km (exact ring, or area-interpolated when the radius was not fetched). */
 export function landAcres(land, r) {
-  const b = land?.byRadius?.[r]; if (!b) return null;
+  const got = landAreaAt(land?.byRadius, r); if (!got?.area) return null;
+  const b = got.area;
   const sum = cls => cls.reduce((a, c) => a + toAcres(b[c] || 0), 0);
-  return { farm: sum(LAND_STYLE.farm.classes), open: sum(LAND_STYLE.open.classes) };
+  return { farm: sum(LAND_STYLE.farm.classes), open: sum(LAND_STYLE.open.classes), source: got.source };
 }
 
 let last = null, focusEpoch=0;

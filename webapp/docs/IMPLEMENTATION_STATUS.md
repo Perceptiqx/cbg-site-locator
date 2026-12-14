@@ -2,6 +2,535 @@
 
 Implemented in the existing Vite / MapLibre / Vercel application. No accounts or server-side site database were added.
 
+## Model 9.1.1 — fleet capex in total build + bankability fix-it lines — 12 December 2026
+
+- **Total build** = plant + pipeline connection + route-engine cascade fleet (trucks + cascades) for the selected route. When `routeCost` sizes a fleet (including ₹0 on pure trunk), the generic `cascadeCapexCrAt15Tpd` / `cascadeFillCapexCr` fill is not added. Loan, equity and loan cover follow `fundedCapitalCr`.
+- **`bankability.fixes[]`** (also on `investmentCase`): when bad-year cover fails, each lever alone — extra equity (₹ cr), loan tenor (years), debt-service reserve (months), bad-year margin needed (₹/kg). Empty when cover already passes.
+- Version bump **9.1 → 9.1.1**. No UI redesign.
+
+## Model 9.1 — one route for score and money — 12 December 2026
+
+Branch `cursor/model-9.1-route-money-8a07` → base **`dev`** (after #28). No UI redesign. Do not merge until asked.
+
+| § | Change |
+| --- | --- |
+| 1 | **Money per route**: `economics()` via shared `routeCost` lines for trunk / cgd / cascade / `blend-<pipe>-k<n>`. Fixes blend→trunk money fallback and cascade = trunk money |
+| 2 | **One cost model**: `logistics/route-costs.js` shared by route engine and economics; CI asserts money − route-engine margin is a route-independent constant |
+| 3 | **Route selector**: `I.route = 'best' \| route id`; score, money, cash flow, loan cover, IRR use the selected route; `'best'` = highest annual surplus, within 2% prefer pipeline |
+| 4 | **`evaluateSite.routes[]`**: eligible pure modes + chosen — id, label, kg/day, cost/gas pts, site score, margin, bad-year margin, surplus, total build, loan covers, certainty, flips-if |
+| 5 | **Golden table**: per pin best / trunk-only / cascade-only; Pin A best = trunk+9 stations |
+
+**Tests:** `webapp/test/model91-route-money.test.js` + golden audit table; suite green. Version labels **9.1**.
+
+## Model 9.0.2 — farmland pins + building setback — 12 December 2026
+
+Branch `cursor/model-9.0-audit-tests-db7b` (PR #24) on `dev`. Accuracy only; do not merge until asked.
+
+| § | Change |
+| --- | --- |
+| 1 | **Pins**: cropland (class 40) 3–8 km from each town centre, ≥500 m from buildings/residential, ≤2 km paved road; keep Kolleru; add `Guntur_centre` setback fail |
+| 2 | **Setback**: dwelling = OSM `building=*` + `landuse=residential` + Google Open Buildings (conf ≥ 0.75); fail &lt;300 m; place node alone &lt;300 m → amber (`settlement marker nearby - check on the ground`) |
+| 3 | **Fixtures**: re-record with Open Buildings neighbourhood tiles; 8.9 before + 9.0.2 after; CI requires ≥10 gate-passing pins |
+| 4 | **PR body**: before/after, chosen coords, setback source per pin |
+
+**Tests:** `webapp/test/model90-audit.test.js`; suite green.
+
+## Model 9.0.1 — real golden set — 12 December 2026
+
+Branch `cursor/model-9.0-audit-tests-db7b` (PR #24) on `dev`. Accuracy only; do not merge until asked.
+
+| § | Change |
+| --- | --- |
+| 1 | **Pins**: 15 real audit coordinates in `webapp/tests/golden/pins.json` (synthetic ROAD/C/Wyra/etc. removed) |
+| 2 | **Fixtures**: `npm run golden:record` → `webapp/test/golden/fixtures/<id>.json` from live APIs + public offtake layers; CI replays fixtures only |
+| 3 | **Before**: `before-snapshot.json` from Model 8.9 @ `24fc360` replaying the same fixtures (not relabelled 9.0) |
+| 4 | **CI table**: score, margin, verdict, route, runner-up + ₹/kg gap, cascade stations/trucks, power source, water match; Kolleru must fail land-use |
+| 5 | **Route**: fixed capital+site on full output when placeable &lt; 1; runner-up + `route flips if` (uptake 500 kg/day; compression pay ₹0) |
+| 6 | **Water**: annexure unmatched printed; mandal alias table; UI `Safe (not listed - verify)` for defaults |
+| 7 | **TG power**: `data/power/tgtransco_seed.csv` filled (132/220 kV) and rebuilt into substations catalog |
+
+**Tests:** `webapp/test/model90-audit.test.js`; suite green.
+
+## Model 9.0 Part 3 — audit fixes + golden CI — 12 December 2026
+
+Branch `cursor/model-9.0-audit-tests-db7b` stacked on Part 2 (`cursor/model-9.0-power-water-db7b` / #22). Accuracy only.
+
+| § | Change |
+| --- | --- |
+| 7 | **Road access**: OSM trunk/primary/secondary/tertiary **and** paved district roads (`unclassified`/`residential`/`road` + paved surface). Pin A (state highway) must pass |
+| 8 | **Setback**: CPCB March 2022 fail line — 300 m dwelling, 100 m well/water course. 1.5 km is advisory only |
+| 9 | **Bankability**: base debt cover ≥ 1.3 **and** bad-year cover ≥ 1.0; combined stress informational only |
+| 10 | **Verdict = band**: &lt;40 Not recommended · 40–59 Possible but weak · 60–79 Feasible with conditions · 80+ Strong; any failed gate → Not feasible |
+| 11 | **Loading**: no score/band/verdict until sources finish; show `Checking sources n/N` |
+| 12 | **One digestate mass balance** (wet t/day, solids, liquid m³/day, recycled m³/day) feeds fertiliser, LFOM land and water make-up |
+| 13 | **Gas price**: base ACP ₹98/kg; Money scenario **GAIL scheme price** ≈ ₹69/kg (₹1,478/MMBtu × 0.04645). Compression/transport flagged **confirm in writing** |
+| 14 | **Golden CI**: `webapp/tests/golden/pins.json` (15 pins); prints score/margin/verdict/route/power+water; Spearman ≥ 0.6; resolution ≥ 90%; verdict must match band |
+
+**Tests:** `webapp/test/model90-audit.test.js`; suite green.
+
+## Model 9.0 Part 2 — power + water data — 12 December 2026
+
+Branch `cursor/model-9.0-power-water-db7b` stacked on Part 1 (`cursor/model-9.0-route-engine-db7b` / #21). Accuracy only.
+
+| § | Change |
+| --- | --- |
+| 5 | **Power catalog** (`scripts/build_substations.js` → `data/substations_ap_tg.geojson`): APIIC APTRANSCO/DISCOM → curated TG TRANSCO/DISCOM CSV (geocode, drop &gt;3 km from village) → OSM `power=substation` (voltage from name or `unknown voltage`). Nearest ≥33 kV by road (×1.35); connection = km×₹/km + bay (`unverified`). Nothing ≤15 km road or only unknown-voltage → **Power unknown**, score min–max (never mid 50), **block Strong**. Target: ≥14/15 golden pins resolved |
+| 6 | **Water** (`scripts/build_gw_category.js` → `data/gw_category_ap_tg.json` + `mandals_ap_tg.geojson`): CGWB GWRA-2025 category per mandal (PIP). Trend = Theil–Sen on pre-monsoon (Apr–Jun) wells ≤10 km, ≥5 years; else trend unknown and weight → category. Need-vs-source after digestate recycle; borewell if Safe/Semi-critical else canal/river ≤2 km + permission to-do. Score 12 pts: category 50% / trend 30% / need-vs-source 20%. Target: category on all 15 golden pins |
+
+**Tests:** `webapp/test/model90-power-water.test.js`; suite green. Goldens refreshed for catalog connection distances.
+
+## Model 9.0 Part 1 — route engine / offtake / running cost — 11 December 2026
+
+Branch `cursor/model-9.0-route-engine-db7b` → base **`dev`** (after #20 @ `24fc360`). Accuracy only; no UI redesign. Parts 2–3 follow.
+
+| § | Change |
+| --- | --- |
+| 1 | **Cascade logistics** (`src/logistics/cascade.js`): live fleet/cascades/GAIL slabs for the pin. Replaces 1.5+0.08×km hire. Priors editable + `unverified` until quoted. Stations: `data/cgd_stations.json` + `public/data/cgd_stations.json`. Sanity: 15×1,000 kg/day @ 40 km ≈ ₹6.9/kg gross; @ 80 km ≈ ₹11/kg |
+| 2 | **Pipeline** (`src/logistics/pipeline.js`): spur+skid CRF, O&M, GAIL tie-in pay, ready year (default 1). Route-specific compression kWh/kg at pin tariff |
+| 3 | **Route engine** (`src/logistics/route-engine.js`): A pipeline alone · B cascade alone if 100% absorbed · C blend pipeline + nearest k stations. Winner = highest annual net margin ₹ cr/yr; tie within 2% → pipeline. Phasing when ready year >1 |
+| 4 | **Offtake 25 pts**: certainty of selling all output. Pipeline confirmed entry = 1.0; cascade share = 0.8. Score = 25 × Σ(share × certainty). Gate amber &lt;100% placeable, red &lt;60% (on offtake part) |
+| 5 | **Running cost 30 pts**: single net all-in ₹/kg on chosen route (delivery net of GAIL + power + feedstock + capital + site works). Separate delivery/power ₹/kg factors removed |
+
+**Tests:** `webapp/test/model90-cascade.test.js`, `model90-route.test.js`; suite green. Version labels **9.0**.
+
+## Model 8.9 — LFOM land + competition 100 km — 11 December 2026
+
+Branch `cursor/model-8.9-score-factors-db7b` → base **`dev`** (after #18 / #19 @ `48cd5c0`). Spec: Project store `docs/model-8.9-spec.md`. Scope: two feedstock score factors only.
+
+| § | Change |
+| --- | --- |
+| A | LFOM mass balance (biogas density CH₄/CO₂, wet digestate, solid 3.2 kg/kg, recycle share default 0.5) → ICAR land need 2.5 m³/ha/yr → share of cultivated land at 25/50 km. Factor **Liquid manure land** 15%; other Napier sub-weights ×0.85. Scale ≤10%→100, ≥60%→0. Napier card tile + Workings table + SITE to-do when Watch/Problem |
+| B | Competition to **100 km**: demand = TPD × 28.6 × days × status × Napier feed-overlap × (1−km/100). `ownProjectIds` default `P-HAPL-TS-0001` + per-row toggle. Replaces 0.5 prior when registry loaded. Competition scale 0%→100, ≥50%→0. Napier card tile + Everything-we-checked / Workings table |
+
+**Goldens:** A / Shaligouraram / Kadiri / Korutla; `lfomShare25` on Pin A in `golden.json`. Suite: `webapp/test/model89-factors.test.js` + existing golden suite.
+
+## Model 8.7.1 — cash flow only — 11 December 2026
+
+Branch `cursor/model-8.7.1-cashflow-3d97` → base **`dev`** (after #14 / Model 8.7). Spec: Project store `docs/model-8.7.1-spec.md`. Scoring / estimation unchanged from 8.7 except version labels.
+
+| § | Change |
+| --- | --- |
+| 1 | Line opex escalation via `cashflow.escalation{}`: labour/admin 5%/yr; Napier, power, chemicals, repairs, water 3%/yr (replaces flat 5% on all opex) |
+| 2 | Gas price flat ACP to **2036-03-31** (COD Apr 2028), then **+3%/yr** (`priceEscalationAfterAcpPct`, `acpFixedUntil`, `codAssumed`) |
+| 3 | No IRR root / solver floor (≈ −70%) → **"Negative (equity not recovered)"** via `formatIrr()` |
+| 4 | Investment case shows **Year-3 CFADS ₹x cr vs debt service ₹y cr** |
+| 5 | Golden IRR / post-tax IRR / min DSCR retargeted; PR body carries 8.7 → 8.7.1 table |
+
+**Goldens:** same four pins; suite `webapp/test/model87-golden.test.js` + `model871-cashflow.test.js` + `golden.json`.
+
+## Model 8.7 — owner decisions + logic/data/display — 10 December 2026
+
+Branch `fix/model-8.7` → base **`dev`** @ `6c02a57` (model 8.6). Spec: Project store `docs/model-8.7-spec.md`. Do not invent data; unknown → **unverified**, keep prior default.
+
+| § | Change |
+| --- | --- |
+| 1 | Tap-off ≤20 km road → **trunk from COD** (full capacity). Interim cascade, cascade depth factor, tap status capacity checks, `interimDays`, `pipelineDelayMonths`, dual lead-time variants removed. Cascade only when tap >20 km |
+| 2 | **Land value = 0** in capex, Site works, banner and score. Land-use gates (water/forest/built-up) kept |
+| 3 | Fixed **`NAPIER_T_PER_T_CBG = 28.6`** (38 kg CBG/t digester, 8% silage). Methane/silage UI removed |
+| 4 | **EPC = 5.3 cr × TPD** linear (79.5 cr @ 15 TPD); machinery inside EPC; repairs 2.5% of EPC |
+| 5 | Central aid: 1.25 cr/TPD + 50% machinery (cap 0.75 cr/TPD), project cap 30 cr. **Deduct before recovery**; single receipt **COD+12** with bridge interest. No “financing only” |
+| 6 | One **`fomNetInrPerKg()`** for Location-cost and margin (3.2 kg FOM/kg, 50% sold, ₹2,500−400, disposal ₹150) |
+| 7 | Base includes sales **3%** + credit **1%**. Downside = tornado individuals + one bad-year line. RSS / `shockScale` / pipeline-delay deleted |
+| 8 | State incentive: **AP only**, toggle default ON (“AP Industrial Policy, to be confirmed”). **TG = 0** |
+| 9 | Power: `energyRs = kWh / PF(0.95) × tariff`. TG HT-I(A) 11 kV **7.65 ₹/kVAh** verified; AP energy **unverified** planning rate + demand ₹475. Contract min(130 kVA/TPD, 1,500) on 11 kV |
+| 10 | TG substations: same power-tile path as AP; golden tests fail loud if TG pin has no SS |
+| 11 | Roads: “pending” only when tile genuinely missing |
+| 12 | Built-up / habitation **&lt;0.5 km** or residential → **review**, never pass |
+| 13–18 | Why = positives only; Watch-outs for negatives; no “payback after capital”; IRR labelled pre-tax + post-tax (25.17%); opex +5%/yr; y1/y2 util 70/85 then 90; stress DSCR &lt;1 → Feasible with conditions; hide routes &gt;150 km; competition uses `competingSupplyPct` |
+| 19 | `public/data/calibration.json` from 0.1° AP+TG grid (≥200 pins); `site_score_scales` refreshed with minSpan |
+
+**Unverified (kept, labelled):** AP HT energy ₹/kVAh (demand verified); GAIL compression/transport payments under ACP; AP Industrial Policy incentive terms.
+
+**Goldens:** A (16.883371, 80.249547), Shaligouraram, Kadiri (NOT FEASIBLE / water), Korutla (land-use review). Suite: `webapp/test/model87-golden.test.js` + `golden.json`.
+
+## Model 8.6 — Overture, WRIS water, tiled snapshots, routing — 9–10 December 2026
+
+Branch `cursor/model-8.6-overture-wris-9e59` → base **`dev`** (PR #11 merged @ `b214f64`). Suite: **502** tests green. No masking: every value records source + step; missing widens range.
+
+| § | Change |
+| --- | --- |
+| 1 | `snapshots/tiles/{power,water,roads}/{x}_{y}.json.gz` + index; `api/_lib/tiles.js` async LRU (+ static fetch + SSO bypass); osm NFT includes tiles (~38 MB); monoliths deleted |
+| 2 | Overture DuckDB extract → **places** (industry/settlement filter, minimal fields) + **habitation 100 m grid** clipped to AP+TG polygons; **no overture_roads** (OSM roads stay); setback = nearest cell ≥10 buildings; industry 250 m dedupe; weekly Action commits every 10 chunks |
+| 3 | Power tiles + voltage inference (estimate + DISCOM); APIIC AP live; TG Mac scaffold; `gati_shakti {enabled:false,layers:[]}` |
+| 4 | WRIS canals harvested in Action with retry/backoff into dated water tiles (never live at request); OSM fallback when WRIS unreachable |
+| 5 | Routing ORS → OSRM → ×1.35; HeiGIT `api.heigit.org`; batch matrix; 30 d cache; show `routingEngine` |
+| 6 | Health batches of 4, 8 s, **hard-stop 40 s**; completed + `timed out`; live always HTTP 200 |
+| 7 | Nine-pin DoD table below (deployed preview, cache-busted) |
+
+### Tile budget (git + NFT)
+
+| Layer | Tiles | Size |
+| --- | --- | --- |
+| habitation | 445 | 20 MB |
+| places | 397 | 2.2 MB |
+| roads (OSM) | 959 | 7.1 MB |
+| water | 991 | 5.2 MB |
+| power | 875 | 3.6 MB |
+| **total** | — | **~38 MB** (<60 MB target) |
+
+Overture extract: release `2026-11-18.0`, scope `aptg-polygon`, **43 chunks processed / 29 skipped** (outside AP+TG). Largest function includeFiles set: `api/osm.js` tiles ≈ **38 MB** (≪250 MB).
+
+### Nine-pin DoD — DEPLOYED preview (cache-busted) — 10 Dec 2026, Asia/Calcutta
+
+Preview: `cbg-siting-atlas-jif5c32da-perceptiqx.vercel.app` (deployment `dpl_HzWC4DZfXJuRggnvgE6K21D7Y5Zy` @ `d854264`). All layers step **S** = snapshot/tile; habitation Overture; `routingEngine=ORS`; `/api/osm` <3 s; live health HTTP 200 in 40.8 s.
+
+| Pin | Lat, Lon | Power step / ms | Places step / ms | Roads step / ms | Industry step / ms | Water step / ms | Habit n / step | Routes engine / km / ms | OSM ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 16.883371, 80.249547 | S / 55 | S (overture) / 69 | S / 19 | S (overture) / 69 | S / 27 | 200 / S | **ORS** / 2.01 / 580 | 1014 |
+| Khammam | 17.30, 80.20 | S / 3 | S (overture) / 68 | S / 3 | S (overture) / 68 | S / 4 | 200 / S | **ORS** / 56.04 / 191 | 602 |
+| Tiruvuru | 17.05, 80.55 | S / 3 | S (overture) / 27 | S / 3 | S (overture) / 27 | S / 4 | 200 / S | **ORS** / 52.48 / 209 | 391 |
+| Suryapet | 17.14, 79.62 | S / 3 | S (overture) / 20 | S / 1 | S (overture) / 20 | S / 5 | 200 / S | **ORS** / 80.96 / 188 | 232 |
+| Kondapalli | 16.62, 80.52 | S / 3 | S (overture) / 36 | S / 24 | S (overture) / 36 | S / 5 | 200 / S | **ORS** / 54.84 / 196 | 473 |
+| Kolleru | 16.62, 81.20 | S / 2 | S (overture) / 57 | S / 3 | S (overture) / 57 | S / 2 | 200 / S | **ORS** / 147.17 / 190 | 519 |
+| Anantapur | 14.68, 77.60 | S / 3 | S (overture) / 151 | S / 3 | S (overture) / 151 | S / 6 | 200 / S | **ORS** / 7.99 / 468 | 430 |
+| Adilabad | 19.67, 78.53 | S / 3 | S (overture) / 28 | S / 2 | S (overture) / 28 | S / 3 | 200 / S | **ORS** / 6.59 / 214 | 264 |
+| Guntur | 16.30, 80.45 | S / 5 | S (overture) / 96 | S / 16 | S (overture) / 96 | S / 10 | 200 / S | **ORS** / 92.79 / 259 | 861 |
+
+Pass: every pin power/places/water/roads/industry from tiles (none live); habitation from Overture; `routingEngine=ORS`; `/api/osm` <3 s; `/api/config?health=1&live=1` → 200 in ≤45 s.
+
+### Remaining (non-blocking)
+1. **India-WRIS canals** — Action retries with backoff; API timed out from harvest host → OSM canal tiles tagged for command/FOM remain the request-time source.
+2. **TG Mac power harvest** — run `node webapp/scripts/data/fetchers/tg_power_mac.mjs --in …` on Mac.
+
+## Model 8.5.2 live-data fixes — 9 December 2026
+
+Branch `cursor/model-852-live-data-e4c0`. Suite: **468** tests green. Base `dev` @ `498006d`. Remote `cursor/delivery-path-basis-route-9abe` deleted (PR #5 superseded by #10).
+
+**Preview (Hobby fix):** Ready — https://cbg-siting-atlas-git-cursor-model-852-f23e0e-techcitta-projects.vercel.app (deployment `7NeVuRZoGu2AVPswXgQWDkhgs29g`, 12 serverless routes). Health is `/api/config?health=1[&live=1]` (no `api/health.js`).
+
+| § | Change |
+| --- | --- |
+| 1 | Weekly Geofabrik AP+TG → `snapshots/osm_infra_{ap,tg}.geojson.gz` (+ meta `.json`); `/api/osm` snapshot-first, Overpass fallback; `power=plant` excluded from nearest substation |
+| 2 | OSM power/water/roads never ✗ when extract exists; local probes &lt; 3 s from snapshot |
+| 3 | Soil 0 / no-data → null → regional estimate, soil factor 1.0; never pH 0 |
+| 4 | Flood HAND-v3 ignores OSM reservoir/basin and JRC seasonal (no outflow) beyond 500 m as drain |
+| 5 | Health via `/api/config?health=1` (+ `&live=1`); `config` `maxDuration` 60; parallel 8 s/source; Hobby ≤12 routes (no `api/health.js`) |
+| 6 | Edge: 5 TPD ≤ 15 TPD on negative margin; no-outlets &lt; outlets (regional cascade); API error ≡ empty |
+| 7 | Amber card label `Land price: estimate (mandal prior)` until Mac IGRS |
+
+### Six-pin per-source probe — 9 Dec 2026 IST
+
+**Source of values:** local Node handlers in this cloud agent (same code as preview). **Not** re-fetched from the deployed preview URL — that host returns Vercel Authentication SSO `302` to anonymous HTTP (`vercel curl` / MCP auth declined). Preview itself is **Ready** after the Hobby-cap fix.
+
+| Pin | Lat, Lon | OSM P/W/R | OSM ms | SS w/ V | Soil pH | Flood gate | HAND / occ | Drain | Impound skip | Land | GW | Routes | APIIC |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A MLV-7 | 16.883371, 80.249547 | ✓/✓/✓ snap | 984 | 3 (220 kV @ 12.4 km) | 6.7 live | **pass** | 10.7 / 0% | dem | 27 | estimate | error 8s | error 8s | live |
+| Khammam | 17.30, 80.20 | ✓/✓/✓ snap | 143 | 6 (400 kV @ 8.0 km) | 6.7 live | **pass** | 12.5 / 0% | water | 0 | estimate | error 8s | error 8s | live |
+| Tiruvuru | 17.05, 80.55 | ✓/✓/✓ snap | 163 | 4 (220 kV @ 16.6 km) | 6.7 live | **review** (DEM-only HAND 3.9 m; tank not drain) | 3.9 / 0% | dem | 153 | estimate | error 8s | error 8s | live |
+| Suryapet | 17.14, 79.62 | ✓/✓/✓ snap | 131 | 5 (132 kV @ 3.0 km) | null → estimate | **review** (max500 11%) | 12.7 / 0% | dem | 915 | estimate | error 8s | error 8s | live |
+| Kondapalli | 16.62, 80.52 | ✓/✓/✓ snap | 245 | 9 (220 kV @ 3.3 km) | 6.1 live | **pass** | 179.9 / 0% | dem | 0 | estimate | error 8s | error 8s | live |
+| Kolleru | 16.62, 81.20 | ✓/✓/✓ snap | 129 | 5 (220 kV @ 9.4 km) | null → estimate | **fail** | 0.5 / 28% | water | 4074 | estimate | error 8s | error 8s | live |
+
+Pin summary: Suryapet + Khammam each ≥1 voltage-tagged substation from extract; OSM parts never ✗; Tiruvuru no longer drains on the ~2 km tank (DEM-only review); Kolleru still fails on wetland occurrence; soil nulls estimate (never pH 0); land still mandal-prior estimate (amber).
+
+## Model 8.5.1 hardening — 9 December 2026
+
+Branch `cursor/model-8.5-pin-score-fa90` (PR #10). Suite: **460** tests green. Hardening before merge to `dev`.
+
+| § | Change |
+| --- | --- |
+| 1 | Single model 8.5; force-migrate 7.3k/7.3l/8.1–8.4; remove injection_point_status / leadExtra; dead MODEL_81–84 gone |
+| 2 | Missing → regional estimate; `CAN'T DECIDE YET` when decisive coverage/offtake/margin lack live/snapshot; API error ≡ empty |
+| 3 | Location-cost scales by TPD band ≤8 / 8–20 / >20 with minSpan floors |
+| 4 | `/api/config?health=1&live=1` probes GW/landcover/OSM/routes/soil/flood/APIIC; calibrate live-first, `--fixture` only for synthetic |
+| 5 | Land values: 14 mandal-median **estimate** records × road factor (never flat ₹30 lakh); Mac IGRS harvest still required for `step: live` |
+| 6 | `test/model85-edge.test.js` — API fail, TPD boundary, TG, gates, legacy migrate |
+| 7 | Evidence table below |
+
+### Live / probe evidence (15 TPD) — 9 Dec 2026 IST
+
+Cloud DoD fixtures + `land_values` estimate medians. Deployed preview live pins still recommended after Vercel preview is warm. Health `?live=1` structured (timeouts → `step: error/estimate` without crash).
+
+| Pin | Lat, Lon | Score | Verdict | Inj km | Napier × | Water m | Land ₹ lakh/acre | Land step | Road km | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A MLV-7 | 16.883371, 80.249547 | 89 | WITH CONDITIONS | 0.8 | 3.14 | 9.5 | ~26 (NTR median × road factor) | **estimate** | 0.5 | Flood review → auto platform |
+| B Khammam far | 17.05, 80.15 | 42 | WITH CONDITIONS | 22 | 1.05 | 16 | ~Khammam median × factor | **estimate** | 0.5 | GA 9.68 tight |
+| C NTR dry | 16.75, 80.55 | 33 | NOT FEASIBLE | 35 | 0.65 | 30 | NTR median × factor | **estimate** | 0.5 | Coverage &lt;1×; deep GW |
+| TG Khammam | 17.12, 80.05 | 37 | NOT FEASIBLE | 22 | 0.94 | 16 | Khammam median × factor | **estimate** | 0.5 | TG plantState; Napier &lt;1× |
+| ROAD far | 16.90, 80.30 | 83 | WITH CONDITIONS | 5 | 2.29 | 9.5 | NTR × 0.9–1.0 factor | **estimate** | 3.8 | roadAccess:review |
+
+Estimate rows marked because `land_values.json` is still mandal **priors** (sampleCount 0) pending Mac AP/TG IGRS harvest. Napier/GW landcover steps on fixtures are synthetic `live` in CI; production preview should re-fill `fetchedAt` from `/api/groundwater` and `/api/landcover`.
+
+### Mac blockers
+1. Run `node webapp/scripts/data/fetchers/land_values_snapshot.mjs` on Mac against AP IGRS (NTR, Krishna, Eluru, Guntur) and TG IGRS (Khammam, Suryapet); commit dated snapshot with `step: live` and `sampleCount > 0`.
+2. Refresh OCMMS if portal HTML export available.
+3. Warm PR preview and paste real `fetchedAt`/HTTP rows into this table.
+
+`land_values` **records = 14** (estimate). PR ready for review on scoring/hardening; **not** merge-ready for land-price live accuracy until Mac harvest.
+
+## Model 8.5 pin-driven site score — 8 December 2026
+
+Branch `cursor/model-8.5-pin-score-fa90` stacked on PR #7 (`cursor/model-8.4-marga` @ `f710d16`). Suite: **445** tests green (later 8.5.1 raises count). Default model **8.5**. ₹/kg costs only in Location cost; offtake / feedstock / water / power measure access or reliability. No silent gaps: live → cache ≤30d → dated snapshot → regional estimate.
+
+| Section | Summary |
+| --- | --- |
+| 0 Ground rules | `assessmentField` provenance shape; `site_score_weights` / `site_score_scales` / gates in library |
+| 1 Score parts | Location cost 30 (5 ₹/kg) · Offtake 25 (4 factors) · Feedstock 25 · Water 12 · Power 8 |
+| 2 Checks | Land-use + road-access gates; auto flood platform capex on review |
+| 3 Data / health | `GET /api/config?health=1` (Hobby 12-API cap); GH Action `site-score-health.yml`; Mac land_values scaffold |
+| 4 Calibration | `scripts/calibrate-site-score.mjs` 41 pins → p10/p90; pin A score **85**, **top decile** (percentile 1.0) |
+| 5 Verdict UI | 8.4.1 FEASIBLE rules; dual payback (cash / after capital); Why this site; What changed |
+| 6–7 DoD | `test/model85-dod.test.js` A/B/C + drag; evidence below |
+
+### Scores / verdicts (synthetic DoD fixtures, 15 TPD) — 2026-12-08 IST
+
+| Pin | Lat, Lon | Score | Verdict | Loc / Off / Feed / Wat / Pwr | Inj km | Napier × | Base / down ₹/kg | Payback cash / after capital | Gates |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A (MLV-7) | 16.883371, 80.249547 | **86** | WITH CONDITIONS | 90 / 90 / 81 / 67 / 99 | 0.8 | 3.14× | 20.99 / −1.46 | 4.6 yr / 9.7 yr | flood:review; road:pass; landUse/setback:pending |
+| B (Khammam far) | 17.05, 80.15 | **32** | WITH CONDITIONS | 17 / 38 / 30 / 50 / 50 | 22 | 1.05× | 11.24 / −11.61 | 6.1 yr / 20.3 yr | flood:pass; road:pass |
+| C (NTR dry) | 16.75, 80.55 | **32** | NOT FEASIBLE | 22 / 31 / 25 / 42 / 79 | 35 | 0.65× | 5.57 / −24.09 | 7.0 yr / 35.5 yr | Napier <1×; road:pending |
+
+Drag A ≈+2 km (tap 0.8→2.9 km, crop frac 0.55→0.35): injection km and Location-cost / offtake parts move; `previousAssessment` feeds What changed.
+
+### Parameter evidence (DoD)
+
+| Parameter | A | B | C | Source step (CI) | Unit test | Live probe | Drag | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Delivered feedstock ₹/kg | Location cost factor | ↑ cost | ↑ cost | estimate (library mill price + haul) | model85-score / assessment-field | synthetic DoD | yes (land frac) | pass (live GW/land APIs need deploy) |
+| Delivery gross ₹/kg | low (near IP) | high | high | model + network snapshot | model85-score | synthetic | yes (tap km) | pass |
+| Power ₹/kg | low | mid | mid | tariff prior + route km | model85-score | synthetic | yes (SS km) | pass |
+| Site works ₹/kg | platform on flood review | lower | lower | estimate + auto platform | model85-gates | synthetic | yes | pass |
+| FOM credit ₹/kg | high (cropland) | lower | lower | cropland share prior | calibration | synthetic | yes | pass |
+| Injection distance | 0.8 km | 22 km | 35 km | GOBARdhan / network snapshot | model85-score | health pins A/B/C | yes | pass |
+| Route feasible / headroom / interim | trunk OK; GA 5.06 | cascade; GA 9.68 tight | cascade far | snapshot | model85-score | synthetic | yes | pass |
+| Napier coverage / irrigation / yield / haul / competition | 3.14× safe | ~1× semi-crit | 0.65× deep GW | land estimate + GW | model85-score / dod | synthetic | yes | pass |
+| Plant water (8.3) | ~9.5 m | ~16 m | ~30 m | GW cache/estimate | inherited 8.3 tests | `/api/groundwater` on deploy | yes | pass (cloud: fixture) |
+| Power route km + voltage | 1.2 km / 33 kV | 6 km | 6 km | APIIC snapshot + OSM | model85-score | health power step | yes | pass |
+| Land-use / road gates | pending / pass | pending / pass | pending / pending | ESA/OSM estimate | model85-gates | synthetic | yes | pass |
+| Flood + auto platform | review → platform | pass | pass | HAND / occurrence | model85-gates | synthetic | — | pass |
+| `/api/config?health=1` | A/B/C listed | — | — | snapshots | model85-health | healthReport ok=true | — | pass (warn: gobardhan/cgd ~8d) |
+
+### 8.4 → 8.4.1 at pin A (historical, carried into 8.5)
+
+- **Trunk / basis margin ₹26.02 → ₹21.40:** 8.4.1 applies the Marga operating stack on the interim life-share basis (cascade then pipeline; `interimDays/(days×years)`; planned +6 mo lead removed). Corridor print that previously sat near ₹26/kg trunk settles at ~₹21.40/kg interim / ~₹22 trunk on the MLV-7 fixture. 8.5 re-probe: trunk ≈ ₹21.65/kg, interim ≈ ₹20.99/kg.
+- **Napier 4.9× → 3.2×:** `f710d16` switched the feasibility gate to **screening** coverage (`available ÷ need`), not a gross/sourced acres ratio that overstated surplus. 8.5 DoD fixture ≈ **3.14×** at A (same screening path).
+
+### Calibration
+
+41 synthetic pins (NTR / Krishna / Khammam @ 15 TPD) via `scripts/calibrate-site-score.mjs --write`. Score p10=36, p90=83. **Pin A = 85, top decile (percentile 1.0).**
+
+### Health
+
+`healthReport()` ok=true. Critical snapshots present. Warn: `gobardhan`, `cgd_stations` ~8.1d old (still within 30d). `land_values` scaffold snapshot dated 2026-12-08 (0 records) — **Mac must re-run** `webapp/scripts/data/fetchers/land_values_snapshot.mjs` and OCMMS harvest to replace placeholders with live rows.
+
+### Mac-only / cloud gaps (not blocking score path)
+
+| Item | Gap | Mitigation in 8.5 |
+| --- | --- | --- |
+| `land_values` live harvest | Portal scrape blocked in cloud | Scaffold + dated empty snapshot; score uses `project_cost_priors.landLakhPerAcre` estimate |
+| OCMMS refresh | Same | Existing `ocmms.json` placeholder; health optional path |
+| Live `/api/groundwater` / landcover at A/B/C | Needs deployed preview + egress | Fixture + health pin parameter notes; unit/drag covered in CI |
+
+## Model 8.4.1 hotfix — 8 December 2026
+
+Branch `cursor/model-8.4-marga-93b5` (PR #7). Suite: **415** tests green. Feasibility study framing: assume injection when in reach; status is a check, not a score penalty; plain-language FEASIBLE / WITH CONDITIONS / NOT FEASIBLE.
+
+| Item | Change |
+| --- | --- |
+| Interim | `interimDays/(days×years)`; share-weighted compression; cashflow cascade then pipeline |
+| Offtake | Distance only when injection in reach (no status ×); else cascade depth only |
+| Downside scale | `[0.15, −0.10]`; sync-cap recalibration note removed |
+| Verdict | FEASIBLE / WITH CONDITIONS / NOT FEASIBLE + Why / Conditions / Next checks / key numbers |
+| Card / brief | Injection `km · status to confirm`; nearest-well dry depth; hide Your plan when = basis; workbook kWh/kg; no Napier-yield sensitivity |
+
+### Validation re-run (synthetic fixture; 15 TPD near MLV-7)
+
+Both pins: **Feasible with conditions** · offtake **100** (injection distance only) · interim f **0.0501** (9 mo lead / 15 yr; planned +6 removed) · interim margin within ₹1/kg of trunk · gates setback pass · flood review · Napier **3.2×** · water **9.2 m** · injection **status to confirm**.
+
+| Pin | Score | Why (top) | Conditions to close | Key numbers |
+| --- | --- | --- | --- | --- |
+| 16.883371, 80.249547 | 69 | GAIL 0.8 km; Napier 3.2×; profit ₹21/kg | Flood HFL + ~₹80 lakh platform if needed; downside −₹0.97/kg | Inv ₹89.7 cr · base/down ₹21.40/−0.97 · yearly ₹9.5 cr · payback 9.4 yr |
+| 16.884223, 80.248457 | 69 | GAIL 0.6 km; Napier 3.2×; profit ₹21/kg | Flood HFL + ~₹80 lakh platform if needed; downside −₹0.94/kg | Inv ₹89.6 cr · base/down ₹21.43/−0.94 · yearly ₹9.5 cr · payback 9.4 yr |
+
+**Routes (₹/kg margin):** cascade 23.92 · trunk ~22.0 · interim ~21.4 · cgd 16.00. **Next checks:** PIL/GAIL tap-off confirmation, EPC quote, Napier farmer agreements, DISCOM letter, land title. Unit check: lead 15 mo / 15 yr → f ≈ 0.083.
+
+## Model 8.4 Marga workbook — 8 December 2026
+
+Branch `cursor/model-8.4-marga` off `cursor/model-8.3-review-d834` (PR #6 tip). Default scoring model **8.4** (`8.1`/`8.2`/`8.3` alias). Suite: **407** tests green; `npm run build` green. Workbook binary not in-repo (`docs/reference/15_TPD_Napier_CBG___Financial_Model.MISSING.txt`); Phase A goldens use spec numbers (Napier 26.21 kg/kg, ₹1,049/t, cash ≈ ₹61.90/kg).
+
+| Phase | SHA | Summary |
+| --- | --- | --- |
+| A / A2 | `1f194ec` | `marga_15tpd` priors; operating costs; TPD scale (kVA, staff, admin, cascade capex, EPC) |
+| Goldens | `9abce57` | `test/finmodel-marga.test.js` workbook targets |
+| B | `51cdb0a` | Site-varying score factors; official-only flood FAIL; FOM → strengths; first-screen metrics |
+| C | `ab58e5e` | GW Ready status; APIIC cert pin + snapshot; OCMMS/local-map snapshots; `DATA_GOV_API_KEY` docs |
+
+### Validation (synthetic live fixture; pins near MLV-7) — pre-8.4.1
+
+Differences vs workbook cash ₹61.90/kg are **site inputs only**: planned injection (×0.7), long cascade weighted km (~90–95 km on the fixture outlet ladder), delivered Napier ~₹1,000/t (corridor land), util 90% / Napier 29.4 kg/kg.
+
+| Pin · TPD | Score | Verdict | Gates | Base / down ₹/kg | Cash ₹/kg | Inj km · status | Cascade km | Napier × | ₹/t | Water m | Substation km |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16.884223, 80.248457 · 15 | 61 | Margin sensitive to downside | setback:pass; flood:review | 21.62 / −6.32 | 56.82 | 0.64 · planned | 93.6 | 2.63× | 1002 | 7.5 | 1.1 |
+| same · 10 | 59 | Margin sensitive to downside | setback:pass; flood:review | 16.76 / −11.44 | 58.49 | 0.64 · planned | 90.3 | 3.95× | 984 | 7.5 | 1.1 |
+| same · 20 | 61 | Margin sensitive to downside | setback:pass; flood:review | 23.91 / −3.80 | 56.42 | 0.64 · planned | 95.2 | 1.98× | 1027 | 7.5 | 1.1 |
+| 16.883361, 80.250260 · 15 | 61 | Margin sensitive to downside | setback:pass; flood:review | 21.62 / −6.32 | 56.82 | 0.85 · planned | 93.6 | 2.63× | 1002 | 7.5 | 1.1 |
+
+Flood **review** = estimated/observed polygon nearby (“Reported flooding nearby (unverified)”); not an official FAIL. FOM net income listed under strengths. Groundwater fixture with stations + no errors → **Ready**. APIIC / OCMMS / local map → **snapshot (2026-12-08)**.
+
+## Model 8.3 review pack — 8 December 2026
+
+Branch `feature/model-8.3-review` off `dev` tip `89938c6`. Default scoring model is **8.3**; stored `7.3k` stays on legacy **7.3l** (banner to switch); `8.1`/`8.2` alias to 8.3. Offtake weights, Napier procurement criteria, HAND-v2 metric and GAIL price stack values unchanged. Suite: **396** tests green; `npm run build` green.
+
+| Phase | SHA | Summary |
+| --- | --- | --- |
+| 1 Default 8.3 | `455ef05` | `DEFAULT_SCORING_MODEL=8.3`; 7.3l naming; legacy banner; `modelVersion` on card/brief/export |
+| 2 Basis route | `d596351` | Single `basisInputs` / `basisEconomics` for KPI, brief, sensitivity, investment, kVA |
+| 3 Bankability | `724a4de` | COD moratorium 12 mo, DSRA 6 mo, stress alias, card Investment case line |
+| 4 Realistic base | `bbef0b0` | 88% util, Napier 25 t/t, Upside scenario, economics_scale re-peg |
+| 5 Flood evidence | `db7552e` | Observed NRSC/APSAC extents, waterHandFailKm, mitigation capex |
+| 6 Habitation | `07e39bd` | `habitation_setback` library; building→residential→place; review under judgement km |
+| 7 Cascade | `629d3e5` | Per-outlet transport pay always; synchro eligibility; concentration; UC plants |
+| 8 Injection status | `7f856b5` | Access × 1.0/0.85/0.7/0.7; planned +6 lead months |
+| 9 FOM revenue | `04bdaab` | Solids recovery + MDA net income; FOM sales line; fomZero clears it |
+| 10 Brief polish | `e16e3ad` | Readable sources; unresolved power band; Investment + gate evidence sections |
+| Fallbacks | `caa9ac0` | Offline habitation/flood fallbacks for evaluateSite |
+
+### Validation (synthetic + unit; reference 16.883361, 80.250260, 15 TPD)
+
+1. **Reference on default 8.3** (fixture with planned MLV-7, habitation 1.2 km place, water-HAND 0.1 m / drain 1.78 km, cascade plants with coords):  
+   - Money on card/brief/JSON uses **interim/trunk basis** (plan secondary when it differs).  
+   - Setback → **review** (1.2 km < 1.5 judgement; regulatory null).  
+   - Flood → **fail** when pin sits in observed extent (Munneru/NRSC layer via `attachObservedFlood`); else review for water-HAND at 1–2 km; with **mitigation** → review (mitigated).  
+   - Util 88%, Napier 25 t/t; equity IRR **~71%** (materially below the old 77% at 100%/22).  
+   - Stress post-ramp DSCR on this fixture **~0.9–1.1** (fomZero now removes modelled FOM income; bankable false until lender terms / FOM verified). Phase 3’s ~1.5 figure was pre–FOM revenue.  
+   - Ladder shows competitors (3 on fixture); transport pay > 0 when volume is beyond 50 km road (fixture ~₹1.9/kg; live outlet mix may sit nearer ₹1.0/kg).  
+   - Injection status **planned** → access ×0.7, lead **15** months (9+6).
+2. **PIL-7 pin 16.880874, 80.254175**: Napier coverage and ₹/t match the reference within ~0.01% at the same radius (~500 m apart) — no bug.
+3. **Flood controls**: occurrence 15% / water-HAND near drain → **fail**; dry HAND 9 m → **pass**.
+4. **Cascade-only**: eligibility flags on rows; buyer concentration note when one operator >80%.
+5. **Brief**: Investment case + Evidence that triggered gates; Sources and dates as readable lines (no raw JSON); Power **Unresolved (planning 5–95)** when status unknown.
+
+**Library constants added/extended:** `operating_base`, `upside_scenario`, cashflow `moratoriumMonthsFromCod`/`dsraMonths`/`stress`, `flood_gate.waterHandFailKm`, `flood_mitigation`, `habitation_setback`, `gail_synchro_cgd`, `injection_point_status`, `fom_market` (moisture/solids/price/MDA/processing).
+
+**Coordination:** Phase 2 supersedes Delivery path PR #5 basis-route UI; open that PR only if still needed for non-overlapping map/path chrome.
+
+## GOBARdhan KVKs + map analysis UX — 8 December 2026
+
+**KVKs.** Public endpoint `https://gobardhan.gov.in/api/v1/public/kvks` (524 records). New map layer `kvks` (kind “Krishi Vigyan Kendra”), theme master **KVKs**, state/host/link filters. Extensible registry in `shared/gobardhan-features.js` so future portal feature types become layers the same way. Bundled GeoJSON from `data/gobardhan/gobardhan_kvks_*.csv`; extract via `scripts/gobardhan_extract.py` when `gobardhan_kvks_raw.json` is present.
+
+**Refresh.** Settings button labelled **Refresh GOBARdhan / network data** pulls locator + KVKs + Megha GIS under the existing two-job queue. Source status lists `gobardhan-kvks` separately. Import accepts locator JSON or the public KVK list.
+
+**Map UX while analysis is open.** Clicking focus points or data-layer icons opens the inspect card with details and **Close** (Esc closes the card first; site stays pinned). Empty map click opens **Leave this site analysis?** with Save site for comparison / Analyse new location / Cancel — analysis is never dropped silently. Minimize and catchment radius behaviour unchanged.
+
+## Model 8.2 fix pack — 8 December 2026
+
+Integrated onto `dev` with KVK/map UX. Active scoring model bumped to **8.2** (screening stays `screening-7.3l` / Settings id `7.3k`). Legacy Settings/`store` value `8.1` normalises to 8.2. Offtake part scoring, Napier maths and 7.3l procurement re-peg retained; 8.2 adds gross delivery scoring and offtake feasibility rules.
+
+| Phase | Commit | Summary |
+| --- | --- | --- |
+| 1 Flood HAND v2 | `69f9c0f` | 3×3 pin elev, DEM 5th-pct beyond 150 m, DEM-only HAND → review not fail, cache `hand-v2` |
+| 2 basisRoute | `8a45c6a` | Chip/strip/constraints/decide use score-basis economics; Your plan secondary; model **8.2** |
+| 3 Delivery gross | `dfa1f08` | Score gross cost-to-serve on `deliveryGross` [0,10]; route table gross/pay/net/margins |
+| 4 Cascade competition | `9c86d3e` | Share outlet absorption with GOBARdhan plants; 15/25/50/75 km ladder |
+| 5 Trunk rules | `7a67541` | TPD>10 standalone; ≤10 needs cluster; optional `trunkStandaloneAid` |
+| 6 Overpass JSON | `60fa9a9` | Non-JSON → `provider_busy` + next mirror; livestock/industry timeout 25 s |
+
+### Validation (synthetic + unit; pin 16.880874, 80.254175)
+
+1. **PIL-7 / 15 TPD (7.3k, plan=cascade, DEM-only flood HAND 0)**  
+   - After Phase 1: `drainSource=dem`, `drainDistanceKm≈0.15–0.45` (no longer self-pixel 0); gate **review**, not fail.  
+   - Verdict **amber** (was red Constraint to resolve from flood fail). Title on this fixture: *Margin sensitive to downside* (flood+digestate material); feedstock shortfall wording appears when supply constraint binds.  
+   - Chip/strip: **Trunk injection**; secondary *Your plan: Cascade*; Cost & margin lifted vs net-of-pay scoring.  
+   - Under 8.2: `trunkFeasibility` → **standalone**.
+2. **True-flood control** (pin occurrence 15% or water-HAND 1.5 m): gate **fail** — unchanged.
+3. **Clear dry upland** (HAND 9 m, occurrence 0): gate **pass** — unchanged.
+4. **Cascade-only** (no tap-off in reach, 8.2): `cascadePlan.ladder` present with competition — e.g. 15/25/50/75 km rows with stations, free capacity, share covered.
+5. **Tests:** `npm test` and `npm run build` on the integration branch.
+
+**Changed snapshot / expectation notes**
+- Flood fallback test (70+x grid): no longer asserts HAND===10 (percentile drain, not min).
+- Model rollout: version string **8.2**; Settings radio `8.2`; legacy `8.1` normalises to 8.2; `MODEL_81_VERSION` aliases to `8.2`.
+- Livestock Overpass query expects `[timeout:25]` (was 5).
+- Library keeps 7.3l Cost & margin / Napier scales and adds `deliveryGross`, `cascade_competition`, HAND v2 drain fields, and trunk standalone priors.
+
+## screening-7.3l / 8.1b → 8.2: score discrimination — 3 December 2026
+
+**Problem.** After full ACP top-line price, ₹5 cr/TPD EPC and ₹1,100/t Napier, ordinary irrigated / trunk-adjacent corridor sites still compressed into the mid–high 70s/80s, so absolute scores stopped ranking shortlisted pins.
+
+**Re-peg (library).** `economics_scale`: margin 50%→12% of price, downside 20%→−18%, delivery −₹8→+₹2/kg (legacy net), feedstock ₹18→38/kg, power ₹5→14, capital ₹16→38; Model 8.2 adds `deliveryGross` [0,10]. `procurement_score_scale`: coverageScale 2.0, affordability 18%→32% of gas price, logistics zero at 32 road km. Napier book walk-away share tracks 32%.
+
+**Versions.** `SCORE_MODEL_VERSION` / `ESTIMATION_VERSION` = `screening-7.3l`; active 8.x version = `8.2` (`MODEL_81_VERSION` alias). Saved older snapshots show “Older model — reassess”. Settings toggle ids stay `7.3k` | `8.2` (7.3k label shows 7.3l).
+
+**Shortlist.** Compare opens with a decision table ranked by base margin then score: rank, score, delta vs lead, offtake path, base/downside margin, top blocker. Full metric table stays under a details fold.
+
+**Summary.** When score ≥75 and the planning band is narrow, the decision brief tells the user to rank by margin, path and next actions — not a 2–3 point score gap. When the user’s plan route differs from the score-basis route, a secondary “Your plan” line appears.
+
+**Spread check (synthetic).** Good ~67–70, mid ~54–55, weak <40, poor lower; Cost & margin on a good site sits high-50s rather than ~90. Tests: `test/model73l-scale.test.js`.
+
+## Model 8.1: phased offtake (cascade → injection) and Excel costing — 3 December 2026
+
+Under `8.1 (beta)` only; `7.3k` / `7.3l` defaults are unchanged for non-8.1 paths.
+
+- **Commercial path.** Default score basis is **interim**: cascade to any nearby CGD from COD for about 6–12 months (mid 9, `interim_injection_81`), then pipeline injection with no haul. Spur laying (₹1 Cr/km steel), injection skid (₹2.5 Cr), compression pay (₹8 cascade / ₹2 pipe) and firm offtake credit drive cost. Lay duration is not scored as a risk. Priors from Marga 15 TPD Napier CBG Financial Model.xlsx.
+- **Any nearby CGD.** City-gate access is not limited to the primary GA. `capByGaResidual81` is empty — GA residual stays on the card as context; GAIL is assumed to buy wherever demand needs it.
+- **Prices.** Base case stays ACP ₹2,110/MMBtu. Downside realisation is floored at the GAIL sync price ₹1,478/MMBtu (`syncPriceFloor81`), so both workbook prices enter the score.
+- **Transport.** Cascade road km uses volume-weighted outlets; short routed trips shrink toward detour 1.35 under 8.1 so a ~10 km calibration cannot set 40 km outlets.
+- **Cluster.** Select “Your registered project” so the own plant is not counted as a neighbour; the card warns when a registered plant is within 5 km and none is selected.
+- **Data.** GOBARdhan locator refreshed 2026-12-01T01:09 IST; Krishna 5.06 residual 27.83 TPD, Khammam 9.68 residual 10.75 TPD.
+- Tests: `test/model81g-offtake-phased.test.js`; portfolio tests updated for interim default.
+
+## Model 8.1: cow-dung sources, census density and water counted once — 1 December 2026
+
+Under `8.1 (beta)` only; `7.3k` is unchanged.
+
+- **Goshalas, dairy farms and cattle sheds (new source check "Cow dung sites").** `api/osm.js` has an opt-in `livestock` part (`/api/osm?parts=livestock`, 50 km box, 15 km fallback); no new function file (still 12). Tag searches (`amenity=animal_shelter|animal_breeding`, `building=cowshed`, cattle `landuse=farmyard`, `farm=dairy`) plus narrow name searches (gaushala, goshala, pinjrapol; dairy/cattle farm). `shared/livestock-classify.js` keeps goshalas, dairy farms and sheds and drops dairy plants, chilling centres, sweet shops, restaurants and dog pounds. The default `/api/osm` call does not run it, so the other parts keep their time budget. **Not verified against live Overpass**: this sandbox's Overpass mirror returns empty data for every query (including New York), so the query is covered by classifier and string tests only; the UI was checked with a mocked response.
+- **Dung supply (`src/livestock-sites.js`, library constant `livestock_sites`, status `estimated`).** OSM never carries a herd, so each site gets a herd prior (goshala 100 head, dairy farm 40, shed 15; low/high bands), a tagged `capacity` replaces it, dung per head follows the cattle/buffalo mix from the library, a collectable share (0.5-0.75 for stalled animals) and a share the owner would actually supply (0.5, 0.25-0.8). Mapped sites are a floor. Sites inside the supply radius feed `supply.cattle_dung.annualT` (a user-entered figure wins), the competition gross for dung, and the cow-dung feedstock score with a band from the low/high priors. No mapped site leaves dung unresolved, not zero. Cow dung only affects the score when the mix gives it a gas share. Scale check: dung needs about 50 t per t of CBG, so a 100-head goshala supports about 0.007 TPD; dung is a co-substrate, not a main feed.
+- **Panel and map.** New section "Cow dung: goshalas and dairy farms" (Supply tab) with counts, herd, dung, TPD it could support, site table and the priors' source; map group "Goshalas and dairy farms".
+- **District bovine density.** `live.livestockCensus` is the district row of the Livestock Census snapshot; under 8.1 it fills `dairyDensityPerKm2` (Napier switching x clamp(1 - density/400, 0.6, 1)). Only Khammam has a head count; its area (4,361 km2) was verified on the district portal today, density 117/km2 (about -29% Napier switching for Khammam pins). The head count's basis year is unverified (`district_context.csv` says 2012/2017). Other districts stay blank until `DATA_GOV_LIVESTOCK_RESOURCE` is supplied; the panel says so.
+- **Water counted once.** Water still limits usable acres, yield and the irrigation criterion. 8.1 removes the zone water score from the seasonality criterion (now `procurement_seasonality_81`: how uneven the irrigation need is, minus a short-buffer penalty) and from the supply bottleneck multiplier. Effect on the standard fixture, Napier score at well depth 5/15/30 m: 7.3k 0.776/0.734/0.648; 8.1 0.731/0.695/0.620 (8.1 also uses the stricter land accounting).
+- Not done: non-registered biomass buyers as competition (no volumes, and sugar mills and power plants do not buy Napier), and dairy-farm fodder demand from mapped herds.
+- Tests: `test/model81f-livestock-water.test.js`.
+
+## Model 8.1: CGD connectivity aid, headline basis and land accounting — 1 December 2026
+
+Under `8.1 (beta)` only; `7.3k` is unchanged.
+
+- **GA-derived station absorption was removed (user decision, 1 Dec 2026).** Cascade outlets use the general CGD station value again: 1,000 kg/day per CNG station and 2,000 per mother station, with the low/high spread. The `ga_station_absorption` dataset stays in the data pipeline but the model does not read it.
+- **CGD connectivity aid (H8/4.1.5, 4.1.8).** The CGD spur pipe gets 50% financial assistance, capped at the steel norm (₹1 cr/km, so ₹50 lakh/km) and limited to 75 km. The planning pipe rate is treated as steel. Skid, metering and compression are not aided. `cgdConnectivityAid()` in `delivery-model.js`; `delivery().pipelineAidInr`; net `pipelineCapital` in `engine.js`. Trunk is not aided: H8/5.3.3 says the trunk cluster is built and owned by GAIL, so the plant's spur clause is unconfirmed.
+- **Headline basis.** The decision summary's "Delivered cost and margin" block adds the route-portfolio base and downside margins that the score uses.
+- **Land accounting and the feedstock band (`src/land-accounts.js`, `land_accounting` constant).** Candidate land is cultivated agricultural land only. Within the catchment radius X the class map is split into cropland, built area (buildings, roads, industry), water and flooded vegetation, trees, and rangeland plus bare ground (unused or non-agricultural); everything except cropland is removed. Inside the crop pixels, roads, tracks, canals, bunds, farmsteads, small industrial plots and fallow cannot be seen on a 10 m map, so two planning priors remove them (sub-pixel loss 5%, pessimistic 10%, optimistic 3%; cultivated share 85%, 70%, 95%; status `estimated`). Procurable acres are cultivated acres × the procurable share (`conv[40]`, 5%). This replaces the class conversion of 7.3k, which also counted 30% of rangeland, 20% shrub and 10% bare ground. The feedstock band is now the Napier score recomputed with land at its pessimistic and optimistic accounting (`landBand`); it is widest where land roughly meets demand. The Feedstock panel shows the accounting table.
+- **Land cover unavailable.** The accounting uses the cropland-share prior (35% of the circle, range 10–60%) with the same allowances instead of the 0.5% catchment fallback, and the whole band is counted as unresolved: the feedstock unresolved range was zero-width in this case before. `7.3k` keeps its zero-width band and 0.5% fallback.
+- **Missing land ring.** Under 8.1, if one radius ring times out (the 20 km ring often does), `landAreaAt()` in `land-accounts.js` interpolates its class areas from the neighbouring observed rings by circle area, and the feedstock evidence cap (0.5 when any ring up to the selected radius is unobserved) no longer applies; 7.3k keeps the cap. `api/landcover.js` also retries failed rings one at a time within a 30 s budget. Trunk-adjacent pin check (16.880975, 80.238148): site score 63 → 70 (planning range 61–78); the remaining shortfall is the equal-weight route portfolio (pipeline access 61, cascade depth 30, delivery 28).
+- Real check (Penuganchiprolu pin, 25 km default radius): procurable acres 28,965 under 7.3k and 15,050 under 8.1; Napier score 0.755 → 0.715.
+- Tests: `test/model81d-cgd-aid.test.js`, `test/model81e-land-accounting.test.js`.
+
+Still open: `7.3k` keeps the flat absorption, the old unabsorbed-gas rule, the 0.5% land fallback and the zero-width unresolved band. The two land priors are not measured; replace them with Dharani/Bhoomi cultivated-area records when available.
+
+## Model 8.1 cascade transport payment per outlet — 30 November 2026
+
+Under `8.1 (beta)` only. The outlet search already reaches 120 km straight line (80 outlets, 100 km road); gas that nearer outlets cannot absorb goes to the next stations out and is never treated as unsold. The transport slab (₹0 up to 50 km, ₹1.50 above 50 up to 75, ₹2.50 above 75, one-way road km, `transport_pay_bands`, status `verify`) is now credited per outlet band: `cascadeAllocation()` returns `bands` and `transportPayKg`, estimation stores `cascadeTransportPayKg`, and `routeCredits()` uses it instead of one slab at the weighted distance. A manual road distance override keeps the single slab. `7.3k` is unchanged. Haul and fleet cost is exposed as `delivery().cascadeHaulKg`; the outlet plan panel shows it per kg and per one-way km, the payment bands and each outlet's payment. Tests: `test/model81c-cascade-pay.test.js`.
+
+Gas that the nearest outlets cannot absorb is costed at the 100 km search limit under 8.1 (it was costed at about 1.5× the farthest outlet used, which made a small cluster look cheap). `7.3k` keeps the old rule and should get the same fix only after user sign-off. The plan panel also states the payments minus haul cost, in ₹/kg, for each cluster.
+
+Still open: GA-derived absorption per station (449 / 414 kg/day) is not wired into the allocation (flat 1,000 kg/day CNG, 2,000 mother); handbook pipeline aid (CGD connectivity 50% FA, ₹50 lakh/km steel, ₹7.5 lakh/km MDPE, up to 75 km) is not applied to the pipeline route capital.
+
+## Model 8.1 route portfolio (offtake price generalised over routes) — 30 November 2026
+
+**Problem.** `gailRoute()` picked one route by straight-line reach (trunk ≤ 25 km, then CGD DC unit ≤ 40 km, then cascade, each with a positive margin) and used it for both Cost & margin (30%) and the offtake credit (25%). Which route GAIL or the CGD entity actually assigns is unknown and no probability is published, so the single pick was a hidden assumption: scores jumped at the 25/40 km thresholds, and the GA-residual cap never applied beside a trunk (GA 2 TPD scored the same as 13.9 TPD).
+
+**Change (only under `8.1 (beta)`; 7.3k is untouched).** `routePortfolio()` in `src/sitescore.js` values every feasible route together with user-editable relative weights (`route_portfolio` in `feedstock_library.json`, equal by default; Settings > Route weights; stored as `routeWeights`):
+- feasible = trunk within 25 km, CGD within 40 km, cascade, each with a positive base margin; infeasible routes are dropped and the rest share their weight (equal share if no weighted route is feasible);
+- base margin, delivery, feedstock, power, capital, lead time and the GAIL offtake credit are the weighted mean; the downside margin is the worst feasible route;
+- the GA-residual cap now applies to the CGD and cascade members, so a small GA lowers the credit even beside a trunk;
+- Pipeline injection access is the route-weighted mean of trunk and CGD access, and timing is route-weighted;
+- a confirmed delivery route still overrides the portfolio.
+The price stack is unchanged: ₹98.01/kg ACP on every route, plus the route payments (cascade ₹8/kg, CGD ₹2/kg, trunk ₹2/kg inferred), all unverified under ACP; cascade keeps ₹8/kg in the base case (user decision 30 Nov 2026). Tests: `test/model81b-portfolio.test.js`.
+
+**Known limit.** The portfolio does not reward having several independent routes, and cascade is assumed to find outlets, so a site with no pipeline within 60 km still scores about the same as a trunk-adjacent one while the ₹8/kg payment stands (at ₹2/kg it falls to 62 against 64).
+
+## Model 8.1a: Data pipeline, manifest & safe rollout — 30 November 2026
+
+**Safe rollout toggle.** Added `src/config/scoring-mode.js` and a Settings toggle **Scoring model: `7.3k` | `8.1 (beta)`** (default `7.3k`). `SCORE_MODEL_VERSION` stays `screening-7.3k` until B7 calibration passes; `MODEL_81_VERSION = '8.1a'` activates when `8.1 (beta)` is selected, and `savedAssessment()` flags version mismatches as `"Older model — reassess"`.
+
+**Constants metadata (`feedstock_library.json`).** All `globals` entries now carry `{ value, unit, source, clause?, status: verified|estimated|verify, asOf }`, including `aptg_grid_bbox`, `aptg_tile_deg`, `ga_station_absorption_band`, `buildings_min_confidence`, `cropland_ndvi_threshold`, `grid_cell_m`, `snapshot_stale_days`, and `handbook_policy_2026` (33 clause-referenced GOBARdhan Handbook 2026 constants).
+
+**Pipeline (`scripts/data/`).** Added shared runner (`run.mjs`), manifest validator (`lib/manifest.mjs`), concurrency-2 I/O (`lib/io.mjs`), shared tile math (`shared/grid-tile.js`), multi-operator CGD station parsers (`shared/cgd-adapters.js`), derived GA absorption (`shared/ga-absorption.js`), and 10 dataset fetchers (`gobardhan`, `cgd_stations`, `ga_station_absorption`, `settlements`, `buildings`, `cropland_irrigation`, `waterways`, `power_assets`, `livestock`, `policy`). Added npm scripts `data:live`, `data:monthly`, `data:heavy`, `data:all` and `.github/workflows/data-refresh.yml` (weekly `data:live`, monthly 1st `data:monthly`, PR from `data/auto`, never pushing directly to `main`).
+
+**Initial seeded snapshots.** Seeded verified local snapshots (`gobardhan`: 1,602 records; `cgd_stations`: 426 stations; `ga_station_absorption`: 312 GAs — Krishna `5.06` 449 kg/day across 31 operational stations, Khammam `9.68` 414 kg/day across 13 operational stations; `livestock`: Khammam Census counts from `district_context.csv`; `policy`: 33 handbook constants).
+
+**App integration & Vercel limits.** `src/live/snapshots.js` loads `manifest.json`, `snapshots/*.json`, and `grids/*/*.json.gz` non-blocking with `feedstock_library.json` fallback (`status: 'estimated'`). `src/live/site-snapshots.js` caches per-saved-site `flood`, `groundwater`, `soil`, `weather`, and `routes`. Extended existing `api/refresh.js` (keeping total `api/*.js` functions at 12, respecting Vercel Hobby limit and 2-job concurrency) and upgraded Settings → **Data & sources** with manifest age badges, source links, and **Refresh now**. Tests: `test/data-pipeline.test.js`, `test/model81a-rollout.test.js`.
+
 ## Model 7.3h: Napier mill price, milder downside, equity test, opex priors — 30 November 2026
 
 **Napier.** User decision: Napier delivered to the mill within 15–20 km is ₹1,100/t. `napier_mill_price` in the library anchors the zone price: ex-farm = ₹1,100 less the two-way haul at the 17.5 km reference radius (road factor 1.35); zones further out add their own haul. Entering any farm cost input (lease, fertiliser, labour and so on) switches back to the bottom-up cost-plus build, which stays in each zone as `bottomUpPerT` (about ₹1,540/t ex-farm). At the Penuganchiprolu test pin the delivered cost fell from ₹1,674/t to ₹997/t and feedstock from ₹41.9 to ₹24.9/kg CBG. The feedstock evidence cap (0.8 for mapped, unverified land) now binds.
@@ -301,11 +830,11 @@ The model assumptions page is also published at `/docs/ESTIMATION_MODEL.md`. Tes
 ## Public refresh workflow
 
 1. Load bundled data and last successful public snapshot immediately.
-2. If the browser snapshot is over six hours old, check public sources in the background. Settings → Refresh public data triggers another check.
-3. `/api/refresh` fetches the public GOBARdhan locator and five Megha GIS layers, validates and converts the public records, and returns source-specific outcomes.
+2. If the browser snapshot is over six hours old, check public sources in the background. Settings → **Refresh GOBARdhan / network data** triggers another check.
+3. `/api/refresh` fetches the public GOBARdhan locator, public KVKs (`/api/v1/public/kvks`), and five Megha GIS layers, validates and converts the public records, and returns source-specific outcomes (two concurrent jobs).
 4. Successful source groups replace their own public map data, indexes and search. Failures retain the previous data. No user sites are sent to this endpoint.
-5. GOBARdhan replaces plants, IP/SVs, radius-derived links and GA context together. Radius proximity does not mean approved cluster membership.
-6. For blocked public portal access, Settings accepts a schema-validated official public locator JSON export. Authentication-only cluster membership is never queried.
+5. GOBARdhan replaces plants, IP/SVs, radius-derived links and GA context together; `gobardhan-kvks` replaces the KVK layer. Radius proximity does not mean approved cluster membership.
+6. For blocked public portal access, Settings accepts a schema-validated official public locator JSON export or public KVK list. Authentication-only cluster membership is never queried.
 7. Settings can invalidate live site caches and reload the currently selected site. Historical satellite/climate data retains its original vintage; a fresh fetch is not described as a new survey.
 8. `npm run refresh-data -- --locator /path/to/locator.json` stages the original Python extraction and web-data build before replacing generated data. Without `--locator` it attempts the official public endpoint. This updates the deployable shared snapshot; the website button updates the visitor's public snapshot, not Git or a server filesystem.
 
@@ -370,3 +899,17 @@ Reviewed against published AP/Telangana references (sources in `src/farm-default
 - Base = top line of a 100% successful project: gas price at the full ACP basis (Rs 98.01/kg) plus the compression and transport payments (cascade Rs 106 / 107.50 / 108.50, CGD Rs 100 when the agreement adopts them). No quality/settlement allowance and no buyer-credit allowance in the base margin, cash flow or score.
 - Downside charges them once: benchmark less the 3% allowance, then the price shock (RSS-scaled), plus the 1% buyer-credit allowance, with the other downside shocks unchanged. The P90 cash-flow scenario inherits this through the downside flag. `economics().downside` returns `priceKg`, `allowPriceKg` and `creditKg`.
 - `priceKg` is now the top-line price (equal to `grossPriceKg`). Scores rise slightly because the base margin is about Rs 3/kg higher; the downside margin is unchanged.
+
+## screening-7.3j (30 Nov 2026): scores re-spread after the cost-base changes
+
+After the full-price base case, Rs 5 cr/TPD EPC and the Rs 1,100/t Napier price, ordinary sites beat the 7.3d benchmarks, so Cost & margin factors and Napier feedstock saturated and nearly every site scored above 80. Re-pegged (library `economics_scale`, `procurement_score_scale`):
+
+- Cost & margin: base margin 45% to 10% of price (100 to 0), downside 15% to -15%, delivery cost net of payments -Rs 6 to +Rs 3/kg, feedstock Rs 20 to 40/kg; power and capital unchanged.
+- Napier feedstock: land factor 1 - exp(-coverage/1.5) (was /0.8); affordability window 20% to 35% of the gas price (was 22% to 50%); logistics reaches 0 at 40 road km (was 60). The walk-away distance in the Napier book now uses the same 35% limit.
+- Synthetic spread on the same inputs: good site 76 (was 82+), mid site 63 (was 76), weak 28, poor 22; ideal synthetic site 85. Saved 7.3i sites show "reassess".
+
+## screening-7.3k (30 Nov 2026): one route for offtake and economics
+
+Compare-saved-sites showed Site 2 (trunk tap-off 0.84 km) with a Gas offtake score earned through the trunk but a Cost & margin score costed on cascade, because cascade had the highest margin (helped by the Rs 8/kg compression and Rs 1.50/kg transport payments, unverified under ACP). The strategic route is now the GAIL route that earns the offtake credit: trunk, then CGD DC unit, then cascade, first within reach (trunk 25 km, CGD 40 km) with a positive base margin. A confirmed offtake still fixes the contracted route. `strategicRoute().highestMargin` and `strategy.highestMarginRoute` keep the highest-margin alternative, shown as a note under the route table.
+
+Synthetic pair at the saved-site tap-offs: Harini (10.2 km tap-off) 67, Penuganchiprolu (0.84 km) 73. Saved 7.3j sites show "reassess".

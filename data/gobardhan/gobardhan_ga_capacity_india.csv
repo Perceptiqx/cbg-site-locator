@@ -1,313 +1,313 @@
 ﻿gaId,gaName,stateName,cgdEntityName,cgdCode,gaCapacityTpd,intakeCapacityTpd,committedOfftakeTpd,residualCapacityTpd,contributionPercent,category
-10.01,Anantapur and YSR (Kadapa) Districts,Andhra Pradesh,"AGP City Gas Private Limited, IOCL",D-ACGPL,23.93,11.97,0,11.97,0.17,MEDIUM
-10.02,Sri Potti Sriramulu Nellore District,Andhra Pradesh,AGP City Gas Private Limited,D-ACGPL,8.59,4.3,0,4.3,0.06,LOW
-10.03,"Chittoor, Kolar and Vellore Districts","Andhra Pradesh, Karnataka, Tamil Nadu",AGP City Gas Private Limited,D-ACGPL,29.97,14.99,0,14.99,0.22,MEDIUM
-10.04,"Araria, Purnia, Katihar and Kishanganj Districts",Bihar,IOCL,D-IOCL,11.36,5.68,0,5.68,0.08,LOW
-10.05,"Arwal, Jehanabad, Bhojpur and Buxar Districts",Bihar,IOCL,D-IOCL,15.4,7.7,0,7.7,0.11,LOW
-10.06,"Khagaria, Saharsa and Madhepura Districts",Bihar,IOCL,D-IOCL,4.07,2.04,0,2.04,0.03,LOW
-10.07,"Lakhisarai, Munger and Bhagalpur Districts",Bihar,IOCL,D-IOCL,7.65,3.83,0,3.83,0.06,LOW
-10.08,"Muzaffarpur, Vaishali, Saran and Samastipur Districts",Bihar,IOCL,D-IOCL,50.71,25.36,0,25.36,0.37,MEDIUM
-10.09,Nawada and Koderma Districts,"Bihar, Jharkhand",IOCL,D-IOCL,3,1.5,0,1.5,0.02,LOW
-1.01,Dewas,Madhya Pradesh,GAIL Gas Limited,D-GGL,14.33,7.17,0,7.17,0.1,LOW
-10.10,"Sheikhpura, Jamui and Deoghar Districts","Bihar, Jharkhand",IOCL,D-IOCL,5.87,2.94,0,2.94,0.04,LOW
-10.11,Kaithal District,Haryana,Indraprastha Gas Ltd,D-IGL,10.62,5.31,0,5.31,0.08,LOW
-10.12,"Sirsa, Fatehabad and Mansa (Punjab) Districts","Haryana, Punjab",Gujarat Energy Limited,D-GEL,17.39,8.7,0,8.7,0.13,LOW
-10.13,Chatra and Palamu Districts,Jharkhand,Bharat Petroleum Corporation Limited,D-BPCL,3.22,1.61,0,1.61,0.02,LOW
-10.14,Seraikela-Kharsawan District,Jharkhand,GAIL Gas Limited,D-GGL,4.69,2.35,0,2.35,0.03,LOW
-10.15,West Singhbhum District,Jharkhand,GAIL Gas Limited,D-GGL,0.18,0.09,0,0.09,0,LOW
-10.16,"Bagalkot, Koppal and Raichur Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,14.88,7.44,0,7.44,0.11,LOW
-10.17,"Chikkamagaluru, Hassan and Kodagu Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,9.59,4.8,0,4.8,0.07,LOW
-10.18,Kalaburagi and Vijayapura Districts,Karnataka,AGP City Gas Private Limited,D-ACGPL,21.49,10.75,0,10.75,0.16,MEDIUM
-10.19,"Mysuru, Mandya and Chamarajanagar Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,23.84,11.92,0,11.92,0.17,MEDIUM
-1.02,Kota,Rajasthan,Rajasthan State Gas Limited,D-RSGL,20.28,10.14,0,10.14,0.15,MEDIUM
-10.20,"Uttara Kannada, Haveri and Shivamogga Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,17.8,8.9,0,8.9,0.13,LOW
-10.21,"Alapuzzha, Kollam and Thiruvananthapuram Districts",Kerala,AGP City Gas Private Limited,D-ACGPL,39.12,19.56,0,19.56,0.28,MEDIUM
-10.22,Ashoknagar District,Madhya Pradesh,IOCL,D-IOCL,1.11,0.56,0,0.56,0.01,LOW
-10.23,Gwalior (EAAA) District and Sheopur District,Madhya Pradesh,Rajasthan State Gas Limited,D-RSGL,12,6,0,6,0.09,LOW
-10.24,Morena District,Madhya Pradesh,IOCL,D-IOCL,8.44,4.22,0,4.22,0.06,LOW
-10.25,"Raisen, Shajapur and Sehore Districts",Madhya Pradesh,GAIL Gas Limited,D-GGL,12.52,6.26,0,6.26,0.09,LOW
-10.26,Shivpuri District,Madhya Pradesh,THINK Gas Bhopal Private Limited,D-TGBPL3,9.2,4.6,0,4.6,0.07,LOW
-10.27,Sidhi and Singrauli Districts,Madhya Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,1.47,0.74,0,0.74,0.01,LOW
-10.28,"Ujjain (EAAA) District, Dewas (EAAA) District and Indore (EAAA) District",Madhya Pradesh,Gujarat Energy Limited,D-GEL,19.4,9.7,0,9.7,0.14,LOW
-10.29,"Anuppur, Bilaspur and Korba Districts","Chhattisgarh, Madhya Pradesh",Adani Total Gas Ltd,D-ATGL,0.87,0.44,0,0.44,0.01,LOW
-1.03,Mathura,Uttar Pradesh,Torrent Gas Limited,D-TGL,28.43,14.22,0,14.22,0.21,MEDIUM
-10.30,"Jhabua, Banswara, Ratlam and Dungarpur Districts","Madhya Pradesh, Rajasthan",Gujarat Energy Limited,D-GEL,21.39,10.7,0,10.7,0.16,MEDIUM
-10.31,"Jhansi (EAAA) District, Bhind, Jalaun, Lalitpur and Datia Districts","Madhya Pradesh, Uttar Pradesh",Adani Total Gas Ltd,D-ATGL,22.3,11.15,0,11.15,0.16,MEDIUM
-10.32,"Ferozepur, Faridkot and Sri Muktsar Sahib Districts",Punjab,Gujarat Energy Limited,D-GEL,8.56,4.28,0,4.28,0.06,LOW
-10.33,Hoshiarpur and Gurdaspur Districts,Punjab,Gujarat Energy Limited,D-GEL,8.71,4.36,0,4.36,0.06,LOW
-10.34,"Ajmer, Pali and Rajsamand Districts",Rajasthan,Indraprastha Gas Ltd,D-IGL,54.22,27.11,0,27.11,0.39,MEDIUM
-10.35,Jalore and Sirohi Districts,Rajasthan,Gujarat Energy Limited,D-GEL,23.09,11.55,0,11.55,0.17,MEDIUM
-10.36,"Azamgarh, Mau and Ballia Districts",Uttar Pradesh,Torrent Gas Limited,D-TGL,32.98,16.49,0,16.49,0.24,MEDIUM
-10.37,"Bareilly (EAAA) District, Pilibhit and Rampur Districts",Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,26.97,13.49,0,13.49,0.2,MEDIUM
-10.38,Basti and Ambedkarnagar Districts,Uttar Pradesh,Torrent Gas Limited,D-TGL,19.98,9.99,0,9.99,0.15,LOW
-10.39,"Farrukhabad, Etah and Hardoi Districts",Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,27.75,13.88,0,13.88,0.2,MEDIUM
-1.04,Kakinada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,6.8,3.4,0,3.4,0.05,LOW
-10.40,Gonda and Barabanki Districts,Uttar Pradesh,Torrent Gas Limited,D-TGL,47.5,23.75,0,23.75,0.35,MEDIUM
-10.41,Jaunpur and Ghazipur Districts,Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,17.73,8.87,0,8.87,0.13,LOW
-10.42,"Kanpur (EAAA) District, Fatehpur and Hamirpur Districts",Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,25.31,12.66,0,12.66,0.18,MEDIUM
-10.43,Mainpuri and Kannauj Districts,Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,20.62,10.31,0,10.31,0.15,MEDIUM
-10.44,"Mirzapur, Chandauli and Sonbhadra Districts",Uttar Pradesh,GAIL Gas Limited,D-GGL,21.31,10.66,0,10.66,0.15,MEDIUM
-10.45,Shahjahanpur and Budaun Districts,Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,22.56,11.28,6,5.28,0.08,LOW
-10.46,Bijnor and Nainital Districts,Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,16.68,8.34,0,8.34,0.12,LOW
-10.47,"Darjeeling, Jalpaiguri and Uttar Dinajpur Districts",West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,2.23,1.12,0,1.12,0.02,LOW
-10.48,Howrah (EAAA) District and Hoogly (EAAA) District,West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,9.12,4.56,0,4.56,0.07,LOW
-10.49,Nadia (EAAA) District and North 24 Parganas (EAAA) District,West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,8.82,4.41,0,4.41,0.06,LOW
-1.05,Sonipat,Haryana,GAIL Gas Limited,D-GGL,47.88,23.94,0,23.94,0.35,MEDIUM
-10.50,South 24 Parganas (EAAA) District,West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,3.08,1.54,0,1.54,0.02,LOW
-1.06,Meerut,Uttar Pradesh,GAIL Gas Limited,D-GGL,76.93,38.47,0,38.47,0.56,HIGH
-11.01,"Kurnool, Guntur, and Prakasam districts",Andhra Pradesh,IOCL,D-IOCL,11.21,5.61,0,5.61,0.08,LOW
-11.02,"Nagaon, Morigaon, Hojai, Karbi Anglong, West Karbi Anglong and Dima Hasao districts",Assam,Adani Total Gas Ltd,D-ATGL,0.31,0.16,0,0.16,0,LOW
-11.03,"Lakhimpur, Dhemaji , Darrang, Udalgiri, Sonitpur and Biswanath Chariali districts",Assam,North East Gas Distribution Company Limited,D-NEGDC,0,0,0,0,0,LOW
-11.04,"Kokrajhar, Dhubri, South Salmara-Mankachar and Goalpara districts",Assam,Adani Total Gas Ltd,D-ATGL,0.04,0.02,0,0.02,0,LOW
-11.05,"Baksa, Barpeta, Bongaigaon, Chirang, Nalbari and Bajali districts",Assam,Adani Total Gas Ltd,D-ATGL,0.39,0.2,0,0.2,0,LOW
-11.06,"Darbhanga, Madhubani, Supaul, Sitamarhi and Sheohar districts",Bihar,Bharat Petroleum Corporation Limited,D-BPCL,13.41,6.71,0,6.71,0.1,LOW
-11.07,"Gopalganj, Siwan, West Champaran, East Champaran and Deoria districts","Bihar, Uttar Pradesh",Bharat Petroleum Corporation Limited,D-BPCL,12.18,6.09,0,6.09,0.09,LOW
-11.08,"Baloda Bazar, Gariyaband and Raipur districts",Chhattisgarh,HCG Raipur Private Limited,D-HRPL,2.28,1.14,0,1.14,0.02,LOW
-11.09,"Kabirdham, Raj Nandgaon and Kanker districts",Chhattisgarh,Adani Total Gas Ltd,D-ATGL,0.03,0.02,0,0.02,0,LOW
-11.10,"Mungeli, Bemetara, Durg, Balod and Dhamtari districts",Chhattisgarh,Adani Total Gas Ltd,D-ATGL,0.66,0.33,0,0.33,0,LOW
-11.11,"Jashpur, Raigarh, Janjgir-Champa and Mahasamund districts",Chhattisgarh,Adani Total Gas Ltd,D-ATGL,0.06,0.03,0,0.03,0,LOW
-11.16,"Mandi, Kullu, Kinnaur and Lahaul & Spiti districts",Himachal Pradesh,Gasonet Services (HP) Limited,D-GSHL,0.74,0.37,0,0.37,0.01,LOW
-11.17,Kangra and Chamba districts,Himachal Pradesh,Think Gas Himachal Private Limited,D-TGHPL,2,1,0,1,0.01,LOW
-11.18,"Jammu, Udhampur, Reasi, Samba and Kathua districts",Jammu And Kashmir,IOCL,D-IOCL,0.69,0.35,0,0.35,0.01,LOW
-11.19,"Gumla, Latehar, Lohardaga, Simdega, Garhwa and Khunti districts",Jharkhand,Adani Total Gas Ltd,D-ATGL,1.19,0.6,0,0.6,0.01,LOW
-11.20,Chikkaballapur district,Karnataka,Megha City Gas Distribution Private Limited,D-MCGDP,2.37,1.19,0,1.19,0.02,LOW
-11.21,"Idukki, Kottayam and Pattanamtitta districts",Kerala,Sholagasco Pvt Ltd,D-SPL,5.49,2.75,0,2.75,0.04,LOW
-11.22,"Agar Malwa, Neemuch, Mandsaur and Jhalawar districts","Madhya Pradesh, Rajasthan",Megha City Gas Distribution Private Limited,D-MCGDP,8.7,4.35,0,4.35,0.06,LOW
-11.23,"Burhanpur, Khandwa, Khargone and Harda districts",Madhya Pradesh,Adani Total Gas Ltd,D-ATGL,10.17,5.09,0,5.09,0.07,LOW
-11.24,"Tikamgarh, Niwari, Chattarpur and Panna districts",Madhya Pradesh,Adani Total Gas Ltd,D-ATGL,5.31,2.66,0,2.66,0.04,LOW
-11.25,"Betul, Chhindwara, Seoni and Balaghat districts",Madhya Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,3.6,1.8,0,1.8,0.03,LOW
-11.26,"Damoh, Jabalpur, Katni, Mandla, Umaria and Dindori districts",Madhya Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,5.51,2.76,0,2.76,0.04,LOW
-11.27,"Hoshangabad, Narsinghpur, Sagar and Vidisha districts",Madhya Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,5.28,2.64,0,2.64,0.04,LOW
-11.28,"Buldana, Nanded and Parbhani districts",Maharashtra,Maharashtra Natural Gas Limited,D-MNGL,14.79,7.4,0,7.4,0.11,LOW
-11.29,"Beed, Jalgaon and Jalna districts",Maharashtra,IOCL,D-IOCL,6.43,3.22,0,3.22,0.05,LOW
-11.30,"Akola, Hingoli and Washim districts",Maharashtra,Adani Total Gas Ltd,D-ATGL,2.8,1.4,0,1.4,0.02,LOW
-11.31,Amravati and Yavatmal districts,Maharashtra,Adani Total Gas Ltd,D-ATGL,3.14,1.57,0,1.57,0.02,LOW
-11.32,Chandrapur and Wardha districts,Maharashtra,Megha City Gas Distribution Private Limited,D-MCGDP,7.99,4,0,4,0.06,LOW
-11.33,Nagpur district,Maharashtra,HCG Nagpur Private Limited,D-HCGNG,14.77,7.39,0,7.39,0.11,LOW
-11.34,"Bhandara, Gondiya and Garchiroli districts",Maharashtra,Adani Total Gas Ltd,D-ATGL,2.6,1.3,0,1.3,0.02,LOW
-11.35,"Alirajpur, Nandurbar and Barwani districts","Madhya Pradesh, Maharashtra",Adani Total Gas Ltd,D-ATGL,12.49,6.25,0,6.25,0.09,LOW
-11.36,"Koraput, Malkangiri, and Nabarangpur districts",Odisha,Adani Total Gas Ltd,D-ATGL,0.04,0.02,0,0.02,0,LOW
-11.37,"Gajapati, Kandhamal, Boudh and Sonepur districts",Odisha,GAIL Gas Limited,D-GGL,0.25,0.13,0,0.13,0,LOW
-11.38,"Rayagada, Kalahandi, Bolangir and Nuapada districts",Odisha,Megha City Gas Distribution Private Limited,D-MCGDP,1.19,0.6,0,0.6,0.01,LOW
-11.39,Pathankot district,Punjab,IOCL,D-IOCL,1.9,0.95,0,0.95,0.01,LOW
-11.40,Tarn Taran district,Punjab,Megha City Gas Distribution Private Limited,D-MCGDP,2.06,1.03,0,1.03,0.01,LOW
-11.41,"Fazilka (except area already authorized), Ganganagar and Hanumangarh districts","Punjab, Rajasthan",Bharat Petroleum Corporation Limited,D-BPCL,9.54,4.77,2.5,2.27,0.03,LOW
-11.42,Bikaner and Churu districts,Rajasthan,Gasonet Services (RJ) Limited,D-GSRL,6.15,3.08,0,3.08,0.04,LOW
-11.43,"Jhunjhunu, Sikar and Nagaur districts",Rajasthan,IOCL,D-IOCL,28.12,14.06,0,14.06,0.2,MEDIUM
-11.44,"Dausa, Karauli, Sawai Madhopur and Tonk districts",Rajasthan,Hindustan Petroelum Corporation Limited,D-HPCL,26.97,13.49,0,13.49,0.2,MEDIUM
-11.45,Dharmapuri and Krishnagiri districts,Tamil Nadu,IOCL,D-IOCL,6.1,3.05,0,3.05,0.04,LOW
-11.46,"Tiruvannamalai, Villupuram and Kallakkurichi districts",Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,7.28,3.64,0,3.64,0.05,LOW
-11.47,Ariyalur and Perambalur districts,Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,2.95,1.48,0,1.48,0.02,LOW
-11.48,Namakkal and Tiruchirapalli districts,Tamil Nadu,IRM Energy Limited,D-IEL,17.84,8.92,0,8.92,0.13,LOW
-11.49,"Pudukottai, Sivaganga and Thanjavur districts",Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,4.62,2.31,0,2.31,0.03,LOW
-11.50,"Madurai, Theni and Virudhnagar districts",Tamil Nadu,IOCL,D-IOCL,12.33,6.17,0,6.17,0.09,LOW
-11.51,"Kanyakumari, Thoothukudi, Tiruneveli Kattabo and Tenkasi districts",Tamil Nadu,IOCL,D-IOCL,6.85,3.43,0,3.43,0.05,LOW
-11.52,Dindigul and Karur districts,Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,2.57,1.29,0,1.29,0.02,LOW
-11.53,The Nilgiris and Erode districts,Tamil Nadu,Bharat Petroleum Corporation Limited,D-BPCL,7.11,3.56,0,3.56,0.05,LOW
-11.54,"Nizamabad, Adilabad, Nirmal, Mancherial Kumuram Bheem Asifabad and Kamareddy districts",Telangana,Maharashtra Natural Gas Limited,D-MNGL,9.02,4.51,0,4.51,0.07,LOW
-11.55,"Jogulamba Gadwal, Nagarkurnool, Mahabubnagar, Narayanpet, Wanaparthy and Yadgir districts","Karnataka, Telangana",Megha City Gas Distribution Private Limited,D-MCGDP,7.67,3.84,6,0,0,LOW
-11.56,South Tripura and Sepahijala district,Tripura,North East Gas Distribution Company Limited,D-NEGDC,3.8,1.9,0,1.9,0.03,LOW
-11.57,"Dhalai, North Tripura, Unakoti and Khowai",Tripura,North East Gas Distribution Company Limited,D-NEGDC,3.26,1.63,0,1.63,0.02,LOW
-11.58,Amroha (except area already authorized) & Sambhal (except area already authorized) districts,Uttar Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,10.33,5.17,0,5.17,0.08,LOW
-11.59,Kasganj district,Uttar Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,2.4,1.2,0,1.2,0.02,LOW
-11.60,Purulia and Bankura districts,West Bengal,Bharat Petroleum Corporation Limited,D-BPCL,3.06,1.53,0,1.53,0.02,LOW
-11.61,"East Mednipore, West Mednipore and Jhargram districts",West Bengal,IOCL,D-IOCL,2.06,1.03,0,1.03,0.01,LOW
-11.62,Alipurduar and Koch Bihar,West Bengal,Bharat Petroleum Corporation Limited,D-BPCL,0.92,0.46,0,0.46,0.01,LOW
-11.63,"Banda, Chitrakoot and Mahoba",Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,6.94,3.47,0,3.47,0.05,LOW
-11.64,"Pauri Garhwal, Uttarkashi, Rudraprayag and Tehri Garhwal districts",Uttarakhand,Gasonet Services (UK) Limited,D-GSUL,2.28,1.14,0,1.14,0.02,LOW
-11.65,"Pithoragarh, Champawat, Almora, Chamoli and Bageshwar districts",Uttarakhand,Gasonet Services (UK) Limited,D-GSUL,0.26,0.13,0,0.13,0,LOW
-11A.01,"Lakhimpur Kheri, Sitapur, Bahraich, Shrawasti, Balrampur, Siddharth Nagar & Maharajganj districts",Uttar Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,55.38,27.69,0,27.69,0.4,MEDIUM
-11A.02,"Banka (Bihar), Dumka, Godda, Jamtara, Pakur & Sahibganj districts","Bihar, Jharkhand",Hindustan Petroelum Corporation Limited,D-HPCL,2.33,1.17,0,1.17,0.02,LOW
-11A.03,"Birbhum, Murshidabad, Maldah & Dakshin Dinajpur districts",West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,0.93,0.47,0,0.47,0.01,LOW
-11A.04,"Koriya, Surajpur, Balrampur and Surguja",Chhattisgarh,Bharat Petroleum Corporation Limited,D-BPCL,0.68,0.34,0,0.34,0,LOW
-11A.05,"Kondagaon, Bastar, Sukma, Narayanpur, Bijapur and Dantewada Districts",Chhattisgarh,GAIL Gas Limited,D-GGL,0.05,0.03,0,0.03,0,LOW
-11A.06,Yanam,Puducherry,HCG Yanam Private Limited,D-HCGYN,12,6,0,6,0.09,LOW
-12.01,Arunachal Pradesh State,Arunachal Pradesh,Consortium of BPCL & OIL,D-CBPOIL,12,6,0,6,0.09,LOW
-12.02,Meghalaya State,Meghalaya,HCG Meghalaya Private Limited,D-HCGML,12,6,0,6,0.09,LOW
-12.03,Manipur State,Manipur,Tripura Natural Gas Company Limited,D-TNGCL,0,0,0,0,0,LOW
-12.04,nagaland State,Nagaland,HPOIL Gas Private Limited,D-HGPL,0,0,0,0,0,LOW
-12.05,Sikkim State,Sikkim,Hindustan Petroelum Corporation Limited,D-HPCL,0,0,0,0,0,LOW
-12.06,"Anantnag, Bandipora, Baramulla, Budgam, Doda, Ganderbal, Kishtwar, Kulgam, Kupwara, Poonch, Pulwama, Rajouri, Ramban, Shopian, Srinagar districts","Jammu And Kashmir, Ladakh",Bharat Petroleum Corporation Limited,D-BPCL,0,0,0,0,0,LOW
-12A,Mizoram ,Mizoram,Tripura Natural Gas Company Limited,D-TNGCL,12,6,0,6,0.09,LOW
-2.01,Chandigarh,"Chandigarh, Haryana, Himachal Pradesh, Punjab",IndianOil-Adani Gas Private Limited,D-IAGPL,69.73,34.87,0,34.87,0.51,HIGH
-2.02,Allahabad,Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,23.77,11.89,0,11.89,0.17,MEDIUM
-2.03,Jhansi,Uttar Pradesh,Central UP Gas Limited,D-CUGL,9.97,4.99,0,4.99,0.07,LOW
-3.01,Jalandhar,Punjab,Adani Total Gas Ltd,D-ATGL,4.56,2.28,0,2.28,0.03,LOW
-3.02,Bhavnagar,Gujarat,Gujarat Energy Limited,D-GEL,77.83,38.92,0,38.92,0.57,HIGH
-3.03,Jamnagar,Gujarat,Gujarat Energy Limited,D-GEL,72.63,36.32,0,36.32,0.53,HIGH
-3.04,Kutch (West),Gujarat,Gujarat Energy Limited,D-GEL,35.06,17.53,0,17.53,0.25,MEDIUM
-3.05,Kutch (East)*,Gujarat,Jay Madhok Energy Private Limited,D-JMEPL,12,6,0,6,0.09,LOW
-3.06,Ludhiana,Punjab,Jay Madhok Energy Private Limited,D-JMEPL,12,6,0,6,0.09,LOW
-4.01,Bengaluru Rural and Urban Districts,Karnataka,GAIL Gas Limited,D-GGL,286.12,143.06,0,143.06,2.08,HIGH
-4.02,Panipat District,Haryana,IndianOil-Adani Gas Private Limited,D-IAGPL,39.77,19.89,0,19.89,0.29,MEDIUM
-4.03,Palghar District & Thane Rural,Maharashtra,Gujarat Energy Limited,D-GEL,81.75,40.88,0,40.88,0.59,HIGH
-4.04,Raigarh District (EAAA),Maharashtra,Mahanagar Gas Ltd,D-MGL,130.27,65.14,0,65.14,0.95,HIGH
-4.05,UT of Dadra & Nagar Haveli,Dadra and Nagar Haveli and Daman and Diu,Gujarat Energy Limited,D-GEL,12.01,6.01,0,6.01,0.09,LOW
-4.06,UT of Daman,Dadra and Nagar Haveli and Daman and Diu,IndianOil-Adani Gas Private Limited,D-IAGPL,4.85,2.43,0,2.43,0.04,LOW
-4.07,Amritsar  District,Punjab,Gujarat Energy Limited,D-GEL,13.48,6.74,0,6.74,0.1,LOW
-4.08,Pune District (EAAA),Maharashtra,Torrent Gas Limited,D-TGL,175.18,87.59,0,87.59,1.27,HIGH
-4.09,Ernakulam District,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,40.65,20.33,0,20.33,0.3,MEDIUM
-5.01,Udham Singh Nagar District,Uttarakhand,IndianOil-Adani Gas Private Limited,D-IAGPL,14.88,7.44,0,7.44,0.11,LOW
-5.02,Haridwar District,Uttarakhand,Haridwar Natural Gas Private Limited,D-HNGPL,13.67,6.84,0,6.84,0.1,LOW
-5.03,East Godavari District (EAAA),Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,5.1,2.55,0,2.55,0.04,LOW
-5.04,West Godavari District,Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,6.03,3.02,0,3.02,0.04,LOW
-5.05,Tumkur District,Karnataka,Megha City Gas Distribution Private Limited,D-MCGDP,14.58,7.29,0,7.29,0.11,LOW
-5.06,Krishna District (EAAA),Andhra Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,27.83,13.92,0,13.92,0.2,MEDIUM
-5.07,Dharwad  District,Karnataka,IndianOil-Adani Gas Private Limited,D-IAGPL,7.97,3.99,0,3.99,0.06,LOW
-5.08,Belgaum District,Karnataka,Megha City Gas Distribution Private Limited,D-MCGDP,18,9,0,9,0.13,LOW
-6.01,Bhatinda  District,Punjab,Gujarat Energy Limited,D-GEL,10.42,5.21,0,5.21,0.08,LOW
-6.02,Saharanpur District,Uttar Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,13.98,6.99,0,6.99,0.1,LOW
-6.03,Amreli District,Gujarat,Gujarat Energy Limited,D-GEL,25.66,12.83,0,12.83,0.19,MEDIUM
-6.04,Patan District,Gujarat,Sabarmati Gas Limited,D-SGL,54.74,27.37,0,27.37,0.4,MEDIUM
-6.05,Dahej Vagra Taluka,Gujarat,Gujarat Energy Limited,D-GEL,7.46,3.73,0,3.73,0.05,LOW
-6.06,Rupnagar District,Punjab,Bharat Petroleum Corporation Limited,D-BPCL,9.68,4.84,0,4.84,0.07,LOW
-6.07,North Goa District,Goa,Goa Natural Gas Pvt Ltd,D-GNGPL,7.91,3.96,0.5,3.46,0.05,LOW
-6.08,Dahod District,Gujarat,Gujarat Energy Limited,D-GEL,23.82,11.91,0,11.91,0.17,MEDIUM
-6.09,Banaskantha District,Gujarat,IRM Energy Limited,D-IEL,114.09,57.05,0,57.05,0.83,HIGH
-6.10,Anand District (EAAA),Gujarat,Gujarat Energy Limited,D-GEL,53.38,26.69,0,26.69,0.39,MEDIUM
-6.11,Panchmahal District,Gujarat,Gujarat Energy Limited,D-GEL,66.08,33.04,0,33.04,0.48,HIGH
-6.12,Fatehgarh Sahib District,Punjab,IRM Energy Limited,D-IEL,11.51,5.76,0,5.76,0.08,LOW
-6.13,Yamunanagar District,Haryana,Bharat Petroleum Corporation Limited,D-BPCL,20,10,0,10,0.15,MEDIUM
-6.14,Ratnagiri District,Maharashtra,Mahanagar Gas Ltd,D-MGL,34.93,17.47,0,17.47,0.25,MEDIUM
-6.15,Rewari District,Haryana,Indraprastha Gas Ltd,D-IGL,118.95,59.48,0,59.48,0.86,HIGH
-6.16,Dhar District,Madhya Pradesh,Naveriya Gas Private Limited,D-NGPL,9.16,4.58,0,4.58,0.07,LOW
-6.17,Rohtak District,Haryana,Bharat Petroleum Corporation Limited,D-BPCL,42.95,21.48,0,21.48,0.31,MEDIUM
-6.18,Ahmedabad District (EAAA),Gujarat,Gujarat Energy Limited,D-GEL,56.75,28.38,0,28.38,0.41,MEDIUM
-7.01,Solapur District,Maharashtra,IMC Limited,D-IMCL,28.67,14.34,0,14.34,0.21,MEDIUM
-8.01,South Goa District,Goa,IndianOil-Adani Gas Private Limited,D-IAGPL,6.21,3.11,0,3.11,0.05,LOW
-8.02,Karnal District,Haryana,Indraprastha Gas Ltd,D-IGL,64.09,32.05,0,32.05,0.47,HIGH
-8.03,Ambala & Kurukshetra Districts,Haryana,HPOIL Gas Private Limited,D-HGPL,23.79,11.9,0,11.9,0.17,MEDIUM
-8.04,Kolhapur District,Maharashtra,HPOIL Gas Private Limited,D-HGPL,31.16,15.58,0,15.58,0.23,MEDIUM
-8.05,Bulandshahr (part) District,Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,36.22,18.11,0,18.11,0.26,MEDIUM
-8.06,Bagpat District,Uttar Pradesh,THINK Gas Bagpat Private Limited,D-TGBPL1,52.83,26.42,0,26.42,0.38,MEDIUM
-9.01,"Srikakulam, Visakhapatnam & Vizianagaram Districts",Andhra Pradesh,IOCL,D-IOCL,12.15,6.08,0,6.08,0.09,LOW
-9.02,"Cachar, Hailakandi & Karimganj Districts",Assam,Purba Bharati Gas Private Limited,D-PBGPL,0.59,0.3,0,0.3,0,LOW
-9.03,Kamrup & Kamrup Metropolitan Districts,Assam,Purba Bharati Gas Private Limited,D-PBGPL,1.85,0.93,0,0.93,0.01,LOW
-9.04,"Aurangabad, Kaimur & Rohtas Districts",Bihar,IOCL,D-IOCL,21.42,10.71,0,10.71,0.16,MEDIUM
-9.05,Begusarai District,Bihar,THINK Gas Begusarai Private Limited,D-TGBPL2,9.53,4.77,0,4.77,0.07,LOW
-9.06,Gaya & Nalanda Districts,Bihar,IndianOil-Adani Gas Private Limited,D-IAGPL,15.37,7.69,0,7.69,0.11,LOW
-9.07,Diu & Gir Somnath Districts,"Dadra and Nagar Haveli and Daman and Diu, Gujarat",IRM Energy Limited,D-IEL,21.41,10.71,0,10.71,0.16,MEDIUM
-9.08,Surendranagar District (EAAA) & Morbi District (EAAA),Gujarat,Adani Total Gas Ltd,D-ATGL,33.24,16.62,0,16.62,0.24,MEDIUM
-9.09,Barwala & Ranpur Talukas,Gujarat,Adani Total Gas Ltd,D-ATGL,8.04,4.02,0,4.02,0.06,LOW
-9.10,"Navsari District (EAAA), Surat District (EAAA), Tapi District (EAAA) & the Dangs District",Gujarat,Adani Total Gas Ltd,D-ATGL,14.91,7.46,0,7.46,0.11,LOW
-9.11,Junagadh District,Gujarat,Torrent Gas Limited,D-TGL,26.11,13.06,3,10.06,0.15,MEDIUM
-9.12,Kheda District (EAAA) & Mahisagar District,Gujarat,Adani Total Gas Ltd,D-ATGL,49.16,24.58,0,24.58,0.36,MEDIUM
-9.13,Narmada (Rajpipla) District,Gujarat,Gujarat Energy Limited,D-GEL,13.55,6.78,0,6.78,0.1,LOW
-9.14,Porbandar District,Gujarat,Adani Total Gas Ltd,D-ATGL,8.04,4.02,0,4.02,0.06,LOW
-9.15,"Panchkula District (EAAA), Sirmaur, Shimla & Solan (EAAA) Districts","Haryana, Himachal Pradesh",IndianOil-Adani Gas Private Limited,D-IAGPL,2.67,1.34,0,1.34,0.02,LOW
-9.16,"Bhiwani, Charkhi Dadri & Mahendragarh Districts",Haryana,Adani Total Gas Ltd,D-ATGL,62.38,31.19,0,31.19,0.45,HIGH
-9.17,Hisar District,Haryana,HCG (KCE) Private Limited,D-HCGKC,23.2,11.6,0,11.6,0.17,MEDIUM
-9.18,Jhajjar District,Haryana,HCG (KCE) Private Limited,D-HCGKC,12,6,0,6,0.09,LOW
-9.19,Sonipat District (EAAA) & Jind District,Haryana,Hindustan Petroelum Corporation Limited,D-HPCL,64.18,32.09,0,32.09,0.47,HIGH
-9.20,Nuh and Palwal Distircts,Haryana,Adani Total Gas Ltd,D-ATGL,90.36,45.18,0,45.18,0.66,HIGH
-9.21,"Bilaspur, Hamirpur & Una Districts",Himachal Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,3.81,1.91,0,1.91,0.03,LOW
-9.22,"Bokaro, Hazaribagh & Ramgarh Districts",Jharkhand,IOCL,D-IOCL,9.78,4.89,0,4.89,0.07,LOW
-9.23,Giridih & Dhanbad Districts,Jharkhand,GAIL Gas Limited,D-GGL,5.39,2.7,0,2.7,0.04,LOW
-9.24,Chitradurga & Davanagere Districts,Karnataka,Mahanagar Gas Ltd,D-MGL,18.92,9.46,0,9.46,0.14,LOW
-9.25,Udupi District,Karnataka,Adani Total Gas Ltd,D-ATGL,9.32,4.66,0,4.66,0.07,LOW
-9.26,Ballari & Gadag Districts,Karnataka,Bharat Petroleum Corporation Limited,D-BPCL,11.08,5.54,0,5.54,0.08,LOW
-9.27,Bidar District,Karnataka,Bharat Petroleum Corporation Limited,D-BPCL,7.79,3.9,0,3.9,0.06,LOW
-9.28,Dakshina Kannada District*,Karnataka,GAIL Gas Limited,D-GGL,17.29,8.65,0,8.65,0.13,LOW
-9.29,Ramanagara District,Karnataka,Maharashtra Natural Gas Limited,D-MNGL,6.94,3.47,0,3.47,0.05,LOW
-9.30,Kozhikode & Wayanad Districts,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,13.99,7,0,7,0.1,LOW
-9.31,Malappuram District,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,13.81,6.91,0,6.91,0.1,LOW
-9.32,"Kannur, Kasaragod & Mahe Districts","Kerala, Puducherry",IndianOil-Adani Gas Private Limited,D-IAGPL,12.55,6.28,0,6.28,0.09,LOW
-9.33,Palakkad & Thrissur Districts,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,26.65,13.33,0,13.33,0.19,MEDIUM
-9.34,Bhopal & Rajgarh Districts,Madhya Pradesh,THINK Gas Bhopal Private Limited,D-TGBPL3,50.98,25.49,0,25.49,0.37,MEDIUM
-9.35,Guna District,Madhya Pradesh,IOCL,D-IOCL,4.57,2.29,0,2.29,0.03,LOW
-9.36,Rewa District,Madhya Pradesh,IOCL,D-IOCL,5.39,2.7,0,2.7,0.04,LOW
-9.37,Satna & Shandol Districts,Madhya Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,5.72,2.86,0,2.86,0.04,LOW
-9.38,Ahmednagar & Aurangabad Districts,Maharashtra,Bharat Petroleum Corporation Limited,D-BPCL,80.74,40.37,0,40.37,0.59,HIGH
-9.39,"Valsad (EAAA), Dhule & Nashik Districts","Gujarat, Maharashtra",Maharashtra Natural Gas Limited,D-MNGL,73.1,36.55,0,36.55,0.53,HIGH
-9.40,Latur & Osmanabad Districts,Maharashtra,Mahanagar Gas Ltd,D-MGL,50.46,25.23,0,25.23,0.37,MEDIUM
-9.41,Sangli & Satara Districts,Maharashtra,Bharat Petroleum Corporation Limited,D-BPCL,51.58,25.79,0,25.79,0.37,MEDIUM
-9.42,Sindhudurg District,Maharashtra,Maharashtra Natural Gas Limited,D-MNGL,13.57,6.79,0,6.79,0.1,LOW
-9.43,Angul & Dhekanal Districts,Odisha,Bharat Petroleum Corporation Limited,D-BPCL,2.78,1.39,0,1.39,0.02,LOW
-9.44,Sundargarh & Jharsuguda Districts,Odisha,GAIL Gas Limited,D-GGL,2.06,1.03,0,1.03,0.01,LOW
-9.45,"Balasore, Bhadrak & Mayurbhanj Districts",Odisha,Adani Total Gas Ltd,D-ATGL,6.11,3.06,0,3.06,0.04,LOW
-9.46,"Bargarh, Debagarh & Sambalpur Districts",Odisha,Bharat Petroleum Corporation Limited,D-BPCL,1.65,0.83,0,0.83,0.01,LOW
-9.47,"Ganjam, Nayagarh & Puri Districts",Odisha,GAIL Gas Limited,D-GGL,7.15,3.58,0,3.58,0.05,LOW
-9.48,Jagatsinghpur & Kendrapara Districts,Odisha,Bharat Petroleum Corporation Limited,D-BPCL,2.39,1.2,0,1.2,0.02,LOW
-9.49,Jajpur & Kendujhar Districts,Odisha,Bharat Petroleum Corporation Limited,D-BPCL,5,2.5,0,2.5,0.04,LOW
-9.50,Karaikal & Nagapattinam Districts,"Puducherry, Tamil Nadu",Torrent Gas Limited,D-TGL,3.57,1.79,0,1.79,0.03,LOW
-95.01,Faridabad-2,Haryana,Adani Total Gas Ltd,D-ATGL,12,6,0,6,0.09,LOW
-95.02,Faridabad-1,Haryana,Indraprastha Gas Ltd,D-IGL,12,6,0,6,0.09,LOW
-95.03,Gurugram-1,Haryana,Indraprastha Gas Ltd,D-IGL,12,6,0,6,0.09,LOW
-9.51,Puducherry District,Puducherry,East Coast Natural Gas Distribution Pvt Ltd,D-ECNGD,0.7,0.35,0,0.35,0.01,LOW
-9.52,"SAS Nagar District (EAAA), Patiala & Sangrur Districts",Punjab,Torrent Gas Limited,D-TGL,34.58,17.29,0,17.29,0.25,MEDIUM
-9.53,"Ludhiana District (EAAA), Barnala & Moga Districts",Punjab,THINK Gas Ludhiana Private Limited,D-TGLPL,44.53,22.27,0,22.27,0.32,MEDIUM
-9.54,"Jalandhar District (EAAA), Kapurthala & SBS Nagar Districts",Punjab,THINK Gas Ludhiana Private Limited,D-TGLPL,21.69,10.85,0,10.85,0.16,MEDIUM
-9.55,"Barmer, Jaisalmer & Jodhpur Districts",Rajasthan,AGP CGD Private Limited,D-ACPL,54.26,27.13,0,27.13,0.39,MEDIUM
-9.56,Alwar (Other than Bhiwadi) & Jaipur Districts,Rajasthan,Torrent Gas Jaipur Private Limited,D-TGJPL,138.46,69.23,0,69.23,1.01,HIGH
-9.57,"Kota District (EAAA), Baran & Chittorgarh (Only Rawatbhata Taluka) Districts",Rajasthan,Torrent Gas Limited,D-TGL,24.43,12.22,0,12.22,0.18,MEDIUM
-9.58,Bhilwara & Bundi Districts,Rajasthan,Adani Total Gas Ltd,D-ATGL,20.94,10.47,0,10.47,0.15,MEDIUM
-9.59,Chittorgarh (Other than Rawatbhata Taluka) & Udaipur Districts,Rajasthan,Adani Total Gas Ltd,D-ATGL,53.81,26.91,0,26.91,0.39,MEDIUM
-9.60,Dholpur District,Rajasthan,Dholpur CGD Private Limited,D-DCPL,12.41,6.21,0,6.21,0.09,LOW
-9.61,Kanchipuram District,Tamil Nadu,AGP CGD Private Limited,D-ACPL,69.71,34.86,0,34.86,0.51,HIGH
-9.62,Chennai & Tiruvallur Districts,Tamil Nadu,Torrent Gas Chennai Private Limited,D-TGCPL,102.54,51.27,0,51.27,0.74,HIGH
-9.63,Coimbatore District,Tamil Nadu,IOCL,D-IOCL,26.86,13.43,0,13.43,0.2,MEDIUM
-9.64,"Cuddalore, Nagapattinam & Tiruvarur Districts",Tamil Nadu,Adani Total Gas Ltd,D-ATGL,5.46,2.73,0,2.73,0.04,LOW
-9.65,Ramanathapuram District,Tamil Nadu,AGP CGD Private Limited,D-ACPL,7.82,3.91,0,3.91,0.06,LOW
-9.66,Salem District,Tamil Nadu,IOCL,D-IOCL,10.75,5.38,0,5.38,0.08,LOW
-9.67,Tiruppur District,Telangana,Adani Total Gas Ltd,D-ATGL,14.56,7.28,0,7.28,0.11,LOW
-9.68,Bhadradri Kothagudem & Khamman Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,10.75,5.38,0,5.38,0.08,LOW
-9.69,"Jagtial, Peddapalli, Karimnagar & Rajanna Sircilla Districts",Telangana,IOCL,D-IOCL,4.9,2.45,0,2.45,0.04,LOW
-9.70,"Jangaon, Jayashankar Bhupalpally, Mahabubabad, Warangal Urban & Warangal Rural Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,10.15,5.08,0,5.08,0.07,LOW
-97.01,Patna District,Bihar,GAIL India Limited,D-GIL,64.76,32.38,0,32.38,0.47,HIGH
-97.02,East Singhbhum District,Jharkhand,GAIL India Limited,D-GIL,7.67,3.84,0,3.84,0.06,LOW
-97.03,Ranchi District,Jharkhand,GAIL India Limited,D-GIL,20.25,10.13,0,10.13,0.15,MEDIUM
-97.04,Khordha District,Odisha,GAIL India Limited,D-GIL,19.5,9.75,0,9.75,0.14,LOW
-97.05,Cuttack District,Odisha,GAIL India Limited,D-GIL,7.34,3.67,0,3.67,0.05,LOW
-97.06,Varanasi District,Uttar Pradesh,GAIL India Limited,D-GIL,64.46,32.23,0,32.23,0.47,HIGH
-9.71,"Medak, Siddipet & Sangareddy Districts",Telangana,Torrent Gas Limited,D-TGL,13.91,6.96,0,6.96,0.1,LOW
-9.72,"Medchal-Malkajgiri, Ranga Reddy & Vikarabad Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,22.77,11.39,0,11.39,0.17,MEDIUM
-9.73,Nalgonda Suryapet & Yadadri Bhuvanagiri Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,12.82,6.41,0,6.41,0.09,LOW
-9.74,Gomati District,Tripura,Tripura Natural Gas Company Limited,D-TNGCL,9.99,5,0,5,0.07,LOW
-9.75,West Tripura (EAAA) District,Uttar Pradesh,Tripura Natural Gas Company Limited,D-TNGCL,15.13,7.57,0,7.57,0.11,LOW
-9.76,"Bulandshahr District (EAAA), Aligarh & Hathras Districts",Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,34.23,17.12,2.5,14.62,0.21,MEDIUM
-9.77,"Allahabad District (EAAA), Bhadohi & Kaushambi Districts",Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,26.15,13.08,0,13.08,0.19,MEDIUM
-9.78,"Amethi, Pratapgarh & Raebareli Districts",Uttar Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,26.58,13.29,0,13.29,0.19,MEDIUM
-9.79,"Auraiya, Kanpur Dehat & Etawah Districts",Uttar Pradesh,Torrent Gas Limited,D-TGL,63.28,31.64,0,31.64,0.46,HIGH
-9.80,Faizabad & Sultanpur Districts,Uttar Pradesh,Green Gas Limited,D-GGL1,7.37,3.69,0,3.69,0.05,LOW
-98.01,Khurja,Uttar Pradesh,Adani Total Gas Ltd,D-ATGL,32.82,16.41,0,16.41,0.24,MEDIUM
-98.02,"Surat, Bharuch, Ankleshwar",Gujarat,Gujarat Energy Limited,D-GEL,457.91,228.96,0,228.96,3.33,HIGH
-98.03,Moradabad,Uttar Pradesh,Torrent Gas Limited,D-TGL,37.14,18.57,0,18.57,0.27,MEDIUM
-98.04,Nadiad,Gujarat,Gujarat Energy Limited,D-GEL,55.92,27.96,0,27.96,0.41,MEDIUM
-98.05,Navsari,Gujarat,Gujarat Energy Limited,D-GEL,64.35,32.18,0,32.18,0.47,HIGH
-98.06,Rajkot,Gujarat,Gujarat Energy Limited,D-GEL,264.87,132.44,0,132.44,1.92,HIGH
-98.07,Surendranagar,Gujarat,Gujarat Energy Limited,D-GEL,58.02,29.01,0,29.01,0.42,MEDIUM
-98.08,Ahmedabad City and Daskroi Area,Gujarat,Adani Total Gas Ltd,D-ATGL,333.01,166.51,0,166.51,2.42,HIGH
-98.09,Hazira,Gujarat,Gujarat Energy Limited,D-GEL,9.27,4.64,0,4.64,0.07,LOW
-9.81,"Gorakhpur, Sant Kabir Nagar & Kushinagar Districts",Uttar Pradesh,Torrent Gas Limited,D-TGL,51.07,25.54,0,25.54,0.37,MEDIUM
-98.10,Valsad,Gujarat,Gujarat Energy Limited,D-GEL,97.61,48.81,0,48.81,0.71,HIGH
-98.11,Anand area including Kanjari & Vadtal Villages (in Kheda District),Gujarat,Charotar Gas Sahakari Manldi Ltd,D-CGSML,44.73,22.37,0,22.37,0.33,MEDIUM
-98.12,Bhiwadi (in Alwar District),Rajasthan,Haryana City Gas Distribution (Bhiwadi) Limited,D-HCGDB,17.98,8.99,0,8.99,0.13,LOW
-98.13,Gurugram-2,Haryana,Haryana City Gas Distribution Limited,D-HCGDL,227.52,113.76,0,113.76,1.65,HIGH
-9.82,"Meerut District (EAAA), Muzaffarnagar & Shamli Districts",Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,77.3,38.65,0,38.65,0.56,HIGH
-9.83,Moradabad (EAAA) District,Uttar Pradesh,Torrent Gas Limited,D-TGL,25.08,12.54,0,12.54,0.18,MEDIUM
-9.84,Unnao (EAAA) District,Uttarakhand,Green Gas Limited,D-GGL1,2.91,1.46,0,1.46,0.02,LOW
-9.85,Dehradun District,West Bengal,GAIL Gas Limited,D-GGL,14.61,7.31,0,7.31,0.11,LOW
-9.86,Burdwan District,West Bengal,IndianOil-Adani Gas Private Limited,D-IAGPL,11.62,5.81,0,5.81,0.08,LOW
-99.01,National Capital Territory of Delhi,Delhi,Indraprastha Gas Ltd,D-IGL,2061.11,1030.56,0,1030.56,14.97,HIGH
-99.02,Mumbai & Greater Mumbai,Maharashtra,Mahanagar Gas Ltd,D-MGL,674.45,337.23,0,337.23,4.9,HIGH
-99.03,Bareilly,Uttar Pradesh,Central UP Gas Limited,D-CUGL,29.41,14.71,0,14.71,0.21,MEDIUM
-99.04,Kanpur,Uttar Pradesh,Central UP Gas Limited,D-CUGL,77.86,38.93,0,38.93,0.57,HIGH
-99.05,"Pune City including Pimpri - Chichwad & adjoining contigeneous areas  Hinjewadi, Chakan, Talegaon",Maharashtra,Maharashtra Natural Gas Limited,D-MNGL,455.68,227.84,0,227.84,3.31,HIGH
-99.06,Vijaywada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,20.37,10.19,0,10.19,0.15,MEDIUM
-99.07,Thane urban and adjoining Municipalities,Maharashtra,Mahanagar Gas Ltd,D-MGL,754.47,377.24,0,377.24,5.48,HIGH
-99.08,Indore (including Ujjain City),Madhya Pradesh,Aavantika Gas Limited,D-AGL,89.33,44.67,0,44.67,0.65,HIGH
-99.09,Hyderabad,Telangana,Bhagyanagar Gas Limited,D-BGL,141.33,70.67,0,70.67,1.03,HIGH
-99.10,Agra,Uttar Pradesh,Green Gas Limited,D-GGL1,68.76,34.38,0,34.38,0.5,HIGH
-99.11,Gandhinagar Mehsana Sabarkantha,Gujarat,"Gujarat Energy Limited, Sabarmati Gas Limited",D-GEL,694.34,347.17,0,347.17,5.04,HIGH
-99.12,Gwalior,Madhya Pradesh,Aavantika Gas Limited,D-AGL,33.3,16.65,0,16.65,0.24,MEDIUM
-99.13,Firozabad  (Taj Trapezium Zone),"Rajasthan, Uttar Pradesh",GAIL Gas Limited,D-GGL,86.2,43.1,0,43.1,0.63,HIGH
-99.14,Kolkata Muncipal Corporation and Parts of Adjoining Districts,West Bengal,Bengal Gas Company Limited,D-BGCL,21.88,10.94,0,10.94,0.16,MEDIUM
-99.15,Upper Assam,Assam,Assam Gas Company Limited,D-AGCL,24.11,12.06,0,12.06,0.18,MEDIUM
-99.16,Agartala,Tripura,Tripura Natural Gas Company Limited,D-TNGCL,34.63,17.32,0,17.32,0.25,MEDIUM
-99.17,Lucknow,Uttar Pradesh,Green Gas Limited,D-GGL1,94.3,47.15,0,47.15,0.69,HIGH
-99.18,Vadodara,Gujarat,Vadodara Gas Limited,D-VGL,156.23,78.12,0,78.12,1.13,HIGH
-99.19,Ghaziabad & Hapur Districts,Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,296.23,148.12,0,148.12,2.15,HIGH
-99.20,Gautam Budh Nagar District,Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,337.8,168.9,0,168.9,2.45,HIGH
-NA.01,Vadodara,Gujarat,—,—,0,0,0,0,0,LOW
-NA.03,Ahmedabad City ,Gujarat,—,—,0,0,0,0,0,LOW
-NA.04,Gandhinagar,Gujarat,Gujarat Energy Limited,D-GEL,12,6,0,6,0.09,LOW
+10.01,Anantapur and YSR (Kadapa) Districts,Andhra Pradesh,AGP City Gas Private Limited,D-ACGPL,23.85,11.93,0.0,11.93,0.09,MEDIUM
+10.02,Sri Potti Sriramulu Nellore District,Andhra Pradesh,AGP City Gas Private Limited,D-ACGPL,17.17,8.59,0.0,8.59,0.06,LOW
+10.03,"Chittoor, Kolar and Vellore Districts","Andhra Pradesh, Karnataka, Tamil Nadu",AGP City Gas Private Limited,D-ACGPL,59.93,29.97,0.0,29.97,0.22,MEDIUM
+10.04,"Araria, Purnia, Katihar and Kishanganj Districts",Bihar,IOCL,D-IOCL,11.36,11.36,0.0,11.36,0.08,MEDIUM
+10.05,"Arwal, Jehanabad, Bhojpur and Buxar Districts",Bihar,IOCL,D-IOCL,30.8,15.4,0.0,15.4,0.11,MEDIUM
+10.06,"Khagaria, Saharsa and Madhepura Districts",Bihar,IOCL,D-IOCL,8.13,4.07,0.0,4.07,0.03,LOW
+10.07,"Lakhisarai, Munger and Bhagalpur Districts",Bihar,IOCL,D-IOCL,15.3,7.65,0.0,7.65,0.06,LOW
+10.08,"Muzaffarpur, Vaishali, Saran and Samastipur Districts",Bihar,IOCL,D-IOCL,101.42,50.71,0.0,50.71,0.37,HIGH
+10.09,Nawada and Koderma Districts,"Bihar, Jharkhand",IOCL,D-IOCL,6.0,3.0,0.0,3.0,0.02,LOW
+1.01,Dewas,Madhya Pradesh,GAIL Gas Limited,D-GGL,28.65,14.33,0.0,14.33,0.1,MEDIUM
+10.10,"Sheikhpura, Jamui and Deoghar Districts","Bihar, Jharkhand",IOCL,D-IOCL,11.74,5.87,0.0,5.87,0.04,LOW
+10.11,Kaithal District,Haryana,Indraprastha Gas Ltd,D-IGL,21.23,10.62,0.0,10.62,0.08,MEDIUM
+10.12,"Sirsa, Fatehabad and Mansa (Punjab) Districts","Haryana, Punjab",Gujarat Energy Limited,D-GEL,34.78,17.39,0.0,17.39,0.13,MEDIUM
+10.13,Chatra and Palamu Districts,Jharkhand,Bharat Petroleum Corporation Limited,D-BPCL,6.43,3.22,0.0,3.22,0.02,LOW
+10.14,Seraikela-Kharsawan District,Jharkhand,GAIL Gas Limited,D-GGL,9.37,4.69,0.0,4.69,0.03,LOW
+10.15,West Singhbhum District,Jharkhand,GAIL Gas Limited,D-GGL,0.36,0.18,0.0,0.18,0.0,LOW
+10.16,"Bagalkot, Koppal and Raichur Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,29.76,14.88,0.0,14.88,0.11,MEDIUM
+10.17,"Chikkamagaluru, Hassan and Kodagu Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,19.18,9.59,0.0,9.59,0.07,LOW
+10.18,Kalaburagi and Vijayapura Districts,Karnataka,AGP City Gas Private Limited,D-ACGPL,42.97,21.49,0.0,21.49,0.16,MEDIUM
+10.19,"Mysuru, Mandya and Chamarajanagar Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,47.68,23.84,0.0,23.84,0.17,MEDIUM
+1.02,Kota,Rajasthan,Rajasthan State Gas Limited,D-RSGL,40.55,20.28,0.0,20.28,0.15,MEDIUM
+10.20,"Uttara Kannada, Haveri and Shivamogga Districts",Karnataka,AGP City Gas Private Limited,D-ACGPL,35.6,17.8,0.0,17.8,0.13,MEDIUM
+10.21,"Alapuzzha, Kollam and Thiruvananthapuram Districts",Kerala,AGP City Gas Private Limited,D-ACGPL,78.24,39.12,0.0,39.12,0.28,HIGH
+10.22,Ashoknagar District,Madhya Pradesh,IOCL,D-IOCL,2.21,1.11,0.0,1.11,0.01,LOW
+10.23,Gwalior (EAAA) District and Sheopur District,Madhya Pradesh,Rajasthan State Gas Limited,D-RSGL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+10.24,Morena District,Madhya Pradesh,IOCL,D-IOCL,16.88,8.44,0.0,8.44,0.06,LOW
+10.25,"Raisen, Shajapur and Sehore Districts",Madhya Pradesh,GAIL Gas Limited,D-GGL,25.04,12.52,0.0,12.52,0.09,MEDIUM
+10.26,Shivpuri District,Madhya Pradesh,THINK Gas Bhopal Private Limited,D-TGBPL3,18.4,9.2,0.0,9.2,0.07,LOW
+10.27,Sidhi and Singrauli Districts,Madhya Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,2.94,1.47,0.0,1.47,0.01,LOW
+10.28,"Ujjain (EAAA) District, Dewas (EAAA) District and Indore (EAAA) District",Madhya Pradesh,Gujarat Energy Limited,D-GEL,38.8,19.4,0.0,19.4,0.14,MEDIUM
+10.29,"Anuppur, Bilaspur and Korba Districts","Chhattisgarh, Madhya Pradesh",Adani Total Gas Ltd,D-ATGL,1.73,0.87,0.0,0.87,0.01,LOW
+1.03,Mathura,Uttar Pradesh,Torrent Gas Limited,D-TGL,56.86,28.43,0.0,28.43,0.21,MEDIUM
+10.30,"Jhabua, Banswara, Ratlam and Dungarpur Districts","Madhya Pradesh, Rajasthan",Gujarat Energy Limited,D-GEL,42.78,21.39,0.0,21.39,0.16,MEDIUM
+10.31,"Jhansi (EAAA) District, Bhind, Jalaun, Lalitpur and Datia Districts","Madhya Pradesh, Uttar Pradesh",Adani Total Gas Ltd,D-ATGL,44.6,22.3,0.0,22.3,0.16,MEDIUM
+10.32,"Ferozepur, Faridkot and Sri Muktsar Sahib Districts",Punjab,Gujarat Energy Limited,D-GEL,17.12,8.56,0.0,8.56,0.06,LOW
+10.33,Hoshiarpur and Gurdaspur Districts,Punjab,Gujarat Energy Limited,D-GEL,17.42,8.71,0.0,8.71,0.06,LOW
+10.34,"Ajmer, Pali and Rajsamand Districts",Rajasthan,Indraprastha Gas Ltd,D-IGL,108.44,54.22,0.0,54.22,0.39,HIGH
+10.35,Jalore and Sirohi Districts,Rajasthan,Gujarat Energy Limited,D-GEL,46.17,23.09,0.0,23.09,0.17,MEDIUM
+10.36,"Azamgarh, Mau and Ballia Districts",Uttar Pradesh,Torrent Gas Limited,D-TGL,65.95,32.98,0.0,32.98,0.24,HIGH
+10.37,"Bareilly (EAAA) District, Pilibhit and Rampur Districts",Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,53.94,26.97,0.0,26.97,0.2,MEDIUM
+10.38,Basti and Ambedkarnagar Districts,Uttar Pradesh,Torrent Gas Limited,D-TGL,39.96,19.98,0.0,19.98,0.15,MEDIUM
+10.39,"Farrukhabad, Etah and Hardoi Districts",Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,55.5,27.75,0.0,27.75,0.2,MEDIUM
+1.04,Kakinada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,13.6,6.8,0.0,6.8,0.05,LOW
+10.40,Gonda and Barabanki Districts,Uttar Pradesh,Torrent Gas Limited,D-TGL,94.99,47.5,0.0,47.5,0.35,HIGH
+10.41,Jaunpur and Ghazipur Districts,Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,35.45,17.73,0.0,17.73,0.13,MEDIUM
+10.42,"Kanpur (EAAA) District, Fatehpur and Hamirpur Districts",Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,50.61,25.31,0.0,25.31,0.18,MEDIUM
+10.43,Mainpuri and Kannauj Districts,Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,41.24,20.62,0.0,20.62,0.15,MEDIUM
+10.44,"Mirzapur, Chandauli and Sonbhadra Districts",Uttar Pradesh,GAIL Gas Limited,D-GGL,42.61,21.31,0.0,21.31,0.16,MEDIUM
+10.45,Shahjahanpur and Budaun Districts,Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,45.11,22.56,6.0,16.56,0.12,MEDIUM
+10.46,Bijnor and Nainital Districts,Uttar Pradesh,Hindustan Petroelum Corporation Limited,D-HPCL,33.35,16.68,0.0,16.68,0.12,MEDIUM
+10.47,"Darjeeling, Jalpaiguri and Uttar Dinajpur Districts",West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,4.45,2.23,0.0,2.23,0.02,LOW
+10.48,Howrah (EAAA) District and Hoogly (EAAA) District,West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,18.23,9.12,0.0,9.12,0.07,LOW
+10.49,Nadia (EAAA) District and North 24 Parganas (EAAA) District,West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,17.63,8.82,0.0,8.82,0.06,LOW
+1.05,Sonipat,Haryana,GAIL Gas Limited,D-GGL,95.76,47.88,0.0,47.88,0.35,HIGH
+10.50,South 24 Parganas (EAAA) District,West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,6.16,3.08,0.0,3.08,0.02,LOW
+1.06,Meerut,Uttar Pradesh,GAIL Gas Limited,D-GGL,153.86,76.93,0.0,76.93,0.56,HIGH
+11.01,"Kurnool, Guntur, and Prakasam districts",Andhra Pradesh,IOCL,D-IOCL,22.42,11.21,0.0,11.21,0.08,MEDIUM
+11.02,"Nagaon, Morigaon, Hojai, Karbi Anglong, West Karbi Anglong and Dima Hasao districts",Assam,Adani Total Gas Ltd,D-ATGL,0.62,0.31,0.0,0.31,0.0,LOW
+11.03,"Lakhimpur, Dhemaji , Darrang, Udalgiri, Sonitpur and Biswanath Chariali districts",Assam,North East Gas Distribution Company Limited,D-NEGDC,0.0,0.0,0.0,0.0,0.0,LOW
+11.04,"Kokrajhar, Dhubri, South Salmara-Mankachar and Goalpara districts",Assam,Adani Total Gas Ltd,D-ATGL,0.08,0.04,0.0,0.04,0.0,LOW
+11.05,"Baksa, Barpeta, Bongaigaon, Chirang, Nalbari and Bajali districts",Assam,Adani Total Gas Ltd,D-ATGL,0.78,0.39,0.0,0.39,0.0,LOW
+11.06,"Darbhanga, Madhubani, Supaul, Sitamarhi and Sheohar districts",Bihar,Bharat Petroleum Corporation Limited,D-BPCL,26.81,13.41,0.0,13.41,0.1,MEDIUM
+11.07,"Gopalganj, Siwan, West Champaran, East Champaran and Deoria districts","Bihar, Uttar Pradesh",Bharat Petroleum Corporation Limited,D-BPCL,24.35,12.18,0.0,12.18,0.09,MEDIUM
+11.08,"Baloda Bazar, Gariyaband and Raipur districts",Chhattisgarh,HCG Raipur Private Limited,D-HRPL,4.56,2.28,0.0,2.28,0.02,LOW
+11.09,"Kabirdham, Raj Nandgaon and Kanker districts",Chhattisgarh,Adani Total Gas Ltd,D-ATGL,0.05,0.03,0.0,0.03,0.0,LOW
+11.10,"Mungeli, Bemetara, Durg, Balod and Dhamtari districts",Chhattisgarh,Adani Total Gas Ltd,D-ATGL,1.31,0.66,0.0,0.66,0.0,LOW
+11.11,"Jashpur, Raigarh, Janjgir-Champa and Mahasamund districts",Chhattisgarh,Adani Total Gas Ltd,D-ATGL,0.11,0.06,0.0,0.06,0.0,LOW
+11.16,"Mandi, Kullu, Kinnaur and Lahaul & Spiti districts",Himachal Pradesh,Gasonet Services (HP) Limited,D-GSHL,1.47,0.74,0.0,0.74,0.01,LOW
+11.17,Kangra and Chamba districts,Himachal Pradesh,Think Gas Himachal Private Limited,D-TGHPL,1.48,2.0,0.0,2.0,0.01,LOW
+11.18,"Jammu, Udhampur, Reasi, Samba and Kathua districts",Jammu And Kashmir,IOCL,D-IOCL,1.37,0.69,0.0,0.69,0.01,LOW
+11.19,"Gumla, Latehar, Lohardaga, Simdega, Garhwa and Khunti districts",Jharkhand,Adani Total Gas Ltd,D-ATGL,2.38,1.19,0.0,1.19,0.01,LOW
+11.20,Chikkaballapur district,Karnataka,Megha City Gas Distribution Private Limited,D-MCGDP,4.74,2.37,0.0,2.37,0.02,LOW
+11.21,"Idukki, Kottayam and Pattanamtitta districts",Kerala,Sholagasco Pvt Ltd,D-SPL,10.97,5.49,0.0,5.49,0.04,LOW
+11.22,"Agar Malwa, Neemuch, Mandsaur and Jhalawar districts","Madhya Pradesh, Rajasthan",Megha City Gas Distribution Private Limited,D-MCGDP,17.39,8.7,0.0,8.7,0.06,LOW
+11.23,"Burhanpur, Khandwa, Khargone and Harda districts",Madhya Pradesh,Adani Total Gas Ltd,D-ATGL,20.33,10.17,0.0,10.17,0.07,MEDIUM
+11.24,"Tikamgarh, Niwari, Chattarpur and Panna districts",Madhya Pradesh,Adani Total Gas Ltd,D-ATGL,10.62,5.31,0.0,5.31,0.04,LOW
+11.25,"Betul, Chhindwara, Seoni and Balaghat districts",Madhya Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,7.2,3.6,0.0,3.6,0.03,LOW
+11.26,"Damoh, Jabalpur, Katni, Mandla, Umaria and Dindori districts",Madhya Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,11.02,5.51,0.0,5.51,0.04,LOW
+11.27,"Hoshangabad, Narsinghpur, Sagar and Vidisha districts",Madhya Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,10.56,5.28,0.0,5.28,0.04,LOW
+11.28,"Buldana, Nanded and Parbhani districts",Maharashtra,Maharashtra Natural Gas Limited,D-MNGL,29.57,14.79,0.0,14.79,0.11,MEDIUM
+11.29,"Beed, Jalgaon and Jalna districts",Maharashtra,IOCL,D-IOCL,12.85,6.43,0.0,6.43,0.05,LOW
+11.30,"Akola, Hingoli and Washim districts",Maharashtra,Adani Total Gas Ltd,D-ATGL,5.6,2.8,0.0,2.8,0.02,LOW
+11.31,Amravati and Yavatmal districts,Maharashtra,Adani Total Gas Ltd,D-ATGL,6.28,3.14,0.0,3.14,0.02,LOW
+11.32,Chandrapur and Wardha districts,Maharashtra,Megha City Gas Distribution Private Limited,D-MCGDP,15.98,7.99,0.0,7.99,0.06,LOW
+11.33,Nagpur district,Maharashtra,HCG Nagpur Private Limited,D-HCGNG,29.53,14.77,0.0,14.77,0.11,MEDIUM
+11.34,"Bhandara, Gondiya and Garchiroli districts",Maharashtra,Adani Total Gas Ltd,D-ATGL,5.2,2.6,0.0,2.6,0.02,LOW
+11.35,"Alirajpur, Nandurbar and Barwani districts","Madhya Pradesh, Maharashtra",Adani Total Gas Ltd,D-ATGL,24.97,12.49,0.0,12.49,0.09,MEDIUM
+11.36,"Koraput, Malkangiri, and Nabarangpur districts",Odisha,Adani Total Gas Ltd,D-ATGL,0.07,0.04,0.0,0.04,0.0,LOW
+11.37,"Gajapati, Kandhamal, Boudh and Sonepur districts",Odisha,GAIL Gas Limited,D-GGL,0.5,0.25,0.0,0.25,0.0,LOW
+11.38,"Rayagada, Kalahandi, Bolangir and Nuapada districts",Odisha,Megha City Gas Distribution Private Limited,D-MCGDP,2.38,1.19,0.0,1.19,0.01,LOW
+11.39,Pathankot district,Punjab,IOCL,D-IOCL,3.8,1.9,0.0,1.9,0.01,LOW
+11.40,Tarn Taran district,Punjab,Megha City Gas Distribution Private Limited,D-MCGDP,4.12,2.06,0.0,2.06,0.01,LOW
+11.41,"Fazilka (except area already authorized), Ganganagar and Hanumangarh districts","Punjab, Rajasthan",Bharat Petroleum Corporation Limited,D-BPCL,19.08,9.54,2.5,7.04,0.05,LOW
+11.42,Bikaner and Churu districts,Rajasthan,Gasonet Services (RJ) Limited,D-GSRL,12.3,6.15,0.0,6.15,0.04,LOW
+11.43,"Jhunjhunu, Sikar and Nagaur districts",Rajasthan,IOCL,D-IOCL,56.23,28.12,0.0,28.12,0.2,MEDIUM
+11.44,"Dausa, Karauli, Sawai Madhopur and Tonk districts",Rajasthan,Hindustan Petroelum Corporation Limited,D-HPCL,53.94,26.97,0.0,26.97,0.2,MEDIUM
+11.45,Dharmapuri and Krishnagiri districts,Tamil Nadu,IOCL,D-IOCL,12.19,6.1,0.0,6.1,0.04,LOW
+11.46,"Tiruvannamalai, Villupuram and Kallakkurichi districts",Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,14.55,7.28,0.0,7.28,0.05,LOW
+11.47,Ariyalur and Perambalur districts,Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,5.9,2.95,0.0,2.95,0.02,LOW
+11.48,Namakkal and Tiruchirapalli districts,Tamil Nadu,IRM Energy Limited,D-IEL,35.67,17.84,0.0,17.84,0.13,MEDIUM
+11.49,"Pudukottai, Sivaganga and Thanjavur districts",Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,9.23,4.62,0.0,4.62,0.03,LOW
+11.50,"Madurai, Theni and Virudhnagar districts",Tamil Nadu,IOCL,D-IOCL,24.65,12.33,0.0,12.33,0.09,MEDIUM
+11.51,"Kanyakumari, Thoothukudi, Tiruneveli Kattabo and Tenkasi districts",Tamil Nadu,IOCL,D-IOCL,13.69,6.85,0.0,6.85,0.05,LOW
+11.52,Dindigul and Karur districts,Tamil Nadu,Megha City Gas Distribution Private Limited,D-MCGDP,5.14,2.57,0.0,2.57,0.02,LOW
+11.53,The Nilgiris and Erode districts,Tamil Nadu,Bharat Petroleum Corporation Limited,D-BPCL,14.22,7.11,0.0,7.11,0.05,LOW
+11.54,"Nizamabad, Adilabad, Nirmal, Mancherial Kumuram Bheem Asifabad and Kamareddy districts",Telangana,Maharashtra Natural Gas Limited,D-MNGL,9.02,9.02,0.0,9.02,0.07,LOW
+11.55,"Jogulamba Gadwal, Nagarkurnool, Mahabubnagar, Narayanpet, Wanaparthy and Yadgir districts","Karnataka, Telangana",Megha City Gas Distribution Private Limited,D-MCGDP,15.33,7.67,6.0,1.67,0.01,LOW
+11.56,South Tripura and Sepahijala district,Tripura,North East Gas Distribution Company Limited,D-NEGDC,7.59,3.8,0.0,3.8,0.03,LOW
+11.57,"Dhalai, North Tripura, Unakoti and Khowai",Tripura,North East Gas Distribution Company Limited,D-NEGDC,6.52,3.26,0.0,3.26,0.02,LOW
+11.58,Amroha (except area already authorized) & Sambhal (except area already authorized) districts,Uttar Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,20.66,10.33,0.0,10.33,0.08,MEDIUM
+11.59,Kasganj district,Uttar Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,4.79,2.4,0.0,2.4,0.02,LOW
+11.60,Purulia and Bankura districts,West Bengal,Bharat Petroleum Corporation Limited,D-BPCL,6.11,3.06,0.0,3.06,0.02,LOW
+11.61,"East Mednipore, West Mednipore and Jhargram districts",West Bengal,IOCL,D-IOCL,4.12,2.06,0.0,2.06,0.01,LOW
+11.62,Alipurduar and Koch Bihar,West Bengal,Bharat Petroleum Corporation Limited,D-BPCL,1.83,0.92,0.0,0.92,0.01,LOW
+11.63,"Banda, Chitrakoot and Mahoba",Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,13.88,6.94,0.0,6.94,0.05,LOW
+11.64,"Pauri Garhwal, Uttarkashi, Rudraprayag and Tehri Garhwal districts",Uttarakhand,Gasonet Services (UK) Limited,D-GSUL,4.56,2.28,0.0,2.28,0.02,LOW
+11.65,"Pithoragarh, Champawat, Almora, Chamoli and Bageshwar districts",Uttarakhand,Gasonet Services (UK) Limited,D-GSUL,0.52,0.26,0.0,0.26,0.0,LOW
+11A.01,"Lakhimpur Kheri, Sitapur, Bahraich, Shrawasti, Balrampur, Siddharth Nagar & Maharajganj districts",Uttar Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,110.75,55.38,0.0,55.38,0.4,HIGH
+11A.02,"Banka (Bihar), Dumka, Godda, Jamtara, Pakur & Sahibganj districts","Bihar, Jharkhand",Hindustan Petroelum Corporation Limited,D-HPCL,4.66,2.33,0.0,2.33,0.02,LOW
+11A.03,"Birbhum, Murshidabad, Maldah & Dakshin Dinajpur districts",West Bengal,Hindustan Petroelum Corporation Limited,D-HPCL,1.86,0.93,0.0,0.93,0.01,LOW
+11A.04,"Koriya, Surajpur, Balrampur and Surguja",Chhattisgarh,Bharat Petroleum Corporation Limited,D-BPCL,1.36,0.68,0.0,0.68,0.0,LOW
+11A.05,"Kondagaon, Bastar, Sukma, Narayanpur, Bijapur and Dantewada Districts",Chhattisgarh,GAIL Gas Limited,D-GGL,0.1,0.05,0.0,0.05,0.0,LOW
+11A.06,Yanam,Puducherry,HCG Yanam Private Limited,D-HCGYN,24.0,12.0,0.0,12.0,0.09,MEDIUM
+12.01,Arunachal Pradesh State,Arunachal Pradesh,Consortium of BPCL & OIL,D-CBPOIL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+12.02,Meghalaya State,Meghalaya,HCG Meghalaya Private Limited,D-HCGML,24.0,12.0,0.0,12.0,0.09,MEDIUM
+12.03,Manipur State,Manipur,Tripura Natural Gas Company Limited,D-TNGCL,0.0,0.0,0.0,0.0,0.0,LOW
+12.04,nagaland State,Nagaland,HPOIL Gas Private Limited,D-HGPL,0.0,0.0,0.0,0.0,0.0,LOW
+12.05,Sikkim State,Sikkim,Hindustan Petroelum Corporation Limited,D-HPCL,0.0,0.0,0.0,0.0,0.0,LOW
+12.06,"Anantnag, Bandipora, Baramulla, Budgam, Doda, Ganderbal, Kishtwar, Kulgam, Kupwara, Poonch, Pulwama, Rajouri, Ramban, Shopian, Srinagar districts","Jammu And Kashmir, Ladakh",Bharat Petroleum Corporation Limited,D-BPCL,0.0,0.0,0.0,0.0,0.0,LOW
+12A,Mizoram ,Mizoram,Tripura Natural Gas Company Limited,D-TNGCL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+2.01,Chandigarh,"Chandigarh, Haryana, Himachal Pradesh, Punjab",IndianOil-Adani Gas Private Limited,D-IAGPL,139.45,69.73,0.0,69.73,0.51,HIGH
+2.02,Allahabad,Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,47.54,23.77,0.0,23.77,0.17,MEDIUM
+2.03,Jhansi,Uttar Pradesh,Central UP Gas Limited,D-CUGL,19.93,9.97,0.0,9.97,0.07,LOW
+3.01,Jalandhar,Punjab,Adani Total Gas Ltd,D-ATGL,9.12,4.56,0.0,4.56,0.03,LOW
+3.02,Bhavnagar,Gujarat,Gujarat Energy Limited,D-GEL,155.65,77.83,0.0,77.83,0.57,HIGH
+3.03,Jamnagar,Gujarat,Gujarat Energy Limited,D-GEL,145.26,72.63,0.0,72.63,0.53,HIGH
+3.04,Kutch (West),Gujarat,Gujarat Energy Limited,D-GEL,70.11,35.06,0.0,35.06,0.26,HIGH
+3.05,Kutch (East)*,Gujarat,Jay Madhok Energy Private Limited,D-JMEPL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+3.06,Ludhiana,Punjab,Jay Madhok Energy Private Limited,D-JMEPL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+4.01,Bengaluru Rural and Urban Districts,Karnataka,GAIL Gas Limited,D-GGL,572.24,286.12,0.0,286.12,2.08,HIGH
+4.02,Panipat District,Haryana,IndianOil-Adani Gas Private Limited,D-IAGPL,79.54,39.77,0.0,39.77,0.29,HIGH
+4.03,Palghar District & Thane Rural,Maharashtra,Gujarat Energy Limited,D-GEL,163.5,81.75,0.0,81.75,0.59,HIGH
+4.04,Raigarh District (EAAA),Maharashtra,Mahanagar Gas Ltd,D-MGL,260.54,130.27,0.0,130.27,0.95,HIGH
+4.05,UT of Dadra & Nagar Haveli,Dadra and Nagar Haveli and Daman and Diu,Gujarat Energy Limited,D-GEL,24.02,12.01,0.0,12.01,0.09,MEDIUM
+4.06,UT of Daman,Dadra and Nagar Haveli and Daman and Diu,IndianOil-Adani Gas Private Limited,D-IAGPL,9.69,4.85,0.0,4.85,0.04,LOW
+4.07,Amritsar  District,Punjab,Gujarat Energy Limited,D-GEL,26.95,13.48,0.0,13.48,0.1,MEDIUM
+4.08,Pune District (EAAA),Maharashtra,Torrent Gas Limited,D-TGL,350.35,175.18,0.0,175.18,1.27,HIGH
+4.09,Ernakulam District,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,81.29,40.65,0.0,40.65,0.3,HIGH
+5.01,Udham Singh Nagar District,Uttarakhand,IndianOil-Adani Gas Private Limited,D-IAGPL,29.76,14.88,0.0,14.88,0.11,MEDIUM
+5.02,Haridwar District,Uttarakhand,Haridwar Natural Gas Private Limited,D-HNGPL,27.33,13.67,0.0,13.67,0.1,MEDIUM
+5.03,East Godavari District (EAAA),Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,10.19,5.1,0.0,5.1,0.04,LOW
+5.04,West Godavari District,Andhra Pradesh,Godavari Gas Private Limited,D-GGPL,12.06,6.03,0.0,6.03,0.04,LOW
+5.05,Tumkur District,Karnataka,Megha City Gas Distribution Private Limited,D-MCGDP,29.16,14.58,0.0,14.58,0.11,MEDIUM
+5.06,Krishna District (EAAA),Andhra Pradesh,Megha City Gas Distribution Private Limited,D-MCGDP,55.66,27.83,0.0,27.83,0.2,MEDIUM
+5.07,Dharwad  District,Karnataka,IndianOil-Adani Gas Private Limited,D-IAGPL,15.93,7.97,0.0,7.97,0.06,LOW
+5.08,Belgaum District,Karnataka,Megha City Gas Distribution Private Limited,D-MCGDP,35.99,18.0,0.0,18.0,0.13,MEDIUM
+6.01,Bhatinda  District,Punjab,Gujarat Energy Limited,D-GEL,20.83,10.42,0.0,10.42,0.08,MEDIUM
+6.02,Saharanpur District,Uttar Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,27.95,13.98,0.0,13.98,0.1,MEDIUM
+6.03,Amreli District,Gujarat,Gujarat Energy Limited,D-GEL,51.32,25.66,0.0,25.66,0.19,MEDIUM
+6.04,Patan District,Gujarat,Sabarmati Gas Limited,D-SGL,109.47,54.74,0.0,54.74,0.4,HIGH
+6.05,Dahej Vagra Taluka,Gujarat,Gujarat Energy Limited,D-GEL,14.92,7.46,0.0,7.46,0.05,LOW
+6.06,Rupnagar District,Punjab,Bharat Petroleum Corporation Limited,D-BPCL,19.36,9.68,0.0,9.68,0.07,LOW
+6.07,North Goa District,Goa,Goa Natural Gas Pvt Ltd,D-GNGPL,15.82,7.91,0.0,7.91,0.06,LOW
+6.08,Dahod District,Gujarat,Gujarat Energy Limited,D-GEL,47.63,23.82,0.0,23.82,0.17,MEDIUM
+6.09,Banaskantha District,Gujarat,IRM Energy Limited,D-IEL,228.18,114.09,0.0,114.09,0.83,HIGH
+6.10,Anand District (EAAA),Gujarat,Gujarat Energy Limited,D-GEL,106.75,53.38,0.0,53.38,0.39,HIGH
+6.11,Panchmahal District,Gujarat,Gujarat Energy Limited,D-GEL,132.16,66.08,0.0,66.08,0.48,HIGH
+6.12,Fatehgarh Sahib District,Punjab,IRM Energy Limited,D-IEL,23.02,11.51,0.0,11.51,0.08,MEDIUM
+6.13,Yamunanagar District,Haryana,Bharat Petroleum Corporation Limited,D-BPCL,14.43,20.0,0.0,20.0,0.15,MEDIUM
+6.14,Ratnagiri District,Maharashtra,Mahanagar Gas Ltd,D-MGL,69.86,34.93,0.0,34.93,0.25,HIGH
+6.15,Rewari District,Haryana,Indraprastha Gas Ltd,D-IGL,237.9,118.95,0.0,118.95,0.87,HIGH
+6.16,Dhar District,Madhya Pradesh,Naveriya Gas Private Limited,D-NGPL,18.31,9.16,0.0,9.16,0.07,LOW
+6.17,Rohtak District,Haryana,Bharat Petroleum Corporation Limited,D-BPCL,85.89,42.95,0.0,42.95,0.31,HIGH
+6.18,Ahmedabad District (EAAA),Gujarat,Gujarat Energy Limited,D-GEL,113.49,56.75,0.0,56.75,0.41,HIGH
+7.01,Solapur District,Maharashtra,IMC Limited,D-IMCL,57.34,28.67,0.0,28.67,0.21,MEDIUM
+8.01,South Goa District,Goa,IndianOil-Adani Gas Private Limited,D-IAGPL,12.42,6.21,0.0,6.21,0.05,LOW
+8.02,Karnal District,Haryana,Indraprastha Gas Ltd,D-IGL,128.17,64.09,0.0,64.09,0.47,HIGH
+8.03,Ambala & Kurukshetra Districts,Haryana,HPOIL Gas Private Limited,D-HGPL,47.57,23.79,0.0,23.79,0.17,MEDIUM
+8.04,Kolhapur District,Maharashtra,HPOIL Gas Private Limited,D-HGPL,62.31,31.16,0.0,31.16,0.23,HIGH
+8.05,Bulandshahr (part) District,Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,72.44,36.22,0.0,36.22,0.26,HIGH
+8.06,Bagpat District,Uttar Pradesh,THINK Gas Bagpat Private Limited,D-TGBPL1,105.66,52.83,0.0,52.83,0.38,HIGH
+9.01,"Srikakulam, Visakhapatnam & Vizianagaram Districts",Andhra Pradesh,IOCL,D-IOCL,24.3,12.15,0.0,12.15,0.09,MEDIUM
+9.02,"Cachar, Hailakandi & Karimganj Districts",Assam,Purba Bharati Gas Private Limited,D-PBGPL,1.18,0.59,0.0,0.59,0.0,LOW
+9.03,Kamrup & Kamrup Metropolitan Districts,Assam,Purba Bharati Gas Private Limited,D-PBGPL,3.69,1.85,0.0,1.85,0.01,LOW
+9.04,"Aurangabad, Kaimur & Rohtas Districts",Bihar,IOCL,D-IOCL,42.84,21.42,0.0,21.42,0.16,MEDIUM
+9.05,Begusarai District,Bihar,THINK Gas Begusarai Private Limited,D-TGBPL2,19.05,9.53,0.0,9.53,0.07,LOW
+9.06,Gaya & Nalanda Districts,Bihar,IndianOil-Adani Gas Private Limited,D-IAGPL,30.73,15.37,0.0,15.37,0.11,MEDIUM
+9.07,Diu & Gir Somnath Districts,"Dadra and Nagar Haveli and Daman and Diu, Gujarat",IRM Energy Limited,D-IEL,42.82,21.41,0.0,21.41,0.16,MEDIUM
+9.08,Surendranagar District (EAAA) & Morbi District (EAAA),Gujarat,Adani Total Gas Ltd,D-ATGL,66.47,33.24,0.0,33.24,0.24,HIGH
+9.09,Barwala & Ranpur Talukas,Gujarat,Adani Total Gas Ltd,D-ATGL,16.07,8.04,0.0,8.04,0.06,LOW
+9.10,"Navsari District (EAAA), Surat District (EAAA), Tapi District (EAAA) & the Dangs District",Gujarat,Adani Total Gas Ltd,D-ATGL,29.81,14.91,0.0,14.91,0.11,MEDIUM
+9.11,Junagadh District,Gujarat,Torrent Gas Limited,D-TGL,52.21,26.11,3.0,23.11,0.17,MEDIUM
+9.12,Kheda District (EAAA) & Mahisagar District,Gujarat,Adani Total Gas Ltd,D-ATGL,98.31,49.16,0.0,49.16,0.36,HIGH
+9.13,Narmada (Rajpipla) District,Gujarat,Gujarat Energy Limited,D-GEL,27.09,13.55,0.0,13.55,0.1,MEDIUM
+9.14,Porbandar District,Gujarat,Adani Total Gas Ltd,D-ATGL,16.08,8.04,0.0,8.04,0.06,LOW
+9.15,"Panchkula District (EAAA), Sirmaur, Shimla & Solan (EAAA) Districts","Haryana, Himachal Pradesh",IndianOil-Adani Gas Private Limited,D-IAGPL,5.33,2.67,0.0,2.67,0.02,LOW
+9.16,"Bhiwani, Charkhi Dadri & Mahendragarh Districts",Haryana,Adani Total Gas Ltd,D-ATGL,124.75,62.38,0.0,62.38,0.45,HIGH
+9.17,Hisar District,Haryana,Haryana City Gas (KCE) Private Ltd,D-HCGKC,46.39,23.2,0.0,23.2,0.17,MEDIUM
+9.18,Jhajjar District,Haryana,Haryana City Gas (KCE) Private Ltd,D-HCGKC,24.0,12.0,0.0,12.0,0.09,MEDIUM
+9.19,Sonipat District (EAAA) & Jind District,Haryana,Hindustan Petroelum Corporation Limited,D-HPCL,128.35,64.18,0.0,64.18,0.47,HIGH
+9.20,Nuh and Palwal Distircts,Haryana,Adani Total Gas Ltd,D-ATGL,180.71,90.36,0.0,90.36,0.66,HIGH
+9.21,"Bilaspur, Hamirpur & Una Districts",Himachal Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,7.62,3.81,0.0,3.81,0.03,LOW
+9.22,"Bokaro, Hazaribagh & Ramgarh Districts",Jharkhand,IOCL,D-IOCL,19.56,9.78,0.0,9.78,0.07,LOW
+9.23,Giridih & Dhanbad Districts,Jharkhand,GAIL Gas Limited,D-GGL,10.77,5.39,0.0,5.39,0.04,LOW
+9.24,Chitradurga & Davanagere Districts,Karnataka,Mahanagar Gas Ltd,D-MGL,37.83,18.92,0.0,18.92,0.14,MEDIUM
+9.25,Udupi District,Karnataka,Adani Total Gas Ltd,D-ATGL,18.64,9.32,0.0,9.32,0.07,LOW
+9.26,Ballari & Gadag Districts,Karnataka,Bharat Petroleum Corporation Limited,D-BPCL,22.15,11.08,0.0,11.08,0.08,MEDIUM
+9.27,Bidar District,Karnataka,Bharat Petroleum Corporation Limited,D-BPCL,15.57,7.79,0.0,7.79,0.06,LOW
+9.28,Dakshina Kannada District*,Karnataka,GAIL Gas Limited,D-GGL,34.58,17.29,0.0,17.29,0.13,MEDIUM
+9.29,Ramanagara District,Karnataka,Maharashtra Natural Gas Limited,D-MNGL,13.88,6.94,0.0,6.94,0.05,LOW
+9.30,Kozhikode & Wayanad Districts,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,27.98,13.99,0.0,13.99,0.1,MEDIUM
+9.31,Malappuram District,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,27.62,13.81,0.0,13.81,0.1,MEDIUM
+9.32,"Kannur, Kasaragod & Mahe Districts","Kerala, Puducherry",IndianOil-Adani Gas Private Limited,D-IAGPL,25.1,12.55,0.0,12.55,0.09,MEDIUM
+9.33,Palakkad & Thrissur Districts,Kerala,IndianOil-Adani Gas Private Limited,D-IAGPL,53.29,26.65,0.0,26.65,0.19,MEDIUM
+9.34,Bhopal & Rajgarh Districts,Madhya Pradesh,THINK Gas Bhopal Private Limited,D-TGBPL3,101.96,50.98,0.0,50.98,0.37,HIGH
+9.35,Guna District,Madhya Pradesh,IOCL,D-IOCL,9.14,4.57,0.0,4.57,0.03,LOW
+9.36,Rewa District,Madhya Pradesh,IOCL,D-IOCL,10.77,5.39,0.0,5.39,0.04,LOW
+9.37,Satna & Shandol Districts,Madhya Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,11.43,5.72,0.0,5.72,0.04,LOW
+9.38,Ahmednagar & Aurangabad Districts,Maharashtra,Bharat Petroleum Corporation Limited,D-BPCL,161.48,80.74,0.0,80.74,0.59,HIGH
+9.39,"Valsad (EAAA), Dhule & Nashik Districts","Gujarat, Maharashtra",Maharashtra Natural Gas Limited,D-MNGL,146.2,73.1,0.0,73.1,0.53,HIGH
+9.40,Latur & Osmanabad Districts,Maharashtra,Mahanagar Gas Ltd,D-MGL,100.92,50.46,12.0,38.46,0.28,HIGH
+9.41,Sangli & Satara Districts,Maharashtra,Bharat Petroleum Corporation Limited,D-BPCL,103.16,51.58,0.0,51.58,0.38,HIGH
+9.42,Sindhudurg District,Maharashtra,Maharashtra Natural Gas Limited,D-MNGL,27.13,13.57,0.0,13.57,0.1,MEDIUM
+9.43,Angul & Dhekanal Districts,Odisha,Bharat Petroleum Corporation Limited,D-BPCL,5.56,2.78,0.0,2.78,0.02,LOW
+9.44,Sundargarh & Jharsuguda Districts,Odisha,GAIL Gas Limited,D-GGL,4.12,2.06,0.0,2.06,0.01,LOW
+9.45,"Balasore, Bhadrak & Mayurbhanj Districts",Odisha,Adani Total Gas Ltd,D-ATGL,12.22,6.11,0.0,6.11,0.04,LOW
+9.46,"Bargarh, Debagarh & Sambalpur Districts",Odisha,Bharat Petroleum Corporation Limited,D-BPCL,3.29,1.65,0.0,1.65,0.01,LOW
+9.47,"Ganjam, Nayagarh & Puri Districts",Odisha,GAIL Gas Limited,D-GGL,14.3,7.15,0.0,7.15,0.05,LOW
+9.48,Jagatsinghpur & Kendrapara Districts,Odisha,Bharat Petroleum Corporation Limited,D-BPCL,4.78,2.39,0.0,2.39,0.02,LOW
+9.49,Jajpur & Kendujhar Districts,Odisha,Bharat Petroleum Corporation Limited,D-BPCL,9.99,5.0,0.0,5.0,0.04,LOW
+9.50,Karaikal & Nagapattinam Districts,"Puducherry, Tamil Nadu",Torrent Gas Limited,D-TGL,7.13,3.57,0.0,3.57,0.03,LOW
+95.01,Faridabad-2,Haryana,Adani Total Gas Ltd,D-ATGL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+95.02,Faridabad-1,Haryana,Indraprastha Gas Ltd,D-IGL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+95.03,Gurugram-1,Haryana,Indraprastha Gas Ltd,D-IGL,24.0,12.0,0.0,12.0,0.09,MEDIUM
+9.51,Puducherry District,Puducherry,East Coast Natural Gas Distribution Pvt Ltd,D-ECNGD,1.39,0.7,0.0,0.7,0.01,LOW
+9.52,"SAS Nagar District (EAAA), Patiala & Sangrur Districts",Punjab,Torrent Gas Limited,D-TGL,69.16,34.58,0.0,34.58,0.25,HIGH
+9.53,"Ludhiana District (EAAA), Barnala & Moga Districts",Punjab,THINK Gas Ludhiana Private Limited,D-TGLPL,89.06,44.53,0.0,44.53,0.32,HIGH
+9.54,"Jalandhar District (EAAA), Kapurthala & SBS Nagar Districts",Punjab,THINK Gas Ludhiana Private Limited,D-TGLPL,43.38,21.69,0.0,21.69,0.16,MEDIUM
+9.55,"Barmer, Jaisalmer & Jodhpur Districts",Rajasthan,AGP CGD Private Limited,D-ACPL,108.51,54.26,0.0,54.26,0.39,HIGH
+9.56,Alwar (Other than Bhiwadi) & Jaipur Districts,Rajasthan,Torrent Gas Jaipur Private Limited,D-TGJPL,276.91,138.46,0.0,138.46,1.01,HIGH
+9.57,"Kota District (EAAA), Baran & Chittorgarh (Only Rawatbhata Taluka) Districts",Rajasthan,Torrent Gas Limited,D-TGL,48.86,24.43,0.0,24.43,0.18,MEDIUM
+9.58,Bhilwara & Bundi Districts,Rajasthan,Adani Total Gas Ltd,D-ATGL,41.87,20.94,0.0,20.94,0.15,MEDIUM
+9.59,Chittorgarh (Other than Rawatbhata Taluka) & Udaipur Districts,Rajasthan,Adani Total Gas Ltd,D-ATGL,107.62,53.81,0.0,53.81,0.39,HIGH
+9.60,Dholpur District,Rajasthan,Dholpur CGD Private Limited,D-DCPL,24.82,12.41,0.0,12.41,0.09,MEDIUM
+9.61,Kanchipuram District,Tamil Nadu,AGP CGD Private Limited,D-ACPL,139.41,69.71,0.0,69.71,0.51,HIGH
+9.62,Chennai & Tiruvallur Districts,Tamil Nadu,Torrent Gas Chennai Private Limited,D-TGCPL,205.08,102.54,0.0,102.54,0.75,HIGH
+9.63,Coimbatore District,Tamil Nadu,IOCL,D-IOCL,53.72,26.86,0.0,26.86,0.2,MEDIUM
+9.64,"Cuddalore, Nagapattinam & Tiruvarur Districts",Tamil Nadu,Adani Total Gas Ltd,D-ATGL,10.92,5.46,0.0,5.46,0.04,LOW
+9.65,Ramanathapuram District,Tamil Nadu,AGP CGD Private Limited,D-ACPL,15.63,7.82,0.0,7.82,0.06,LOW
+9.66,Salem District,Tamil Nadu,IOCL,D-IOCL,21.5,10.75,0.0,10.75,0.08,MEDIUM
+9.67,Tiruppur District,Telangana,Adani Total Gas Ltd,D-ATGL,29.12,14.56,0.0,14.56,0.11,MEDIUM
+9.68,Bhadradri Kothagudem & Khamman Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,21.49,10.75,0.0,10.75,0.08,MEDIUM
+9.69,"Jagtial, Peddapalli, Karimnagar & Rajanna Sircilla Districts",Telangana,IOCL,D-IOCL,9.79,4.9,0.0,4.9,0.04,LOW
+9.70,"Jangaon, Jayashankar Bhupalpally, Mahabubabad, Warangal Urban & Warangal Rural Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,20.3,10.15,0.0,10.15,0.07,MEDIUM
+97.01,Patna District,Bihar,GAIL India Limited,D-GIL,129.52,64.76,0.0,64.76,0.47,HIGH
+97.02,East Singhbhum District,Jharkhand,GAIL India Limited,D-GIL,15.33,7.67,0.0,7.67,0.06,LOW
+97.03,Ranchi District,Jharkhand,GAIL India Limited,D-GIL,40.49,20.25,0.0,20.25,0.15,MEDIUM
+97.04,Khordha District,Odisha,GAIL India Limited,D-GIL,39.0,19.5,0.0,19.5,0.14,MEDIUM
+97.05,Cuttack District,Odisha,GAIL India Limited,D-GIL,14.67,7.34,0.0,7.34,0.05,LOW
+97.06,Varanasi District,Uttar Pradesh,GAIL India Limited,D-GIL,128.92,64.46,0.0,64.46,0.47,HIGH
+9.71,"Medak, Siddipet & Sangareddy Districts",Telangana,Torrent Gas Limited,D-TGL,27.82,13.91,0.0,13.91,0.1,MEDIUM
+9.72,"Medchal-Malkajgiri, Ranga Reddy & Vikarabad Districts",Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,45.53,22.77,0.0,22.77,0.17,MEDIUM
+9.73,Nalgonda Suryapet & Yadadri Bhuvanagiri Districts,Telangana,Megha City Gas Distribution Private Limited,D-MCGDP,25.63,12.82,0.0,12.82,0.09,MEDIUM
+9.74,Gomati District,Tripura,Tripura Natural Gas Company Limited,D-TNGCL,19.98,9.99,0.0,9.99,0.07,LOW
+9.75,West Tripura (EAAA) District,Uttar Pradesh,Tripura Natural Gas Company Limited,D-TNGCL,30.26,15.13,0.0,15.13,0.11,MEDIUM
+9.76,"Bulandshahr District (EAAA), Aligarh & Hathras Districts",Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,68.46,34.23,2.5,31.73,0.23,HIGH
+9.77,"Allahabad District (EAAA), Bhadohi & Kaushambi Districts",Uttar Pradesh,IndianOil-Adani Gas Private Limited,D-IAGPL,52.3,26.15,0.0,26.15,0.19,MEDIUM
+9.78,"Amethi, Pratapgarh & Raebareli Districts",Uttar Pradesh,Bharat Petroleum Corporation Limited,D-BPCL,53.16,26.58,0.0,26.58,0.19,MEDIUM
+9.79,"Auraiya, Kanpur Dehat & Etawah Districts",Uttar Pradesh,Torrent Gas Limited,D-TGL,126.56,63.28,0.0,63.28,0.46,HIGH
+9.80,Faizabad & Sultanpur Districts,Uttar Pradesh,Green Gas Limited,D-GGL1,14.74,7.37,0.0,7.37,0.05,LOW
+98.01,Khurja,Uttar Pradesh,Adani Total Gas Ltd,D-ATGL,65.63,32.82,0.0,32.82,0.24,HIGH
+98.02,"Surat, Bharuch, Ankleshwar",Gujarat,Gujarat Energy Limited,D-GEL,915.81,457.91,0.0,457.91,3.33,HIGH
+98.03,Moradabad,Uttar Pradesh,Torrent Gas Limited,D-TGL,74.27,37.14,0.0,37.14,0.27,HIGH
+98.04,Nadiad,Gujarat,Gujarat Energy Limited,D-GEL,111.84,55.92,0.0,55.92,0.41,HIGH
+98.05,Navsari,Gujarat,Gujarat Energy Limited,D-GEL,128.69,64.35,0.0,64.35,0.47,HIGH
+98.06,Rajkot,Gujarat,Gujarat Energy Limited,D-GEL,529.74,264.87,0.0,264.87,1.93,HIGH
+98.07,Surendranagar,Gujarat,Gujarat Energy Limited,D-GEL,116.03,58.02,0.0,58.02,0.42,HIGH
+98.08,Ahmedabad City and Daskroi Area,Gujarat,Adani Total Gas Ltd,D-ATGL,666.01,333.01,0.0,333.01,2.42,HIGH
+98.09,Hazira,Gujarat,Gujarat Energy Limited,D-GEL,18.54,9.27,0.0,9.27,0.07,LOW
+9.81,"Gorakhpur, Sant Kabir Nagar & Kushinagar Districts",Uttar Pradesh,Torrent Gas Limited,D-TGL,102.13,51.07,0.0,51.07,0.37,HIGH
+98.10,Valsad,Gujarat,Gujarat Energy Limited,D-GEL,195.21,97.61,0.0,97.61,0.71,HIGH
+98.11,Anand area including Kanjari & Vadtal Villages (in Kheda District),Gujarat,Charotar Gas Sahakari Manldi Ltd,D-CGSML,89.46,44.73,0.0,44.73,0.33,HIGH
+98.12,Bhiwadi (in Alwar District),Rajasthan,Haryana City Gas Distribution (Bhiwadi) Limited,D-HCGDB,35.95,17.98,0.0,17.98,0.13,MEDIUM
+98.13,Gurugram-2,Haryana,Haryana City Gas Distribution Limited,D-HCGDL,455.04,227.52,0.0,227.52,1.66,HIGH
+9.82,"Meerut District (EAAA), Muzaffarnagar & Shamli Districts",Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,154.6,77.3,12.0,65.3,0.48,HIGH
+9.83,Moradabad (EAAA) District,Uttar Pradesh,Torrent Gas Limited,D-TGL,50.15,25.08,0.0,25.08,0.18,MEDIUM
+9.84,Unnao (EAAA) District,Uttarakhand,Green Gas Limited,D-GGL1,5.81,2.91,0.0,2.91,0.02,LOW
+9.85,Dehradun District,West Bengal,GAIL Gas Limited,D-GGL,29.22,14.61,0.0,14.61,0.11,MEDIUM
+9.86,Burdwan District,West Bengal,IndianOil-Adani Gas Private Limited,D-IAGPL,23.24,11.62,0.0,11.62,0.08,MEDIUM
+99.01,National Capital Territory of Delhi,Delhi,Indraprastha Gas Ltd,D-IGL,4122.22,2061.11,0.0,2061.11,15.0,HIGH
+99.02,Mumbai & Greater Mumbai,Maharashtra,Mahanagar Gas Ltd,D-MGL,1348.89,674.45,0.0,674.45,4.91,HIGH
+99.03,Bareilly,Uttar Pradesh,Central UP Gas Limited,D-CUGL,58.82,29.41,0.0,29.41,0.21,MEDIUM
+99.04,Kanpur,Uttar Pradesh,Central UP Gas Limited,D-CUGL,155.71,77.86,0.0,77.86,0.57,HIGH
+99.05,"Pune City including Pimpri - Chichwad & adjoining contigeneous areas  Hinjewadi, Chakan, Talegaon",Maharashtra,Maharashtra Natural Gas Limited,D-MNGL,911.36,455.68,0.0,455.68,3.32,HIGH
+99.06,Vijaywada,Andhra Pradesh,Bhagyanagar Gas Limited,D-BGL,40.73,20.37,0.0,20.37,0.15,MEDIUM
+99.07,Thane urban and adjoining Municipalities,Maharashtra,Mahanagar Gas Ltd,D-MGL,1508.94,754.47,0.0,754.47,5.49,HIGH
+99.08,Indore (including Ujjain City),Madhya Pradesh,Aavantika Gas Limited,D-AGL,178.65,89.33,0.0,89.33,0.65,HIGH
+99.09,Hyderabad,Telangana,Bhagyanagar Gas Limited,D-BGL,282.66,141.33,0.0,141.33,1.03,HIGH
+99.10,Agra,Uttar Pradesh,Green Gas Limited,D-GGL1,137.51,68.76,0.0,68.76,0.5,HIGH
+99.11,Gandhinagar Mehsana Sabarkantha,Gujarat,"Gujarat Energy Limited, Sabarmati Gas Limited",D-GEL,1388.68,694.34,0.0,694.34,5.05,HIGH
+99.12,Gwalior,Madhya Pradesh,Aavantika Gas Limited,D-AGL,66.6,33.3,0.0,33.3,0.24,HIGH
+99.13,Firozabad  (Taj Trapezium Zone),"Rajasthan, Uttar Pradesh",GAIL Gas Limited,D-GGL,172.39,86.2,0.0,86.2,0.63,HIGH
+99.14,Kolkata Muncipal Corporation and Parts of Adjoining Districts,West Bengal,Bengal Gas Company Limited,D-BGCL,43.75,21.88,0.0,21.88,0.16,MEDIUM
+99.15,Upper Assam,Assam,Assam Gas Company Limited,D-AGCL,48.22,24.11,0.0,24.11,0.18,MEDIUM
+99.16,Agartala,Tripura,Tripura Natural Gas Company Limited,D-TNGCL,69.25,34.63,0.0,34.63,0.25,HIGH
+99.17,Lucknow,Uttar Pradesh,Green Gas Limited,D-GGL1,188.59,94.3,0.0,94.3,0.69,HIGH
+99.18,Vadodara,Gujarat,Vadodara Gas Limited,D-VGL,312.45,156.23,0.0,156.23,1.14,HIGH
+99.19,Ghaziabad & Hapur Districts,Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,592.45,296.23,0.0,296.23,2.16,HIGH
+99.20,Gautam Budh Nagar District,Uttar Pradesh,Indraprastha Gas Ltd,D-IGL,675.59,337.8,0.0,337.8,2.46,HIGH
+NA.01,Vadodara,Gujarat,—,—,0.0,0.0,0.0,0.0,0.0,LOW
+NA.03,Ahmedabad City ,Gujarat,—,—,0.0,0.0,0.0,0.0,0.0,LOW
+NA.04,Gandhinagar,Gujarat,Gujarat Energy Limited,D-GEL,24.0,12.0,0.0,12.0,0.09,MEDIUM

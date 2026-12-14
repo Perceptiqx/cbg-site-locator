@@ -1,0 +1,38 @@
+{
+ "release": "2026-11-18.0",
+ "asOf": "2026-12-09T19:47:30.319Z",
+ "snapshotDate": "2026-12-09",
+ "source": "Overture Maps 2026-11-18.0",
+ "sourceUrl": "https://docs.overturemaps.org/",
+ "step": "snapshot",
+ "scope": "aptg-polygon",
+ "bbox": [
+  76.75,
+  12.5,
+  85,
+  20
+ ],
+ "placeFilter": "rice|oil|sugar|flour|mill|dair|poultry|food.?process|food_and_beverage|factory|warehouse|cold.?stor|industrial|manufactur|plant|works|workshop|storage|grain|feed|settlement|village|town|city|hamlet|locality|neighbourhood|neighborhood|populated",
+ "habitation": {
+  "cellM": 100,
+  "minCountForSetback": 10,
+  "note": "building count per 100 m cell; rounded coords; AP+TG only; no footprints"
+ },
+ "status": "ok",
+ "processed": 43,
+ "skipped": 29,
+ "layers": {
+  "places": {
+   "count": 19919,
+   "tileCount": 397,
+   "bytes": 1074972
+  },
+  "habitation": {
+   "count": 2982762,
+   "tileCount": 445,
+   "bytes": 19823888,
+   "cellM": 100
+  }
+ },
+ "totalOvertureBytes": 20898860
+}

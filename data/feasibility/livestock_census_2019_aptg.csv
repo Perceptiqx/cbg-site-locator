@@ -1,0 +1,12 @@
+state,district,cattle,buffalo,area_km2,census_year,source,source_date,notes
+Telangana,Khammam,154981,356151,4361,2019,https://mcrhrdi.gov.in/group1-2019/week2/3/siriki/District%20Profiles%20of%208%20districts/10-Khammam.pdf,2019,Head count from data/feasibility/district_context.csv; it labels the basis 2012/2017 so the 2019 label is unverified. Area 4361 sq km from the official district portal (khammam.telangana.gov.in/demography/) checked 1 Dec 2026
+Telangana,Bhadradri Kothagudem,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Telangana,Suryapet,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Telangana,Nalgonda,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,NTR,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,Krishna,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,Palnadu,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,Guntur,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,Eluru,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,West Godavari,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE
+Andhra Pradesh,East Godavari,,,,2019,https://data.gov.in/,,Pending DATA_GOV_LIVESTOCK_RESOURCE

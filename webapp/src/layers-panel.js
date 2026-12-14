@@ -3,8 +3,19 @@ import { app, $, $$, esc, toast } from './app.js';
 import { BASEMAPS } from './config/basemaps.js';
 import { iconURL } from './lib/icons.js';
 import { setVisible, applyFilters, setBasemap, setTerrain, setOpportunity, clearRings } from './mapcore.js';
+import { setNapierShowExcluded } from './napier-map.js';
 import { scoreGrid } from './analysis.js';
 import { removeUserLayer, resetPortalView } from './tools.js';
+import {
+  FOCUS_MASTERS,
+  MAP_GROUPS,
+  MAP_PRESETS,
+  focusMasterState,
+  getFocusPrefs,
+  groupState,
+  setFocusPrefs,
+  toggleFocusMaster,
+} from './product-state.js';
 
 const open = new Set(); // expanded layer rows
 
@@ -48,12 +59,48 @@ function facetHTML(id, c) {
   return out;
 }
 
+function presetsHTML() {
+  return `<section class="map-presets-drawer"><h4>Map presets</h4><div class="map-presets">${MAP_PRESETS.map(p => `
+    <button type="button" class="map-preset-card" data-map-preset="${p.id}">
+      <strong>${esc(p.label)}</strong>
+      <span>${esc(p.note)}</span>
+    </button>`).join('')}</div></section>`;
+}
+
+function focusOverlaysHTML() {
+  const prefs = getFocusPrefs();
+  const live = !!document.getElementById('panel')?.classList.contains('open');
+  return `<section><h4>Around an open pin</h4>
+    <p class="hint">${live ? 'These overlays draw inside the analysis radius of the open site.' : 'Open a site first. These do not change the permanent map themes above.'}</p>
+    ${FOCUS_MASTERS.map(m => {
+      const on = focusMasterState(m.id, prefs) === 'on';
+      return `<label class="sw"><input type="checkbox" data-focus-master="${m.id}" ${on ? 'checked' : ''}><span></span>${esc(m.label)} <small>${esc(m.note)}</small></label>`;
+    }).join('')}
+  </section>`;
+}
+
+function themeMastersHTML() {
+  return `<section><h4>Theme masters</h4>
+    <p class="hint">One switch per theme. Nested checkboxes below remain the fine filters.</p>
+    <div class="map-theme-masters">${MAP_GROUPS.map(g => {
+      const state = groupState(g, app.visible);
+      return `<button type="button" class="map-theme-master map-theme-master--${state}" data-map-group="${g.id}" style="--chip:${g.color}" title="${esc(g.note)}">
+        <i aria-hidden="true"></i><span>${esc(g.label)}</span>
+      </button>`;
+    }).join('')}</div>
+  </section>`;
+}
+
 export function refreshLayersPanel() {
   const el = $('#layers-body'); if (!el) return;
   const groups = {};
   for (const id of app.order) (groups[app.cfg[id].group] ||= []).push(id);
   el.innerHTML = `
-    <section><button class="chip" id="reset-all-filters">Reset filters and selection</button></section><section><h4>Base map</h4>
+    <section><button class="chip" id="reset-all-filters">Reset filters and selection</button></section>
+    ${presetsHTML()}
+    ${themeMastersHTML()}
+    ${focusOverlaysHTML()}
+    <section><h4>Base map</h4>
       <div class="bm-grid">${BASEMAPS.map(b => `<button class="bm ${app.basemap === b.id ? 'on' : ''}" data-bm="${b.id}"><i style="background:${b.thumb}"></i>${esc(b.label)}</button>`).join('')}</div>
       <label class="sw"><input type="checkbox" id="t-3d" ${app.terrain ? 'checked' : ''}><span></span>3D terrain and hillshade</label>
       <label class="sw"><input type="checkbox" data-vis="_states" ${app.visible._states !== false ? 'checked' : ''}><span></span>State boundaries</label>
@@ -62,8 +109,13 @@ export function refreshLayersPanel() {
       <label class="sw"><input type="checkbox" data-vis="_opp" ${app.visible._opp ? 'checked' : ''}><span></span>Opportunity surface (offtake score)</label>
       <div class="grad"><span>20</span><i></i><span>80+</span></div>
       <div class="row-btns"><button class="chip" id="opp-recalc">Recompute for this view</button></div>
-      <label class="sw"><input type="checkbox" data-vis="_rings" ${app.visible._rings !== false ? 'checked' : ''}><span></span>Distance rings</label>
+      <label class="sw"><input type="checkbox" data-vis="_rings" ${app.visible._rings !== false ? 'checked' : ''}><span></span>Distance rings (10 / 25 km)</label>
       <div class="row-btns"><button class="chip" id="rings-clear">Clear my rings</button></div>
+      <label class="sw"><input type="checkbox" data-vis="_napierLand" ${app.visible._napierLand ? 'checked' : ''}><span></span>Napier land</label>
+      <label class="sw"><input type="checkbox" data-vis="_napierZone" ${app.visible._napierZone !== false ? 'checked' : ''}><span></span>Procurement zone outline</label>
+      <label class="sw"><input type="checkbox" id="napier-show-excluded" ${app.napierShowExcluded ? 'checked' : ''} ${app.visible._napierLand ? '' : 'disabled'}><span></span>Show excluded (red / grey)</label>
+      <div class="grad napier-grad"><span style="color:#34a853">green</span><span style="color:#f9ab00">amber</span>${app.napierShowExcluded ? '<span style="color:#ea4335">red</span><span style="color:#9aa0a6">grey</span>' : ''}</div>
+      <p class="hint">Napier land: smooth fill below zoom 12; H3 cells from zoom 12. Red/grey only with Show excluded.</p>
     </section>
     ${Object.entries(groups).map(([g, ids]) => `<section><h4>${esc(g)}</h4>${ids.map(id => {
       const c = app.cfg[id], n = app.view[id]?.features.length ?? 0, N = app.raw[id]?.features.length ?? 0;
@@ -83,13 +135,54 @@ export function refreshLayersPanel() {
 
 export function initLayersPanel() {
   const el = $('#layers-body');
-  $('#btn-layers').onclick = () => toggleLayers();
+  $('#btn-layers').onclick = () => {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    toggleLayers(true);
+  };
   $('#layers-close').onclick = () => toggleLayers(false);
+  const applyTheme = (id, force) => {
+    const group = MAP_GROUPS.find(g => g.id === id);
+    if (!group) return;
+    const next = force ?? groupState(group, app.visible) !== 'on';
+    for (const layerId of group.layers) {
+      if (!app.cfg[layerId]) continue;
+      if (next) {
+        delete app.facets[layerId];
+        delete app.range[layerId];
+        applyFilters(layerId);
+      }
+      setVisible(layerId, next);
+    }
+    refreshLayersPanel();
+    document.dispatchEvent(new CustomEvent('map-visibility'));
+  };
+
+  const applyPreset = (id) => {
+    const preset = MAP_PRESETS.find(p => p.id === id);
+    if (!preset) return;
+    for (const [gid, on] of Object.entries(preset.layers || {})) applyTheme(gid, !!on);
+    setFocusPrefs({ ...getFocusPrefs(), ...(preset.focus || {}) });
+    toast(`Map preset: ${preset.label}`);
+    refreshLayersPanel();
+  };
+
   el.addEventListener('change', e => {
     const t = e.target;
+    if (t.dataset.focusMaster) {
+      toggleFocusMaster(t.dataset.focusMaster, t.checked);
+      refreshLayersPanel();
+      return;
+    }
+    if (t.id === 'napier-show-excluded') {
+      setNapierShowExcluded(t.checked);
+      refreshLayersPanel();
+      return;
+    }
     if (t.dataset.vis) {
       setVisible(t.dataset.vis, t.checked);
       if (t.dataset.vis === '_opp' && t.checked) computeOpportunity();
+      if (t.dataset.vis === '_napierLand') refreshLayersPanel();
+      document.dispatchEvent(new CustomEvent('map-visibility'));
     } else if (t.id === 't-3d') setTerrain(t.checked);
     else if (t.dataset.facet) {
       const [id, field] = t.dataset.facet.split('|');
@@ -106,7 +199,9 @@ export function initLayersPanel() {
   });
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if(b.id==='reset-all-filters'){cancelOpportunity();resetPortalView();refreshLayersPanel();}
+    if (b.dataset.mapPreset) applyPreset(b.dataset.mapPreset);
+    else if (b.dataset.mapGroup) applyTheme(b.dataset.mapGroup);
+    else if (b.id === 'reset-all-filters') { cancelOpportunity(); resetPortalView(); refreshLayersPanel(); }
     else if (b.dataset.bm) { setBasemap(b.dataset.bm); refreshLayersPanel(); }
     else if (b.dataset.exp) { open.has(b.dataset.exp) ? open.delete(b.dataset.exp) : open.add(b.dataset.exp); refreshLayersPanel(); }
     else if (b.dataset.rm) { if (confirm('Remove this imported layer?')) { removeUserLayer(b.dataset.rm); refreshLayersPanel(); } }
@@ -120,10 +215,18 @@ export function initLayersPanel() {
   });
   document.addEventListener('data-changed', refreshLayersPanel);
   document.addEventListener('basemap', refreshLayersPanel);
+  document.addEventListener('focus-prefs-changed', refreshLayersPanel);
   refreshLayersPanel();
 }
 
 export function toggleLayers(on) {
   const el = $('#layers'); const v = on ?? !el.classList.contains('open');
-  el.classList.toggle('open', v); $('#btn-layers').classList.toggle('active', v);
+  el.classList.toggle('open', v); $('#btn-layers')?.classList.toggle('active', v);
+  if (v) {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    // Full filter drawer owns the right edge; keep site panel but do not stack the quick menu too.
+    document.body.classList.add('layers-open');
+  } else {
+    document.body.classList.remove('layers-open');
+  }
 }

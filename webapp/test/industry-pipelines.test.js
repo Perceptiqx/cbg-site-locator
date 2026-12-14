@@ -50,9 +50,10 @@ test('ArcGIS uses explicit ID batches and never requests owner contact fields',a
  try{const d=await arcgisPlots([80,17],25);assert.equal(d.records.length,205);assert.equal(queries.length,3);assert.ok(queries[1].searchParams.has('objectIds'));assert.doesNotMatch(queries[1].searchParams.get('outFields'),/ownphone|ownemail|owner/);}finally{globalThis.fetch=fetch;}
 });
 test('WFS pagination uses stable ordering and rejects repeated pages',async()=>{
- const fetch=globalThis.fetch,queries=[];
- globalThis.fetch=async url=>{queries.push(new URL(url));return Response.json({type:'FeatureCollection',features:[{id:'same',properties:{},geometry:{type:'Point',coordinates:[80,17]}}]});};
- try{await assert.rejects(()=>wfs('plots',[80,17],25,{limit:1,pages:2}),/repeated/);assert.equal(queries[0].searchParams.get('sortBy'),'OGR_FID A');assert.equal(queries[0].searchParams.has('startIndex'),false);assert.equal(queries[1].searchParams.get('startIndex'),'1');}finally{globalThis.fetch=fetch;}
+ const { setApiicTestFetch } = await import('../api/_lib/apiic-fetch.js');
+ const queries=[];
+ setApiicTestFetch(async url=>{queries.push(new URL(url));return Response.json({type:'FeatureCollection',features:[{id:'same',properties:{},geometry:{type:'Point',coordinates:[80,17]}}]});});
+ try{await assert.rejects(()=>wfs('plots',[80,17],25,{limit:1,pages:2}),/repeated/);assert.equal(queries[0].searchParams.get('sortBy'),'OGR_FID A');assert.equal(queries[0].searchParams.has('startIndex'),false);assert.equal(queries[1].searchParams.get('startIndex'),'1');}finally{setApiicTestFetch(null);}
 });
 test('OCMMS parser accepts actual public industry tables and rejects a login page',()=>{
  const rows=parseTables('<table><tr><th>Industry Name</th><th>Industry Address</th><th>Industry Type</th></tr><tr><td>A &amp; B</td><td>Road<br>Village</td><td>Rice mill</td></tr></table>');
@@ -95,9 +96,10 @@ test('rated mill residue scenarios do not become procurable supply',async()=>{
 });
 
 test('short WFS pages with a known remaining total continue at the actual received offset',async()=>{
- const fetch=globalThis.fetch,offsets=[];
- globalThis.fetch=async url=>{const q=new URL(url).searchParams,o=Number(q.get('startIndex')||0);offsets.push(o);return Response.json({type:'FeatureCollection',numberMatched:3,features:[{id:String(o),properties:{},geometry:{type:'Point',coordinates:[80,17]}}]});};
- try{const d=await wfs('plots',[80,17],25,{limit:10,pages:3});assert.deepEqual(offsets,[0,1,2]);assert.equal(d.records.length,3);assert.equal(d.limited,false);}finally{globalThis.fetch=fetch;}
+ const { setApiicTestFetch } = await import('../api/_lib/apiic-fetch.js');
+ const offsets=[];
+ setApiicTestFetch(async url=>{const q=new URL(url).searchParams,o=Number(q.get('startIndex')||0);offsets.push(o);return Response.json({type:'FeatureCollection',numberMatched:3,features:[{id:String(o),properties:{},geometry:{type:'Point',coordinates:[80,17]}}]});});
+ try{const d=await wfs('plots',[80,17],25,{limit:10,pages:3});assert.deepEqual(offsets,[0,1,2]);assert.equal(d.records.length,3);assert.equal(d.limited,false);}finally{setApiicTestFetch(null);}
 });
 
 test('Udyam short/sample pages cannot be mistaken for complete district coverage',async()=>{

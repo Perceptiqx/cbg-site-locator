@@ -10,3 +10,10 @@ dist/
 # macOS and editor noise
 .DS_Store
 *.log
+
+# Napier suitability grid offline build cache (COGs, OSM extracts, wells)
+data/napier_build_cache/
+
+# Python
+**/__pycache__/
+*.py[cod]

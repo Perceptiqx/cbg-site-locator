@@ -45,8 +45,51 @@ export function inPolygonFeature(pt, f) {
 
 export const lineLength = coords => coords.slice(1).reduce((s, c, i) => s + km(coords[i], c), 0);
 
+/** Local equirectangular ring area in m² (WGS84 lon/lat ring; may be open or closed). */
+export function ringAreaM2(ring) {
+  if (!Array.isArray(ring) || ring.length < 3) return 0;
+  const pts = ring[0][0] === ring.at(-1)?.[0] && ring[0][1] === ring.at(-1)?.[1] ? ring.slice(0, -1) : ring;
+  if (pts.length < 3) return 0;
+  const lat0 = pts.reduce((s, c) => s + c[1], 0) / pts.length;
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110570;
+  let area = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    area += pts[j][0] * kx * pts[i][1] * ky - pts[i][0] * kx * pts[j][1] * ky;
+  }
+  return Math.abs(area) / 2;
+}
+
+const M2_PER_ACRE = 4046.8564224;
+const M2_PER_HA = 10000;
+
+/** Area, perimeter and side lengths for a parcel ring (4 corners typical). */
+export function ringMetrics(ring) {
+  const areaM2 = ringAreaM2(ring);
+  const pts = Array.isArray(ring) && ring[0]?.[0] === ring.at(-1)?.[0] && ring[0]?.[1] === ring.at(-1)?.[1]
+    ? ring.slice(0, -1) : (ring || []);
+  const sidesM = pts.length >= 2
+    ? pts.map((p, i) => km(p, pts[(i + 1) % pts.length]) * 1000)
+    : [];
+  const perimeterM = sidesM.reduce((s, d) => s + d, 0);
+  const sorted = [...sidesM].sort((a, b) => b - a);
+  const lengthM = sorted[0] || 0;
+  const widthM = sorted.length > 1 ? sorted[1] : 0;
+  return {
+    areaM2,
+    acres: areaM2 / M2_PER_ACRE,
+    hectares: areaM2 / M2_PER_HA,
+    perimeterM,
+    sidesM,
+    lengthM,
+    widthM,
+    corners: pts.length,
+  };
+}
+
 export const fmtKm = d => (d == null || !isFinite(d) ? '–' : d < 1 ? `${Math.round(d * 1000)} m` : d < 10 ? `${d.toFixed(2)} km` : `${d.toFixed(1)} km`);
 export const fmtLL = ([lon, lat]) => `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+export const fmtM = d => (d == null || !isFinite(d) ? '–' : d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(2)} km`);
+export const fmtAcres = a => (a == null || !isFinite(a) ? '–' : a < 10 ? a.toFixed(2) : a < 100 ? a.toFixed(1) : Math.round(a).toLocaleString('en-IN'));
 
 // Accepts "16.91, 80.40", "16.91 80.40", "80.40E 16.91N", Google-style DMS is not handled.
 export function parseLatLon(s) {

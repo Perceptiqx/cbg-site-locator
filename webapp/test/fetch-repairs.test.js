@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {writeArrayBuffer} from 'geotiff';
 import {readRaster} from '../api/_lib/raster.js';
-import {GET as osm} from '../api/osm.js';
+import {GET as osm, _test as osmTest} from '../api/osm.js';
 import {assessLand} from '../src/land-intelligence.js';
 test('numeric TIFF preserves spatial extents and crosswalks actual classes',async()=>{
  const fetch=globalThis.fetch;
@@ -21,22 +21,25 @@ test('spatial soil grid samples each location instead of copying pin pH',()=>{
 });
 test('one OSM part failing does not discard another successful part',async()=>{
  const fetch=globalThis.fetch;
+ osmTest.reset(); osmTest.setForceOverpass(true);
  globalThis.fetch=async(_url,opts)=>String(opts.body).includes('power')?new Response('Busy',{status:503}):Response.json({elements:[{type:'node',id:5,lon:80.8,lat:17.8,tags:{natural:'water',name:'Tank'}}]});
- try{const r=await osm(new Request('https://local/api/osm?lat=17.8&lon=80.8&parts=power,water&refresh=1'));const d=await r.json();assert.equal(r.status,200);assert.equal(d.parts.power.ok,false);assert.equal(d.parts.water.ok,true);assert.equal(d.water[0].name,'Tank');}finally{globalThis.fetch=fetch;}
+ try{const r=await osm(new Request('https://local/api/osm?lat=17.8&lon=80.8&parts=power,water&refresh=1&overpass=1'));const d=await r.json();assert.equal(r.status,200);assert.equal(d.parts.power.ok,false);assert.equal(d.parts.water.ok,true);assert.equal(d.water[0].name,'Tank');}finally{globalThis.fetch=fetch;osmTest.reset();}
 });
 test('OSM refresh failure retains last-good geometry but marks it stale',async()=>{
  const fetch=globalThis.fetch;
+ osmTest.reset(); osmTest.setForceOverpass(true);
  globalThis.fetch=async()=>Response.json({elements:[{type:'node',id:8,lon:81,lat:18,tags:{power:'substation',voltage:'33000'}}]});
- try{await osm(new Request('https://local/api/osm?lat=18&lon=81&parts=power&refresh=1'));globalThis.fetch=async()=>new Response('Busy',{status:503});const r=await osm(new Request('https://local/api/osm?lat=18&lon=81&parts=power&refresh=2'));const d=await r.json();assert.equal(d.parts.power.stale,true);assert.equal(d.parts.power.ok,false);assert.equal(d.substations[0].voltage_kv,33);}finally{globalThis.fetch=fetch;}
+ try{await osm(new Request('https://local/api/osm?lat=18&lon=81&parts=power&refresh=1&overpass=1'));globalThis.fetch=async()=>new Response('Busy',{status:503});const r=await osm(new Request('https://local/api/osm?lat=18&lon=81&parts=power&refresh=2&overpass=1'));const d=await r.json();assert.equal(d.parts.power.stale,true);assert.equal(d.parts.power.ok,false);assert.equal(d.substations[0].voltage_kv,33);}finally{globalThis.fetch=fetch;osmTest.reset();}
 });
 
 test('industry bbox lookup filters results to the circle and reports complete radius',async()=>{
+ // Force Overpass — Overture tiles are preferred for industry when present.
  const fetch=globalThis.fetch;let query='';
  globalThis.fetch=async(_url,opts)=>{query=new URLSearchParams(opts.body).get('data');return Response.json({elements:[
  {type:'node',id:91,lon:80,lat:17.01,tags:{industrial:'rice_mill',name:'Near rice mill'}},
  {type:'node',id:92,lon:80.5,lat:17.5,tags:{industrial:'rice_mill',name:'Outside circle'}}
  ]});};
- try{const r=await osm(new Request('https://local/api/osm?lat=17&lon=80&parts=industry&refresh=1')),d=await r.json();
+ try{const r=await osm(new Request('https://local/api/osm?lat=17&lon=80&parts=industry&refresh=1&overpass=1')),d=await r.json();
  assert.doesNotMatch(query,/around:/);assert.match(query,/nwr\([0-9.,-]+\)\[industrial\]/);
  assert.equal(d.parts.industry.ok,true);assert.equal(d.parts.industry.radiusKm,50);
  assert.equal(d.industryCount,1);assert.equal(d.industries[0].name,'Near rice mill');
@@ -47,7 +50,7 @@ test('industry smaller-radius failover is labelled and excludes outside-radius f
  globalThis.fetch=async()=>++count<3?new Response('Busy',{status:503}):Response.json({elements:[
  {type:'node',id:93,lon:80,lat:18.2,tags:{industrial:'rice_mill',name:'Outside fallback'}}
  ]});
- try{const d=await(await osm(new Request('https://local/api/osm?lat=18&lon=80&parts=industry&refresh=1'))).json();
+ try{const d=await(await osm(new Request('https://local/api/osm?lat=18&lon=80&parts=industry&refresh=1&overpass=1'))).json();
  assert.equal(d.parts.industry.limited,true);assert.equal(d.parts.industry.radiusKm,15);assert.equal(d.industries.length,0);
  }finally{globalThis.fetch=fetch;}
 });

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "Geofabrik southern-zone OSM extract (filtered)",
+  "sourceUrl": "https://download.geofabrik.de/asia/india/southern-zone-latest.osm.pbf",
+  "snapshotDate": "2026-12-08",
+  "filter": [
+    "power",
+    "industrial",
+    "landuse",
+    "water",
+    "residential"
+  ],
+  "notes": [
+    "No --pbf path supplied. Download https://download.geofabrik.de/asia/india/southern-zone-latest.osm.pbf and re-run with --pbf <file>."
+  ],
+  "features": {
+    "power": [],
+    "industrial": [],
+    "landuse": [],
+    "water": [],
+    "residential": []
+  }
+}

@@ -12,11 +12,32 @@ function setup(){
  for(const id of ['plants','ipsv','cng','mother','cgs','sites']){ui.app.raw[id]={type:'FeatureCollection',features:[]};ui.app.cfg[id]={render:'circle'};}
  globalThis.fetch=async()=>{throw new Error('Fixture offline');};
 }
-before(async()=>{await build({logLevel:'silent',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
+before(async()=>{await build({logLevel:'silent',cacheDir:'test/.vite-cache-ui',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
 test('site panel renders automatic estimates and does not force a saved site',()=>{
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
  ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/5\/5 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
+});
+test('the live five-screen shell keeps the site tools, source details and editable checklist',()=>{
+ setup();
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[80.314,17.314],{analysis:{score:80},offtakeHTML:'<p>Supplier network fixture</p>'});
+ try{
+  assert.match(e.innerHTML,/<div class="m88-shell">/);
+  assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);
+  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','todo','workings']);
+  const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
+  assert.match(section('site'),/Supplier network fixture/);
+  for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
+  for(const feature of ['data-auto-reset','data-analysis-progress','data-score-proof','data-ai-box','data-sec="strategy"','data-sec="pricestack"','data-sec="evidence"'])assert.ok(section('workings').includes(feature),feature);
+  assert.match(section('money'),/data-m88-sizes/);assert.match(section('money'),/data-k="interestPct"/);
+  const t={dataset:{m88Todo:'verify:economics'},checked:true};
+  e.onchange({target:t});
+  assert.match(section('todo'),/data-m88-todo="verify:economics"[^>]+checked/);
+  assert.equal(e._scenario.inputs.evidence.todos['verify:economics'].done,true);
+  assert.notEqual(e._scenario.inputs.manualOverrides.plantCapexCr,true);
+  assert.equal(data.has('cbg-atlas:userSites'),false);
+ }finally{e._dispose();}
 });
 test('a late place response cannot repaint a closed selection',async()=>{
  setup();let resolvePlace;
@@ -65,7 +86,7 @@ test('overview exposes model metrics and score clicks open their weighted eviden
  document.getElementById=id=>id==='panel-body'?root:null;
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='details[data-score-proof]'?proof:null,querySelectorAll:()=>parts};
  ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
- try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/30% weight/);assert.match(e.innerHTML,/Cost & margin/);
+ try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/30% weight/);assert.match(e.innerHTML,/Running cost|Location cost/);
  const button={dataset:{breakdown:'feedstock'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);
  }finally{e._dispose();}

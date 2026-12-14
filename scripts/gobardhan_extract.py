@@ -85,3 +85,36 @@ ga = j.get("gaResidualCapacities", [])
 write("ga_capacity_aptg", [g for g in ga if inst(g.get("stateName"))], GA_COLS)
 write("ga_capacity_india", ga, GA_COLS)
 print("locator generatedAt:", j.get("generatedAt"))
+
+# Optional public KVK list (separate endpoint /api/v1/public/kvks). Save as
+# data/gobardhan/gobardhan_kvks_raw.json then re-run this script.
+kvk_path = os.path.join(D, "gobardhan_kvks_raw.json")
+if os.path.exists(kvk_path):
+    kvk_raw = json.load(open(kvk_path, encoding="utf-8"))
+    kvk_list = kvk_raw if isinstance(kvk_raw, list) else kvk_raw.get("data") or []
+    KVK_COLS = ["id", "name", "address", "district", "state", "pincode", "host", "host_abbr",
+                "lat", "lng", "mapped_plant_count", "primary_plant", "primary_plant_id",
+                "primary_plant_km", "mapped_plant_ids", "location_precision"]
+
+    def kvk_row(x):
+        plants = x.get("mappedPlants") or []
+        primary = next((p for p in plants if p.get("isPrimary")), plants[0] if plants else None)
+        return {
+            "id": x.get("id"), "name": x.get("kvkName"), "address": x.get("address") or "",
+            "district": x.get("district") or "", "state": x.get("state") or "",
+            "pincode": x.get("pincode") or "", "host": x.get("hostOrganizationName") or "",
+            "host_abbr": x.get("hostInstitutionAbbreviation") or "",
+            "lat": x.get("latitude"), "lng": x.get("longitude"),
+            "mapped_plant_count": x.get("mappedPlantCount") or len(plants),
+            "primary_plant": (primary or {}).get("plantName") or "",
+            "primary_plant_id": (primary or {}).get("sampurnPlantId") or "",
+            "primary_plant_km": (primary or {}).get("distanceKm") if primary else "",
+            "mapped_plant_ids": ";".join(p.get("sampurnPlantId") or "" for p in plants if p.get("sampurnPlantId")),
+            "location_precision": "GOBARdhan public KVK locator",
+        }
+
+    kvk_rows = [kvk_row(x) for x in kvk_list if f(x.get("latitude")) is not None and f(x.get("longitude")) is not None]
+    write("kvks_india", kvk_rows, KVK_COLS)
+    write("kvks_aptg", [r for r in kvk_rows if inst(r.get("state"))], KVK_COLS)
+else:
+    print("no gobardhan_kvks_raw.json; skip KVK CSV")
