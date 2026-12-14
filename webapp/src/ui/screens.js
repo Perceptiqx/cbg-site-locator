@@ -454,22 +454,32 @@ function loanStructureHTML(vm, loanState = {}) {
       <div class="m88-fact"><b>${cr(result.peakEquityCr)}</b><span>Peak equity</span></div>
       <div class="m88-fact"><b>${fin(result.equityIrr) ? pct(result.equityIrr) : '—'}</b><span>Equity IRR</span></div>
       <div class="m88-fact"><b>${result.bankable ? 'Yes' : 'No'}</b><span>Bankable</span></div>
-    </div>` : hint('Change a lever to re-run covers. DSRA is liquidity only — never inside cover.');
-  const sched = (result?.schedule || []).filter(y => y.year <= 15);
+    </div>` : hint('Change a lever to re-run covers. DSRA is liquidity only — never inside cover. Sculpted principal is fixed from the base case.');
+  const tenorYears = Number(s.loanYears) || (result?.schedule || []).length || 15;
+  const sched = (result?.schedule || []).filter(y => y.year <= Math.max(15, tenorYears));
   const scheduleHtml = sched.length
-    ? table(['Year', 'CFADS', 'Principal', 'Service', 'Cover'],
-      sched.map(y => tr(String(y.year), [cr(y.cfadsCr), cr(y.principalCr), cr(y.serviceCr), unit(y.cover, '×', 2)])).join(''),
-      '', '', sched.map(y => ({ title: `Year ${y.year}`, cells: [cr(y.cfadsCr), unit(y.cover, '×', 2)] })))
+    ? `<div class="m88-loan-schedule" data-feature="money-loan-schedule">${hint('Fixed annual principal (sculpt from base CFADS, or equal). Balance must be ₹0 in the tenor’s final year only.')}
+      ${table(['Year', 'CFADS', 'Interest', 'Principal', 'Balance', 'Cover'],
+      sched.map(y => tr(String(y.year), [cr(y.cfadsCr), cr(y.interestCr), cr(y.principalCr), cr(y.debtEndCr), unit(y.cover, '×', 2)])).join(''),
+      '', '', sched.map(y => ({ title: `Year ${y.year}`, cells: [cr(y.principalCr), cr(y.debtEndCr), unit(y.cover, '×', 2)] })))}</div>`
     : '';
   const passerHtml = Array.isArray(passers)
     ? (passers.length
-      ? `<div class="m88-passers" data-feature="money-loan-passers"><h3>Structures that pass (least equity)</h3><ol>${passers.map((p, i) =>
-        `<li><b>${esc(p.label)}</b> · base ${unit(p.baseCover, '×', 2)} · bad year ${unit(p.badYearCover, '×', 2)} · peak equity ${cr(p.peakEquityCr)}
-          <button type="button" class="m88-btn" data-m88-loan-apply="${i}">Use this</button></li>`).join('')}</ol></div>`
+      ? `<div class="m88-passers" data-feature="money-loan-passers"><h3>Structures that pass (least equity)</h3><ol>${passers.map((p, i) => {
+        const st = p.structure || {};
+        return `<li data-feature="money-loan-passer-${i}">
+          <b>${esc(p.label)}</b>
+          <ul class="m88-passer-meta">
+            <li>Tenor ${num(st.loanYears)} y · debt ${num(st.debtSharePct)}% · mora ${num(st.moratoriumMonths)} m</li>
+            <li>Base cover ${unit(p.baseCover, '×', 2)} · bad-year ${unit(p.badYearCover, '×', 2)}</li>
+            <li>Equity at close ${cr(p.equityAtCloseCr)} · extra equity vs today ${cr(p.extraEquityCr)}</li>
+          </ul>
+          <button type="button" class="m88-btn" data-m88-loan-apply="${i}">Use this</button></li>`;
+      }).join('')}</ol></div>`
       : hint(noneMsg || 'None in range.'))
     : '';
   return `<div class="m88-loan-structure" data-feature="money-loan-structure">
-    <div class="m88-heading"><h3>Loan structure tester</h3>${hint('Defaults = current model · bad-year stress unchanged (−5% price, Napier +15%, output 80%)')}</div>
+    <div class="m88-heading"><h3>Loan structure tester</h3>${hint('Defaults = current model · bad-year stress unchanged (−5% price, Napier +15%, output 80%) · sculpt fixed at close')}</div>
     <div class="m88-input-grid m88-loan-grid">
       ${field('debtSharePct', 'Debt share %', 'min="0" max="100" step="1"')}
       ${field('interestPct', 'Interest %', 'min="0" max="30" step="0.1"')}

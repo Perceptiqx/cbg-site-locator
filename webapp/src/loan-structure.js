@@ -1,10 +1,10 @@
 /**
- * Model 9.3 — loan structure tester (Money tab, under loan cover).
+ * Model 9.3.1 — loan structure tester (Money tab, under loan cover).
  * Editable debt / interest / tenor / moratorium / DSRA / equal vs sculpted.
- * DSRA is liquidity support only — never inside cover.
+ * Sculpt principal is fixed from base CFADS (cashflow.js); DSRA never inside cover.
  */
 import { normaliseInputs, economics } from './engine.js';
-import { investmentCase, cashflow, SCENARIOS } from './cashflow.js';
+import { investmentCase, cashflow, SCENARIOS, roundCover, coverMeets } from './cashflow.js';
 import { CASHFLOW } from './config/model-config.js';
 
 const fin = Number.isFinite;
@@ -68,25 +68,28 @@ export function evaluateLoanStructure(raw, structure = {}) {
   const equityAtCloseCr = fin(totalBuild) && fin(loanCr) && fin(grantCr)
     ? totalBuild - loanCr - grantCr
     : null;
+  const baseCover = roundCover(V.baseDebtCover ?? (base?.ok ? (base.minDscrPostRamp ?? base.minDscr) : null));
+  const badYearCover = roundCover(V.badYearDebtCover ?? (bad?.ok ? (bad.minDscrPostRamp ?? bad.minDscr) : null));
   return {
     structure: s,
     ok: !!V.ok,
     bankable: !!V.bankable,
     decision: V.decision || null,
     reasons: V.reasons || [],
-    baseCover: V.baseDebtCover ?? (base?.ok ? (base.minDscrPostRamp ?? base.minDscr) : null),
-    badYearCover: V.badYearDebtCover ?? (bad?.ok ? (bad.minDscrPostRamp ?? bad.minDscr) : null),
+    baseCover,
+    badYearCover,
     equityAtCloseCr,
     peakEquityCr: V.equityRequiredCr ?? base?.peakEquityCr ?? null,
     equityIrr: base?.equityIrrPostTax ?? null,
     projectIrr: base?.projectIrr ?? null,
     dsraCr: base?.dsraCr ?? null,
     schedule,
+    principalSchedule: base?.principalSchedule || null,
     investment: V,
   };
 }
 
-/** Annual principal / interest / CFADS / cover from a cashflow run. */
+/** Annual principal / interest / CFADS / cover / balance from a cashflow run. */
 export function annualLoanSchedule(raw, baseRun = null) {
   const R = baseRun?.ok ? baseRun : cashflow(raw, SCENARIOS.base);
   if (!R?.ok || !Array.isArray(R.years)) return [];
@@ -105,6 +108,7 @@ export function annualLoanSchedule(raw, baseRun = null) {
  * Search tenor 10–20y, moratorium 6–24m, debt 50–75%, equal vs sculpted —
  * singly then combined. Return up to 3 passers needing least extra equity
  * (vs default peak equity), or { none: true }.
+ * Covers compared after rounding to 2 decimals.
  */
 export function findPassingStructures(raw, {
   targetBase = CF.minDscr ?? 1.3,
@@ -113,6 +117,7 @@ export function findPassingStructures(raw, {
 } = {}) {
   const baseline = evaluateLoanStructure(raw, defaultLoanStructure(raw));
   const basePeak = baseline.peakEquityCr;
+  const baseEquityAtClose = baseline.equityAtCloseCr;
   const tenors = [10, 12, 14, 15, 16, 18, 20];
   const moratoria = [6, 12, 18, 24];
   const debts = [50, 55, 60, 65, 70, 75];
@@ -128,14 +133,12 @@ export function findPassingStructures(raw, {
     candidates.push(patch);
   };
 
-  // Singly: vary one lever from defaults.
   const d0 = defaultLoanStructure(raw);
   for (const y of tenors) push({ ...d0, loanYears: y });
   for (const m of moratoria) push({ ...d0, moratoriumMonths: m });
   for (const debt of debts) push({ ...d0, debtSharePct: debt });
   for (const repayment of modes) push({ ...d0, repayment });
 
-  // Combined: tenor × moratorium × debt × mode (coarse grid).
   for (const y of [12, 15, 18, 20]) {
     for (const m of [6, 12, 18, 24]) {
       for (const debt of [50, 60, 70, 75]) {
@@ -149,17 +152,20 @@ export function findPassingStructures(raw, {
   const passers = [];
   for (const patch of candidates) {
     const r = evaluateLoanStructure(raw, patch);
-    const baseOk = fin(r.baseCover) && r.baseCover >= targetBase - 1e-9;
-    const badOk = fin(r.badYearCover) && r.badYearCover >= targetBad - 1e-9;
+    const baseOk = coverMeets(r.baseCover, targetBase);
+    const badOk = coverMeets(r.badYearCover, targetBad);
     if (!(r.bankable || (baseOk && badOk))) continue;
     const extraEquity = fin(r.peakEquityCr) && fin(basePeak)
       ? Math.max(0, r.peakEquityCr - basePeak)
       : (fin(r.peakEquityCr) ? r.peakEquityCr : 999);
-    // Prefer structures that need less equity at the margin (lower peak equity).
+    const extraEquityAtClose = fin(r.equityAtCloseCr) && fin(baseEquityAtClose)
+      ? Math.max(0, r.equityAtCloseCr - baseEquityAtClose)
+      : null;
     const equityNeed = fin(r.peakEquityCr) ? r.peakEquityCr : 999;
     passers.push({
       ...r,
       extraEquityCr: extraEquity,
+      extraEquityAtCloseCr: extraEquityAtClose,
       equityNeed,
       label: structureLabel(r.structure),
     });
@@ -171,7 +177,6 @@ export function findPassingStructures(raw, {
     return (b.badYearCover || 0) - (a.badYearCover || 0);
   });
 
-  // Deduplicate near-identical structures (same debt/tenor/mora/mode).
   const uniq = [];
   const ukey = new Set();
   for (const p of passers) {
@@ -199,4 +204,4 @@ export function structureLabel(s) {
   return `${s.debtSharePct}% debt · ${s.interestPct}% · ${s.loanYears}y · mora ${s.moratoriumMonths}m · DSRA ${s.dsraMonths}m · ${mode}`;
 }
 
-export { defaultLoanStructure as loanDefaults };
+export { defaultLoanStructure as loanDefaults, roundCover, coverMeets };

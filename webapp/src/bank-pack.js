@@ -141,9 +141,9 @@ export function bankPackHTML(vm, A, opts = {}) {
   <h2>6. Loan cover &amp; structure</h2>
   <p>Base ${x(loan.baseCover)} (want ≥1.3) · Bad year ${x(loan.badYearCover)} (want ≥1.0) · Bankable ${loan.bankable ? 'Yes' : 'No'}</p>
   <p class="muted">${esc(loan.structure ? `${loan.structure.debtSharePct}% debt · ${loan.structure.interestPct}% · ${loan.structure.loanYears}y · mora ${loan.structure.moratoriumMonths}m · DSRA ${loan.structure.dsraMonths}m · ${loan.structure.repayment}` : '')}. DSRA is liquidity only.</p>
-  <h2>7. 15-year cash flow / loan schedule</h2>
-  <table><thead><tr><th>Year</th><th>CFADS</th><th>Principal</th><th>Service</th><th>Cover</th></tr></thead><tbody>
-  ${schedule.slice(0, 15).map(y => `<tr><th>${y.year}</th><td>${cr(y.cfadsCr)}</td><td>${cr(y.principalCr)}</td><td>${cr(y.serviceCr)}</td><td>${x(y.cover)}</td></tr>`).join('')}
+  <h2>7. Loan schedule (fixed principal)</h2>
+  <table><thead><tr><th>Year</th><th>CFADS</th><th>Interest</th><th>Principal</th><th>Balance</th><th>Cover</th></tr></thead><tbody>
+  ${schedule.slice(0, 20).map(y => `<tr><th>${y.year}</th><td>${cr(y.cfadsCr)}</td><td>${cr(y.interestCr)}</td><td>${cr(y.principalCr)}</td><td>${cr(y.debtEndCr)}</td><td>${x(y.cover)}</td></tr>`).join('')}
   </table>
   <h2>8. Tornado (margin movers)</h2>
   <table><thead><tr><th>Lever</th><th>Low Δ</th><th>High Δ</th></tr></thead><tbody>
@@ -189,8 +189,8 @@ export function bankPackExcel(vm, A, opts = {}) {
       ['Grant ₹ cr', totals.grantCr ?? fund.grantCr, ''],
     ]),
     sheetRows('Waterfall', ['Line', '₹/kg', 'Status'], p2p.map(r => [r.label, r.valueKg, r.status || 'Estimate'])),
-    sheetRows('LoanSchedule', ['Year', 'CFADS ₹ cr', 'Principal ₹ cr', 'Service ₹ cr', 'Cover'],
-      schedule.slice(0, 15).map(y => [y.year, y.cfadsCr, y.principalCr, y.serviceCr, y.cover])),
+    sheetRows('LoanSchedule', ['Year', 'CFADS ₹ cr', 'Interest ₹ cr', 'Principal ₹ cr', 'Balance ₹ cr', 'Cover'],
+      schedule.slice(0, 20).map(y => [y.year, y.cfadsCr, y.interestCr, y.principalCr, y.debtEndCr, y.cover])),
     sheetRows('LoanStructure', ['Field', 'Value'], [
       ['Debt share %', loan.structure?.debtSharePct],
       ['Interest %', loan.structure?.interestPct],

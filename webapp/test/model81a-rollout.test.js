@@ -60,20 +60,20 @@ after(async () => {
 
 test('scoring model force-migrates legacy values to 8.5 and flags old saved snapshots', () => {
   setup();
-  assert.equal(ui.getScoringModel(), '9.3');
-  assert.equal(ui.activeModelVersion(), '9.3');
+  assert.equal(ui.getScoringModel(), '9.3.1');
+  assert.equal(ui.activeModelVersion(), '9.3.1');
 
   const current = ui.evaluateSite({ lat: 16.912, lon: 80.401 }, {}, { score: 80 });
-  assert.equal(current.score.modelVersion, '9.3');
-  assert.equal(current.estimate.version, '9.3');
+  assert.equal(current.score.modelVersion, '9.3.1');
+  assert.equal(current.estimate.version, '9.3.1');
 
   ui.setScoringModel('7.3l');
-  assert.equal(ui.getScoringModel(), '9.3');
-  assert.equal(ui.activeModelVersion(), '9.3');
+  assert.equal(ui.getScoringModel(), '9.3.1');
+  assert.equal(ui.activeModelVersion(), '9.3.1');
   assert.ok(events.includes('scoring-model-changed'));
-  assert.equal(ui.normaliseScoringModel('8.1'), '9.3');
-  assert.equal(ui.normaliseScoringModel('8.2'), '9.3');
-  assert.equal(ui.normaliseScoringModel('7.3k'), '9.3');
+  assert.equal(ui.normaliseScoringModel('8.1'), '9.3.1');
+  assert.equal(ui.normaliseScoringModel('8.2'), '9.3.1');
+  assert.equal(ui.normaliseScoringModel('7.3k'), '9.3.1');
 
   const nowIso = new Date().toISOString();
   const legacySaved = ui.savedAssessment({
@@ -128,7 +128,7 @@ test('Settings modal describes the single model without radios and renders sourc
   const modalBody = els['#modal-body'].innerHTML;
   assert.match(modalBody, /Scoring model/);
   assert.match(modalBody, /only scoring model/i);
-  assert.match(modalBody, /force-migrate to 9\.3/i);
+  assert.match(modalBody, /force-migrate to 9.3.1/i);
   assert.doesNotMatch(modalBody, /name="scoring-model"/);
   assert.match(modalBody, /Data &amp; sources/);
   assert.match(modalBody, /Refresh GOBARdhan \/ network data/);
@@ -140,7 +140,7 @@ test('Settings modal describes the single model without radios and renders sourc
   els['#route-weights-reset'].onclick();
   assert.match(els['#route-weight-shares'].textContent, /Trunk injection 33%/);
 
-  assert.equal(ui.getScoringModel(), '9.3');
+  assert.equal(ui.getScoringModel(), '9.3.1');
 });
 
 test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline without throwing', async () => {

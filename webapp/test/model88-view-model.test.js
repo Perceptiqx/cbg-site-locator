@@ -82,7 +82,7 @@ test('todoItems only include unresolved verify rows', () => {
       ],
     },
   });
-  // Model 9.3: offtake terms + GOBARdhan / GAIL synchro registration (replaces written pay confirmation).
+  // Model 9.3.1: offtake terms + GOBARdhan / GAIL synchro registration (replaces written pay confirmation).
   assert.equal(items.length, 2);
   assert.equal(items[0].id, 'verify:tapoff');
   assert.equal(items[1].id, 'verify:gobardhan_register');

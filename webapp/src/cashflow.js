@@ -60,6 +60,64 @@ export function formatIrr(x) {
 
 const npvAt = (flows, annualPct) => flows.reduce((s, v, i) => s + v / (1 + annualPct / 100) ** (i / 12), 0);
 
+/** Round cover to 2 decimals for bankable checks (1.2999 counts as 1.30). */
+export function roundCover(x) {
+  if (x == null || !Number.isFinite(x)) return null;
+  return Math.round(x * 100) / 100;
+}
+
+/** True when rounded cover meets the rounded minimum. */
+export function coverMeets(x, min) {
+  const a = roundCover(x), b = roundCover(min);
+  return a != null && b != null && a >= b;
+}
+
+/**
+ * Model 9.3.1 — sculpt principal once from BASE CFADS at financial close.
+ * Principal in each amortisation month is proportional to base CFADS
+ * (weights ≡ CFADS / targetCover, same proportions). Scaled so the loan is
+ * fully repaid exactly on the tenor's final month — no faster, no balloon.
+ * Returns ops-month → principal ₹ map (months after moratorium through loanMonths).
+ */
+export function buildSculptedPrincipalSchedule({
+  cfadsByOpsMonth = {},
+  debt0 = 0,
+  monthlyRate = 0, // reserved (interest follows the fixed principal path)
+  moratoriumMonths = 0,
+  loanMonths = 0,
+  targetCover = 1.3,
+} = {}) {
+  const debtStart = Math.max(0, debt0);
+  const amortStart = Math.max(1, Math.floor(moratoriumMonths) + 1);
+  const amortEnd = Math.max(amortStart, Math.floor(loanMonths));
+  if (debtStart <= 0) return {};
+
+  const cover = targetCover > 0 ? targetCover : 1.3;
+  const weights = {};
+  let sumW = 0;
+  for (let k = amortStart; k <= amortEnd; k++) {
+    const cfads = Math.max(0, Number(cfadsByOpsMonth[k]) || 0);
+    // Weight by CFADS/targetCover (proportional to CFADS; cover is the design input).
+    const w = cfads / cover;
+    weights[k] = w;
+    sumW += w;
+  }
+  const schedule = {};
+  if (sumW <= 1e-9) {
+    const n = Math.max(1, amortEnd - amortStart + 1);
+    const eq = debtStart / n;
+    for (let k = amortStart; k <= amortEnd; k++) schedule[k] = eq;
+  } else {
+    let paid = 0;
+    for (let k = amortStart; k < amortEnd; k++) {
+      schedule[k] = debtStart * (weights[k] / sumW);
+      paid += schedule[k];
+    }
+    schedule[amortEnd] = Math.max(0, debtStart - paid);
+  }
+  return schedule;
+}
+
 const ESC = CF.escalation || {};
 const escAt = (pct, opYear) => Math.pow(1 + (pct ?? 0) / 100, Math.max(0, opYear - 1));
 
@@ -106,7 +164,10 @@ function prepare(raw, sc) {
 export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, sc)) {
   if (!P) return { ok: false, reason: 'Economics incomplete' };
   const { I, C, D, u, fullKg, cash, grossGap } = P;
-  const M = CF.constructionMonths, ops = I.years * 12, T = M + ops, r = I.interestPct / 1200, rb = (I.interestPct + CF.bridgeSpreadPct) / 1200;
+  // Ops horizon covers plant life and loan tenor so sculpt/equal can clear debt at tenor end.
+  const plantYears = Math.max(1, I.years || 15);
+  const loanYearsN = Math.max(1, I.loanYears || 10);
+  const M = CF.constructionMonths, ops = Math.max(plantYears, loanYearsN) * 12, T = M + ops, r = I.interestPct / 1200, rb = (I.interestPct + CF.bridgeSpreadPct) / 1200;
   // Absolute utilisation (bad year / Output 80%) overrides relative output shocks.
   const absUtil = sc.outputAbsUtil != null ? sc.outputAbsUtil : null;
   const outShock = absUtil != null ? 0 : (sc.output != null ? sc.output : (sc.yield || 0));
@@ -159,7 +220,7 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   for (const t of tranches) receipts[Math.min(T, Math.max(0, M + t.monthFromCod + delay))] += t.cr * 1e7;
   const releaseMonth = Math.min(T, M + Math.max(...tranches.map(t => t.monthFromCod)) + delay);
 
-  // Model 9.3: allow structure-tester overrides on inputs (defaults = library cashflow priors).
+  // Model 9.3 / 9.3.1: structure-tester overrides (defaults = library cashflow priors).
   const moratorium = Number.isFinite(+I.moratoriumMonthsFromCod)
     ? Math.max(0, Math.round(+I.moratoriumMonthsFromCod))
     : (CF.moratoriumMonthsFromCod ?? CF.moratoriumMonths ?? 6);
@@ -170,8 +231,29 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   const targetCover = Number.isFinite(+I.targetCover) && +I.targetCover > 0
     ? +I.targetCover
     : (CF.minDscr ?? 1.3);
+  const loanMonths = Math.max(1, Math.round((I.loanYears || 10) * 12));
+  // 9.3.1: sculpt schedule is fixed from BASE CFADS (or knobs.fixedPrincipalSchedule).
+  // Probe pass (_probeCfads) records CFADS with zero principal for schedule design.
+  const probeCfads = !!knobs._probeCfads;
+  let fixedPrincipalSchedule = knobs.fixedPrincipalSchedule || null;
+  if (sculpted && !fixedPrincipalSchedule && !probeCfads && !knobs._buildingSculpt) {
+    const baseP = prepare(raw, SCENARIOS.base);
+    const probe = cashflow(raw, SCENARIOS.base, { ...knobs, _probeCfads: true, _buildingSculpt: true }, baseP);
+    if (probe?.ok && probe.cfadsByOpsMonth) {
+      fixedPrincipalSchedule = buildSculptedPrincipalSchedule({
+        cfadsByOpsMonth: probe.cfadsByOpsMonth,
+        debt0: probe.debtAtCod || 0,
+        monthlyRate: r,
+        moratoriumMonths: moratorium,
+        loanMonths,
+        targetCover,
+      });
+    }
+  }
   const project = new Array(T).fill(0), equity = new Array(T).fill(0), equityPostTax = new Array(T).fill(0), years = [];
   let debt = 0, bridge = 0, aidCash = 0, bg = 0, rec = 0, inv = 0, pay = 0, principal = 0, dsra = 0, dsraFunded = 0, taxLossCarry = 0;
+  let debtAtCod = 0;
+  const cfadsByOpsMonth = {};
   for (let m = 0; m < T; m++) {
     let p = 0, e = 0, taxPaid = 0;
     // Construction draws, debt pro rata with capitalised interest, aid share bridged until received.
@@ -183,9 +265,10 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
       p -= draw; e += -draw + debtDraw + bridgeDraw + fromAid;
     }
     if (m === M && aidCash) { e += aidCash; aidCash = 0; }
+    if (m === M) debtAtCod = debt;
     // DSRA funded at COD from equity (months of post-moratorium debt service).
     if (m === M && dsraMonths > 0 && debt > 0) {
-      const amortMonths = Math.max(1, I.loanYears * 12 - moratorium);
+      const amortMonths = Math.max(1, loanMonths - moratorium);
       const monthlyPrincipal = debt / amortMonths;
       const monthlyService = debt * r + monthlyPrincipal;
       dsraFunded = monthlyService * dsraMonths;
@@ -224,18 +307,22 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
       let dWc = (nRec - rec) + (nInv - inv) - (nPay - pay); rec = nRec; inv = nInv; pay = nPay;
       if (m === T - 1) dWc -= rec + inv - pay;
       const cfo = revenue - opex + state - dWc; // CFADS pre-tax for DSCR (DSRA never inside cover)
+      cfadsByOpsMonth[k] = cfo;
       // Moratorium from COD: interest is serviced; principal starts after moratoriumMonthsFromCod.
-      // Equal: fixed monthly principal. Sculpted: monthly principal so service ≈ CFADS / targetCover.
-      if (k === 1 && !sculpted) principal = debt / Math.max(1, I.loanYears * 12 - moratorium);
+      // Equal: fixed monthly principal. Sculpted (9.3.1): FIXED schedule from base CFADS — never re-sculpt per scenario.
+      if (k === 1 && !sculpted) principal = debt / Math.max(1, loanMonths - moratorium);
       const interest = debt * r;
       let amort = 0;
-      if (k > moratorium && debt > 0) {
-        if (sculpted) {
-          const targetService = cfo > 0 ? cfo / targetCover : 0;
-          amort = Math.max(0, Math.min(debt, targetService - interest));
-        } else {
+      if (!probeCfads && k > moratorium && debt > 0 && k <= loanMonths) {
+        if (sculpted && fixedPrincipalSchedule) {
+          amort = Math.max(0, Math.min(debt, fixedPrincipalSchedule[k] || 0));
+        } else if (!sculpted) {
           amort = Math.min(debt, principal);
         }
+      }
+      // Last amortisation month clears any residual so balance is exactly 0 at tenor end.
+      if (!probeCfads && sculpted && k === loanMonths && debt > 0) {
+        amort = debt;
       }
       const service = interest + amort;
       debt -= amort; if (debt < 1) debt = 0;
@@ -293,6 +380,10 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
     year3DebtServiceCr: year3 ? year3.service / 1e7 : null,
     peakEquityCr: peak / 1e7, paybackYears: payback, firstYearPlf: y1, aidReceivedCr: receipts.reduce((a, b) => a + b, 0) / 1e7,
     moratoriumMonthsFromCod: moratorium, depMonth, outputAbsUtil: absUtil,
+    debtAtCod, cfadsByOpsMonth,
+    principalSchedule: fixedPrincipalSchedule,
+    repaymentMode: sculpted ? 'sculpted' : 'equal',
+    targetCover, loanMonths,
   };
 }
 
@@ -314,7 +405,7 @@ function badYearCoverOf(raw, patch = {}) {
     },
   };
   const R = cashflow(next, SCENARIOS.downside);
-  return R?.ok ? (R.minDscrPostRamp ?? R.minDscr) : null;
+  return R?.ok ? roundCover(R.minDscrPostRamp ?? R.minDscr) : null;
 }
 
 /**
@@ -327,7 +418,7 @@ export function bankabilityFixes(raw, {
   badYearRun = null,
   baseEconomics = null,
 } = {}) {
-  if (badCover == null || !Number.isFinite(badCover) || badCover >= minBad - 1e-9) return [];
+  if (badCover == null || !Number.isFinite(badCover) || coverMeets(badCover, minBad)) return [];
   const I0 = normaliseInputs(raw);
   const C0 = baseEconomics || economics(I0, { computeBreakEven: false });
   const BY = badYearRun || cashflow(raw, SCENARIOS.downside);
@@ -339,7 +430,7 @@ export function bankabilityFixes(raw, {
     const coverOk = (share, cover) => {
       // Zero debt has no DSCR — treat as cleared for this lever.
       if (share < 1e-9) return true;
-      return cover != null && cover >= minBad;
+      return coverMeets(cover, minBad);
     };
     // Highest debtSharePct that still clears (least equity injected).
     let lo = 0, hi = I0.debtSharePct, best = null;
@@ -373,7 +464,7 @@ export function bankabilityFixes(raw, {
     let found = null;
     for (let y = start + 1; y <= 30; y++) {
       const cover = badYearCoverOf(raw, { loanYears: y });
-      if (cover != null && cover >= minBad) { found = y; break; }
+      if (coverMeets(cover, minBad)) { found = y; break; }
     }
     if (found != null) {
       fixes.push({
@@ -460,26 +551,35 @@ export function investmentCase(raw) {
 function computeCase(raw) {
   // Build unique scenario keys so stress/p90 alias is not double-run.
   const keys = [...new Set(['base', 'upside', 'downside', 'acpOff', 'subsidyDelay', 'fomZero', 'stress'])];
-  const runs = Object.fromEntries(keys.map(k => [k, cashflow(raw, SCENARIOS[k])]));
+  // 9.3.1: build sculpt schedule once on base, reuse for every scenario.
+  const baseFirst = cashflow(raw, SCENARIOS.base);
+  const sharedKnobs = baseFirst?.principalSchedule
+    ? { fixedPrincipalSchedule: baseFirst.principalSchedule }
+    : {};
+  const runs = Object.fromEntries(keys.map(k => [
+    k,
+    k === 'base' ? baseFirst : cashflow(raw, SCENARIOS[k], sharedKnobs),
+  ]));
   runs.p90 = runs.stress; // export alias for saved assessments
   const B = runs.base;
   if (!B.ok) return { ok: false, reason: B.reason, scenarios: runs, fixes: [], bankability: { fixes: [] } };
   const P = prepare(raw, SCENARIOS.base), I = P.I;
-  const npv = knobs => cashflow(raw, SCENARIOS.base, knobs, P).equityNpvCr;
+  const npv = knobs => cashflow(raw, SCENARIOS.base, { ...sharedKnobs, ...knobs }, P).equityNpvCr;
   const feedMult = solve(m => npv({ feedMult: m }), 0, 5);
   const avgFeedPrice = P.purchasedT > 0 ? P.C.annualFeedstockCost / (P.purchasedT * P.u) : null;
   const breakEvenUtil = solve(x => npv({ steadyUtil: x }), 0.05, 1);
   const available = I.availableEquityCr;
   // Model 9.0: bankability = base debt cover ≥ 1.3 AND bad-year cover ≥ 1.0.
   // Combined stress is shown for information only (not a pass/fail test).
+  // Model 9.3.1: compare covers after rounding to 2 decimals.
   const equityEntered = I.manualOverrides?.availableEquityCr === true;
-  const baseCover = B.ok ? (B.minDscrPostRamp ?? B.minDscr) : null;
+  const baseCover = B.ok ? roundCover(B.minDscrPostRamp ?? B.minDscr) : null;
   const badYear = runs.downside;
-  const badCover = badYear?.ok ? (badYear.minDscrPostRamp ?? badYear.minDscr) : null;
+  const badCover = badYear?.ok ? roundCover(badYear.minDscrPostRamp ?? badYear.minDscr) : null;
   const minBase = CF.minDscr ?? 1.3;
   const minBad = CF.minDscrBadYear ?? 1.0;
-  const baseOk = baseCover != null && baseCover >= minBase;
-  const badOk = badCover != null && badCover >= minBad;
+  const baseOk = coverMeets(baseCover, minBase);
+  const badOk = coverMeets(badCover, minBad);
   const dscrOk = baseOk && badOk;
   const stress = runs.stress;
   const y1Gap = B.ok ? (B.year1ShortfallCr || 0) : 0;
