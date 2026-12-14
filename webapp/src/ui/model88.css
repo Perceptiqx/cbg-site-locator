@@ -218,7 +218,8 @@
 @container m88-screen (max-width: 719px) {
   .m88-hero-row { flex-direction: column; }
   .m88-legend, .m88-hero { flex-basis: auto; }
-  .m88-tiles, .m88-pair, .m88-whatif-grid, .m88-facts, .m88-factors, .m88-input-grid { grid-template-columns: minmax(0, 1fr); }
+  .m88-tiles, .m88-tiles-3, .m88-tiles-6, .m88-tiles-8,
+  .m88-pair, .m88-whatif-grid, .m88-facts, .m88-factors, .m88-input-grid { grid-template-columns: minmax(0, 1fr); }
   .m88-section, .m88-disclosure, .m88-next, .m88-radius { padding: 16px; }
   .m88-hero { gap: 16px; }
   .m88-part { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
@@ -266,7 +267,8 @@
 .m88-ring-sm > div { width: 68px; height: 68px; }
 .m88-ring-sm strong { font-size: 22px; }
 .m88-gauge-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.m88-tiles-8 { --m88-col: 160px; }
+/* Eight Decision tiles wrap on a 6-col workspace (1280px fit); narrow dock collapses via @container. */
+.m88-tiles-8 { --m88-col: 160px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .m88-route-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
 .m88-route-card { padding: 16px; display: flex; flex-direction: column; gap: 4px; }
 .m88-route-card[data-best] { border-color: var(--m88-primary); box-shadow: inset 0 0 0 1px var(--m88-primary); }
@@ -286,7 +288,8 @@
 .m88-ledger-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 
 /* UI 9.2 PR2 — Money tornado, loan cover, Delivery */
-.m88-tiles-6 { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+/* Fixed 6 cols so the 1280 workspace matches the layout contract; @container overrides to 1 col. */
+.m88-tiles-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 button.m88-flow-row {
   width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
   padding: 6px 0; color: inherit; font: inherit;
@@ -325,7 +328,12 @@ button.m88-flow-row:hover, button.m88-flow-row.m88-flow-open { background: var(-
 .m88-status-confirmed { background: #e6f4ec; color: #1a6b3c; }
 
 /* UI 9.2 PR3 — Supply, Checks, Compare */
-.m88-tiles-3 { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
+.m88-tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Re-assert narrow dock collapse after higher-specificity .m88-tiles-N rules above. */
+@container m88-screen (max-width: 719px) {
+  .m88-tiles, .m88-tiles-3, .m88-tiles-6, .m88-tiles-8 { grid-template-columns: minmax(0, 1fr); }
+}
 .m88-conf-chart { display: flex; align-items: flex-end; gap: 8px; min-height: 96px; padding: 8px 0 4px; overflow-x: auto; }
 .m88-conf-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; flex: 1 1 44px; }
 .m88-conf-bar span { display: block; width: 100%; max-width: 36px; background: var(--m88-primary); border-radius: 4px 4px 0 0; }
