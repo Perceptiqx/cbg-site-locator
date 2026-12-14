@@ -1,5 +1,13 @@
 # Changelog
 
+## 9.3.1 — Sculpted repayment fixed at close (2026-12-14)
+
+- **Sculpted principal** is set once on the **base** CFADS at financial close (weights ∝ CFADS / target cover), then **scaled** so the loan is fully repaid exactly at tenor end — no faster, no balloon.
+- Every scenario (base, bad year, tornado, stress) uses that **same fixed principal schedule**. Equal-principal mode unchanged.
+- Covers compared after **rounding to 2 decimals** (1.2999 = 1.30).
+- Loan schedule card shows interest / principal / balance; balance is ₹0 in the tenor’s final year only.
+- `findPassingStructures` re-runs on the corrected engine; passer card shows tenor, debt share, moratorium, covers, equity at close, extra equity vs today.
+
 ## 9.3 — Bank release (2026-12-14)
 
 Screening bank pack for AP/TG CBG pins. Selected-route money and score stay aligned.

@@ -1,29 +1,30 @@
-// Model 9.3 — bank release. Stored 7.3k–9.1.1 preferences force-migrate to 9.3.
+// Model 9.3.1 — sculpted repayment fixed at close. Prefs force-migrate to 9.3.1.
 // Saved assessment snapshots keep their own modelVersion label for "Older model — reassess".
 import { store } from '../lib/store.js';
 
-export const MODEL_85_VERSION = '9.3';
-export const DEFAULT_SCORING_MODEL = '9.3';
+export const MODEL_85_VERSION = '9.3.1';
+export const DEFAULT_SCORING_MODEL = '9.3.1';
 export const SCORING_MODELS = {
-  '9.3': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '9.1.1': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '9.1': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '9.0': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.9': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.8.2': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.8.1': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.8': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.7.1': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.7': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
-  '8.5': { id: '9.3', label: '9.3', version: MODEL_85_VERSION },
+  '9.3.1': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '9.3': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '9.1.1': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '9.1': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '9.0': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.9': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.8.2': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.8.1': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.8': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.7.1': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.7': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
+  '8.5': { id: '9.3.1', label: '9.3.1', version: MODEL_85_VERSION },
 };
 
 let overrideMode = null;
 
-/** Map any store/URL/radio value to 9.3 (force-migrate legacy prefs). */
+/** Map any store/URL/radio value to 9.3.1 (force-migrate legacy prefs). */
 export function normaliseScoringModel(mode) {
   void mode;
-  return '9.3';
+  return '9.3.1';
 }
 
 export function getScoringModel() {

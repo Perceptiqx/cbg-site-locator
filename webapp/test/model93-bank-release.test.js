@@ -1,5 +1,5 @@
 /**
- * Model 9.3 — selected route labels, policy status, loan structure search, bank pack totals.
+ * Model 9.3.1 — selected route labels, policy status, loan structure search, bank pack totals.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
 function pinA() {
   const fix = loadFixture('A');
   return evaluateSite(
-    { tpd: 15, scoringModel: '9.3', pinLandClass: fix.live.landcoverAtPin?.class },
+    { tpd: 15, scoringModel: '9.3.1', pinLandClass: fix.live.landcoverAtPin?.class },
     fix.live,
     fix.analysis,
     null,
@@ -42,11 +42,11 @@ function pinA() {
 }
 
 test('9.3 version labels', () => {
-  assert.equal(MODEL_85_VERSION, '9.3');
-  assert.equal(DEFAULT_SCORING_MODEL, '9.3');
-  assert.equal(SCORE_MODEL_VERSION, 'screening-9.3');
-  assert.equal(ESTIMATION_VERSION, 'screening-9.3');
-  assert.equal(MODEL_LABEL, '9.3');
+  assert.equal(MODEL_85_VERSION, '9.3.1');
+  assert.equal(DEFAULT_SCORING_MODEL, '9.3.1');
+  assert.equal(SCORE_MODEL_VERSION, 'screening-9.3.1');
+  assert.equal(ESTIMATION_VERSION, 'screening-9.3.1');
+  assert.equal(MODEL_LABEL, '9.3.1');
 });
 
 test('9.3 Pin A Supply route label is Trunk + cascade (9 stations)', () => {
@@ -122,7 +122,7 @@ test('9.3 bank pack totals match Money tab', () => {
   const html = bankPackHTML(vm, A);
   assert.match(html, /screening estimate, not a DPR/i);
   assert.match(html, /Trunk \+ cascade \(9 stations\)/);
-  assert.match(html, /Model 9\.3/);
+  assert.match(html, /Model 9\.3\.1/);
   const xls = bankPackExcel(vm, A);
   assert.match(xls, /Workbook/);
   assert.match(xls, /MoneyReconcile/);

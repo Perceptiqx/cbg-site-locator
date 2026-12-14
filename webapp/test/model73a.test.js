@@ -27,7 +27,7 @@ test('new constants carry value, unit, source, confidence and a valid status', (
     for (const f of ['value', 'unit', 'source', 'confidence', 'status']) assert.ok(g[f] != null, `${k}.${f}`);
     assert.ok(['verified', 'verify', 'estimated', 'confirmed_policy'].includes(g.status), k);
   }
-  // Model 9.3: compression pay is Confirmed (policy) while the synchro circular is in force.
+  // Model 9.3.1: compression pay is Confirmed (policy) while the synchro circular is in force.
   assert.equal(GLOBALS.compression_pay_inr_per_kg.status, 'confirmed_policy');
   assert.ok(!toVerify().some(v => v.key === 'compression_pay_inr_per_kg'));
 });

@@ -1,6 +1,8 @@
-# Release 9.3 checklist
+# Release 9.3 / 9.3.1 checklist
 
 Owner merges `dev` → `main`. Do **not** merge until every box is ticked with evidence.
+
+**9.3.1 addendum:** sculpted principal is fixed from base CFADS at close (shared across scenarios); covers rounded to 2 decimals; loan schedule clears at tenor end only.
 
 ## Pre-merge
 
