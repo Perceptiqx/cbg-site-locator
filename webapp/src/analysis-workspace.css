@@ -1,5 +1,5 @@
 /* Focused analysis workspace; all original detail remains in accessible views. */
-#panel{--panel-w:520px;width:var(--panel-w);container-type:inline-size;}
+#panel{--panel-w:420px;width:var(--panel-w);container-type:inline-size;}
 #panel.expanded{width:min(1000px,calc(100vw - 32px));}
 #panel-body{padding:4px 18px 24px;}
 #panel .card-head{padding:8px 0 6px;}#panel .card-head h2{font-size:19px;}

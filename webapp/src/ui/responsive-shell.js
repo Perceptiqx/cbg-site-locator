@@ -5,7 +5,8 @@
 import { store } from '../lib/store.js';
 
 const SHEET_KEY = 'm88SheetSnap';
-const SNAPS = { peek: 28, half: 60, full: 100 };
+export const SNAPS = { peek: 28, half: 60, full: 100 };
+export const SHEET_SNAP_NAMES = Object.keys(SNAPS);
 const PHONE_MQ = '(max-width: 639px)';
 const PORTRAIT_MQ = '(max-width: 1023px) and (orientation: portrait), (max-width: 639px)';
 

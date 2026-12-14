@@ -28,6 +28,10 @@ import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-lay
 import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
+import { initMapModes, syncMapPadding, getMapMode, MAP_MODE } from './map-modes.js';
+import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
+import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
+import './map-modes.css';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
@@ -76,16 +80,25 @@ async function boot() {
   industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
   initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct(); initInspectCard();
   bindSheetDrag(document.getElementById('panel'));
+  onOverlaysReady(() => { initMapModes(); syncMapPadding(); });
   $('#btn-menu').onclick = () => toggleLayers();
   // Search button is wired in initSearch (coordinates first, then places).
   const ready = () => $('#loading').classList.add('done');
   onOverlaysReady(ready);
   setDataReady();
-  const sharedPoint = sharedSitePoint(location.href);
+  const atlas = parseAtlasState(location.href);
+  const sharedPoint = atlas.pin || sharedSitePoint(location.href);
   if (sharedPoint) {
-    map.jumpTo({center: sharedPoint, zoom: 12});
+    map.jumpTo({ center: sharedPoint, zoom: atlas.zoom || 12 });
     showPoint(sharedPoint);
+    if (atlas.selection) selectFromPanelRow(atlas.selection.lid, atlas.selection.id);
   }
+  bindAtlasHistory(state => {
+    if (state.pin) showPoint(state.pin);
+    else closePanel();
+    if (state.selection) selectFromPanelRow(state.selection.lid, state.selection.id);
+    else clearMapSelection();
+  });
   if (map.getSource('ov-states')) ready();
   setTimeout(ready, 8000); // never leave the splash up if the base map is slow
 
@@ -106,16 +119,17 @@ async function boot() {
     }
     const f = hit(e.point);
     map.getCanvas().style.cursor = f ? 'pointer' : '';
-    if (!f) return pop.remove();
+    if (!f) { pop.remove(); hoverMapFeature(null, null); return; }
     const lid = layerOfMapLayer(f.layer.id), c = app.cfg[lid], p = f.properties;
     const tip = siteAnalysisActive() && !p.cluster
-      ? `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''} · click for details (keeps your site)</small>`
+      ? `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${Number.isFinite(+p.d) ? ` · ${(+p.d).toFixed(1)} km` : ''} · click for details (keeps your site)</small>`
       : (p.cluster ? `<b>${p.point_count} ${esc(c.label)}</b><small>Click to zoom in</small>` : `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${p.operator && lid !== 'ipsv' ? ` · ${esc(p.operator)}` : ''}</small>`);
     pop.setLngLat(f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat)
       .setHTML(tip)
       .addTo(map);
+    if (!p.cluster) hoverMapFeature(lid, { type: 'Feature', properties: p, geometry: f.geometry });
   });
-  map.on('mouseout', () => pop.remove());
+  map.on('mouseout', () => { pop.remove(); hoverMapFeature(null, null); });
 
   // ---- click ----
   map.on('click', e => {
@@ -141,9 +155,11 @@ async function boot() {
         const props = { ...orig.properties };
         const sitePt = selectedAnalysisPoint();
         if (sitePt && orig.geometry?.type === 'Point') props.d = +km(sitePt, orig.geometry.coordinates).toFixed(2);
+        selectMapFeature(lid, { ...orig, properties: props }, { fly: false, scrollPanel: true });
         return inspectFromLayerFeature(lid, { ...orig, properties: props });
       }
-      // Empty map (including outside the analysis ring): never silently drop the open analysis.
+      // Empty map click clears feature selection; leaving analysis still confirms.
+      clearMapSelection();
       confirmLeaveAnalysis({ nextPt: [e.lngLat.lng, e.lngLat.lat] });
       return;
     }
@@ -156,8 +172,15 @@ async function boot() {
         return;
       }
       const orig = app.raw[lid].features.find(x => x.properties.id === f.properties.id) || f;
+      selectMapFeature(lid, orig, { fly: false, scrollPanel: true });
+      pushAtlasState({
+        pin: getMapMode() === MAP_MODE.site ? (app.selected?.point || null) : null,
+        selection: { lid, id: String(orig.properties.id) },
+        zoom: map.getZoom(),
+      }, { replace: true });
       return showFeature(lid, orig);
     }
+    clearMapSelection();
     showPoint([e.lngLat.lng, e.lngLat.lat]);
   });
 
@@ -174,7 +197,8 @@ async function boot() {
       if (measure.on) toggleMeasure(false);
       else if (cardOpen()) closeInspect();
       else if ($('#modal').classList.contains('open')) closeModal();
-      else closePanel();
+      else if (app.selected && !document.getElementById('panel')?.classList.contains('open')) clearMapSelection();
+      else { clearMapSelection(); closePanel(); }
     }
     else if (k === 'enter' && measure.on) toggleMeasure(false);
   });

@@ -67,6 +67,7 @@ function syncLayerVisibility() {
 async function paintSmoothRaster(geojson) {
   const map = app.map;
   if (!map) return;
+  if (typeof document === 'undefined') return; // Node unit tests — no canvas
   const job = ++smoothJob;
   const feats = (geojson?.features || []).filter(f => {
     const c = f.properties?.class;
@@ -279,10 +280,40 @@ export function clearNapierLand() {
   const map = app.map;
   if (!map) return;
   lastGeo = EMPTY;
+  parkedGeo = null;
   map.getSource(SRC)?.setData?.(EMPTY);
   map.getSource(SRC_ZONE)?.setData?.(EMPTY);
   map.getSource(SRC_PLOTS)?.setData?.(EMPTY);
   try { if (typeof map.getLayer === 'function' && map.getLayer(SMOOTH) && typeof map.removeLayer === 'function') map.removeLayer(SMOOTH); } catch { /* test doubles */ }
   try { if (typeof map.getSource === 'function' && map.getSource(SRC_SMOOTH) && typeof map.removeSource === 'function') map.removeSource(SRC_SMOOTH); } catch { /* test doubles */ }
   if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
+}
+
+/** UI 9.4 Site mode: hex cells not rendered (0 features); zone may remain. */
+let parkedGeo = null;
+export function parkNapierHex() {
+  const map = app.map;
+  if (lastGeo?.features?.length) parkedGeo = lastGeo;
+  lastGeo = EMPTY;
+  map?.getSource?.(SRC)?.setData?.(EMPTY);
+  try {
+    if (typeof map?.getLayer === 'function' && map.getLayer(SMOOTH) && typeof map.removeLayer === 'function') map.removeLayer(SMOOTH);
+    if (typeof map?.getSource === 'function' && map.getSource(SRC_SMOOTH) && typeof map.removeSource === 'function') map.removeSource(SRC_SMOOTH);
+  } catch { /* test doubles */ }
+  if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
+  syncLayerVisibility();
+}
+
+export function restoreNapierHex() {
+  if (!parkedGeo) return;
+  lastGeo = parkedGeo;
+  parkedGeo = null;
+  app.map?.getSource?.(SRC)?.setData?.(lastGeo);
+  if (landOn()) paintSmoothRaster(lastGeo);
+  syncLayerVisibility();
+}
+
+/** Count of Napier hex features currently on the map source (0 when parked / cleared). */
+export function napierHexFeatureCount() {
+  return lastGeo?.features?.length || 0;
 }

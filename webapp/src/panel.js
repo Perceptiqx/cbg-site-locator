@@ -13,8 +13,12 @@ import {jumpToAnalysis} from './panel-navigation.js';
 import { closeInspect } from './site-inspect.js';
 import { openSheet } from './ui/responsive-shell.js';
 import { store } from './lib/store.js';
+import { onPinDragEnd, clearGhostPin, getGhostPin, placeGhostPin, initPinCompare } from './pin-compare.js';
+import { enterSiteMode, syncMapPadding } from './map-modes.js';
+import { selectFromPanelRow, clearMapSelection } from './map-selection.js';
 
 let pin = null;
+let lastPinScore = null;
 const FLOAT_RADII = [10, 15, 20, 25, 30, 40, 50];
 const PANEL_EXPAND_KEY = 'panelExpanded';
 const panel = () => $('#panel');
@@ -112,6 +116,22 @@ export function initPanel() {
   const refreshOpen=()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);};
   document.addEventListener('site-data-refresh',refreshOpen);
   document.addEventListener('scoring-model-changed',refreshOpen);
+  initPinCompare(({ ghost, current }) => {
+    if (!ghost || !current) return;
+    showComparePins(ghost, current);
+  });
+  document.addEventListener('map-select-row', e => {
+    const { lid, id } = e.detail || {};
+    if (lid && id) selectFromPanelRow(lid, id);
+  });
+  document.addEventListener('map-customise', () => {
+    document.getElementById('btn-layers')?.click();
+  });
+}
+
+function showComparePins(a, b) {
+  toast(`Comparing ghost ${fmtLL(a)} with current ${fmtLL(b)}`);
+  document.dispatchEvent(new CustomEvent('compare-pins', { detail: { a, b } }));
 }
 
 export function closePanel() {
@@ -121,8 +141,11 @@ export function closePanel() {
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
   document.dispatchEvent(new CustomEvent('analysis-closed'));
-  clearSelection(); resetFocus(); app.selected = null;
+  clearSelection(); clearMapSelection(); resetFocus(); app.selected = null;
+  clearGhostPin();
   pin?.remove(); pin = null;
+  lastPinScore = null;
+  syncMapPadding();
 }
 
 function open(html) {
@@ -145,7 +168,25 @@ function dropPin(pt) {
   if (!pin) {
     const el = document.createElement('div'); el.className = 'drop-pin';
     pin = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(pt).addTo(app.map);
-    pin.on('dragend', () => { const l = pin.getLngLat(); showPoint([l.lng, l.lat], null, { keepPin: true }); });
+    pin.on('dragstart', () => {
+      const l = pin.getLngLat();
+      placeGhostPin([l.lng, l.lat], lastPinScore);
+    });
+    pin.on('dragend', () => {
+      const prev = getGhostPin()?.pt;
+      const prevScore = getGhostPin()?.score ?? lastPinScore;
+      const l = pin.getLngLat();
+      const next = [l.lng, l.lat];
+      onPinDragEnd(next, {
+        previousPt: prev,
+        previousScore: prevScore,
+        rescore: async (p) => {
+          showPoint(p, null, { keepPin: true });
+          // Score updates when feasibility finishes; chip refreshes via onScore.
+          return { score: lastPinScore };
+        },
+      });
+    });
   } else pin.setLngLat(pt);
 }
 
@@ -245,7 +286,8 @@ function plantClusters(links) {
 }
 
 function listItem(lid, f, meta, d) {
-  return `<button class="li" data-act="select" data-lid="${lid}" data-id="${esc(f.properties.id)}">
+  const id = f.properties.id;
+  return `<button class="li map-sel-row" data-act="select" data-lid="${lid}" data-id="${esc(id)}" data-sel-key="${esc(lid)}:${esc(String(id))}">
     <img src="${iconFor(lid, f.properties)}" alt=""><span class="li-t"><b>${esc(f.properties.name)}</b><small>${esc(meta)}</small></span>
     ${d != null ? `<span class="li-d">${fmtKm(d)}</span>` : ''}</button>`;
 }
@@ -255,12 +297,23 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);
   const a = analyse(pt, ga);
+  app._lastAnalysis = a;
   open('<div id="feas"></div>');
+  enterSiteMode(pt, { analysis: a });
   const reanalyse = (code, how, place,excludePlantId) => {
     const b = analyse(pt, code, how,excludePlantId);
+    app._lastAnalysis = b;
     return { analysis: b, offtakeHTML: analysisHTML(b) };
   };
-  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse, title, saveSite });
+  mountFeasibility(document.getElementById('feas'), pt, {
+    analysis: a,
+    offtakeHTML: analysisHTML(a),
+    reanalyse,
+    title,
+    saveSite,
+    onScore: (score) => { lastPinScore = score; },
+  });
+  syncMapPadding();
 }
 
 function saveSite(pt) {

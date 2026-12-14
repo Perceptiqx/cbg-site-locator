@@ -42,6 +42,10 @@ import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
 import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explorer.js';
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
+import {applyTabPreset} from './map-tab-presets.js';
+import {paintDelta,getGhostPin} from './pin-compare.js';
+import {pushAtlasState} from './map-url-state.js';
+import {setSiteRouteOverlay} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
@@ -147,6 +151,23 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
     const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;
+    const scoreNow=A?.score?.score;
+    opts.onScore?.(scoreNow);
+    if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
+    app._lastAnalysis=opts.analysis||app._lastAnalysis;
+    // Route overlay from cascade plan / tap-off when available.
+    const tap=opts.analysis?.tapoff?.f;
+    const outlets=(A?.estimate?.procurement?.cascadePlan?.outlets||opts.analysis?.cascadeOutlets||[]).slice(0,12);
+    setSiteRouteOverlay({
+      tapoff:tap?{coordinates:tap.geometry.coordinates,label:tap.properties?.name||'Tap-off'}:null,
+      stations:outlets.map((o,i)=>({
+        id:o.id||o.name||`s${i}`,
+        coordinates:o.lon!=null?[o.lon,o.lat]:(o.coordinates||o.f?.geometry?.coordinates||null),
+        label:String(i+1),
+        color:'#1a73e8',
+      })).filter(s=>s.coordinates),
+    });
+    pushAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
     I={...A.inputs,evidenceFactorProofs:I.evidenceFactorProofs||A.inputs.evidenceFactorProofs||{},confirmedFactorIds:I.confirmedFactorIds||A.inputs.confirmedFactorIds||[]};
     progress.calculated();
@@ -891,10 +912,16 @@ export function mountFeasibility(el, pt, opts = {}) {
     const root=el.closest?.('#panel-body'),changed=next!==selectedView;
     if(root)viewScroll[selectedView]=root.scrollTop;
     selectedView=next;applyAnalysisView(el,next);
+    if(changed){
+      applyTabPreset(next);
+      pushAtlasState({pin:pt,tab:next,route:I.deliveryMode||lastA?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
+    }
     if(changed&&next==='money')scheduleWorkbench();
     if(changed&&root&&viewScroll[next]>0){root.scrollTop=viewScroll[next];return true;}
     return false;
   }
+  // Initial site-mode map preset for Decision.
+  applyTabPreset(selectedView);
   function navigateAnalysis(e){if(!isActive())return;const restored=switchView(viewFor(e.detail?.section||'overview'));if(restored&&e.detail?.tab)e.detail.restored=true;}
   document.addEventListener('analysis-navigate',navigateAnalysis);
   function paintProgress(){if(!isActive())return;const host=el.querySelector('[data-analysis-progress]');if(host){const expanded=host.querySelector?.('details')?.open;host.innerHTML=progressHTML(progress.snapshot());if(expanded){const d=host.querySelector('details');if(d)d.open=true;}}}

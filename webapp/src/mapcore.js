@@ -242,9 +242,11 @@ export function setVisible(id, on) {
     : id === '_states' ? ['ov-states-fill', 'ov-states-line']
     : id === '_napierLand' ? ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-zone-line']
     : layerIds[id] || [];
-  for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+  if (map?.getLayer) {
+    for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+  }
   store.set('visible', app.visible);
-  document.dispatchEvent(new CustomEvent('map-visibility'));
+  if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('map-visibility'));
 }
 
 export function interactiveLayers() {
