@@ -34,7 +34,7 @@ const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: H
 
 async function boot() {
   const buildEl = $('#app-build');
-  if (buildEl) buildEl.textContent = `Screening estimate · ${buildLabel()}`;
+  if (buildEl) buildEl.textContent = buildLabel();
   const map = createMap('map');
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'bottom-right');

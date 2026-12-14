@@ -133,7 +133,9 @@ function pipelineRow(I, target, straightKm) {
     capexCr: L.connectionCapexCr,
     certainty: PIPELINE_CERTAINTY,
     phasing: ready > 1 ? { readyYear: ready, cascadeYears: ready - 1 } : null,
-    label: ready > 1 ? `Cascade years 1-${ready - 1}, then ${P.label}` : P.label,
+    label: ready > 1
+      ? `Cascade years 1-${ready - 1}, then ${target === 'cgd' ? 'CGD' : 'Trunk'}`
+      : (target === 'cgd' ? 'CGD' : 'Trunk'),
     chosen: false,
     eligible: true,
     costLines: L,
@@ -165,8 +167,8 @@ function cascadeRow(I, stations, cascadeOpts) {
     certainty: CASCADE_CERTAINTY * (L.placeableShare || 0),
     phasing: null,
     label: L.eligible
-      ? `Cascade only · ${C.alloc.stationsUsed} stations · ${C.fleet.trucks} trucks`
-      : `Cascade only (${Math.round((L.placeableShare || 0) * 100)}% placeable — needs pipeline or more stations)`,
+      ? `Cascade (${C.alloc.stationsUsed} stations)`
+      : `Cascade (${Math.round((L.placeableShare || 0) * 100)}% placeable — needs pipeline or more stations)`,
     chosen: false,
     eligible: L.eligible,
     costLines: L,
@@ -212,8 +214,8 @@ function blendRows(I, stations, target, straightKm, cascadeOpts) {
         : 0),
       phasing: ready > 1 ? { readyYear: ready, cascadeYears: ready - 1 } : null,
       label: ready > 1
-        ? `Cascade years 1-${ready - 1}, then blend ${L._pipeline.label} + ${k} stations`
-        : `Blend ${L._pipeline.label} + cascade (${k} nearest)`,
+        ? `Cascade years 1-${ready - 1}, then ${target === 'cgd' ? 'CGD' : 'Trunk'} + cascade (${k} stations)`
+        : `${target === 'cgd' ? 'CGD' : 'Trunk'} + cascade (${k} stations)`,
       chosen: false,
       eligible: L.eligible,
       costLines: L,
@@ -313,7 +315,7 @@ export function evaluateRoutes(I = {}, { stations = null } = {}) {
   const flipsIf = routeFlipsIf(I, { stations: list, cascadeOpts });
 
   return {
-    version: '9.1.1',
+    version: '9.3',
     options: options.map(strip),
     chosen: strip(chosen),
     runnerUp,

@@ -8,11 +8,14 @@ import { villagesToCSV } from '../napier-grid.js';
 import { buildEvidenceChecks, confidenceLadder } from '../evidence-checks.js';
 import { savedAssessment, comparisonStatus } from '../saved-assessments.js';
 import { scoreBand } from './score-band.js';
+import { selectedRouteLabel } from '../route-label.js';
 
 const fin = Number.isFinite;
 const statusChipHTML = (status) => {
   const s = status || 'Estimate';
-  const cls = s === 'Confirmed' ? 'm88-status-confirmed' : s === 'Mapped' ? 'm88-status-mapped' : 'm88-status-estimate';
+  const cls = s === 'Confirmed' || s === 'Confirmed (policy)'
+    ? 'm88-status-confirmed'
+    : s === 'Mapped' ? 'm88-status-mapped' : 'm88-status-estimate';
   return `<span class="m88-status ${cls}">${esc(s)}</span>`;
 };
 const num = (x, d = 0) => (fin(x) ? x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -58,7 +61,8 @@ function supplyFromAssessment(A) {
   const tDay = need.tDay ?? (fin(need.tYr) && fin(need.days) ? need.tYr / need.days : null);
   return {
     G, I, FE, Gu, need, ring10, ring25, acresAt, contractTarget, signed, tDay,
-    routeLabel: A?.basisRoute || I.deliveryMode || null,
+    // Always the SELECTED route label — never basisRoute alone.
+    routeLabel: selectedRouteLabel(A) || null,
   };
 }
 
@@ -255,7 +259,7 @@ export function compareHTML(vm, A, opts = {}) {
       badMargin: a.downsideMargin,
       build: a.upfrontCr,
       equity: a.equityNpvCr ?? snap.investment?.scenarios?.base?.peakEquityCr,
-      route: a.bestRoute || a.deliveryMode || snap.basisRoute || '—',
+      route: a.routeLabel || a.bestRoute || a.deliveryMode || '—',
       parts,
       mainIssue: a.topBlocker || '—',
       failedGate,

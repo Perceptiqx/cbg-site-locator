@@ -10,6 +10,9 @@ import { crf, economics } from '../engine.js';
 import { contractedKva, requiredVoltage } from '../config/utility-rules.js';
 import { moneyBand, scoreBand } from './score-band.js';
 import { marginTornado, moneyScenarios, buildAndFund } from '../margin-tornado.js';
+import { displayRouteLabel, selectedRouteOf, selectedRouteLabel } from '../route-label.js';
+import { gailPayStatus } from '../policy-status.js';
+import { defaultLoanStructure } from '../loan-structure.js';
 
 const fin = v => Number.isFinite(v);
 const ACRES_PER_KM2 = 247.10538;
@@ -139,6 +142,11 @@ export function todoItems(A, { includeDone = false, confirmations = {} } = {}) {
   const terms = by.offtake || by.tapoff;
   if (terms) add(terms.k, !terms.bad, 'PAPER', 'Agree GAIL terms: quantity, delivery point, pressure and gas quality',
     'Put the commercial terms in writing before committing gas.', I.deliveryMode === 'trunk' ? 'GAIL, PIL' : 'GAIL, gas operator', 'Add terms', 'evidence.offtake');
+  // Model 9.3: replace “GAIL written confirmation” of pay rates with scheme registration.
+  add('gobardhan_register', !!E.todos?.['verify:gobardhan_register']?.done || !!E.gobardhanRegistered,
+    'PAPER', 'Register plant under GOBARdhan / GAIL synchro scheme',
+    'Published ACP and synchro pay rates apply once the plant is registered; cascade uptake letters still needed for truck share.',
+    'GOBARdhan / GAIL', 'Add registration', 'evidence.todos.verify:gobardhan_register');
   return out;
 }
 
@@ -415,9 +423,12 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   if (I.napierShare > 0 && P.coverage < 1) risks.push(risk('LAND', 'The grass within reach does not cover the plant’s needs.', true));
   if (A?.estimate?.power?.lead?.d > 10) risks.push(risk('POWER', site.power.note));
   if (A?.estimate?.groundwater?.trendMYr > 0) risks.push(risk('WATER', site.water.note));
-  if (A?.basisRoute === 'cascade') risks.push(risk('GAS', 'Gas needs a truck route. Agree the delivery points and transport charges.'));
+  const selectedRoute = selectedRouteOf(A);
+  if ((selectedRoute?.mode || selectedRoute?.id) === 'cascade') {
+    risks.push(risk('GAS', 'Gas needs a truck route. Agree the delivery points and transport charges.'));
+  }
   const positives = [
-    ...(A?.basisRoute === 'trunk' && L.tapoff?.d <= 20 && fin(L.tapoff?.d) ? [site.gas.note] : []),
+    ...((selectedRoute?.mode || selectedRoute?.id) === 'trunk' && L.tapoff?.d <= 20 && fin(L.tapoff?.d) ? [site.gas.note] : []),
     ...(I.napierShare > 0 && P.coverage >= 1 ? [`Local grass supply covers ${fmt(P.coverage, 1)}× the plant’s needs within ${fmt(I.radius)} km.`] : []),
     ...(bad.marginKg > 0 ? [`Still profitable in a bad year: ${rs(bad.marginKg, 1)}/kg left after all costs.`] : []),
   ];
@@ -502,7 +513,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       selectedRouteId,
       routes: routeRows.map(r => ({
         id: r.id,
-        label: r.label,
+        label: displayRouteLabel(r) || r.label,
         mode: r.mode,
         siteScore: r.siteScore,
         margin: r.margin,
@@ -573,7 +584,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         text: g.text,
       })),
       routeStrip: {
-        best: chosenRoute ? { id: chosenRoute.id, label: chosenRoute.label, score: chosenRoute.siteScore, margin: chosenRoute.margin } : null,
+        best: chosenRoute ? { id: chosenRoute.id, label: displayRouteLabel(chosenRoute) || chosenRoute.label, score: chosenRoute.siteScore, margin: chosenRoute.margin } : null,
         trunk: routeRows.find(r => r.id === 'trunk') || null,
         cascade: routeRows.find(r => r.id === 'cascade') || null,
       },
@@ -606,6 +617,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       scenarios: Object.entries(scenarioNames).filter(([id]) => V.scenarios?.[id]).map(([id, label]) => ({ id, label, run: V.scenarios[id] })),
       moneyScenarios: moneyScenarios(A),
       tornado: marginTornado(A),
+      loanDefaults: defaultLoanStructure(I),
       buildFund: fund,
       baseLoanCover: baseCover,
       badYearLoanCover: badCover,
@@ -648,7 +660,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         cascades: A?.basisInputs?.cascadeLogistics?.cascades
           ?? A?.estimate?.inputs?.cascadePlan?.vehicles?.cascades ?? null,
         gailPayKg: A?.basisInputs?.routeCost?.gailPayKg ?? C.deliveryCreditKg ?? null,
-        gailPayStatus: fin(A?.basisInputs?.routeCost?.gailPayKg) || fin(C.deliveryCreditKg) ? 'Estimate' : 'Estimate',
+        gailPayStatus: gailPayStatus().status,
+        gailPayRenews: gailPayStatus().renews,
+        gailPayNote: gailPayStatus().note,
       },
       powerWater: {
         supplyKv: A?.basisNeeds?.supplyKv ?? A?.needs?.supplyKv ?? null,
@@ -664,7 +678,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         waterMakeupM3Day: A?.basisNeeds?.waterM3Day ?? A?.needs?.waterM3Day ?? null,
       },
       headlines: {
-        routeLabel: chosenRoute?.label || null,
+        routeLabel: selectedRouteLabel(A) || displayRouteLabel(chosenRoute) || chosenRoute?.label || null,
         deliveryNetKg: C.costs?.delivery ?? null,
         deliveryCreditKg: C.deliveryCreditKg ?? A?.basisInputs?.routeCost?.gailPayKg ?? null,
         certainty: chosenRoute?.certainty ?? A?.routePlan?.offtake?.certainty ?? null,

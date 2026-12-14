@@ -29,8 +29,8 @@ function pinA() {
 }
 
 test('9.1.1 model version', () => {
-  assert.equal(MODEL_85_VERSION, '9.1.1');
-  assert.equal(DEFAULT_SCORING_MODEL, '9.1.1');
+  assert.equal(MODEL_85_VERSION, '9.3');
+  assert.equal(DEFAULT_SCORING_MODEL, '9.3');
 });
 
 test('9.1.1 total build includes route-engine fleet; trunk has zero fleet', () => {

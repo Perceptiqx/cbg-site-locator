@@ -27,9 +27,12 @@
           "inrPerMmbtu": 2110,
           "mmbtuPerKg": 0.04645,
           "refInrPerKg": 98,
-          "status": "verified",
+          "status": "confirmed_policy",
           "clause": "H6/3.2.1",
-          "source": "GOBARdhan guidelines 2026: Rs 2,110/MMBtu = about Rs 98/kg at 95% CH4, excluding taxes and compression"
+          "validTo": "2036-03-31",
+          "document": "GOBARdhan CBG guidelines / handbook",
+          "documentDate": "2026-11-30",
+          "source": "GOBARdhan guidelines 2026: Rs 2,110/MMBtu = about Rs 98/kg at 95% CH4, excluding taxes and compression; policy-confirmed to Mar 2036"
         },
         "sync_gail": {
           "label": "GAIL scheme price",
@@ -38,7 +41,10 @@
           "refInrPerKg": 68.65,
           "status": "verified",
           "validTo": "2027-04-30",
-          "source": "Model 9.0: GAIL scheme price Rs 1,478/MMBtu on the ACP energy basis (0.04645 MMBtu/kg) ≈ Rs 69/kg. Money view scenario alongside base ACP Rs 98/kg."
+          "document": "GAIL CBG–CGD synchronisation price table",
+          "documentDate": "2026-11-01",
+          "policyRisk": true,
+          "source": "Model 9.3: GAIL scheme price Rs 1,478/MMBtu on the ACP energy basis (0.04645 MMBtu/kg) ≈ Rs 69/kg. Policy-risk scenario only — not the base case."
         }
       },
       "unit": "INR/MMBtu and MMBtu/kg per scheme",
@@ -64,12 +70,16 @@
         "trunk": 2
       },
       "unit": "INR/kg CBG",
-      "confidence": "low",
-      "status": "verify",
+      "confidence": "high",
+      "status": "confirmed_policy",
       "clause": "H6/3.2.1",
-      "asOf": "2026-11-30",
-      "confirmInWriting": true,
-      "source": "GAIL CBG-CGD synchronisation schedule. Model 9.0: flag 'confirm in writing' until a signed offtake letter exists. Rs 8/kg cascade, Rs 8/kg cascade-to-DCU, Rs 2/kg CGD tie-in. Trunk Rs 2 inferred."
+      "asOf": "2026-11-01",
+      "validFrom": "2026-11-01",
+      "validTo": "2027-04-30",
+      "document": "GAIL CBG–CGD synchronisation schedule",
+      "documentDate": "2026-11-01",
+      "confirmInWriting": false,
+      "source": "GAIL CBG-CGD synchronisation schedule, period 01.11.2026–30.04.2027. Model 9.3: Confirmed (policy) while in force; renews 2027-04-30 then Estimate until new circular. Rs 8/kg cascade, Rs 2/kg CGD/trunk tie-in + transport slab."
     },
     "transport_pay_bands": {
       "value": [
@@ -90,12 +100,16 @@
         "cascade"
       ],
       "unit": "INR/kg CBG by one-way road km",
-      "confidence": "low",
-      "status": "verify",
-      "confirmInWriting": true,
+      "confidence": "high",
+      "status": "confirmed_policy",
+      "confirmInWriting": false,
       "clause": "H6/3.2.3",
-      "asOf": "2026-11-30",
-      "source": "GAIL cascade transport slab. Model 9.0: flag 'confirm in writing' until a signed offtake letter exists."
+      "asOf": "2026-11-01",
+      "validFrom": "2026-11-01",
+      "validTo": "2027-04-30",
+      "document": "GAIL CBG–CGD synchronisation schedule",
+      "documentDate": "2026-11-01",
+      "source": "GAIL cascade transport slab, synchro period 01.11.2026–30.04.2027. Model 9.3: Confirmed (policy); renews 2027-04-30."
     },
     "include_delivery_pay_in_base": {
       "value": true,
@@ -126,11 +140,13 @@
         "deductBeforeRecovery": true
       },
       "unit": "crore INR per TPD; shares are fractions",
-      "confidence": "medium",
-      "status": "verify",
+      "confidence": "high",
+      "status": "confirmed_policy",
       "clause": "H7/2.4, H7/4.1, H7/4.5, H7/5.2",
       "asOf": "2026-12-10",
-      "source": "Model 8.7: greenfield 1.25 cr/TPD + 50% aggregation/manure machinery capped 0.75 cr/TPD, total cap 30 cr. Deduct from capital before recovery; received COD+12 months (bridge-loan interest shown)."
+      "document": "GOBARdhan capital assistance guidelines",
+      "documentDate": "2026-12-10",
+      "source": "Model 9.3: greenfield 1.25 cr/TPD + 50% aggregation/manure machinery capped 0.75 cr/TPD, total cap 30 cr (Confirmed policy). Deduct from capital before recovery; received COD+12 months (bridge-loan interest shown)."
     },
     "state_incentive": {
       "value": {

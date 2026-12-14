@@ -316,6 +316,14 @@ button.m88-flow-row:hover, button.m88-flow-row.m88-flow-open { background: var(-
   button.m88-flow-row { grid-template-columns: minmax(0, 1fr) auto; }
 }
 
+/* Model 9.3 — loan structure tester */
+.m88-loan-structure { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--m88-line, #d5e0db); display: grid; gap: 12px; }
+.m88-loan-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.m88-loan-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.m88-loan-field input, .m88-loan-field select { min-height: 36px; }
+.m88-passers ol { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: 13px; }
+.m88-status-confirmed { background: #e6f4ec; color: #1a6b3c; }
+
 /* UI 9.2 PR3 — Supply, Checks, Compare */
 .m88-tiles-3 { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
 .m88-conf-chart { display: flex; align-items: flex-end; gap: 8px; min-height: 96px; padding: 8px 0 4px; overflow-x: auto; }
