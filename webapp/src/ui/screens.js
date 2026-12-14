@@ -65,11 +65,25 @@ const decisionBand = d => (d.gateFail || d.outcome === 'NOT FEASIBLE') ? scoreBa
 
 /** Peek chrome for phone/tablet sheet: score chip, verdict, profit/kg. */
 export function peekSummaryHTML(vm) {
-  const d = vm.decision, k = d.keyNumbers, b = decisionBand(d);
+  const d = vm.decision, k = d.keyNumbers || {}, s = vm.shell || {}, b = decisionBand(d);
+  const bank = d.bankable || {};
+  const ev = d.evidence || {};
+  const name = s.placeName || 'Pinned site';
+  const score = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';
+  const evN = `${num(ev.attached ?? 0)}/${num(ev.total ?? 11)}`;
+  // Board 10 peek: name, score, margin, bankable, evidence (Pin A → 0/11).
   return `<div class="m88-peek" data-feature="shell-peek" style="${theme(b)}">
+    <div class="m88-peek-copy">
+      <div class="m88-peek-name">${esc(name)}</div>
+      <div class="m88-peek-verdict">${esc(d.headline || bandWord(b))}</div>
+      <div class="m88-peek-metrics">
+        <span class="m88-peek-score m88-num" title="Site score">${score}<small>/100</small></span>
+        <span class="m88-peek-margin m88-num m88-peek-profit" title="Base margin">${rs(k.profitBase)}<small>/kg</small></span>
+        <span class="m88-peek-bank" title="Bankable">${esc(bank.label || (bank.ok ? 'Bankable' : '—'))}</span>
+        <span class="m88-peek-evidence" title="Proofs attached">Evidence ${esc(evN)}</span>
+      </div>
+    </div>
     ${chip(bandWord(b), b)}
-    <span class="m88-peek-verdict">${esc(d.headline)}</span>
-    <span class="m88-peek-profit m88-num">${rs(k.profitBase)}<small>/kg</small></span>
   </div>`;
 }
 

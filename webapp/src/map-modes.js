@@ -467,6 +467,7 @@ export function syncMapPadding() {
 export function autoFrameSite(extraCoords = []) {
   const map = app.map;
   if (!map?.fitBounds || !sitePt) return;
+  syncMapPadding();
   const ring = circle(sitePt, FRAME_KM);
   const lons = [];
   const lats = [];
@@ -479,11 +480,12 @@ export function autoFrameSite(extraCoords = []) {
   for (const c of extraCoords) {
     if (c && Number.isFinite(c[0])) { lons.push(c[0]); lats.push(c[1]); }
   }
+  // Prefer the pin-centred 25 km ring; only expand if route stations sit outside.
   const pad = getPanelPadWidth() + 24;
   try {
     map.fitBounds(
       [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-      { padding: { top: 60, bottom: 40, left: pad, right: 24 }, maxZoom: 12, duration: 500 },
+      { padding: { top: 72, bottom: 48, left: Math.max(48, pad), right: 32 }, maxZoom: 11.5, duration: 600 },
     );
   } catch { /* map stub / empty */ }
 }

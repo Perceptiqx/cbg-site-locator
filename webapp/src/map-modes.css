@@ -4,11 +4,13 @@
   --panel-w: 420px;
 }
 
+/* Keep position:absolute from style.css — relative collapses flex body to footer-only. */
 #panel {
   --panel-w: 420px;
   width: min(var(--panel-w), 40vw);
   max-width: min(560px, 40vw);
-  position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Desktop resize handle (360–560, capped at 40vw) */
@@ -21,6 +23,47 @@
 @media (max-width: 639px) {
   .panel-resize-handle { display: none; }
   #panel { width: var(--panel-w); max-width: calc(100vw - 24px); }
+}
+
+/* Phone sheet: peek shows strip only; half+ shows tabs and screens */
+@media (max-width: 639px) {
+  body.m88-sheet-mode #panel.open {
+    position: absolute !important;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .panel-nav,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-topbar,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-tabs,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] [data-analysis-view],
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .panel-footer {
+    display: none !important;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek {
+    display: flex !important;
+    flex-wrap: wrap;
+    margin: 4px 8px 8px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .panel-topbar {
+    padding-top: 14px;
+    padding-bottom: 0;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-peek,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="full"] .m88-peek {
+    display: none !important;
+  }
+  /* Half: compact chrome so tabs + Decision gauges/tiles fit above the fold */
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-topbar-meta,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .panel-footer {
+    display: none !important;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-topbar {
+    padding: 8px 10px; gap: 6px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-shell {
+    padding: 8px 10px 16px; gap: 10px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-tabs {
+    position: sticky; top: 0; z-index: 5;
+  }
 }
 
 /* Explore plant list */
@@ -108,12 +151,12 @@ body:has(#panel.open) #btn-search-area { display: none !important; }
 .layers-table th, .layers-table td { padding: 6px 8px; border-bottom: 1px solid #e4ece8; text-align: left; }
 .layers-table button.linkish { background: none; border: 0; color: #117d68; font: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
 
-/* Tablet: floating collapsible panel */
+/* Tablet landscape floating panel — keep absolute + stretch so body doesn't collapse */
 @media (max-width: 1023px) and (min-width: 640px) {
   #panel {
-    left: 12px; top: 96px; bottom: auto;
+    left: 12px; top: 96px; bottom: 20px;
     width: min(420px, calc(100vw - 24px));
-    max-height: calc(100dvh - 120px);
+    max-height: none;
     border-radius: 16px;
   }
   #panel.expanded { width: min(560px, calc(100vw - 24px)); }
