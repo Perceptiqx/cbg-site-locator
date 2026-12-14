@@ -28,7 +28,7 @@ import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-lay
 import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
-import { initMapModes, syncMapPadding, getMapMode, MAP_MODE } from './map-modes.js';
+import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite } from './map-modes.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
 import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
 import './map-modes.css';
@@ -211,6 +211,12 @@ async function boot() {
     if (m && typeof m === 'object') app.manifest = { ...(app.manifest || {}), ...m };
   }).catch(() => {});
   window.__atlas = app; // handy in the browser console while developing
+  window.__cbgAtlas = {
+    countNonAllowlistedRendered,
+    autoFrameSite,
+    getMapMode,
+    MAP_MODE,
+  };
 }
 
 function hit(point) {

@@ -1,19 +1,19 @@
 /**
  * UI 9.4 — analysis-tab → map layer presets (+ Customise overrides until tab changes).
- * Numbers stay in the model; this only toggles map chrome.
+ * Visibility is driven by the single layer registry allow-list (hide, never fade).
  */
-import { MAP_GROUPS, setFocusPrefs, getFocusPrefs } from './product-state.js';
+import { setFocusPrefs, getFocusPrefs } from './product-state.js';
 import { setVisible } from './mapcore.js';
 import { setNapierLandVisible, setNapierZoneVisible } from './napier-map.js';
 import { app } from './app.js';
+import { allowListFor, VISIBLE_KEYS, SITE_TAB_ALLOW, EXPLORE_ALLOW } from './map-layer-registry.js';
 
-/** Preset id mirrors analysis tab id where possible. */
+/** Preset chrome (legend / focus) mirrors analysis tab id where possible. */
 export const TAB_PRESETS = {
   decision: {
     id: 'decision',
     label: 'Decision',
     note: 'Pin, rings and chosen route',
-    layers: { gasgrid: true, cgd: false, plants: false, kvk: false, industry: false, sites: true },
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
     overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: false },
   },
@@ -21,23 +21,20 @@ export const TAB_PRESETS = {
     id: 'money',
     label: 'Money / Route',
     note: 'Tap-off, trunk, numbered cascade stations',
-    layers: { gasgrid: true, cgd: true, plants: false, kvk: false, industry: false, sites: true },
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: true, substations: false },
+    overlays: { rings: true, napierLand: false, napierZone: true, homes: true, route: true, substations: true },
   },
   site: {
     id: 'site',
     label: 'Delivery',
     note: 'Route access for delivery & site',
-    layers: { gasgrid: true, cgd: true, plants: false, kvk: false, industry: false, sites: true },
     focus: { land: false, water: false, power: true, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: true, substations: true },
+    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true },
   },
   supply: {
     id: 'supply',
     label: 'Napier',
     note: 'Procurement zone and start-here villages; Napier land only via toggle',
-    layers: { gasgrid: false, cgd: false, plants: false, kvk: true, industry: false, sites: true },
     focus: { land: true, water: false, power: false, livestock: false, focusIndustry: false },
     overlays: { rings: true, napierLand: false, napierZone: true, homes: false, route: false, substations: false },
   },
@@ -45,7 +42,6 @@ export const TAB_PRESETS = {
     id: 'insights',
     label: 'Insights',
     note: 'Mandal crop-mix shading (toggle)',
-    layers: { gasgrid: false, cgd: false, plants: false, kvk: false, industry: false, sites: true },
     focus: { land: true, water: false, power: false, livestock: false, focusIndustry: false },
     overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: false, substations: false, cropMix: true },
   },
@@ -53,11 +49,12 @@ export const TAB_PRESETS = {
     id: 'checks',
     label: 'Checks',
     note: 'Homes ring, flood, road, canal, substation',
-    layers: { gasgrid: false, cgd: false, plants: false, kvk: false, industry: false, sites: true },
     focus: { land: false, water: true, power: true, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: false, substations: true, flood: true, road: true, canal: true },
+    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true, flood: true, road: true, canal: true },
   },
 };
+
+export { SITE_TAB_ALLOW, EXPLORE_ALLOW, allowListFor };
 
 /** Map tab id → preset (ledger/todo/workings/compare fall back to decision). */
 export function presetForTab(tab) {
@@ -78,15 +75,24 @@ export function isCustomiseOpen() {
   return customise;
 }
 
-function applyGroupVisibility(layers) {
-  for (const [gid, on] of Object.entries(layers || {})) {
-    const group = MAP_GROUPS.find(g => g.id === gid);
-    if (!group) continue;
-    for (const id of group.layers) {
-      if (!app.cfg?.[id]) continue;
-      setVisible(id, !!on);
+/**
+ * Apply permanent-layer visibility from the allow-list.
+ * Synthetic overlays (ov-*) are handled by map-modes.
+ */
+export function applyPermanentAllowList(mode, tab) {
+  const allow = allowListFor(mode, tab || activeTab);
+  for (const id of VISIBLE_KEYS) {
+    const listed = allow.has(id);
+    if (customise && customiseSnapshot?.visible && listed) {
+      try { setVisible(id, !!customiseSnapshot.visible[id]); } catch { /* stub */ }
+      continue;
+    }
+    // Only toggle known permanent / overlay keys; skip unknown cfg gaps quietly.
+    if (id.startsWith('_') || app.cfg?.[id] || app.visible?.[id] != null) {
+      try { setVisible(id, listed); } catch { /* map stub */ }
     }
   }
+  return allow;
 }
 
 /**
@@ -99,10 +105,12 @@ export function applyTabPreset(tab) {
   customise = false;
   customiseSnapshot = null;
   try {
-    applyGroupVisibility(preset.layers);
+    // Mode is read lazily by listeners; default site when analysing.
+    const mode = (typeof document !== 'undefined' && document.body?.classList.contains('map-mode-explore'))
+      ? 'explore' : 'site';
+    applyPermanentAllowList(mode, activeTab);
     setFocusPrefs({ ...getFocusPrefs(), ...(preset.focus || {}) });
     const o = preset.overlays || {};
-    if (o.rings != null) setVisible('_rings', !!o.rings);
     setNapierLandVisible(!!o.napierLand);
     if (o.napierZone != null) setNapierZoneVisible(!!o.napierZone);
   } catch { /* map / napier not ready (unit tests) */ }

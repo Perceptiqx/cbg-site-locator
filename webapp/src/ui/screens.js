@@ -210,8 +210,8 @@ export function decisionHTML(vm, A) {
   const bank = d.bankable || {};
   const conf = d.dataConfidence || {};
   const ev = d.evidence || {};
-  const evSettled = ev.settled ?? s.sourceProgress?.settled;
-  const evTotal = ev.total ?? s.sourceProgress?.total ?? 11;
+  const evAttached = ev.attached ?? 0;
+  const evTotal = ev.total ?? 11;
   const confPct = conf.score ?? null;
   const siteChip = fail ? chip('Site · Not feasible', scoreBand(0)) : chip(`Site · ${d.siteVerdict?.label || b.label}`, b);
   const bankChip = chip(`Bankable · ${bank.label || 'Not tested'}`, bank.band || scoreBand(null));
@@ -221,7 +221,7 @@ export function decisionHTML(vm, A) {
     <div data-feature="decision-score-ring">${gaugeHTML('decision-gauge-score', 'Site score', scoreDisplay, fail ? 100 : (fin(d.score) ? d.score : 0), b, 'out of 100')}</div>
     ${gaugeHTML('decision-gauge-bankable', 'Bankable', esc(bank.ok ? 'Yes' : (bank.label === 'Not tested' ? '—' : 'No')), bank.ok ? 100 : (fin(bank.baseCover) ? Math.min(100, (bank.baseCover / (bank.minBase || 1.3)) * 100) : 0), bank.band || scoreBand(null), esc(bank.reason || ''))}
     ${gaugeHTML('decision-gauge-confidence', 'Data confidence', fin(confPct) ? `${num(confPct, 0)}%` : '—', confPct, scoreBand(confPct), `Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}
-    ${gaugeHTML('decision-gauge-evidence', 'Evidence', fin(evSettled) ? `${num(evSettled)}/${num(evTotal)}` : `—/${num(evTotal)}`, fin(evSettled) && evTotal ? 100 * evSettled / evTotal : 0, scoreBand(fin(evSettled) && evTotal ? 100 * evSettled / evTotal : null), 'source checks settled')}
+    ${gaugeHTML('decision-gauge-evidence', 'Evidence', `${num(evAttached)}/${num(evTotal)}`, evTotal ? 100 * evAttached / evTotal : 0, scoreBand(evTotal ? 100 * evAttached / evTotal : null), 'proofs attached')}
   </div>`;
   const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}
     ${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
@@ -343,13 +343,19 @@ export function ledgerHTML(vm, A, opts = {}) {
     cells: [esc(g.status || '—'), esc(g.text || '')],
     style: theme(scoreBand(g.ok === false || g.status === 'fail' ? 0 : g.ok === true || g.status === 'pass' ? 100 : 50)),
   }));
+  const p = vm.shell?.sourceProgress;
+  const sourceFoot = `<footer class="m88-ledger-footer" data-feature="ledger-source-footer" aria-live="polite">${
+    p ? `Sources checked ${num(p.settled)}/${num(p.total)}${p.gaps ? ` · ${many(p.gaps, 'gap')}` : ''}${p.skipped ? ` · ${p.skipped} skipped` : ''}`
+      : 'Source checks pending'
+  }</footer>`;
   return screen('Score ledger', `${section('ledger-summary', heading('Score ledger', hint(`Data confidence: Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`), true) + sortBar)}
     ${section('ledger-factors', table(['Factor', 'Part', 'Measured', 'Earned / avail.', 'Lost', 'Status'], body, 'm88-wide m88-ledger-table')
       + `<div class="m88-table-cards" data-feature="table-cards">${cards}</div>`)}
     ${section('ledger-detail-panel', detailHtml)}
     ${section('ledger-gates', heading('Gates') + (gateItems.length
       ? table(['Gate', 'Status', 'Detail'], gateItems.map(r => tr(r.title, r.cells)).join(''), '', '', gateItems)
-      : hint('No gates on this assessment.')))}`);
+      : hint('No gates on this assessment.')))}
+    ${sourceFoot}`);
 }
 
 function moneyHeadlineHTML(vm) {

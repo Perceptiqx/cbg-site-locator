@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { TAB_PRESETS, presetForTab, applyTabPreset, getActiveMapTab } from '../src/map-tab-presets.js';
+import { TAB_PRESETS, presetForTab, applyTabPreset, getActiveMapTab, allowListFor } from '../src/map-tab-presets.js';
+import { SITE_ROUTE_FORBIDDEN, SITE_TAB_ALLOW } from '../src/map-layer-registry.js';
 import {
   selectMapFeature, clearMapSelection, selectFromPanelRow, getMapSelection, selectionKey,
 } from '../src/map-selection.js';
@@ -18,10 +19,23 @@ import { RESCORE_MS } from '../src/pin-compare.js';
 import { napierHexFeatureCount, parkNapierHex, setNapierLandData } from '../src/napier-map.js';
 import { MAP_MODE, getMapMode, enterSiteMode, enterExploreMode, siteModeNapierHexCount } from '../src/map-modes.js';
 import { app } from '../src/app.js';
+import { decisionHTML, ledgerHTML } from '../src/ui/screens.js';
+import { analysisViewModel } from '../src/ui/view-model.js';
+import { evaluateSite } from '../src/assessment.js';
+import { loadFixture } from './golden/load-fixture.js';
+import { setSubstationsCatalog } from '../src/power-substations.js';
+import { setSubstationsCatalog as setSS } from '../src/estimation.js';
+import { setGwCategoryData } from '../src/gw-category.js';
+import fs from 'node:fs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
 const css = readFileSync(path.join(HERE, '../src/map-modes.css'), 'utf8');
 const shellCss = readFileSync(path.join(HERE, '../src/ui/model884-responsive.css'), 'utf8');
+const SS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/substations_ap_tg.geojson'), 'utf8'));
+const GW = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/gw_category_ap_tg.json'), 'utf8'));
+const MANDALS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/mandals_ap_tg.geojson'), 'utf8'));
+setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
 
 test('UI 9.4 tab presets exist for Decision / Money / Napier / Insights / Checks', () => {
   assert.equal(presetForTab('decision').id, 'decision');
@@ -31,6 +45,23 @@ test('UI 9.4 tab presets exist for Decision / Money / Napier / Insights / Checks
   assert.equal(TAB_PRESETS.insights.overlays.cropMix, true);
   assert.equal(TAB_PRESETS.checks.overlays.homes, true);
   assert.equal(TAB_PRESETS.checks.overlays.substations, true);
+});
+
+test('UI 9.4 Site/Route allow-list hides statewide CNG/fuel/napier/buffers', () => {
+  const allow = allowListFor('site', 'money');
+  assert.ok(allow.has('pipelines'));
+  assert.ok(allow.has('ipsv'));
+  assert.ok(allow.has('_rings'));
+  assert.ok(allow.has('ov-site-stations'));
+  assert.ok(allow.has('ov-competitors'));
+  assert.ok(allow.has('_napierZone'));
+  for (const id of SITE_ROUTE_FORBIDDEN) {
+    assert.equal(allow.has(id), false, `${id} must be hidden on Site/Route`);
+  }
+  assert.ok(SITE_TAB_ALLOW.money.includes('ov-homes'));
+  assert.equal(allow.has('cng'), false);
+  assert.equal(allow.has('_napierLand'), false);
+  assert.equal(allow.has('substations'), false);
 });
 
 test('UI 9.4 applyTabPreset switches active tab', () => {
@@ -134,7 +165,32 @@ test('UI 9.4 URL state round-trips pin, tab, route, zoom, selection, layers', ()
 test('UI 9.4 pin drag rescore delay is 400 ms; panel width 420', () => {
   assert.equal(RESCORE_MS, 400);
   assert.match(css, /--panel-w:\s*420px/);
+  assert.match(css, /max-width:\s*min\(560px,\s*40vw\)/);
+  assert.match(css, /panel-resize-handle/);
   assert.match(css, /pin-delta-chip/);
   assert.match(css, /drop-pin--ghost/);
   assert.match(css, /#explore-rail/);
+});
+
+test('UI 9.4 Evidence gauge is proofs attached / 11; source count on ledger footer', () => {
+  const fix = loadFixture('A');
+  const A = evaluateSite(
+    { tpd: 15, scoringModel: '9.1.1', pinLandClass: fix.live.landcoverAtPin?.class, evidenceFactorProofs: {} },
+    fix.live,
+    fix.analysis,
+    null,
+    {},
+  );
+  const progress = { settled: 7, total: 11, complete: true, tasks: [], gaps: 1 };
+  const vm = analysisViewModel(A, { place: fix.live.place, progress });
+  assert.equal(vm.decision.evidence.attached, 0, 'Pin A has 0 proofs attached');
+  assert.equal(vm.decision.evidence.total, 11);
+  const html = decisionHTML(vm, A);
+  assert.match(html, /data-feature="decision-gauge-evidence"/);
+  assert.match(html, /0\/11/);
+  assert.match(html, /proofs attached/);
+  assert.doesNotMatch(html, /source checks settled/);
+  const led = ledgerHTML(vm, A);
+  assert.match(led, /data-feature="ledger-source-footer"/);
+  assert.match(led, /Sources checked 7\/11/);
 });

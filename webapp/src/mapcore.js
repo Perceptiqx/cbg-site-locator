@@ -207,7 +207,7 @@ export function addDataLayer(id) {
         'circle-stroke-width': ['case', hollow, 2.6, 1.6],
       },
     });
-    if (c.labelField) add({ id: s + '-label', type: 'symbol', source: s, filter: ['!', ['has', 'point_count']], layout: { 'text-field': labelText, 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 }, paint: textPaint });
+    if (c.labelField) add({ id: s + '-label', type: 'symbol', source: s, filter: ['!', ['has', 'point_count']], layout: { 'text-field': labelText, 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 8, 'text-allow-overlap': false }, paint: textPaint });
   } else {
     const site = id === 'sites';
     if (c.cluster) {
@@ -218,8 +218,9 @@ export function addDataLayer(id) {
       id: s, type: 'symbol', source: s, ...(c.cluster ? { filter: ['!', ['has', 'point_count']] } : {}), layout: {
         'icon-image': ['get', '_icon'], 'icon-anchor': ['coalesce', ['get', '_anchor'], 'center'],
         'icon-allow-overlap': true, 'icon-ignore-placement': site, 'symbol-sort-key': site ? 0 : 1,
-        'text-field': labelText, 'text-font': site ? FONT_BOLD : FONT, 'text-size': site ? 13 : 11,
-        'text-anchor': 'top', 'text-offset': [0, site ? 0.25 : 0.9], 'text-optional': true, 'text-max-width': 10,
+        'text-field': labelText, 'text-font': site ? FONT_BOLD : FONT, 'text-size': site ? 12 : 11,
+        'text-anchor': 'top', 'text-offset': [0, site ? 0.25 : 0.9], 'text-optional': true, 'text-max-width': 8,
+        'text-allow-overlap': false,
         'text-allow-overlap': site,
       }, paint: { ...textPaint, 'text-halo-width': site ? 2.2 : 1.6, 'text-color': site ? '#a50e0e' : '#202124' },
     }, map.getLayer('ov-measure-line') ? 'ov-measure-line' : undefined);

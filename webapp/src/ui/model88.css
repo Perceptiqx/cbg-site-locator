@@ -286,6 +286,11 @@
 .m88-ledger-dl > div { display: grid; grid-template-columns: minmax(100px, 140px) 1fr; gap: 8px; }
 .m88-ledger-dl dt { color: var(--m88-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .m88-ledger-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.m88-ledger-footer {
+  margin-top: 16px; padding: 12px 4px 4px;
+  border-top: 1px solid var(--m88-line, #e0e8eb);
+  font-size: 12px; color: var(--m88-muted, #586c76);
+}
 
 /* UI 9.2 PR2 — Money tornado, loan cover, Delivery */
 /* Fixed 6 cols so the 1280 workspace matches the layout contract; @container overrides to 1 col. */

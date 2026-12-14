@@ -490,8 +490,11 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const bankableBand = scoreBand(!V.ok ? null : bankableOk ? 100 : bankableNear ? 50 : 0);
   const bankableLabel = !V.ok ? 'Not tested' : bankableOk ? 'Bankable' : 'Not bankable';
   const dataConfidence = S.dataConfidence || null;
-  const evidenceSettled = progress?.settled ?? null;
-  const evidenceTotal = progress?.total ?? 11;
+  // Evidence gauge = proofs attached / 11 (not source-check settled). Pin A → 0/11.
+  const proofMap = I.evidenceFactorProofs || A?.inputs?.evidenceFactorProofs || {};
+  const evidenceAttached = Object.values(proofMap).filter(p => p && (p.proofId || p.status === 'Confirmed')).length;
+  const evidenceTotal = 11;
+  const evidenceSettled = progress?.settled ?? null; // retained for ledger / workings source footer
   const siteVerdictLabel = fails ? 'Not feasible'
     : cannotDecide ? 'Not enough evidence'
     : (band.label || band.word || 'Screening');
@@ -551,6 +554,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       },
       dataConfidence,
       evidence: {
+        attached: evidenceAttached,
         settled: evidenceSettled,
         total: evidenceTotal,
         index: D.evidence || null,

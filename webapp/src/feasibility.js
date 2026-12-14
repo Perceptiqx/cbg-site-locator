@@ -157,15 +157,22 @@ export function mountFeasibility(el, pt, opts = {}) {
     app._lastAnalysis=opts.analysis||app._lastAnalysis;
     // Route overlay from cascade plan / tap-off when available.
     const tap=opts.analysis?.tapoff?.f;
-    const outlets=(A?.estimate?.procurement?.cascadePlan?.outlets||opts.analysis?.cascadeOutlets||[]).slice(0,12);
+    const routeMode=I.deliveryMode||A?.basisRoute||null;
+    const outlets=(A?.estimate?.procurement?.cascadePlan?.outlets||opts.analysis?.cascadeOutlets||[]).slice(0,24);
+    const stations=routeMode==='trunk'?[]:outlets.map((o,i)=>({
+      id:o.id||o.name||`s${i}`,
+      coordinates:o.lon!=null?[o.lon,o.lat]:(o.coordinates||o.f?.geometry?.coordinates||null),
+      label:String(i+1),
+      name:o.name||o.label,
+      fullName:o.name||o.label||`Station ${i+1}`,
+      color:'#1a73e8',
+    })).filter(s=>s.coordinates);
+    const sub=opts.analysis?.power?.lead||A?.estimate?.power?.lead;
     setSiteRouteOverlay({
       tapoff:tap?{coordinates:tap.geometry.coordinates,label:tap.properties?.name||'Tap-off'}:null,
-      stations:outlets.map((o,i)=>({
-        id:o.id||o.name||`s${i}`,
-        coordinates:o.lon!=null?[o.lon,o.lat]:(o.coordinates||o.f?.geometry?.coordinates||null),
-        label:String(i+1),
-        color:'#1a73e8',
-      })).filter(s=>s.coordinates),
+      stations,
+      substation:sub?.c||sub?.at?{coordinates:sub.c||sub.at,label:sub.name||'33 kV',fullName:sub.name||'33 kV substation'}:null,
+      routeMode,
     });
     pushAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
@@ -582,6 +589,19 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
     if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
     progress.calculating();paintProgress();
+    if(k==='route'){
+      // Shell route select: map onto deliveryMode when a concrete route id is chosen.
+      I.route=v;
+      if(v&&v!=='best'){I.deliveryMode=v;I.manualOverrides={...I.manualOverrides,deliveryMode:true,route:true};}
+      else I.manualOverrides={...I.manualOverrides,route:true};
+      I=normaliseInputs(I);setDraft(pt,I,null);
+      progress.calculating();paintProgress();
+      clearTimeout(renderTimer);renderTimer=setTimeout(()=>{
+        render();
+        document.dispatchEvent(new CustomEvent('route-changed',{detail:{route:I.deliveryMode||v}}));
+      },0);
+      return;
+    }
     setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,null);
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
