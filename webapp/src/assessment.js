@@ -5,6 +5,7 @@ import {siteScore,decide,nearestGW,floodGate} from './sitescore.js';
 import {sensitivity} from './sensitivity.js';
 import {routeInputs} from './saved-assessments.js';
 import {investmentCase} from './cashflow.js';
+import {displayRouteLabel} from './route-label.js';
 import {attachObservedFlood} from './observed-flood.js';
 import OBSERVED_FLOODS from '../public/data/observed_floods.json' with { type: 'json' };
 import {habitationDistance} from './habitation.js';
@@ -142,7 +143,7 @@ export function buildRouteRows({
     const scoreOut = fin(exact) ? +exact.toFixed(1) : (S.score ?? null);
     return {
       id: opt.id,
-      label: opt.label || opt.option,
+      label: displayRouteLabel(opt) || opt.label || opt.option,
       mode: opt.mode,
       pipelineMode: opt.pipelineMode || null,
       kgDayPipeline: opt.kgDayPipeline || 0,

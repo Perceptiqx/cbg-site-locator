@@ -151,10 +151,13 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
     `<button type="button" class="m88-tab" data-m88-tab="${id}"${active === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'todo' ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
 }
 
-/** Confirmed / Mapped / Estimate status chip. */
+/** Confirmed / Confirmed (policy) / Mapped / Estimate status chip. */
 export function statusChipHTML(status) {
-  const s = status === 'Confirmed' || status === 'Mapped' || status === 'Estimate' ? status : 'Estimate';
-  const cls = s === 'Confirmed' ? 'm88-status-confirmed' : s === 'Mapped' ? 'm88-status-mapped' : 'm88-status-estimate';
+  const known = ['Confirmed', 'Confirmed (policy)', 'Mapped', 'Estimate'];
+  const s = known.includes(status) ? status : 'Estimate';
+  const cls = s === 'Confirmed' || s === 'Confirmed (policy)'
+    ? 'm88-status-confirmed'
+    : s === 'Mapped' ? 'm88-status-mapped' : 'm88-status-estimate';
   return `<span class="m88-status ${cls}">${esc(s)}</span>`;
 }
 
@@ -220,12 +223,14 @@ export function decisionHTML(vm, A) {
     ${gaugeHTML('decision-gauge-confidence', 'Data confidence', fin(confPct) ? `${num(confPct, 0)}%` : '—', confPct, scoreBand(confPct), `Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}
     ${gaugeHTML('decision-gauge-evidence', 'Evidence', fin(evSettled) ? `${num(evSettled)}/${num(evTotal)}` : `—/${num(evTotal)}`, fin(evSettled) && evTotal ? 100 * evSettled / evTotal : 0, scoreBand(fin(evSettled) && evTotal ? 100 * evSettled / evTotal : null), 'source checks settled')}
   </div>`;
-  const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}</div>
+  const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}
+    ${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
     <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${hint(planning)}</div>`, 'm88-hero');
   const howRows = d.parts.map(p => {
     const earned = fin(p.earned) ? num(p.earned, 1) : '—';
     const lost = fin(p.lost) ? num(p.lost, 1) : '—';
-    const status = p.factors?.some(f => f.status === 'Confirmed') ? 'Confirmed'
+    const status = p.factors?.some(f => f.status === 'Confirmed' || f.status === 'Confirmed (policy)')
+      ? (p.factors.some(f => f.status === 'Confirmed') ? 'Confirmed' : 'Confirmed (policy)')
       : p.factors?.some(f => f.status === 'Mapped') || p.status === 'mapped' ? 'Mapped' : 'Estimate';
     return { title: p.label, cells: [unit(p.weightPct, '%'), rated(num(p.score100), p.band), earned, lost, statusChipHTML(status)], style: theme(p.band) };
   });
@@ -409,12 +414,13 @@ function priceToProfitHTML(vm, opts = {}) {
   return section('money-price-to-profit', head + `<div class="m88-flow" data-feature="money-waterfall">${chart}</div>${detailHtml}`);
 }
 
-function loanCoverHTML(vm) {
+function loanCoverHTML(vm, loanState = {}) {
   const m = vm.money, V = m.investment || {};
-  const base = m.baseLoanCover ?? V.baseDebtCover;
-  const bad = m.badYearLoanCover ?? m.loanCover;
+  const base = loanState.baseCover ?? m.baseLoanCover ?? V.baseDebtCover;
+  const bad = loanState.badYearCover ?? m.badYearLoanCover ?? m.loanCover;
   const minBase = m.minDscrRequired ?? V.minDscrRequired ?? 1.3;
   const minBad = m.minDscrBadYear ?? V.minDscrBadYear ?? 1.0;
+  const bankable = loanState.bankable ?? V.bankable;
   const bar = (label, value, min) => {
     const pctFill = fin(value) ? Math.min(100, Math.max(0, (value / Math.max(min * 1.5, 2)) * 100)) : 0;
     const minPct = Math.min(100, (min / Math.max(min * 1.5, 2)) * 100);
@@ -429,9 +435,62 @@ function loanCoverHTML(vm) {
     const note = f.id === 'debt_service_reserve' ? 'liquidity support, not cover' : (f.closes || '');
     return `<li><b>${esc(f.label)}</b>: ${esc(fin(f.value) ? String(f.value) : '—')}${f.unit ? ` ${esc(f.unit)}` : ''}${note ? ` <small>(${esc(note)})</small>` : ''}</li>`;
   }).join('');
-  return section('money-loan-cover', heading('Loan cover', chip(V.ok ? (V.bankable ? 'Bankable' : 'Not bankable') : 'Not tested', scoreBand(V.ok ? (V.bankable ? 100 : 50) : null)))
+  return section('money-loan-cover', heading('Loan cover', chip(V.ok || loanState.ok ? (bankable ? 'Bankable' : 'Not bankable') : 'Not tested', scoreBand((V.ok || loanState.ok) ? (bankable ? 100 : 50) : null)))
     + bar('Base', base, minBase) + bar('Bad year', bad, minBad)
-    + (fixes ? `<div class="m88-fixes" data-feature="money-bankability-fixes"><h3>Bankability fixes</h3><ul>${fixes}</ul></div>` : hint('No bankability fixes listed.')));
+    + (fixes ? `<div class="m88-fixes" data-feature="money-bankability-fixes"><h3>Bankability fixes</h3><ul>${fixes}</ul></div>` : hint('No bankability fixes listed.'))
+    + loanStructureHTML(vm, loanState));
+}
+
+function loanStructureHTML(vm, loanState = {}) {
+  const s = loanState.structure || loanState.defaults || {};
+  const result = loanState.result || null;
+  const passers = loanState.passers;
+  const noneMsg = loanState.noneMessage;
+  const field = (key, label, attrs) => `<label class="m88-loan-field">${esc(label)}<input type="number" data-m88-loan="${esc(key)}" value="${esc(s[key] ?? '')}" ${attrs}></label>`;
+  const chips = result ? `<div class="m88-facts" data-feature="money-loan-structure-result">
+      <div class="m88-fact"><b>${unit(result.baseCover, '×', 2)}</b><span>Base cover</span></div>
+      <div class="m88-fact"><b>${unit(result.badYearCover, '×', 2)}</b><span>Bad-year cover</span></div>
+      <div class="m88-fact"><b>${cr(result.equityAtCloseCr)}</b><span>Equity at close</span></div>
+      <div class="m88-fact"><b>${cr(result.peakEquityCr)}</b><span>Peak equity</span></div>
+      <div class="m88-fact"><b>${fin(result.equityIrr) ? pct(result.equityIrr) : '—'}</b><span>Equity IRR</span></div>
+      <div class="m88-fact"><b>${result.bankable ? 'Yes' : 'No'}</b><span>Bankable</span></div>
+    </div>` : hint('Change a lever to re-run covers. DSRA is liquidity only — never inside cover.');
+  const sched = (result?.schedule || []).filter(y => y.year <= 15);
+  const scheduleHtml = sched.length
+    ? table(['Year', 'CFADS', 'Principal', 'Service', 'Cover'],
+      sched.map(y => tr(String(y.year), [cr(y.cfadsCr), cr(y.principalCr), cr(y.serviceCr), unit(y.cover, '×', 2)])).join(''),
+      '', '', sched.map(y => ({ title: `Year ${y.year}`, cells: [cr(y.cfadsCr), unit(y.cover, '×', 2)] })))
+    : '';
+  const passerHtml = Array.isArray(passers)
+    ? (passers.length
+      ? `<div class="m88-passers" data-feature="money-loan-passers"><h3>Structures that pass (least equity)</h3><ol>${passers.map((p, i) =>
+        `<li><b>${esc(p.label)}</b> · base ${unit(p.baseCover, '×', 2)} · bad year ${unit(p.badYearCover, '×', 2)} · peak equity ${cr(p.peakEquityCr)}
+          <button type="button" class="m88-btn" data-m88-loan-apply="${i}">Use this</button></li>`).join('')}</ol></div>`
+      : hint(noneMsg || 'None in range.'))
+    : '';
+  return `<div class="m88-loan-structure" data-feature="money-loan-structure">
+    <div class="m88-heading"><h3>Loan structure tester</h3>${hint('Defaults = current model · bad-year stress unchanged (−5% price, Napier +15%, output 80%)')}</div>
+    <div class="m88-input-grid m88-loan-grid">
+      ${field('debtSharePct', 'Debt share %', 'min="0" max="100" step="1"')}
+      ${field('interestPct', 'Interest %', 'min="0" max="30" step="0.1"')}
+      ${field('loanYears', 'Tenor years', 'min="1" max="30" step="1"')}
+      ${field('moratoriumMonths', 'Moratorium months from COD', 'min="0" max="36" step="1"')}
+      ${field('dsraMonths', 'DSRA months', 'min="0" max="24" step="0.5"')}
+      ${field('targetCover', 'Sculpted target cover', 'min="1" max="2" step="0.05"')}
+      <label class="m88-loan-field">Repayment
+        <select data-m88-loan="repayment">
+          <option value="equal"${s.repayment !== 'sculpted' ? ' selected' : ''}>Equal principal</option>
+          <option value="sculpted"${s.repayment === 'sculpted' ? ' selected' : ''}>Sculpted to target cover</option>
+        </select>
+      </label>
+    </div>
+    <div class="m88-actions">
+      ${button('Re-run structure', 'data-m88-loan-rerun', true)}
+      ${button('Find a structure that passes', 'data-m88-loan-find')}
+      ${button('Reset to model defaults', 'data-m88-loan-reset')}
+    </div>
+    ${chips}${scheduleHtml}${passerHtml}
+  </div>`;
 }
 
 function buildFundHTML(vm) {
@@ -479,12 +538,16 @@ function moneyScenariosHTML(vm) {
   const rows = vm.money.moneyScenarios || [];
   if (!rows.length) return section('money-scenarios', heading('Scenarios') + hint('No scenarios available.'));
   const items = rows.map(r => ({
-    title: r.label,
-    cells: [rs(r.marginKg), cr(r.surplusCr)],
+    title: r.policyRisk ? `${r.label}` : r.label,
+    cells: [
+      rs(r.marginKg),
+      cr(r.surplusCr),
+      r.policyRisk ? statusChipHTML('Estimate') + ' <small>policy risk</small>' : statusChipHTML('Estimate'),
+    ],
     style: theme(moneyBand(r.marginKg)),
   }));
-  return section('money-scenarios', heading('Scenarios', hint('₹/kg and ₹ cr/yr on the selected route'))
-    + table(['Scenario', '₹/kg', '₹ cr/yr'], items.map(it => tr(it.title, it.cells)).join(''), '', '', items));
+  return section('money-scenarios', heading('Scenarios', hint('₹/kg and ₹ cr/yr on the selected route · GAIL scheme price is a policy-risk row, not a base-case warning'))
+    + table(['Scenario', '₹/kg', '₹ cr/yr', 'Status'], items.map(it => tr(it.title, it.cells)).join(''), '', '', items));
 }
 
 // The parent supplies engine results. Changing a control never runs a second profit formula here.
@@ -591,9 +654,11 @@ const ASSUMPTIONS = [
 export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
   const I = vm.workings.inputs || {};
   const m = vm.money;
+  const loanState = whatIfState?.loanState || detailBags.loanState || {};
   return screen('Money', `${moneyHeadlineHTML(vm)}
+    <div class="m88-actions" data-feature="money-bank-pack">${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"', true)}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
     ${priceToProfitHTML(vm, { detailId: whatIfState?.waterfallDetailId })}
-    ${loanCoverHTML(vm)}
+    ${loanCoverHTML(vm, loanState)}
     ${buildFundHTML(vm)}
     ${tornadoHTML(vm)}
     ${moneyScenariosHTML(vm)}
@@ -645,12 +710,14 @@ function siteCard(card, bag) {
 }
 function deliveryHeadlinesHTML(vm) {
   const h = vm.site.headlines || {};
+  const c = vm.site.cascade || {};
+  const gailNote = c.gailPayNote || (c.gailPayRenews ? `renews ${c.gailPayRenews}` : '');
   const tile = (label, val, note, status = 'Estimate') =>
     `<div class="m88-card m88-tile"><div class="m88-lbl">${esc(label)} ${statusChipHTML(status)}</div>
       <div class="m88-num m88-tile-value">${val}</div><div class="m88-hint">${esc(note)}</div></div>`;
   return `<div class="m88-tiles m88-tiles-6" data-feature="delivery-headlines">
     ${tile('Selected route', esc((h.routeLabel || '—').slice(0, 42)), 'Delivery path for score and money', 'Estimate')}
-    ${tile('Delivery net', rs(h.deliveryNetKg), `GAIL pay ${rs(h.deliveryCreditKg)}/kg`, 'Estimate')}
+    ${tile('Delivery net', rs(h.deliveryNetKg), `GAIL pay ${rs(h.deliveryCreditKg)}/kg${gailNote ? ` · ${gailNote}` : ''}`, c.gailPayStatus || 'Estimate')}
     ${tile('Offtake certainty', fin(h.certainty) ? num(h.certainty, 2) : '—', 'pipe × 1.0 + cascade × 0.8', 'Estimate')}
     ${tile('Tap-off', unit(h.tapoffKm, ' km', 1), 'to nearest listed IP/SV', 'Mapped')}
     ${tile('33 kV', unit(h.kv33Km, ' km', 1), 'road to ≥33 kV bay', 'Mapped')}

@@ -182,10 +182,11 @@ export function moneyScenarios(A) {
     { id: 'noAp', label: 'No AP incentive', marginKg: noAp.marginKg, surplusCr: yearlyCr(noAp.marginKg, annualKg) },
     {
       id: 'gailScheme',
-      label: 'GAIL scheme price',
+      label: 'GAIL scheme price (policy risk)',
       marginKg: gail.marginKg,
       surplusCr: yearlyCr(gail.marginKg, annualKg),
-      note: `${sync.label}: ₹${sync.inrPerMmbtu}/MMBtu`,
+      note: `${sync.label}: ₹${sync.inrPerMmbtu}/MMBtu · policy risk, not base case`,
+      policyRisk: true,
     },
   ];
 }

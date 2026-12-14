@@ -32,13 +32,19 @@ const COST_EVIDENCE = {
   procurementFinance: 'working-capital quote',
 };
 
-/** Map engine status / step → Confirmed | Mapped | Estimate. */
+/** Map engine status / step → Confirmed | Confirmed (policy) | Mapped | Estimate. */
 export function factorStatus(raw, { evidence = false, partStatus = null } = {}) {
   if (evidence) return 'Confirmed';
   const s = String(raw || partStatus || '').toLowerCase().trim();
+  if (s === 'confirmed (policy)' || s === 'confirmed_policy' || s === 'policy') return 'Confirmed (policy)';
   if (s === 'confirmed' || s === 'user confirmed' || s === 'user-confirmed') return 'Confirmed';
   if (s === 'mapped' || s === 'live' || s === 'snapshot') return 'Mapped';
   return 'Estimate';
+}
+
+/** Points that count toward dataConfidence.confirmed (policy counts as Confirmed). */
+export function isConfirmedStatus(status) {
+  return status === 'Confirmed' || status === 'Confirmed (policy)';
 }
 
 function round1(x) {
@@ -65,7 +71,7 @@ function resolveFactorStatus(f, partId, I = {}, evidenceByPart = {}) {
   const proof = I.evidenceFactorProofs?.[factorId];
   if (proof && (proof.proofId || proof.status === 'Confirmed')) return 'Confirmed';
 
-  if (f.status && ['Confirmed', 'Mapped', 'Estimate'].includes(f.status)) return f.status;
+  if (f.status && ['Confirmed', 'Confirmed (policy)', 'Mapped', 'Estimate'].includes(f.status)) return f.status;
   const label = String(f.label || '');
   const step = String(f.step || '').toLowerCase();
   const X = I.estimates || {};
@@ -83,12 +89,21 @@ function resolveFactorStatus(f, partId, I = {}, evidenceByPart = {}) {
 
   // Explicit step from factor builders.
   if (step === 'live' || step === 'mapped' || step === 'snapshot') return 'Mapped';
+  if (step === 'confirmed_policy' || step === 'confirmed (policy)') return 'Confirmed (policy)';
   if (step === 'confirmed') return 'Confirmed';
   if (step === 'estimate' || step === 'modelled' || step === 'unavailable') return 'Estimate';
 
-  // Per-factor source rules (UI 9.2).
+  // Per-factor source rules (UI 9.2 / 9.3).
   if (/net all-in/i.test(label)) return 'Estimate'; // cost model
-  if (/offtake certainty/i.test(label)) return 'Estimate'; // GAIL terms
+  // Pipeline offtake certainty rides published GOBARdhan / GAIL synchro policy; cascade share stays Estimate.
+  if (/offtake certainty/i.test(label)) {
+    const pipeKg = I.routeCost?.kgDayPipeline;
+    const casKg = I.routeCost?.kgDayCascade;
+    const day = (fin(pipeKg) ? pipeKg : 0) + (fin(casKg) ? casKg : 0);
+    if (day > 0 && (fin(casKg) ? casKg : 0) / day < 0.05) return 'Confirmed (policy)';
+    if (day > 0 && (fin(pipeKg) ? pipeKg : 0) / day >= 0.95) return 'Confirmed (policy)';
+    return 'Estimate'; // mixed or cascade-heavy until uptake letters
+  }
   if (/farmer economics/i.test(label)) {
     return X.farmerEconomics?.unverified === false ? 'Mapped' : 'Estimate'; // CACP prior when unverified
   }
@@ -434,10 +449,15 @@ export function buildScoreLedger(S, I = {}) {
   }
 
   // dataConfidence = share of points EARNED (Pin A ≈ 86.8), not of 100 available.
+  // Model 9.3: Confirmed (policy) counts as Confirmed.
   const totalEarned = factors.reduce((s, f) => s + (fin(f.earned) ? f.earned : 0), 0);
   const byStatus = { Confirmed: 0, Mapped: 0, Estimate: 0 };
   for (const f of factors) {
-    if (fin(f.earned) && f.earned > 0) byStatus[f.status] = (byStatus[f.status] || 0) + f.earned;
+    if (!(fin(f.earned) && f.earned > 0)) continue;
+    const bucket = isConfirmedStatus(f.status) ? 'Confirmed'
+      : f.status === 'Mapped' ? 'Mapped'
+        : 'Estimate';
+    byStatus[bucket] += f.earned;
   }
   const denom = totalEarned > 0 ? totalEarned : 1;
   const dataConfidence = {

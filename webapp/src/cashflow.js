@@ -159,8 +159,17 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
   for (const t of tranches) receipts[Math.min(T, Math.max(0, M + t.monthFromCod + delay))] += t.cr * 1e7;
   const releaseMonth = Math.min(T, M + Math.max(...tranches.map(t => t.monthFromCod)) + delay);
 
-  const moratorium = CF.moratoriumMonthsFromCod ?? CF.moratoriumMonths ?? 6;
-  const dsraMonths = CF.dsraMonths ?? 0;
+  // Model 9.3: allow structure-tester overrides on inputs (defaults = library cashflow priors).
+  const moratorium = Number.isFinite(+I.moratoriumMonthsFromCod)
+    ? Math.max(0, Math.round(+I.moratoriumMonthsFromCod))
+    : (CF.moratoriumMonthsFromCod ?? CF.moratoriumMonths ?? 6);
+  const dsraMonths = Number.isFinite(+I.dsraMonths)
+    ? Math.max(0, +I.dsraMonths)
+    : (CF.dsraMonths ?? 0);
+  const sculpted = I.repaymentMode === 'sculpted';
+  const targetCover = Number.isFinite(+I.targetCover) && +I.targetCover > 0
+    ? +I.targetCover
+    : (CF.minDscr ?? 1.3);
   const project = new Array(T).fill(0), equity = new Array(T).fill(0), equityPostTax = new Array(T).fill(0), years = [];
   let debt = 0, bridge = 0, aidCash = 0, bg = 0, rec = 0, inv = 0, pay = 0, principal = 0, dsra = 0, dsraFunded = 0, taxLossCarry = 0;
   for (let m = 0; m < T; m++) {
@@ -214,13 +223,23 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
       const nRec = revenue * I.buyerPaymentDays / 30, nInv = feedMonth * I.seasonalBufferDays / 30, nPay = feedMonth * I.farmerPaymentDays / 30;
       let dWc = (nRec - rec) + (nInv - inv) - (nPay - pay); rec = nRec; inv = nInv; pay = nPay;
       if (m === T - 1) dWc -= rec + inv - pay;
-      const cfo = revenue - opex + state - dWc; // CFADS pre-tax for DSCR
+      const cfo = revenue - opex + state - dWc; // CFADS pre-tax for DSCR (DSRA never inside cover)
       // Moratorium from COD: interest is serviced; principal starts after moratoriumMonthsFromCod.
-      if (k === 1) principal = debt / Math.max(1, I.loanYears * 12 - moratorium);
-      const interest = debt * r, amort = k > moratorium ? Math.min(debt, principal) : 0;
+      // Equal: fixed monthly principal. Sculpted: monthly principal so service ≈ CFADS / targetCover.
+      if (k === 1 && !sculpted) principal = debt / Math.max(1, I.loanYears * 12 - moratorium);
+      const interest = debt * r;
+      let amort = 0;
+      if (k > moratorium && debt > 0) {
+        if (sculpted) {
+          const targetService = cfo > 0 ? cfo / targetCover : 0;
+          amort = Math.max(0, Math.min(debt, targetService - interest));
+        } else {
+          amort = Math.min(debt, principal);
+        }
+      }
       const service = interest + amort;
       debt -= amort; if (debt < 1) debt = 0;
-      // Year-1 (and any) CFADS shortfall draws the DSRA before equity.
+      // Year-1 (and any) CFADS shortfall draws the DSRA before equity (liquidity only).
       let shortfall = 0, fromDsra = 0;
       if (cfo < service) {
         shortfall = service - cfo;
@@ -240,8 +259,9 @@ export function cashflow(raw, sc = SCENARIOS.base, knobs = {}, P = prepare(raw, 
       const taxDue = taxPct > 0 ? Math.max(0, taxableIncome) * taxPct : 0;
       taxPaid = Math.max(0, Math.min(Math.max(0, e), taxDue));
       const yi = Math.floor((k - 1) / 12);
-      years[yi] ??= { cfads: 0, service: 0, kg: 0 };
+      years[yi] ??= { cfads: 0, service: 0, kg: 0, interest: 0, principal: 0, debtEnd: 0 };
       years[yi].cfads += cfo; years[yi].service += service; years[yi].kg += kg;
+      years[yi].interest += interest; years[yi].principal += amort; years[yi].debtEnd = debt;
     }
     // Every equity flow (aid, bridge, DSRA, terminal, ops) is mirrored; tax deducted only from post-tax series.
     project[m] = p;

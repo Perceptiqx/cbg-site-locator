@@ -28,7 +28,7 @@ export const SITE_WEIGHTS = {
 export const LEGACY_WEIGHTS = { offtake: 35, feedstock: 35, water: 20, power: 10 };
 export const PART_NAMES = { economics: 'Running cost', offtake: 'Gas offtake', feedstock: 'Feedstock & land', water: 'Plant water', power: 'Power access' };
 export const ROUTE_NAMES = { cascade: 'Cascade', cgd: 'CGD network (DC unit)', trunk: 'Trunk pipeline', interim: 'Interim cascade then pipeline', portfolio: 'Route portfolio', blend: 'Pipeline + cascade blend' };
-export const SCORE_MODEL_VERSION = 'screening-9.1.1';
+export const SCORE_MODEL_VERSION = 'screening-9.3';
 export { MODEL_85_VERSION, activeModelVersion, SITE_SCORE_SCALES, SITE_SCORE_WEIGHTS };
 export const RESIDUE_FULL = 0.5;
 export const TIERS = [[70, 'Promising screening candidate'], [45, 'Compare and investigate'], [0, 'Weak screening candidate']];
@@ -808,7 +808,7 @@ export function feasibilityVerdict(S, I, extra = {}) {
 
   const nextChecks = [
     'Agree GAIL commercial terms: quantity, delivery point, pressure and gas quality',
-    'Confirm GAIL compression and transport payments in writing (signed offtake letter)',
+    'Register plant under GOBARdhan / GAIL synchro scheme',
     'Get an EPC quote for the plant',
     'Sign Napier farmer / lease agreements for the acreage you need',
     'Ask the DISCOM for a feasibility letter',

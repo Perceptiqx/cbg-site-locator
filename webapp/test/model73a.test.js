@@ -25,9 +25,11 @@ test('new constants carry value, unit, source, confidence and a valid status', (
   for (const k of ['price_schemes', 'default_price_scheme', 'compression_pay_inr_per_kg', 'transport_pay_bands', 'include_delivery_pay_in_base', 'central_capital_assistance', 'state_incentive', 'machinery_capex_share', 'capex_inr_cr_per_tpd']) {
     const g = GLOBALS[k];
     for (const f of ['value', 'unit', 'source', 'confidence', 'status']) assert.ok(g[f] != null, `${k}.${f}`);
-    assert.ok(['verified', 'verify', 'estimated'].includes(g.status), k);
+    assert.ok(['verified', 'verify', 'estimated', 'confirmed_policy'].includes(g.status), k);
   }
-  assert.ok(toVerify().some(v => v.key === 'compression_pay_inr_per_kg'));
+  // Model 9.3: compression pay is Confirmed (policy) while the synchro circular is in force.
+  assert.equal(GLOBALS.compression_pay_inr_per_kg.status, 'confirmed_policy');
+  assert.ok(!toVerify().some(v => v.key === 'compression_pay_inr_per_kg'));
 });
 
 test('A1: ACP gives ₹98/kg gross at 15 TPD; GAIL scheme ≈ ₹69/kg', () => {

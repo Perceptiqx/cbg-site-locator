@@ -7,6 +7,8 @@ import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
 import {withConfirmedFactors} from './evidence-checks.js';
 import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
+import {defaultLoanStructure,evaluateLoanStructure,findPassingStructures} from './loan-structure.js';
+import {downloadBankPackPdf,downloadBankPackExcel} from './bank-pack.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
 // 10/15/20/25/50 km (live satellite land cover), village setback, power, water, soil,
 // nearby industries (live OSM + researched mills), revenue. Every input is editable and
@@ -106,6 +108,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   let selectedView='decision', vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
   let waterfallDetailId=null, compareLeft=null, compareRight=null;
   let compareSortKey='score', compareSortDir='desc';
+  let loanState={ structure:null, result:null, passers:null, noneMessage:null };
   let unwireResponsive=null;
   const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
   const industryFilter={category:'all',role:'all',sort:'km',dir:'asc'};
@@ -201,11 +204,12 @@ export function mountFeasibility(el, pt, opts = {}) {
       ${opts.siteId?'':'<p class="m88-hint" style="padding:6px 12px">Unsaved pin · saved only when you choose.</p>'}
       ${opts.siteTools||''}`;
     const workbench=sec('workbench','Compare all sizes and delivery routes','','<div data-workbench>'+scenarioTable(workbenchRows)+'</div>');
-    const whatIfState={...(Object.keys(shocks).length?moneyWhatIf(A,shocks):{}), waterfallDetailId};
+    if(!loanState.structure)loanState.structure=defaultLoanStructure(A.basisInputs||A.inputs||I);
+    const whatIfState={...(Object.keys(shocks).length?moneyWhatIf(A,shocks):{}), waterfallDetailId, loanState};
     el.innerHTML=`<div class="m88-shell">${peekSummaryHTML(vm)}${shellTopBarHTML(vm,{pt,title:opts.title,saved:!!opts.siteId,exportMenuHTML})}${tabsHTML(selectedView,vm.todo.openCount)}
       <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm,A)}</section>
       <section data-analysis-view="ledger" role="tabpanel" aria-label="Score ledger">${ledgerHTML(vm,A,{sort:ledgerSort,detailId:ledgerDetailId})}</section>
-      <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench})}</section>
+      <section data-analysis-view="money" role="tabpanel" aria-label="Money">${moneyHTML(vm,A,whatIfState,{workbench,loanState})}</section>
       <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${siteHTML(vm,A,details,{compareLeft,compareRight})}</section>
       <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${napierSupplyHTML(vm,A)}</section>
       <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${insightsHTML(vm,A)}</section>
@@ -690,25 +694,83 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     const moneyRow = e.target.closest?.('[data-m88-money-row]');
+    const paintMoney = () => {
+      const panel = el.querySelector('[data-analysis-view="money"]');
+      if (!panel || !vm || !lastA) return;
+      const whatIfState = { ...(Object.keys(shocks).length ? moneyWhatIf(lastA, shocks) : {}), waterfallDetailId, loanState };
+      panel.innerHTML = moneyHTML(vm, lastA, whatIfState, { loanState });
+    };
+    const readLoanForm = () => {
+      const s = { ...(loanState.structure || defaultLoanStructure(lastA?.basisInputs || lastA?.inputs || I)) };
+      for (const input of el.querySelectorAll('[data-m88-loan]')) {
+        const key = input.dataset.m88Loan;
+        if (key === 'repayment') s.repayment = input.value === 'sculpted' ? 'sculpted' : 'equal';
+        else if (input.value !== '') s[key] = Number(input.value);
+      }
+      return s;
+    };
     if (moneyRow?.dataset?.m88MoneyRow) {
       e.preventDefault?.();
       waterfallDetailId = moneyRow.dataset.m88MoneyRow;
-      const panel = el.querySelector('[data-analysis-view="money"]');
-      if (panel) {
-        const whatIfState = { ...(Object.keys(shocks).length ? moneyWhatIf(lastA, shocks) : {}), waterfallDetailId };
-        panel.innerHTML = moneyHTML(vm, lastA, whatIfState, {});
-      }
+      paintMoney();
       applyAnalysisView(el, 'money');
       selectedView = 'money';
       return;
     }
     if (b.hasAttribute('data-m88-money-row-close')) {
       waterfallDetailId = null;
-      const panel = el.querySelector('[data-analysis-view="money"]');
-      if (panel) {
-        const whatIfState = { ...(Object.keys(shocks).length ? moneyWhatIf(lastA, shocks) : {}), waterfallDetailId: null };
-        panel.innerHTML = moneyHTML(vm, lastA, whatIfState, {});
+      paintMoney();
+      return;
+    }
+    if (b.hasAttribute('data-m88-loan-rerun')) {
+      e.preventDefault?.();
+      const structure = readLoanForm();
+      const result = evaluateLoanStructure(lastA?.basisInputs || lastA?.inputs || I, structure);
+      loanState = { structure, result, passers: null, noneMessage: null, ...result };
+      paintMoney();
+      return;
+    }
+    if (b.hasAttribute('data-m88-loan-find')) {
+      e.preventDefault?.();
+      toast('Searching loan structures…');
+      const found = findPassingStructures(lastA?.basisInputs || lastA?.inputs || I);
+      loanState = {
+        structure: loanState.structure || defaultLoanStructure(lastA?.basisInputs || lastA?.inputs || I),
+        result: found.baseline,
+        passers: found.passers,
+        noneMessage: found.message,
+        ...found.baseline,
+      };
+      paintMoney();
+      toast(found.none ? 'None in range' : `Found ${found.passers.length} structure(s) that pass`);
+      return;
+    }
+    if (b.hasAttribute('data-m88-loan-reset')) {
+      e.preventDefault?.();
+      const structure = defaultLoanStructure(lastA?.basisInputs || lastA?.inputs || I);
+      loanState = { structure, result: null, passers: null, noneMessage: null };
+      paintMoney();
+      return;
+    }
+    if (b.dataset.m88LoanApply != null) {
+      e.preventDefault?.();
+      const idx = Number(b.dataset.m88LoanApply);
+      const pick = loanState.passers?.[idx];
+      if (pick) {
+        loanState = { structure: pick.structure, result: pick, passers: loanState.passers, noneMessage: null, ...pick };
+        paintMoney();
       }
+      return;
+    }
+    if (action === 'export-bank-pack-pdf') {
+      if (!vm || !lastA) return;
+      if (!downloadBankPackPdf(vm, lastA, { loanState })) toast('Allow pop-ups to export the bank pack');
+      return;
+    }
+    if (action === 'export-bank-pack-xlsx') {
+      if (!vm || !lastA) return;
+      downloadBankPackExcel(vm, lastA, { loanState });
+      toast('Bank pack Excel downloaded');
       return;
     }
     if (b.dataset.m88RouteShow) {

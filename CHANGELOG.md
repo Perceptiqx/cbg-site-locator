@@ -1,0 +1,33 @@
+# Changelog
+
+## 9.3 — Bank release (2026-12-14)
+
+Screening bank pack for AP/TG CBG pins. Selected-route money and score stay aligned.
+
+### Highlights
+
+- **Route labels** always show the **selected** route (never `basisRoute` alone). Pin A Supply: `Trunk + cascade (9 stations)`.
+- **Confirmed (policy)** status for published GOBARdhan ACP (valid to Mar 2036), GAIL synchro compression/transport (01.11.2026–30.04.2027), and central grant formula. Counts as Confirmed in `dataConfidence`. GAIL payment lines show `renews <date>`; after that date → Estimate.
+- **GAIL scheme price** is a **policy-risk** Money scenario row, not a base-case warning.
+- Checks: removed “GAIL written confirmation” of pay rates; added **Register plant under GOBARdhan / GAIL synchro scheme** (not started).
+- **Loan structure tester** under Money → Loan cover: debt %, interest, tenor, moratorium, DSRA, equal vs sculpted. **Find a structure that passes** searches tenor 10–20y / mora 6–24m / debt 50–75% / equal|sculpted. DSRA is liquidity only (never inside cover). Bad-year stress unchanged.
+- **Bank pack** PDF + Excel from Decision and Money. Cover states model version, data dates, and “screening estimate, not a DPR”. Totals match the Money tab for the selected route.
+- Footer: model version + data dates (no CONCEPT / recorded-data replay labels).
+
+### Pin A (MLV-7) reference
+
+- Before: bad-year loan cover ~**0.86×** (not bankable on default structure).
+- Route: Trunk + cascade (9 stations).
+
+## 9.1.1 — Fleet capex + bankability fixes
+
+- Total build includes route-engine cascade fleet.
+- Bankability fix-it lines when bad-year cover fails.
+
+## 9.1 — Shared route money
+
+- `I.route` selector; score and money on the same route; `routes[]` table.
+
+## 9.0 / 8.9 / 8.x
+
+Earlier screening models; preferences force-migrate to 9.3.

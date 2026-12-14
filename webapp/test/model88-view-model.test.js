@@ -82,8 +82,10 @@ test('todoItems only include unresolved verify rows', () => {
       ],
     },
   });
-  assert.equal(items.length, 1);
+  // Model 9.3: offtake terms + GOBARdhan / GAIL synchro registration (replaces written pay confirmation).
+  assert.equal(items.length, 2);
   assert.equal(items[0].id, 'verify:tapoff');
+  assert.equal(items[1].id, 'verify:gobardhan_register');
 });
 
 test('grouped ledger (including displayed paise) reconciles for each route, route mix and zero incentive', () => {
