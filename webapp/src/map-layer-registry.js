@@ -91,23 +91,23 @@ export const EXPLORE_FUEL_ALLOW = Object.freeze(['cng', 'cgs', 'mother', 'infra'
 
 /**
  * Site tab presets — allow-lists only. Non-listed registry ids stay hidden.
- * Route = money (Money/Route tab).
- * Site Decision/Route hide: fuel/CNG outside chosen route, industry/feedstock,
- * pipeline buffers (_opp), napier hatch/grid, competitor labels (dots only).
+ * Route / Delivery = `site` tab (cascade list). Money keeps the same map quiet set.
+ * Statewide ipsv (green T) is NOT allowed — chosen tap-off + cascade come from
+ * ov-site-route / ov-site-stations only. Trunk schematic stays via pipelines.
  */
 export const SITE_TAB_ALLOW = Object.freeze({
   decision: [
-    'sites', 'pipelines', 'ipsv', '_rings',
+    'sites', 'pipelines', '_rings',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   money: [
-    'sites', 'pipelines', 'ipsv', '_rings', '_napierZone',
+    'sites', 'pipelines', '_rings', '_napierZone',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   site: [
-    'sites', 'pipelines', 'ipsv', '_rings',
+    'sites', 'pipelines', '_rings',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
@@ -169,7 +169,7 @@ export function mapLayerIdsForRegistry(id, layerIdsMap = {}) {
 
 /** Registry ids that must stay hidden in Site/Route (visual-check assertion). */
 export const SITE_ROUTE_FORBIDDEN = Object.freeze([
-  'cng', 'cgs', 'mother', 'infra', 'substations', 'sources', 'kvks',
+  'ipsv', 'plants', 'cng', 'cgs', 'mother', 'infra', 'substations', 'sources', 'kvks',
   'observed_floods', '_opp', '_napierLand', '_states', 'ov-suitability',
   'ov-napier-land', 'ov-napier-smooth', 'ov-napier-plots',
   'ov-focus-pts', 'ov-focus-assets', 'ov-focus-img', 'ov-links', 'li-cells',

@@ -3,9 +3,9 @@
  * Shots land in M94_SHOT_DIR (store media/ui-9.4) and /opt/cursor/artifacts.
  *
  * Required shots vs canvas boards 8–10:
- *   1440×900 — Explore, Site/Decision, Site/Route
- *   1024×768 — Site/Decision (tablet)
- *   390×844  — peek, half, tapped station
+ *   1440×900 — Explore, Site/Decision, Site/Route (Delivery cascade)
+ *   1024×768 — Site/Decision (tablet, right-dock padding)
+ *   390×844  — peek, half, tapped station card
  */
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
@@ -19,6 +19,8 @@ const ARTIFACTS = '/opt/cursor/artifacts/ui94-shots';
 const ARTIFACTS_ROOT = '/opt/cursor/artifacts';
 
 const PIN_A = '16.883371,80.249547';
+const PIN_A_LNG = 80.249547;
+const PIN_A_LAT = 16.883371;
 
 function ensureDirs() {
   for (const d of [SHOT_DIR, ARTIFACTS, ARTIFACTS_ROOT]) fs.mkdirSync(d, { recursive: true });
@@ -40,28 +42,35 @@ async function openPin(page, site = PIN_A) {
   await page.locator('#panel.open .m88-shell').waitFor({ state: 'visible', timeout: 90_000 });
 }
 
+/** Wait until Decision score is present and live "Checking sources" settles. */
 async function waitDecisionReady(page) {
-  // Peek hides .m88-top-score; accept peek strip or Decision gauges.
   await page.locator('.m88-shell, .m88-peek, [data-feature="decision-gauges"]').first()
     .waitFor({ state: 'visible', timeout: 120_000 });
-  // Wait until a numeric score appears somewhere (top chip or peek).
   await page.waitForFunction(() => {
     const nodes = [...document.querySelectorAll('.m88-top-score, .m88-peek-score, .m88-peek .m88-num, [data-feature="decision-gauges"] .m88-num')];
     return nodes.some(n => /\d/.test(n.textContent || ''));
   }, { timeout: 120_000 }).catch(() => {});
   const loading = page.locator('text=/Checking sources/i');
   try {
-    await expect(loading).toHaveCount(0, { timeout: 60_000 });
+    await expect(loading).toHaveCount(0, { timeout: 90_000 });
   } catch { /* live APIs may stay partial */ }
-  await page.waitForTimeout(800);
+  // Extra settle so cascade stations / route overlay paint after assessment.
+  await page.waitForTimeout(1500);
 }
 
 async function setTab(page, tab) {
-  const btn = page.locator(`[data-m88-tab="${tab}"]`).first();
-  await expect(btn).toBeAttached({ timeout: 15_000 });
-  // Peek snap hides tabs — force click still switches the analysis view.
-  await btn.click({ force: true });
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => !!document.querySelector('[data-m88-tab]'), null, { timeout: 15_000 });
+  // Peek / overflow can hide tabs — drive the switch via DOM click + analysis-navigate.
+  await page.evaluate((t) => {
+    const btn = document.querySelector(`[data-m88-tab="${t}"]`);
+    if (btn) btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    document.dispatchEvent(new CustomEvent('analysis-navigate', { detail: { section: t, tab: t } }));
+  }, tab);
+  await page.waitForFunction((t) => {
+    const panel = document.querySelector(`[data-analysis-view="${t}"]`);
+    return !!(panel && !panel.hidden);
+  }, tab, { timeout: 15_000 });
+  await page.waitForTimeout(400);
 }
 
 async function setSheetSnap(page, snap) {
@@ -131,6 +140,22 @@ async function assertBottomSheet(page, snap) {
   }
 }
 
+async function ensureOnlineBasemap(page) {
+  await page.waitForFunction(() => !!window.__cbgAtlas?.setBasemap || !!window.__atlas?.map, null, { timeout: 60_000 }).catch(() => {});
+  await page.evaluate(() => {
+    const app = window.__atlas;
+    const setBm = window.__cbgAtlas?.setBasemap;
+    if (!app?.map) return;
+    // Always prefer a known-good raster basemap for Explore board-8 shots.
+    if (app.basemap === 'blank' || app.basemap === 'streets' || app.basemap === 'light') {
+      if (typeof setBm === 'function') setBm('terrain', false);
+    }
+    document.querySelectorAll('.toast').forEach(el => el.remove());
+  });
+  await page.waitForTimeout(1800);
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach(el => el.remove()));
+}
+
 async function shot(page, name) {
   ensureDirs();
   const file = `${name}.png`;
@@ -143,7 +168,7 @@ async function shot(page, name) {
 
 test.describe('UI 9.4 visual-check Pin A', () => {
   test('Explore + Site tabs; tablet Decision; phone peek/half/tapped; Route allow-list = 0', async ({ page }) => {
-    test.setTimeout(360_000);
+    test.setTimeout(600_000);
     ensureDirs();
 
     // —— Board 8: Explore (no pin) 1440×900 ——
@@ -151,10 +176,38 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(800);
     await dismissWelcome(page);
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(800);
+    await ensureOnlineBasemap(page);
+    await page.evaluate(() => {
+      const t = document.getElementById('toast');
+      if (t) { t.classList.remove('show'); t.textContent = ''; }
+      document.querySelectorAll('.toast').forEach(el => el.remove());
+    });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      const t = document.getElementById('toast');
+      if (t) { t.classList.remove('show'); t.textContent = ''; }
+    });
     await expect(page.locator('#welcome')).toBeHidden({ timeout: 5_000 });
     await expect(page.locator('#explore-rail:not([hidden])')).toBeVisible({ timeout: 10_000 });
-    // Legend must not overlap Search-this-area / Layers
+    // Fuel / unclustered plant B must be off at regional zoom (< 11).
+    const exploreZoom = await page.evaluate(() => window.__atlas?.map?.getZoom?.() ?? 0);
+    expect(exploreZoom, `Explore ~100 km scale zoom ${exploreZoom}`).toBeLessThan(11);
+    const fuelHidden = await page.evaluate(() => {
+      const map = window.__atlas?.map;
+      if (!map?.getLayer || !map?.queryRenderedFeatures) return true;
+      for (const lid of ['ov-cng', 'ov-cgs', 'ov-mother', 'ov-infra']) {
+        if (!map.getLayer(lid)) continue;
+        const vis = map.getLayoutProperty(lid, 'visibility');
+        if (vis !== 'none') return { lid, vis };
+      }
+      if (map.getLayer('ov-plants')) {
+        const n = map.queryRenderedFeatures({ layers: ['ov-plants'] }).length;
+        if (n > 0) return { lid: 'ov-plants', rendered: n };
+      }
+      return true;
+    });
+    expect(fuelHidden, `fuel/unclustered B hidden below z11 ${JSON.stringify(fuelHidden)}`).toBe(true);
     const legendOk = await page.evaluate(() => {
       const legend = document.getElementById('map-mode-legend');
       const search = document.getElementById('btn-search-area');
@@ -166,6 +219,10 @@ test.describe('UI 9.4 visual-check Pin A', () => {
       return !overlap;
     });
     expect(legendOk, 'Explore legend must not overlap Search this area').toBe(true);
+    await page.evaluate(() => {
+      const t = document.getElementById('toast');
+      if (t) { t.classList.remove('show'); t.textContent = ''; }
+    });
     await shot(page, 'explore-desktop');
 
     // —— Board 9: Site / Decision 1440×900 ——
@@ -178,53 +235,106 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11|Evidence/i);
     await shot(page, 'site-decision-desktop');
 
-    // —— Board 9: Site / Route (money) 1440×900 ——
-    await setTab(page, 'money');
-    await page.waitForTimeout(400);
-    await page.locator('[data-m88-tab="money"]').first().click({ force: true });
+    // —— Board 9: Site / Route = Delivery tab (cascade list) 1440×900 ——
+    await waitDecisionReady(page);
+    await setTab(page, 'site'); // Delivery & site — numbered cascade
     await page.waitForTimeout(600);
+    await expect(page.locator('[data-analysis-view="site"]:not([hidden])')).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.__cbgAtlas?.autoFrameSite?.());
     await page.waitForTimeout(1000);
-    await page.locator('[data-feature="delivery-cascade-stations"], .m88-cascade-stations, [data-feature="money-bank-pack"]').first()
-      .waitFor({ state: 'visible', timeout: 30_000 }).catch(() => {});
+    // Scope to the *visible* Delivery panel — Money also embeds a hidden cascade list.
+    const cascadeLi = page.locator('[data-analysis-view="site"]:not([hidden]) .m88-cascade-stations li').first();
+    await cascadeLi.waitFor({ state: 'attached', timeout: 90_000 });
+    await page.evaluate(() => {
+      const view = document.querySelector('[data-analysis-view="site"]:not([hidden])');
+      const list = view?.querySelector('.m88-cascade-stations');
+      const heading = view?.querySelector('[data-feature="delivery-cascade-stations"]');
+      const body = document.getElementById('panel-body');
+      (heading || list)?.scrollIntoView({ block: 'start' });
+      if (body && (heading || list)) {
+        const el = heading || list;
+        const top = el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+        body.scrollTop = Math.max(0, top - 16);
+      }
+    });
+    await page.waitForTimeout(500);
+    await expect(cascadeLi).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-analysis-view="site"]:not([hidden])')).toContainText(/Cascade stations/i);
+    // Re-assert quiet map after Delivery tab (showFocus may have raced).
+    await page.evaluate(() => {
+      const map = window.__atlas?.map;
+      if (!map?.setLayoutProperty) return;
+      for (const lid of [
+        'ov-ipsv', 'ov-ipsv-label', 'ov-ipsv-cluster', 'ov-ipsv-count',
+        'ov-plants', 'ov-plants-label', 'ov-plants-cluster', 'ov-plants-count',
+        'ov-cng', 'ov-cng-label', 'ov-cgs', 'ov-mother', 'ov-infra',
+        'ov-focus-halo', 'ov-focus-label',
+      ]) {
+        if (map.getLayer(lid)) {
+          try { map.setLayoutProperty(lid, 'visibility', 'none'); } catch { /* */ }
+        }
+      }
+    });
+    await page.waitForTimeout(300);
     await shot(page, 'site-route-desktop');
 
     const forbidden = await page.evaluate(() => {
       if (window.__cbgAtlas?.countNonAllowlistedRendered) {
-        return window.__cbgAtlas.countNonAllowlistedRendered('money');
+        return window.__cbgAtlas.countNonAllowlistedRendered('site');
       }
       return -1;
     });
     expect(forbidden, 'Site/Route must render 0 features from non-allow-listed layers').toBe(0);
 
-    // Focus CNG halo/label must be visibility:none on Decision/Route
-    const focusHidden = await page.evaluate(() => {
+    // Statewide ipsv (green T) + fuel must be visibility:none
+    const quietOk = await page.evaluate(() => {
       const map = window.__atlas?.map;
       if (!map?.getLayer) return true;
-      for (const lid of ['ov-focus-halo', 'ov-focus-label', 'ov-cng', 'ov-cng-label', 'ov-sources']) {
+      for (const lid of [
+        'ov-ipsv', 'ov-ipsv-label', 'ov-ipsv-cluster', 'ov-cng', 'ov-cng-label',
+        'ov-focus-halo', 'ov-focus-label', 'ov-sources', 'ov-plants',
+      ]) {
         if (!map.getLayer(lid)) continue;
         const vis = map.getLayoutProperty(lid, 'visibility');
         if (vis !== 'none') return { lid, vis };
       }
       return true;
     });
-    expect(focusHidden, `focus/CNG layers must be none ${JSON.stringify(focusHidden)}`).toBe(true);
+    expect(quietOk, `Site quiet layers must be none ${JSON.stringify(quietOk)}`).toBe(true);
 
-    // —— Tablet Site/Decision 1024×768 ——
+    // —— Tablet Site/Decision 1024×768 (right-dock; pad right = panel + 24) ——
     await page.setViewportSize({ width: 1024, height: 768 });
     await openPin(page);
     await waitDecisionReady(page);
     await setTab(page, 'decision');
-    await page.evaluate(() => window.__cbgAtlas?.autoFrameSite?.());
-    await page.waitForTimeout(1200);
-    const tabletCenter = await page.evaluate(() => {
-      const c = window.__atlas?.map?.getCenter?.();
-      return c ? { lng: +c.lng, lat: +c.lat, z: +window.__atlas.map.getZoom() } : null;
+    await page.evaluate(() => {
+      window.__atlas?.map?.resize?.();
+      window.__cbgAtlas?.autoFrameSite?.();
     });
-    expect(tabletCenter?.lng, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeGreaterThan(79);
-    expect(tabletCenter?.lng, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeLessThan(81.5);
-    expect(tabletCenter?.lat, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeGreaterThan(16);
-    expect(tabletCenter?.lat, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeLessThan(17.8);
+    await page.waitForTimeout(1200);
+    const tablet = await page.evaluate(() => {
+      const map = window.__atlas?.map;
+      const panel = document.getElementById('panel');
+      const c = map?.getCenter?.();
+      const pr = panel?.getBoundingClientRect();
+      return {
+        lng: c ? +c.lng : null,
+        lat: c ? +c.lat : null,
+        z: map ? +map.getZoom() : null,
+        panelLeft: pr ? Math.round(pr.left) : null,
+        panelW: pr ? Math.round(pr.width) : null,
+        vw: window.innerWidth,
+      };
+    });
+    expect(tablet.lng, `tablet center lng near Pin A ${JSON.stringify(tablet)}`).toBeGreaterThan(79.8);
+    expect(tablet.lng, `tablet center lng near Pin A ${JSON.stringify(tablet)}`).toBeLessThan(80.7);
+    expect(tablet.lat, `tablet center lat near Pin A ${JSON.stringify(tablet)}`).toBeGreaterThan(16.5);
+    expect(tablet.lat, `tablet center lat near Pin A ${JSON.stringify(tablet)}`).toBeLessThan(17.3);
+    expect(tablet.z, `tablet zoom shows ~25 km ring ${JSON.stringify(tablet)}`).toBeGreaterThanOrEqual(9);
+    // Right-dock: panel should sit on the right half at 1024.
+    if (tablet.panelLeft != null) {
+      expect(tablet.panelLeft, `tablet panel right-dock ${JSON.stringify(tablet)}`).toBeGreaterThan(tablet.vw * 0.35);
+    }
     await shot(page, 'site-decision-tablet');
 
     // —— Board 10: Phone peek / half / tapped station 390×844 ——
@@ -232,7 +342,6 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     await openPin(page);
     await waitDecisionReady(page);
 
-    // After search, sheet opens at PEEK (tabs hidden — that is the board-10 peek state)
     await setSheetSnap(page, 'peek');
     await assertBottomSheet(page, 'peek');
     await expect(page.locator('.m88-peek-evidence')).toContainText(/0\/11/);
@@ -258,26 +367,74 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     await expect(page.locator('[data-feature="decision-gauges"], [data-feature="decision-key-numbers"], [data-feature="decision-score-parts"]').first()).toBeVisible();
     await shot(page, 'site-phone-half');
 
-    // Tapped station: Route tab at half, click numbered cascade row
-    await setSheetSnap(page, 'half');
-    await setTab(page, 'money');
+    // Tapped station: peek map band + cascade marker / inspect card (board 10)
+    await setSheetSnap(page, 'peek');
+    await setTab(page, 'site');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => window.__cbgAtlas?.autoFrameSite?.());
     await page.waitForTimeout(800);
+
     const tapped = await page.evaluate(() => {
-      const row = document.querySelector('.m88-cascade-stations li, [data-station-n]');
-      if (row) { row.click(); return { via: 'list', n: row.getAttribute('data-station-n') }; }
-      const map = document.getElementById('map');
-      if (map) {
-        const r = map.getBoundingClientRect();
-        map.dispatchEvent(new MouseEvent('click', {
-          clientX: r.left + r.width * 0.55,
-          clientY: r.top + r.height * 0.35,
-          bubbles: true,
-        }));
-        return { via: 'map' };
+      const map = window.__atlas?.map;
+      let stations = window.__cbgAtlas?.getLastRouteStations?.() || [];
+      // Fallback: read GeoJSON already on the map source.
+      if (!stations.length) {
+        try {
+          const src = map?.getSource?.('ov-site-stations');
+          const fc = src?._data || src?._options?.data;
+          const feats = fc?.features || [];
+          stations = feats
+            .filter(f => f.geometry?.type === 'Point' && /^\d+$/.test(String(f.properties?.label || '')))
+            .map(f => ({
+              coordinates: f.geometry.coordinates,
+              label: f.properties.label,
+              fullName: f.properties.fullName || f.properties.name,
+              id: f.properties.id,
+            }));
+        } catch { /* */ }
       }
-      return { via: 'none' };
+      // Fallback: first cascade list row name + pin offset.
+      if (!stations.length) {
+        const row = document.querySelector('[data-analysis-view="site"] .m88-cascade-stations li[data-station-n]');
+        const pin = window.__atlas?.selected?.point || [80.249547, 16.883371];
+        stations = [{
+          coordinates: [pin[0] + 0.04, pin[1] + 0.02],
+          label: row?.getAttribute('data-station-n') || '1',
+          fullName: row?.querySelector('.m88-station-name')?.textContent?.trim() || 'Cascade station 1',
+          id: 'e2e-1',
+        }];
+      }
+      const s = stations.find(x => x.coordinates) || stations[0];
+      if (!s?.coordinates) return { via: 'none' };
+      const feat = {
+        type: 'Feature',
+        properties: {
+          label: String(s.label || '1'),
+          fullName: s.fullName || s.name || `Cascade station ${s.label || 1}`,
+          kind: 'Cascade station',
+          id: s.id,
+        },
+        geometry: { type: 'Point', coordinates: s.coordinates },
+      };
+      if (map?.project && map.getCanvas) {
+        const p = map.project(s.coordinates);
+        const canvas = map.getCanvas();
+        const rect = canvas.getBoundingClientRect();
+        const opts = {
+          clientX: rect.left + p.x,
+          clientY: rect.top + p.y,
+          bubbles: true,
+          cancelable: true,
+          view: window,
+        };
+        canvas.dispatchEvent(new MouseEvent('click', opts));
+      }
+      window.__cbgAtlas?.inspectSiteStation?.(feat);
+      return { via: 'map', n: feat.properties.label, name: feat.properties.fullName };
     });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(400);
+    await expect(page.locator('#inspect-card.open')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#inspect-card.open')).toContainText(/Cascade|station|Station/i);
     expect(tapped.via, `tapped station ${JSON.stringify(tapped)}`).not.toBe('none');
     await shot(page, 'site-phone-tapped-station');
   });

@@ -13,7 +13,7 @@ import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
-import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, onOverlaysReady } from './mapcore.js';
+import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, setBasemap, onOverlaysReady } from './mapcore.js';
 import { buildIndex } from './analysis.js';
 import { initPanel, showFeature, showPoint, closePanel } from './panel.js';
 import { initSearch } from './search.js';
@@ -25,10 +25,10 @@ import { fmtLL, km } from './lib/geo.js';
 import { industrySnapshot } from './live/industries.js';
 import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
-import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
+import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
-import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite } from './map-modes.js';
+import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
 import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
 import './map-modes.css';
@@ -137,6 +137,15 @@ async function boot() {
     if(!measure.on&&handleLandClick(e))return;
     if (measure.on) return measureClick([e.lngLat.lng, e.lngLat.lat]);
     if (siteAnalysisActive()) {
+      const station = hitSiteStation(e.point);
+      if (station) {
+        const p = { ...station.properties };
+        const sitePt = selectedAnalysisPoint();
+        if (sitePt && station.geometry?.type === 'Point' && !Number.isFinite(+p.d)) {
+          p.d = +km(sitePt, station.geometry.coordinates).toFixed(2);
+        }
+        return inspectSiteStation({ ...station, properties: p });
+      }
       const focus = hitFocus(e.point);
       if (focus) {
         const p = { ...focus.properties };
@@ -216,6 +225,9 @@ async function boot() {
     autoFrameSite,
     getMapMode,
     MAP_MODE,
+    getLastRouteStations,
+    setBasemap,
+    inspectSiteStation,
   };
 }
 

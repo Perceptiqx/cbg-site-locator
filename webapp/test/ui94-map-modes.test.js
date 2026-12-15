@@ -47,10 +47,10 @@ test('UI 9.4 tab presets exist for Decision / Money / Napier / Insights / Checks
   assert.equal(TAB_PRESETS.checks.overlays.substations, true);
 });
 
-test('UI 9.4 Site/Route allow-list hides statewide CNG/fuel/napier/buffers', () => {
+test('UI 9.4 Site/Route allow-list hides statewide CNG/fuel/ipsv/napier/buffers', () => {
   const allow = allowListFor('site', 'money');
   assert.ok(allow.has('pipelines'));
-  assert.ok(allow.has('ipsv'));
+  assert.equal(allow.has('ipsv'), false, 'statewide green T (ipsv) hidden — chosen route only via overlays');
   assert.ok(allow.has('_rings'));
   assert.ok(allow.has('ov-site-stations'));
   assert.ok(allow.has('ov-competitors'));
@@ -65,6 +65,10 @@ test('UI 9.4 Site/Route allow-list hides statewide CNG/fuel/napier/buffers', () 
   assert.equal(allow.has('ov-focus-pts'), false, 'CNG focus halo/labels hidden on Route');
   assert.equal(allow.has('sources'), false, 'industry/feedstock dots hidden');
   assert.equal(allow.has('_opp'), false, 'pipeline buffer / opp surface hidden');
+  // Delivery tab shares the quiet map (no statewide ipsv).
+  const delivery = allowListFor('site', 'site');
+  assert.equal(delivery.has('ipsv'), false);
+  assert.ok(delivery.has('ov-site-stations'));
 });
 
 test('UI 9.4 applyTabPreset switches active tab', () => {

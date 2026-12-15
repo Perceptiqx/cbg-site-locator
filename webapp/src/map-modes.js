@@ -177,7 +177,7 @@ function ensureSiteOverlays() {
         'interpolate', ['linear'], ['get', 'score'],
         20, '#fef7e0', 40, '#fdd663', 60, '#a8dab5', 80, '#34a853',
       ],
-      'fill-opacity': 0.28,
+      'fill-opacity': 0.42,
     },
   }, map.getLayer('ov-states-fill') ? 'ov-states-fill' : undefined);
   } catch (err) {
@@ -236,8 +236,13 @@ export function applyRegistryVisibility(modeArg = mode, tabArg = getActiveMapTab
     setBasemapPoiVisible(true);
   } else {
     setClusterVisible(false);
-    // Site: force fuel permanent layers off even if customise raced.
+    // Site: force fuel + statewide ipsv/plants off even if customise / showFocus raced.
     for (const id of EXPLORE_FUEL_ALLOW) setRegistryLayerVisibility(id, false);
+    for (const id of ['ipsv', 'plants', ...SITE_ROUTE_FORBIDDEN]) {
+      if (allow.has(id)) continue;
+      setRegistryLayerVisibility(id, false);
+      try { if (app.visible) app.visible[id] = false; } catch { /* */ }
+    }
     // Hide basemap fuel/POI symbol labels so Site mode stays quiet (boards 9–10).
     setBasemapPoiVisible(false);
   }
@@ -259,11 +264,12 @@ function setBasemapPoiVisible(on) {
   }
 }
 
-/** CNG / fuel / CGD icons hidden below zoom 11 in Explore. */
+/** CNG / fuel / CGD icons hidden below zoom 11 in Explore. Unclustered plant B glyphs too — clusters stay. */
 function applyExploreZoomGates() {
   const map = app.map;
   if (!map?.getZoom || mode !== MAP_MODE.explore) return;
-  const showFuel = map.getZoom() >= FUEL_MIN_ZOOM;
+  const z = map.getZoom();
+  const showFuel = z >= FUEL_MIN_ZOOM;
   for (const id of EXPLORE_FUEL_ALLOW) {
     const lids = mapLayerIdsForRegistry(id, layerIds);
     const on = showFuel && (app.visible[id] !== false);
@@ -271,6 +277,17 @@ function applyExploreZoomGates() {
       if (!map.getLayer(lid)) continue;
       try { map.setLayoutProperty(lid, 'visibility', on ? 'visible' : 'none'); } catch { /* */ }
     }
+  }
+  // Individual blue/orange B plant icons only at z≥11; clusters/counts remain at regional scale.
+  if (map.getLayer('ov-plants')) {
+    const showGlyph = z >= FUEL_MIN_ZOOM && app.visible.plants !== false;
+    try { map.setLayoutProperty('ov-plants', 'visibility', showGlyph ? 'visible' : 'none'); } catch { /* */ }
+  }
+  if (map.getLayer('ov-plants-label')) {
+    try {
+      map.setLayoutProperty('ov-plants-label', 'visibility',
+        (z >= FUEL_MIN_ZOOM && app.visible.plants !== false) ? 'visible' : 'none');
+    } catch { /* */ }
   }
 }
 
@@ -505,7 +522,11 @@ function renderLegend(preset) {
   legendEl.hidden = false;
 }
 
-/** Panel width used for map padding / fitBounds (capped at 40% viewport). */
+/**
+ * Panel width for map padding / fitBounds.
+ * Use the *actual* docked width (tablet right-dock is ~58vw) so the pin centres
+ * in the visible map strip — do not clamp to the desktop 40% resize cap.
+ */
 export function getPanelPadWidth() {
   if (typeof document === 'undefined') return 0;
   const panel = document.getElementById('panel');
@@ -513,8 +534,9 @@ export function getPanelPadWidth() {
   const sheet = document.body.classList.contains('m88-sheet-mode');
   if (!open || sheet) return 0;
   const raw = Math.round(panel.getBoundingClientRect().width || 420);
-  const cap = Math.floor((window.innerWidth || 1440) * 0.4);
-  return Math.min(raw, cap);
+  const vw = window.innerWidth || 1440;
+  // Leave at least 280px of map so fitBounds does not explode the zoom.
+  return Math.min(raw, Math.max(0, vw - 280));
 }
 
 /**
@@ -540,8 +562,8 @@ export function framePadding() {
     const w = getPanelPadWidth() + 24;
     const pr = panel.getBoundingClientRect();
     const vw = window.innerWidth || 1440;
-    // Tablet right-dock: panel sits in the right half of the viewport.
-    if (pr.left > vw * 0.45) right = Math.max(48, w);
+    // Tablet / narrow desktop right-dock: panel sits in the right half of the viewport.
+    if (pr.left > vw * 0.4) right = Math.max(48, w);
     else left = Math.max(48, w);
   }
   return { top, bottom, left, right };
@@ -558,11 +580,14 @@ export function syncMapPadding() {
 /**
  * Auto-frame: fitBounds to the 25 km ring.
  * Called after assessment settles and on every tab / route change.
+ * After fit, hard-jump the centre to the pin so right-docked tablet panels
+ * cannot leave the camera over Maharashtra while the pin sits under the sheet.
  */
 export function autoFrameSite(extraCoords = []) {
   const map = app.map;
   if (!map?.fitBounds || !sitePt) return;
   const pad = framePadding();
+  try { map.resize?.(); } catch { /* */ }
   syncMapPadding();
   // Spec: fitBounds to the 25 km ring (pin centred in the visible map).
   const ring = circle(sitePt, FRAME_KM);
@@ -571,13 +596,23 @@ export function autoFrameSite(extraCoords = []) {
   for (const c of ring.geometry.coordinates[0]) {
     lons.push(c[0]); lats.push(c[1]);
   }
+  const bounds = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+  const finish = () => {
+    try {
+      // Padding first so jumpTo centres the pin in the visible strip (not under the panel).
+      map.setPadding?.(pad);
+      const z = map.getZoom?.() || 10;
+      map.jumpTo?.({ center: sitePt, zoom: Math.min(11.2, Math.max(9.2, z)) });
+    } catch { /* stub */ }
+  };
   try {
-    map.fitBounds(
-      [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-      { padding: pad, maxZoom: 11.2, duration: 600 },
-    );
+    map.fitBounds(bounds, { padding: pad, maxZoom: 11.2, duration: 0 });
+    finish();
   } catch {
-    try { map.jumpTo?.({ center: sitePt, zoom: 10.5 }); } catch { /* stub */ }
+    try {
+      map.setPadding?.(pad);
+      map.jumpTo?.({ center: sitePt, zoom: 10.5 });
+    } catch { /* stub */ }
   }
 }
 
@@ -799,6 +834,32 @@ export function initMapModes() {
   });
   app.map?.on?.('zoomend', () => {
     if (mode === MAP_MODE.explore) applyExploreZoomGates();
+  });
+  // Basemap / style swaps rebuild ov-* layers — re-apply allow-list + zoom gates.
+  document.addEventListener('basemap', () => {
+    app.map?.once?.('idle', () => {
+      try {
+        ensureSiteOverlays();
+        if (mode === MAP_MODE.site && sitePt) {
+          enterSiteMode(sitePt, {
+            analysis: app._lastAnalysis || null,
+            scored: app._lastScored || null,
+            frame: true,
+          });
+        } else {
+          applyRegistryVisibility(mode, getActiveMapTab());
+          if (mode === MAP_MODE.explore) {
+            ensureSuitability().then(() => {
+              if (mode === MAP_MODE.explore) {
+                app.map?.setLayoutProperty?.('ov-suitability', 'visibility', 'visible');
+              }
+            }).catch(() => {});
+            applyExploreZoomGates();
+            refreshExploreList();
+          }
+        }
+      } catch { /* */ }
+    });
   });
   exploreRail?.addEventListener('click', e => {
     const b = e.target.closest('[data-lid][data-id]');

@@ -168,6 +168,12 @@ body:has(#panel.open) #btn-search-area { display: none !important; }
   /* Legend collapses into Layers button — never overlap map chrome */
   .map-mode-legend { display: none !important; }
   #explore-rail { top: 120px; left: 12px; right: 12px; width: auto; max-height: 40dvh; }
+  /* Tapped cascade station card sits in the map band above the sheet */
+  body.m88-sheet-mode #inspect-card.open {
+    left: 12px; right: 12px; width: auto;
+    bottom: calc(var(--sheet-snap, 28) * 1dvh + 12px);
+    z-index: 14;
+  }
 }
 
 /* Explore: legend sits clear of Search-this-area / Layers / attribution */

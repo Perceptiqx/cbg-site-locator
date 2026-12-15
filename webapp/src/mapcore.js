@@ -28,11 +28,22 @@ export function createMap(container) {
   map.on('style.load', addOverlays);
   let fellBack = false;
   map.on('error', e => {
-    const msg = String(e?.error?.message || '');
-    if (!map.isStyleLoaded() && !fellBack && app.basemap !== 'blank') {
-      fellBack = true; console.warn('Base map failed:', msg);
-      setBasemap('blank', false);
-      toast("Couldn't load that base map. Showing the offline map instead.", 4000);
+    const msg = String(e?.error?.message || e?.error || '');
+    // Only treat style-document / tile-source failures as basemap death — not overlay icon misses.
+    const styleFail = /Failed to fetch|style|AJAXError|tile|404|CORS|network/i.test(msg)
+      || (!map.isStyleLoaded() && app.basemap !== 'blank' && app.basemap !== 'terrain' && app.basemap !== 'satellite');
+    if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
+      fellBack = true;
+      console.warn('Base map failed:', msg);
+      // Prefer an online raster basemap over the blank offline sheet (boards 8–10).
+      const rescue = app.basemap === 'terrain' ? 'satellite' : 'terrain';
+      try {
+        setBasemap(rescue, false);
+        toast("Couldn't load that base map. Switched to a backup map.", 3500);
+      } catch {
+        setBasemap('blank', false);
+        toast("Couldn't load that base map. Showing the offline map instead.", 4000);
+      }
     }
   });
   return map;
@@ -177,7 +188,8 @@ export function addDataLayer(id) {
   const ids = [];
   const add = (l, before) => { map.addLayer({ ...l, layout: { ...(l.layout || {}), visibility: vis } }, before); ids.push(l.id); };
   map.addSource(s, c.cluster
-    ? { type: 'geojson', data: app.view[id], cluster: true, clusterRadius: 42, clusterMaxZoom: 10 }
+    // Wider radius + cluster through z11 so ~100 km Explore shows count bubbles, not lone B glyphs.
+    ? { type: 'geojson', data: app.view[id], cluster: true, clusterRadius: id === 'plants' ? 64 : 42, clusterMaxZoom: id === 'plants' ? 11 : 10 }
     : { type: 'geojson', data: app.view[id] });
   const labelText = c.labelField ? ['step', ['zoom'], '', c.labelMinzoom ?? 10, ['coalesce', ['get', c.labelField], '']] : '';
   const textPaint = { 'text-color': '#202124', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
@@ -215,7 +227,11 @@ export function addDataLayer(id) {
       add({ id: s + '-count', type: 'symbol', source: s, filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FONT_BOLD, 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
     }
     add({
-      id: s, type: 'symbol', source: s, ...(c.cluster ? { filter: ['!', ['has', 'point_count']] } : {}), layout: {
+      id: s, type: 'symbol', source: s,
+      ...(c.cluster ? { filter: ['!', ['has', 'point_count']] } : {}),
+      // Explore board 8: unclustered plant B glyphs only from z11; clusters cover regional scale.
+      ...(id === 'plants' ? { minzoom: 11 } : {}),
+      layout: {
         'icon-image': ['get', '_icon'], 'icon-anchor': ['coalesce', ['get', '_anchor'], 'center'],
         'icon-allow-overlap': true, 'icon-ignore-placement': site, 'symbol-sort-key': site ? 0 : 1,
         'text-field': labelText, 'text-font': site ? FONT_BOLD : FONT, 'text-size': site ? 12 : 11,

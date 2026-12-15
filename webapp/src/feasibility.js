@@ -393,7 +393,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       const changed = f.length !== lastPts.length;
       lastPts = f;
       if (changed) { const box = el.querySelector('[data-wells-strip]'); if (box) box.innerHTML = wellsStrip(); }
-      // showFocus paints CNG into ov-focus-pts — re-hide non-allow-listed layers.
+      // showFocus paints gas/plants into ov-focus-pts — re-hide non-allow-listed layers
+      // (statewide ipsv T glyphs + plant B must stay off on Site boards 9–10).
       applyRegistryVisibility();
     });
     setFocusView({ land: view.land, groups: [...view.groups] });
