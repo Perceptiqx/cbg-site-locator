@@ -59,9 +59,10 @@ export function waitForBasemapTiles(ms = 5000, map = app.map) {
 
 // ---------- map ----------
 export function createMap(container) {
-  // Restore OpenFreeMap liberty default from working `dev` (20d6382). Never start on OpenTopo / blank.
+  // Restore OpenFreeMap liberty default from working `dev` (20d6382). Never start on OpenTopo / blank /
+  // light-raster (that was only a false rescue from overlay "Cannot style …" races).
   const stored = store.get('basemap');
-  const preferDefault = !stored || stored === 'terrain' || stored === 'blank';
+  const preferDefault = !stored || stored === 'terrain' || stored === 'blank' || stored === 'light-raster';
   const bm = pickBasemap(preferDefault ? DEFAULT_BASEMAP_ID : stored);
   app.basemap = bm.id;
   if (preferDefault) store.set('basemap', DEFAULT_BASEMAP_ID);
@@ -76,9 +77,14 @@ export function createMap(container) {
   let rescueIdx = 0;
   map.on('error', e => {
     const msg = String(e?.error?.message || e?.error || '');
-    // Only treat style-document / tile-source failures as basemap death — not overlay icon misses.
-    const styleFail = /Failed to fetch|style|AJAXError|tile|404|CORS|network/i.test(msg)
-      || (!map.isStyleLoaded() && !LIGHT_BASEMAP_FALLBACKS.includes(app.basemap));
+    // Overlay races ("Cannot style non-existing layer …") must NOT trip basemap rescue —
+    // a prior `/style/` match falsely abandoned OpenFreeMap liberty for light-raster.
+    if (/non-existing layer|does not exist|Layer .+ does not exist|source .+ does not exist/i.test(msg)) {
+      return;
+    }
+    // Only real style-document / network failures while the base style is still loading.
+    const styleFail = /Failed to fetch|AJAXError|CORS|load.*style|style.*load|Unable to (?:parse|download)|NetworkError/i.test(msg)
+      || (/404|network/i.test(msg) && !map.isStyleLoaded());
     if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
       const next = LIGHT_BASEMAP_FALLBACKS.find((id, i) => i >= rescueIdx && id !== app.basemap);
       rescueIdx += 1;

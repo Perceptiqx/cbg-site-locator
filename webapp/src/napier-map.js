@@ -37,6 +37,9 @@ function classFilter() {
   return ['in', ['get', 'class'], ['literal', ['green', 'amber']]];
 }
 
+/** Napier H3 fill / cell / smooth layer ids (not the procurement zone outline). */
+export const NAPIER_HEX_LAYER_IDS = Object.freeze([FILL, LINE, SMOOTH, PLOTS]);
+
 function syncLayerVisibility() {
   const map = app.map;
   if (!map) return;
@@ -44,6 +47,7 @@ function syncLayerVisibility() {
   const on = landOn();
   const cells = on && z >= ZOOM_CELLS;
   const smooth = on && z < ZOOM_CELLS;
+  // Hex/grid stay layout visibility 'none' unless Supply "Napier land" is on.
   if (map.getLayer(FILL)) {
     map.setLayoutProperty(FILL, 'visibility', cells ? 'visible' : 'none');
     map.setPaintProperty(FILL, 'fill-opacity', 0.4);
@@ -59,8 +63,30 @@ function syncLayerVisibility() {
   if (map.getLayer(SMOOTH)) {
     map.setLayoutProperty(SMOOTH, 'visibility', smooth && map.getSource(SRC_SMOOTH) ? 'visible' : 'none');
   }
+  if (map.getLayer(PLOTS)) {
+    map.setLayoutProperty(PLOTS, 'visibility', on ? 'visible' : 'none');
+  }
   if (map.getLayer(ZONE_LINE)) {
     map.setLayoutProperty(ZONE_LINE, 'visibility', zoneOn() ? 'visible' : 'none');
+  }
+}
+
+/** Count rendered Napier hex/grid features in the current viewport (0 when land toggle off). */
+export function queryRenderedNapierHexCount(map = app.map) {
+  if (!map?.queryRenderedFeatures || !map.getLayer) return 0;
+  const layers = NAPIER_HEX_LAYER_IDS.filter((id) => {
+    if (!map.getLayer(id)) return false;
+    try {
+      return (map.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none';
+    } catch {
+      return false;
+    }
+  });
+  if (!layers.length) return 0;
+  try {
+    return map.queryRenderedFeatures({ layers }).length;
+  } catch {
+    return 0;
   }
 }
 

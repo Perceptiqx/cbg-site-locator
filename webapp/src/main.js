@@ -30,7 +30,7 @@ import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspe
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
 import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
-import { napierHexFeatureCount } from './napier-map.js';
+import { napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
 import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
 import './map-modes.css';
@@ -251,6 +251,7 @@ async function boot() {
     waitForBasemapTiles,
     basemapTilesLoaded,
     napierHexFeatureCount,
+    queryRenderedNapierHexCount,
     inspectSiteStation,
     minimizePanel,
     restorePanel,

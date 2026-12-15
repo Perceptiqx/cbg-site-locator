@@ -25,10 +25,9 @@ const panel = () => $('#panel');
 const body = () => $('#panel-body');
 const siteFloat = () => document.getElementById('site-float');
 
-/** Normal open is always 420 px. Expanded (60% vw) only when the user chose it. Never auto-open at 1000 px. */
+/** Normal open is always 420 px. Expanded (60% vw) only after the user clicks expand — never restore from store. */
 function preferredExpanded() {
-  const saved = store.get(PANEL_EXPAND_KEY, null);
-  return saved === true;
+  return false;
 }
 function syncPanelActionLabels() {
   const p = panel();
@@ -176,7 +175,11 @@ function open(html) {
   panel().classList.add('open');
   panel().classList.remove('minimized');
   document.body.classList.remove('site-map-workspace');
+  // Always land at normal ~420 px; clear any prior drag width / expanded class.
+  document.documentElement.style.setProperty('--panel-w', '420px');
+  panel().style.setProperty('--panel-w', '420px');
   setExpanded(preferredExpanded());
+  store.set(PANEL_EXPAND_KEY, false);
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
   const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;

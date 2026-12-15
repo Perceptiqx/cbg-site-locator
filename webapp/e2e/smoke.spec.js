@@ -87,6 +87,14 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
     test(`${vp.name} ${vp.width}×${vp.height}: search → score → panel → tabs → basemap → napier → legend → evidence → pin`, async ({ page }) => {
       const errors = await collectConsoleErrors(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
+      // Clear stale basemap / panelExpanded before first paint (store.js keys: cbg.*).
+      await page.addInitScript(() => {
+        try {
+          for (const k of [...Object.keys(localStorage)]) {
+            if (/basemap|panelExpanded|visible/i.test(k)) localStorage.removeItem(k);
+          }
+        } catch { /* */ }
+      });
       await page.goto(previewUrl(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await waitAtlas(page);
       await assertBasemapLoaded(page);
@@ -154,6 +162,12 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
         await page.locator('#panel.open').waitFor({ state: 'visible', timeout: 120_000 });
       }
 
+      // OpenFreeMap primary style must stick — no false-positive fallback toast.
+      await expect(page.locator('body')).not.toContainText(/Couldn't load that base map/i);
+      const basemapId = await page.evaluate(() => window.__atlas?.basemap);
+      expect(basemapId, 'must not fall back to light-raster from overlay errors').not.toBe('light-raster');
+      expect(basemapId, 'must not be blank/terrain').not.toMatch(/^(blank|terrain)$/);
+
       // Wait until Decision Evidence gauge is proofsAttached/11 (Pin A → 0/11) — not source-check n/N.
       await page.waitForFunction(() => {
         const ev = document.querySelector('[data-feature="decision-gauge-evidence"] [data-evidence-ratio], [data-feature="decision-gauge-evidence"] .m88-num');
@@ -187,14 +201,18 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
           minimized: panel.classList.contains('minimized'),
           sheet: document.body.classList.contains('m88-sheet-mode'),
           open: panel.classList.contains('open'),
+          legacyNav: getComputedStyle(document.querySelector('.panel-nav') || document.body).display !== 'none'
+            && !!document.querySelector('.panel-nav button'),
+          legacyNavLabels: [...document.querySelectorAll('.panel-nav button')].map(b => b.textContent.trim()),
         };
       });
       expect(panelGeom.open).toBe(true);
       expect(panelGeom.w, 'never open at 1000px').toBeLessThan(900);
+      expect(panelGeom.legacyNav, 'legacy Site checks / To-do / Show workings bar must be hidden').toBe(false);
       if (vp.width >= 1200) {
-        // Default open is normal 420 (not auto-expanded).
+        // Default open is normal 420 (not auto-expanded). First site load: 400–440.
         expect(panelGeom.expanded, 'must not auto-expand to 60%').toBe(false);
-        expect(panelGeom.w).toBeGreaterThanOrEqual(360);
+        expect(panelGeom.w).toBeGreaterThanOrEqual(400);
         expect(panelGeom.w).toBeLessThanOrEqual(440);
       } else if (vp.width >= 640) {
         expect(panelGeom.w).toBeLessThanOrEqual(Math.ceil(vp.width * 0.5) + 8);
@@ -319,9 +337,24 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
       });
       expect(evidenceInView, 'Evidence 0/11 gauge must be in the smoke screenshot viewport').toBe(true);
 
-      // Napier hex 0 until Supply toggle.
+      // Napier hex/grid: layout none + queryRenderedFeatures = 0 until Supply "Napier land".
       const napierOff = await page.evaluate(() => window.__cbgAtlas?.napierHexFeatureCount?.() ?? -1);
-      expect(napierOff, 'Napier hex must be 0 until toggled').toBe(0);
+      expect(napierOff, 'Napier hex source must be 0 until toggled').toBe(0);
+      const napierRendered = await page.evaluate(() => {
+        const map = window.__atlas?.map;
+        if (!map?.queryRenderedFeatures) return -1;
+        const ids = ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-smooth-img', 'ov-napier-plots-circle']
+          .filter((id) => map.getLayer?.(id));
+        if (!ids.length) return 0;
+        const visible = ids.filter((id) => {
+          try { return (map.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none'; } catch { return false; }
+        });
+        if (!visible.length) return 0;
+        try { return map.queryRenderedFeatures({ layers: visible }).length; } catch { return -1; }
+      });
+      expect(napierRendered, 'queryRenderedFeatures on napier/h3 layers must be 0 on Decision').toBe(0);
+      const viaApi = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
+      expect(viaApi, 'queryRenderedNapierHexCount must be 0').toBe(0);
 
       // Pin visible in map (not under panel / sheet). On phone, half-sheet + reframe.
       if (vp.width < 640) {

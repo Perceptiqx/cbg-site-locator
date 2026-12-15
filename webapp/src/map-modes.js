@@ -7,7 +7,7 @@
  */
 import { app, esc } from './app.js';
 import { setVisible, layerIds, addRing, clearRings, lineTo } from './mapcore.js';
-import { setNapierLandVisible, setNapierZoneVisible, napierHexFeatureCount, parkNapierHex, restoreNapierHex } from './napier-map.js';
+import { setNapierLandVisible, setNapierZoneVisible, napierHexFeatureCount, parkNapierHex, restoreNapierHex, queryRenderedNapierHexCount, NAPIER_HEX_LAYER_IDS } from './napier-map.js';
 import { circle, km } from './lib/geo.js';
 import { PLANT_STATUS_COLORS } from './config/layers.js';
 import { applyTabPreset, applyPermanentAllowList, getActiveMapTab, presetForTab } from './map-tab-presets.js';
@@ -653,8 +653,10 @@ export function enterExploreMode() {
   restoreNapierHex();
   applyRegistryVisibility(MAP_MODE.explore, getActiveMapTab());
   ensureSuitability().then(() => {
-    if (mode === MAP_MODE.explore) {
-      app.map?.setLayoutProperty?.('ov-suitability', 'visibility', 'visible');
+    if (mode !== MAP_MODE.explore) return;
+    const map = app.map;
+    if (map?.getLayer?.('ov-suitability')) {
+      try { map.setLayoutProperty('ov-suitability', 'visibility', 'visible'); } catch { /* */ }
     }
   }).catch(() => {});
   if (searchBtn) searchBtn.hidden = false;
@@ -744,6 +746,16 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
     if (entering) {
       try { parkNapierHex(); } catch { /* */ }
       try { setNapierLandVisible(false); } catch { /* style loading */ }
+    }
+    // Every Site tab: force Napier hex/grid layers to visibility none unless Supply toggle is on.
+    if (!app.visible?._napierLand) {
+      try { parkNapierHex(); } catch { /* */ }
+      const map = app.map;
+      for (const lid of NAPIER_HEX_LAYER_IDS) {
+        if (map?.getLayer?.(lid)) {
+          try { map.setLayoutProperty(lid, 'visibility', 'none'); } catch { /* */ }
+        }
+      }
     }
 
     try { setPinRings(pt); } catch { /* map stub */ }
@@ -878,8 +890,10 @@ export function initMapModes() {
           applyRegistryVisibility(mode, getActiveMapTab());
           if (mode === MAP_MODE.explore) {
             ensureSuitability().then(() => {
-              if (mode === MAP_MODE.explore) {
-                app.map?.setLayoutProperty?.('ov-suitability', 'visibility', 'visible');
+              if (mode !== MAP_MODE.explore) return;
+              const m = app.map;
+              if (m?.getLayer?.('ov-suitability')) {
+                try { m.setLayoutProperty('ov-suitability', 'visibility', 'visible'); } catch { /* */ }
               }
             }).catch(() => {});
             applyExploreZoomGates();
@@ -983,6 +997,11 @@ export function countNonAllowlistedRendered(tab = 'money') {
 /** Test helper: site mode must report 0 Napier hex features. */
 export function siteModeNapierHexCount() {
   return napierHexFeatureCount();
+}
+
+/** Smoke helper: rendered Napier hex/grid features (must be 0 until Supply Napier land). */
+export function siteModeRenderedNapierHexCount() {
+  return queryRenderedNapierHexCount();
 }
 
 export { SYNTHETIC_LAYERS, allowListFor };
