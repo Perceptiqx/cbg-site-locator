@@ -2,6 +2,7 @@
 
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 
+- **Item 0 (P0):** restore `isPhoneViewport()` (&lt;640) for `framePadding`; keep `isNarrowLegendViewport()` (&lt;1024) for legend only — fixes ReferenceError on every site open. ESLint flat `no-undef`/`no-unused-vars` + CI lint. Smoke/entry-paths fail on any `pageerror` and horizontal overflow.
 - **Cascade reach ring:** straight-line radius = `maxOneWayKm / DETOUR.base` (100 / 1.35 ≈ 74 km); label from config; drawn only for `cascade` / `blend-*`.
 - **Napier legend radius:** live `analysis.inputs.radius` (I.radius), not a hard-coded 25.
 - **entry-paths:** one test per path a–m × 5 viewports (13×5) + d2; shared `assertSiteState`; saved-site via `addInitScript`; FAIL or explicit SKIP table (no soft-pass `isVisible` guards).
