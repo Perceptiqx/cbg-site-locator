@@ -290,13 +290,34 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
       }
       expect(await page.locator('[data-m88-tab="todo"]').count(), 'To-do tab removed').toBe(0);
 
-      // Land on Decision with Evidence 0/11 in frame before the smoke shot (not Workings source-check line).
+      // Land on Decision with Evidence 0/11 in the visible panel frame (not Workings source-check line).
       await page.evaluate(() => {
         document.querySelector('[data-m88-tab="decision"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         document.dispatchEvent(new CustomEvent('analysis-navigate', { detail: { section: 'decision', tab: 'decision' } }));
+        const body = document.getElementById('panel-body');
+        if (body) body.scrollTop = 0;
       });
+      await page.waitForTimeout(300);
       await page.locator('[data-feature="decision-gauge-evidence"]').scrollIntoViewIfNeeded().catch(() => {});
-      await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11/);
+      await page.evaluate(() => {
+        const body = document.getElementById('panel-body');
+        const ev = document.querySelector('[data-feature="decision-gauge-evidence"]');
+        if (body && ev) {
+          const br = body.getBoundingClientRect();
+          const er = ev.getBoundingClientRect();
+          body.scrollTop += er.top - br.top - 24;
+        }
+      });
+      await expect(page.locator('[data-feature="decision-gauge-evidence"] [data-evidence-ratio]')).toHaveText('0/11');
+      // Visible in the viewport for the attached smoke shot.
+      const evidenceInView = await page.evaluate(() => {
+        const ev = document.querySelector('[data-feature="decision-gauge-evidence"]');
+        if (!ev) return false;
+        const r = ev.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= window.innerHeight && r.height > 0
+          && getComputedStyle(ev).display !== 'none';
+      });
+      expect(evidenceInView, 'Evidence 0/11 gauge must be in the smoke screenshot viewport').toBe(true);
 
       // Napier hex 0 until Supply toggle.
       const napierOff = await page.evaluate(() => window.__cbgAtlas?.napierHexFeatureCount?.() ?? -1);
