@@ -577,6 +577,9 @@ export function legendRows(preset, { routeMode, napierRadiusKm } = {}) {
   } else {
     const o = preset?.overlays || {};
     const rMode = routeMode
+      ?? app._siteRouteMode
+      ?? app._lastScored?.selectedRouteId
+      ?? app._lastScored?.strategy?.bestRoute
       ?? app._lastScored?.basisRoute
       ?? app._lastAnalysis?.basisRoute
       ?? app._lastAnalysis?.inputs?.deliveryMode
@@ -627,8 +630,16 @@ function syncPanelLegend(rowsHtml, customiseBtn) {
 function renderLegend(preset) {
   ensureChrome();
   if (!legendEl) return;
+  const routeSelect = typeof document !== 'undefined'
+    ? document.querySelector('#feas select[aria-label*="route" i], #panel select[aria-label*="route" i]')
+    : null;
   const layers = legendRows(preset, {
     napierRadiusKm: napierProcurementRadiusKm(),
+    routeMode: routeSelect?.value
+      || app._siteRouteMode
+      || app._lastScored?.selectedRouteId
+      || app._lastScored?.strategy?.bestRoute
+      || null,
   });
   const rowsHtml = layers.map(([l, c]) => `<span><i style="--swatch:${c}"></i>${esc(l)}</span>`).join('');
   const customiseBtn = `<button type="button" class="map-chip-btn" id="btn-map-customise">+ Customise</button>`;
@@ -858,14 +869,20 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
       try { setNapierLandVisible(desired); } catch { /* style loading */ }
     });
 
+    // Prefer the UI-chosen / strategy route id (e.g. blend-trunk-k8) over
+    // basisRoute, which can stay 'trunk' even when cascade stations paint.
     const rMode = routeMode
+      || scored?.selectedRouteId
+      || analysis?.selectedRouteId
+      || scored?.strategy?.bestRoute
+      || analysis?.strategy?.bestRoute
       || scored?.basisRoute
       || analysis?.basisRoute
       || analysis?.inputs?.deliveryMode
-      || scored?.selectedRouteId
-      || analysis?.selectedRouteId
+      || app._lastScored?.selectedRouteId
       || app._lastAnalysis?.basisRoute
       || null;
+    app._siteRouteMode = rMode;
 
     try { setPinRings(pt, rMode); } catch { /* map stub */ }
     try { setHomesRing(pt); } catch { /* */ }

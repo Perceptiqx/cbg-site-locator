@@ -117,10 +117,20 @@ details summary { cursor: pointer; font-weight: 500; }
 .tb:hover { background: #f8f9fa; }
 .tb.active { background: #e8f0fe; color: #174ea6; }
 
-/* layers drawer (right) */
+/* layers drawer (right) — closed must NOT expand document.scrollWidth (no off-canvas translate). */
 #layers { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; width: 340px; max-width: 92vw; background: var(--bg); box-shadow: var(--shadow-lg);
-  transform: translateX(105%); transition: transform .25s ease; display: flex; flex-direction: column; }
-#layers.open { transform: none; }
+  display: flex; flex-direction: column; }
+#layers:not(.open) {
+  visibility: hidden;
+  pointer-events: none;
+  width: 0 !important;
+  max-width: 0 !important;
+  overflow: hidden;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+#layers.open { visibility: visible; pointer-events: auto; }
 #layers header { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px 6px 20px; font-size: 16px; border-bottom: 1px solid var(--line); }
 #layers-body { overflow: auto; padding: 0 16px 24px; flex: 1; }
 #layers section { padding: 12px 0; border-bottom: 1px solid var(--line); }

@@ -12,10 +12,7 @@ html, body {
   overflow-x: clip;
   max-width: 100%;
 }
-#layers:not(.open) {
-  visibility: hidden;
-  pointer-events: none;
-}
+/* Width collapse for closed #layers lives in style.css (avoid translateX scrollWidth). */
 .m88-export-menu:not([open]) > .m88-menu,
 .m88-more-menu:not([open]) > .m88-menu {
   display: none;

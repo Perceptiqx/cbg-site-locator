@@ -144,7 +144,12 @@ export function initPanel() {
   });
   document.addEventListener('map-select-row', e => {
     const { lid, id } = e.detail || {};
-    if (lid && id) selectFromPanelRow(lid, id);
+    if (!lid || !id) return;
+    selectFromPanelRow(lid, id);
+    // Explore-rail / table row: open the feature card so Analyse is available.
+    const f = app.raw?.[lid]?.features?.find(x => String(x.properties.id) === String(id)
+      || String(x.properties.code) === String(id));
+    if (f) showFeature(lid, f, { fly: true });
   });
   document.addEventListener('map-customise', () => {
     document.getElementById('btn-layers')?.click();

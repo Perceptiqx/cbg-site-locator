@@ -30,7 +30,7 @@ import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspe
 // hitSiteStation also used for Delivery hover (station # + t/day)
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
-import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
+import { initMapModes, syncMapPadding, getMapMode, getSitePin, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
 import { napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
 import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
@@ -173,7 +173,12 @@ async function boot() {
         if (sitePt && station.geometry?.type === 'Point' && !Number.isFinite(+p.d)) {
           p.d = +km(sitePt, station.geometry.coordinates).toFixed(2);
         }
-        return inspectSiteStation({ ...station, properties: p });
+        // MapLibre query features expose geometry via getter — object spread drops it.
+        return inspectSiteStation({
+          type: 'Feature',
+          geometry: station.geometry,
+          properties: p,
+        });
       }
       const focus = hitFocus(e.point);
       if (focus) {
@@ -253,6 +258,7 @@ async function boot() {
     countNonAllowlistedRendered,
     autoFrameSite,
     getMapMode,
+    getSitePin,
     MAP_MODE,
     getLastRouteStations,
     setBasemap,
