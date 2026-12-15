@@ -97,21 +97,22 @@ export const EXPLORE_FUEL_ALLOW = Object.freeze(['cng', 'cgs', 'mother', 'infra'
  */
 export const SITE_TAB_ALLOW = Object.freeze({
   // Board 9 Decision: pin, rings, zone, route (+ competitors / homes).
+  // No ov-focus-ring — red catchment ring fights the dark-grey 10/25 km rings.
   decision: [
     'sites', 'pipelines', '_rings', '_napierZone',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
-    'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
+    'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   money: [
     'sites', 'pipelines', '_rings', '_napierZone',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
-    'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
+    'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   // Board 9 Delivery: same + numbered cascade stations.
   site: [
     'sites', 'pipelines', '_rings', '_napierZone',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
-    'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
+    'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   supply: [
     'sites', '_rings', '_napierZone', 'kvks',
@@ -174,6 +175,6 @@ export const SITE_ROUTE_FORBIDDEN = Object.freeze([
   'ipsv', 'plants', 'cng', 'cgs', 'mother', 'infra', 'substations', 'sources', 'kvks',
   'observed_floods', '_opp', '_napierLand', '_states', 'ov-suitability',
   'ov-napier-land', 'ov-napier-smooth', 'ov-napier-plots',
-  'ov-focus-pts', 'ov-focus-assets', 'ov-focus-img', 'ov-links', 'li-cells',
+  'ov-focus-pts', 'ov-focus-assets', 'ov-focus-img', 'ov-focus-ring', 'ov-links', 'li-cells',
   'ov-competitors-label',
 ]);

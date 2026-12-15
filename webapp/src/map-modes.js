@@ -358,7 +358,9 @@ export function setSiteRouteOverlay({ tapoff, stations = [], alternatives = [], 
     });
     return;
   }
-  const showStations = routeMode !== 'trunk';
+  // Paint every station we were given — do not drop cascade markers when
+  // basisRoute/deliveryMode still says 'trunk' for a blend/cascade choice.
+  const showStations = Array.isArray(stations) && stations.length > 0;
   const lines = [];
   const pts = [];
   if (tapoff?.coordinates) {
@@ -676,12 +678,15 @@ export function stationsFromAnalysis(analysis, routeMode, scored = null) {
     || routes.find(r => r.chosen)
     || routes.find(r => r.mode === routeMode)
     || null;
-  const modeKey = routeMode
-    || chosen?.mode
+  // Prefer the chosen routes[] row — basisRoute may be 'trunk' even when the
+  // scored best option is blend/cascade with cascadeStations > 0.
+  const modeKey = chosen?.mode
+    || routeMode
     || A.basisRoute
     || analysis?.basisRoute
     || null;
-  if (modeKey === 'trunk' || (chosen?.mode === 'trunk' && !(chosen.kgDayCascade > 0))) return [];
+  if (chosen?.mode === 'trunk' && !(+chosen.kgDayCascade > 0)) return [];
+  if (!chosen && modeKey === 'trunk') return [];
 
   const kRaw = chosen?.cascadeStations;
   const k = Number.isFinite(+kRaw) && +kRaw > 0 ? Math.round(+kRaw) : null;

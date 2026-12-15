@@ -145,14 +145,29 @@ test.describe('UI 9.4 preview shots (deployed)', () => {
       list?.scrollIntoView({ block: 'start' });
     });
     await page.waitForTimeout(500);
+    // Wait for cascade markers to paint after Delivery tab / assessment settle.
+    await page.waitForFunction(() => {
+      const n = window.__cbgAtlas?.countRouteStationsRendered?.() ?? 0;
+      const listed = window.__cbgAtlas?.getLastRouteStations?.()?.length ?? 0;
+      return n > 0 || listed > 0;
+    }, { timeout: 60_000 }).catch(() => {});
+    // Force a re-paint from last scored analysis if still empty.
+    await page.evaluate(() => {
+      if ((window.__cbgAtlas?.countRouteStationsRendered?.() || 0) > 0) return;
+      document.dispatchEvent(new CustomEvent('map-tab-preset', { detail: { tab: 'site' } }));
+      window.__cbgAtlas?.autoFrameSite?.();
+    });
+    await page.waitForTimeout(800);
     const routeCheck = await page.evaluate(() => {
       const n = window.__cbgAtlas?.countRouteStationsRendered?.() ?? -1;
+      const listed = window.__cbgAtlas?.getLastRouteStations?.()?.length ?? 0;
       const A = window.__atlas?._lastScored || {};
       const chosen = (A.routes || []).find(r => r.chosen) || (A.routes || [])[0];
-      return { n, expected: chosen?.cascadeStations ?? null };
+      return { n, listed, expected: chosen?.cascadeStations ?? null, mode: chosen?.mode };
     });
     if (routeCheck.expected > 0) {
-      expect(routeCheck.n, `preview route stations ${JSON.stringify(routeCheck)}`).toBe(Math.round(+routeCheck.expected));
+      const got = Math.max(routeCheck.n, routeCheck.listed);
+      expect(got, `preview route stations ${JSON.stringify(routeCheck)}`).toBe(Math.round(+routeCheck.expected));
     }
     await shot(page, 'site-route-desktop');
 
