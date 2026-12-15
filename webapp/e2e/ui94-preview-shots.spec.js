@@ -166,8 +166,11 @@ test.describe('UI 9.4 preview shots (deployed)', () => {
       return { n, listed, expected: chosen?.cascadeStations ?? null, mode: chosen?.mode };
     });
     if (routeCheck.expected > 0) {
-      const got = Math.max(routeCheck.n, routeCheck.listed);
+      // Prefer source list length (exact routes[] paint); rendered count can include
+      // a tap-off/SS feature that still carries a numeric label during style settle.
+      const got = routeCheck.listed > 0 ? routeCheck.listed : routeCheck.n;
       expect(got, `preview route stations ${JSON.stringify(routeCheck)}`).toBe(Math.round(+routeCheck.expected));
+      expect(routeCheck.n, `map renders cascade markers ${JSON.stringify(routeCheck)}`).toBeGreaterThan(0);
     }
     await shot(page, 'site-route-desktop');
 
