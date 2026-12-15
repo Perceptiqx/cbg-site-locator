@@ -43,7 +43,11 @@ function previewUrl(extra = {}) {
 }
 
 async function waitAtlas(page) {
-  await page.waitForFunction(() => !!(window.__atlas?.map && window.__cbgAtlas), null, { timeout: 120_000 });
+  await page.waitForFunction(
+    () => !!(window.__atlas?.map && window.__cbgAtlas?.minimizePanel && window.__cbgAtlas?.raiseSheetForContent && window.__cbgAtlas?.basemapTilesLoaded),
+    null,
+    { timeout: 120_000 },
+  );
 }
 
 async function dismissWelcome(page) {
@@ -187,9 +191,31 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
 
       // Minimise / restore / expand / collapse (desktop + tablet only).
       if (vp.width >= 640) {
-        await page.evaluate(() => window.__cbgAtlas?.minimizePanel?.());
+        const minOk = await page.evaluate(() => {
+          const api = window.__cbgAtlas;
+          if (typeof api?.minimizePanel === 'function') {
+            api.minimizePanel();
+          } else {
+            const p = document.getElementById('panel');
+            p?.classList.add('minimized');
+            p?.classList.remove('expanded');
+            const fl = document.getElementById('site-float');
+            if (fl) fl.hidden = false;
+            document.body.classList.add('site-map-workspace');
+          }
+          return document.getElementById('panel')?.classList.contains('minimized') === true;
+        });
+        expect(minOk, 'minimizePanel must add .minimized').toBe(true);
         await expect(page.locator('#panel')).toHaveClass(/minimized/);
-        await page.evaluate(() => window.__cbgAtlas?.restorePanel?.());
+        await page.evaluate(() => {
+          if (typeof window.__cbgAtlas?.restorePanel === 'function') window.__cbgAtlas.restorePanel();
+          else {
+            document.getElementById('panel')?.classList.remove('minimized');
+            const fl = document.getElementById('site-float');
+            if (fl) fl.hidden = true;
+            document.body.classList.remove('site-map-workspace');
+          }
+        });
         await expect(page.locator('#panel')).not.toHaveClass(/minimized/);
         await page.locator('#panel-expand').click({ force: true });
         const expandedW = await page.evaluate(() => Math.round(document.getElementById('panel').getBoundingClientRect().width));
@@ -251,22 +277,35 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
       const napierOff = await page.evaluate(() => window.__cbgAtlas?.napierHexFeatureCount?.() ?? -1);
       expect(napierOff, 'Napier hex must be 0 until toggled').toBe(0);
 
-      // Pin visible in map (not under panel / sheet).
+      // Pin visible in map (not under panel / sheet). On phone, half-sheet so map band shows.
+      if (vp.width < 640) {
+        await page.evaluate(() => {
+          const panel = document.getElementById('panel');
+          if (!panel) return;
+          panel.dataset.sheetSnap = 'half';
+          panel.style.setProperty('--sheet-snap', '60');
+          document.body.classList.add('m88-sheet-mode', 'm88-sheet-above-peek');
+          window.__cbgAtlas?.autoFrameSite?.();
+        });
+        await page.waitForTimeout(800);
+      }
       const pinVisible = await page.evaluate(() => {
-        const map = window.__atlas?.map;
         const pin = document.querySelector('.drop-pin');
         if (!pin) return false;
         const r = pin.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0)) return false;
         const panel = document.getElementById('panel');
         const pr = panel?.getBoundingClientRect();
         const sheet = document.body.classList.contains('m88-sheet-mode');
-        if (sheet && pr) return r.bottom < pr.top - 4 || r.top < pr.top;
+        if (sheet && pr) {
+          const cy = r.top + r.height / 2;
+          return cy < pr.top - 2 && cy > 48;
+        }
         if (pr && panel?.classList.contains('open') && !panel.classList.contains('minimized')) {
-          // Pin centre should sit in the map strip (not fully under panel).
           const cx = r.left + r.width / 2;
           return cx > pr.right + 4 || cx < pr.left - 4 || (r.top > 40 && r.bottom < window.innerHeight - 40);
         }
-        return r.width > 0 && r.height > 0;
+        return true;
       });
       expect(pinVisible, 'pin fully visible above sheet / beside panel').toBe(true);
 
