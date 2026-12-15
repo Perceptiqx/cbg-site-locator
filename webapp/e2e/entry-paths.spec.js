@@ -418,24 +418,65 @@ async function openPlantAnalyse(page, { which = 0 } = {}) {
     // Tablet / sparse view: fall through to map-marker tap (same as phone).
   }
 
-  // Hide explore rail so the map (not the list) receives the tap.
+  // Hide explore rail + temporarily disarm sheet/panel so the map (not chrome) gets the tap.
   await page.evaluate(() => {
     const rail = document.getElementById('explore-rail');
     if (rail) rail.hidden = true;
+    const float = document.getElementById('site-float');
+    if (float) float.style.visibility = 'hidden';
+    const panel = document.getElementById('panel');
+    if (panel) {
+      panel.style.pointerEvents = 'none';
+      // Keep peeking sheet from swallowing plant taps on phone.
+      if (panel.classList.contains('sheet') || window.innerWidth < 640) {
+        panel.dataset.sheetSnap = 'peek';
+      }
+    }
+    // Plants must be on for map glyph hits (Explore zoom gate ≥11).
+    try {
+      const map = window.__atlas?.map;
+      const vis = window.__atlas?.visible;
+      if (vis) vis.plants = true;
+      for (const id of ['ov-plants', 'ov-plants-cluster', 'ov-plants-count', 'ov-plants-casing', 'ov-plants-outline']) {
+        if (map?.getLayer?.(id)) map.setLayoutProperty(id, 'visibility', 'visible');
+      }
+    } catch { /* */ }
   });
 
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    // Dismiss accidental site / leave dialog from a prior miss (empty-map → showPoint).
+    const leaveCancel = page.locator('[data-leave="cancel"]').first();
+    if (await leaveCancel.isVisible().catch(() => false)) await leaveCancel.click().catch(() => {});
+    const analysing = await page.locator('#panel.open [data-feature="decision-gauge-evidence"], #panel.open .m88-hero').first().isVisible().catch(() => false);
+    if (analysing) {
+      await page.locator('#panel-close, button[aria-label="Close analysis"]').first().click().catch(() => {});
+      const leaveAnalyse = page.locator('[data-leave="analyse"]').first();
+      if (await leaveAnalyse.isVisible().catch(() => false)) await leaveAnalyse.click().catch(() => {});
+      else if (await leaveCancel.isVisible().catch(() => false)) await leaveCancel.click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+
     const pt = await flyToPlantMarker(page, which + (attempt > 2 ? attempt - 2 : 0));
     expect(pt, `plant marker on map (attempt ${attempt})`).toBeTruthy();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(600);
     // Click slightly above center so the glyph (not a label) gets the hit.
     await page.mouse.click(pt.x, pt.y - 2);
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(800);
+    // Re-enable panel for the feature-card Analyse button.
+    await page.evaluate(() => {
+      const panel = document.getElementById('panel');
+      if (panel) panel.style.pointerEvents = '';
+    });
     const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
     if (await analyse.isVisible().catch(() => false)) {
       await analyse.click();
       return;
     }
+    // Missed — disarm panel again for the next map tap.
+    await page.evaluate(() => {
+      const panel = document.getElementById('panel');
+      if (panel) panel.style.pointerEvents = 'none';
+    });
   }
   throw new Error('plant feature card Analyse not found after map taps');
 }

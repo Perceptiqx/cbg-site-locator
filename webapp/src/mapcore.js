@@ -75,16 +75,25 @@ export function createMap(container) {
   map.on('style.load', addOverlays);
   let fellBack = false;
   let rescueIdx = 0;
+  let basemapConfirmed = false;
   map.on('error', e => {
     const msg = String(e?.error?.message || e?.error || '');
-    // Overlay races ("Cannot style non-existing layer …") must NOT trip basemap rescue —
-    // a prior `/style/` match falsely abandoned OpenFreeMap liberty for light-raster.
-    if (/non-existing layer|does not exist|Layer .+ does not exist|source .+ does not exist/i.test(msg)) {
+    // Overlay / layer races must never trip basemap rescue (prior `/style/` and
+    // generic "Failed to fetch" matches abandoned OpenFreeMap for light-raster).
+    if (/non-existing layer|does not exist|Layer .+ does not exist|source .+ does not exist|\bov-|\bli-/i.test(msg)) {
       return;
     }
-    // Only real style-document / network failures while the base style is still loading.
-    const styleFail = /Failed to fetch|AJAXError|CORS|load.*style|style.*load|Unable to (?:parse|download)|NetworkError/i.test(msg)
-      || (/404|network/i.test(msg) && !map.isStyleLoaded());
+    // Once basemap tiles are on screen, keep the current style — tile/sprite flakes
+    // and brief isStyleLoaded() gaps during overlay work are not style death.
+    if (basemapConfirmed || basemapTilesLoaded(map)) {
+      basemapConfirmed = true;
+      return;
+    }
+    // Only the *style document* failing while still loading — not arbitrary tile 404s.
+    const styleDocFail = /openfreemap\.org\/styles|\/styles\/(?:liberty|positron|dark)/i.test(msg)
+      && /Failed to fetch|AJAXError|CORS|NetworkError|404|Unable to (?:parse|download)|load/i.test(msg);
+    const styleFail = styleDocFail
+      || /Failed to (?:load|fetch) style|Unable to parse.*style|AJAXError.*style/i.test(msg);
     if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
       const next = LIGHT_BASEMAP_FALLBACKS.find((id, i) => i >= rescueIdx && id !== app.basemap);
       rescueIdx += 1;
@@ -113,7 +122,8 @@ export function createMap(container) {
   });
   // Soft assert: tiles should appear within 5 s; log only (smoke e2e hard-asserts).
   setTimeout(() => {
-    if (!basemapTilesLoaded(map)) console.warn('Basemap tiles not confirmed within 5 s', app.basemap);
+    if (basemapTilesLoaded(map)) basemapConfirmed = true;
+    else console.warn('Basemap tiles not confirmed within 5 s', app.basemap);
   }, 5000);
   return map;
 }

@@ -220,10 +220,13 @@ test.describe('UI 9.4-S honest smoke (local vite preview or deployed)', () => {
       expect(pageErrors, `pageerror on site open: ${pageErrors.join(' | ')}`).toEqual([]);
       await assertNoHorizontalOverflow(page);
 
-      await expect(page.locator('body')).not.toContainText(/Couldn't load that base map/i);
+      // Visible toast only — #toast keeps textContent after hide unless cleared.
+      await expect(page.locator('#toast.show')).toHaveCount(0);
+      await expect(page.locator('#toast.show')).not.toContainText(/Couldn't load that base map/i);
       const basemapId = await page.evaluate(() => window.__atlas?.basemap);
       expect(basemapId, 'must not fall back to light-raster from overlay errors').not.toBe('light-raster');
       expect(basemapId, 'must not be blank/terrain').not.toMatch(/^(blank|terrain)$/);
+      expect(['streets', 'light'], `unexpected basemap ${basemapId}`).toContain(basemapId);
 
       await page.waitForFunction(() => {
         const ev = document.querySelector('[data-feature="decision-gauge-evidence"] [data-evidence-ratio], [data-feature="decision-gauge-evidence"] .m88-num');
