@@ -359,6 +359,24 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
       });
       expect(pinVisible, 'pin fully visible above sheet / beside panel').toBe(true);
 
+      // Re-frame Decision Evidence 0/11 for the attached shot (later pin/sheet steps can scroll it away).
+      await page.evaluate(() => {
+        document.querySelector('[data-m88-tab="decision"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        document.dispatchEvent(new CustomEvent('analysis-navigate', { detail: { section: 'decision', tab: 'decision' } }));
+        const body = document.getElementById('panel-body');
+        if (body) body.scrollTop = 0;
+      });
+      await page.waitForTimeout(200);
+      await page.evaluate(() => {
+        const body = document.getElementById('panel-body');
+        const gauges = document.querySelector('[data-feature="decision-gauges"]');
+        if (body && gauges) {
+          const br = body.getBoundingClientRect();
+          const gr = gauges.getBoundingClientRect();
+          body.scrollTop += gr.top - br.top - 8;
+        }
+      });
+      await expect(page.locator('[data-feature="decision-gauge-evidence"] [data-evidence-ratio]')).toHaveText('0/11');
       await shot(page, `${vp.name}-scored`);
       // Ignore favicon / ResizeObserver / aborted fetches / transient upstream 5xx on APIs.
       const serious = errors.filter(e => !/favicon|ResizeObserver|net::ERR_ABORTED|status of 50[234]|Failed to load resource/i.test(e));
