@@ -192,8 +192,12 @@ body.map-mode-explore .map-mode-legend {
   max-width: min(280px, calc(100vw - 48px));
   z-index: 5;
 }
+/* Keep customise with the legend; Search-area chip stays mid-top so boxes never intersect. */
 body.map-mode-explore #btn-search-area {
   top: 170px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
 }
 body.map-mode-site .map-mode-legend {
   left: auto;
