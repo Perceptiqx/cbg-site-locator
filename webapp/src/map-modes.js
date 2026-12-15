@@ -542,7 +542,7 @@ function renderLegend(preset) {
 
 /**
  * Panel width for map padding / fitBounds.
- * Use the *actual* docked width (tablet right-dock is ~58vw) so the pin centres
+ * Use the *actual* docked width (tablet right-dock ≤50vw) so the pin centres
  * in the visible map strip — do not clamp to the desktop 40% resize cap.
  */
 export function getPanelPadWidth() {

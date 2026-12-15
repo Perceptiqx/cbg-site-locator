@@ -6,7 +6,7 @@ import {supplyHTML as napierSupplyHTML,insightsHTML,checksHTML,compareHTML,siteB
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
 import {withConfirmedFactors} from './evidence-checks.js';
-import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
+import {wireResponsiveShell,openSheet,raiseSheetForContent,enhanceTablesToCards} from './ui/responsive-shell.js';
 import {defaultLoanStructure,evaluateLoanStructure,findPassingStructures} from './loan-structure.js';
 import {downloadBankPackPdf,downloadBankPackExcel} from './bank-pack.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
@@ -933,6 +933,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     const root=el.closest?.('#panel-body'),changed=next!==selectedView;
     if(root)viewScroll[selectedView]=root.scrollTop;
     selectedView=next;applyAnalysisView(el,next);
+    // Phone peek hides tab bodies — raise to half so Ledger/Checks content is visible.
+    raiseSheetForContent('half');
     if(changed){
       applyTabPreset(next);
       pushAtlasState({pin:pt,tab:next,route:I.deliveryMode||lastA?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});

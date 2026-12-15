@@ -248,6 +248,17 @@ export function openSheet(panel = panelEl(), { snap } = {}) {
   }
 }
 
+/** Raise peek → half/full so tab content (Ledger footer, Checks, …) is actually visible. */
+export function raiseSheetForContent(minSnap = 'half') {
+  if (!browserDom() || !isSheetMode()) return;
+  const panel = panelEl();
+  if (!panel?.classList.contains('open')) return;
+  const order = ['peek', 'half', 'full'];
+  const cur = panel.dataset.sheetSnap || 'peek';
+  const want = SNAPS[minSnap] ? minSnap : 'half';
+  if (order.indexOf(cur) < order.indexOf(want)) applySnap(want);
+}
+
 export function wireResponsiveShell(feasEl) {
   if (!browserDom() || !feasEl?.addEventListener) return () => {};
   const panelBody = feasEl.closest?.('#panel-body') || document.getElementById('panel-body');

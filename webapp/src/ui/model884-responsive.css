@@ -292,17 +292,22 @@ html, body {
   }
 }
 
-/* Tablet landscape / small laptop: side panel 58% (min 560, max 720) */
+/* Tablet / small laptop: side panel max 50% so the map stays usable (UI 9.4-S). */
 @media (min-width: 1024px) and (max-width: 1279px), (min-width: 640px) and (max-width: 1023px) and (orientation: landscape) {
   body:has(#panel.open .m88-shell) #panel.open {
     left: auto; right: 0; top: 80px; bottom: 0;
-    width: clamp(560px, 58vw, 720px); max-width: min(720px, 100vw);
+    width: min(420px, 50vw, calc(100vw - 24px));
+    max-width: min(50vw, calc(100vw - 24px));
     height: auto; border-radius: 0; margin: 0;
     padding-bottom: var(--m88-safe-bottom);
     transform: none;
   }
+  body:has(#panel.open .m88-shell) #panel.open.expanded {
+    width: min(50vw, calc(100vw - 24px));
+    max-width: min(50vw, calc(100vw - 24px));
+  }
   body:has(#panel.open .m88-shell) .maplibregl-ctrl-bottom-right {
-    margin-right: calc(clamp(560px, 58vw, 720px) + 12px);
+    margin-right: calc(min(50vw, 420px) + 12px);
   }
   body:has(#panel.open .m88-shell) #panel.open .grab { display: none; }
   /* Compact chrome so Decision verdict fits without scrolling. */
