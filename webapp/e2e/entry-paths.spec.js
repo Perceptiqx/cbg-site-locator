@@ -77,6 +77,48 @@ async function waitAtlas(page) {
   );
 }
 
+/** Per-test pageerror sink — assertSiteState reads page.__s11PageErrors. */
+function attachPageErrors(page) {
+  const pageErrors = [];
+  page.__s11PageErrors = pageErrors;
+  page.on('pageerror', (e) => {
+    // S1.1 Item 0: never filter ReferenceError / TypeError (or any pageerror).
+    pageErrors.push(String(e?.message || e));
+  });
+  return pageErrors;
+}
+
+async function assertNoHorizontalOverflow(page) {
+  const info = await page.evaluate(() => {
+    const sw = document.documentElement.scrollWidth;
+    const iw = window.innerWidth;
+    if (sw <= iw + 1) return { ok: true, sw, iw };
+    let worst = null;
+    for (const el of document.body.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= iw + 1) continue;
+      if (!worst || r.width > worst.w) {
+        worst = {
+          w: Math.round(r.width),
+          tag: el.tagName,
+          id: el.id || '',
+          cls: (el.className && String(el.className).slice?.(0, 80)) || '',
+        };
+      }
+    }
+    return { ok: false, sw, iw, worst };
+  });
+  expect(
+    info.ok,
+    info.ok
+      ? 'ok'
+      : `horizontal overflow: scrollWidth ${info.sw} > innerWidth ${info.iw}`
+        + (info.worst
+          ? `; widest <${info.worst.tag}#${info.worst.id}.${info.worst.cls}> ≈${info.worst.w}px`
+          : ''),
+  ).toBe(true);
+}
+
 /**
  * S1.1: seed saved sites via addInitScript (not the UI Save flow).
  * localStorage key is cbg-atlas:userSites (store.js NS + 'userSites').
@@ -121,6 +163,11 @@ async function assertSiteState(page, {
   expectEvidence = false,
   expectClosed = false,
 } = {}) {
+  const pageErrors = page.__s11PageErrors;
+  if (pageErrors) {
+    expect(pageErrors, `pageerror: ${pageErrors.join(' | ')}`).toEqual([]);
+  }
+  await assertNoHorizontalOverflow(page);
   if (exploreOnly) {
     if (!allowWelcome) {
       await expect(page.locator('#welcome')).toBeHidden({ timeout: 15_000 });
@@ -434,8 +481,11 @@ test.describe('UI 9.4-S1.1 entry paths a–m × viewports', () => {
       test(`${vp.name}: ${path.name}`, async ({ page }) => {
         test.setTimeout(300_000);
         if (skipReason) test.skip(true, skipReason);
+        const pageErrors = attachPageErrors(page);
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await path.run(page);
+        expect(pageErrors, `pageerror end of path: ${pageErrors.join(' | ')}`).toEqual([]);
+        await assertNoHorizontalOverflow(page);
       });
     }
 
@@ -443,8 +493,11 @@ test.describe('UI 9.4-S1.1 entry paths a–m × viewports', () => {
       test.setTimeout(300_000);
       const skipReason = SKIP.d2?.[vp.name];
       if (skipReason) test.skip(true, skipReason);
+      const pageErrors = attachPageErrors(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await PATH_D2.run(page);
+      expect(pageErrors, `pageerror end of d2: ${pageErrors.join(' | ')}`).toEqual([]);
+      await assertNoHorizontalOverflow(page);
     });
   }
 });

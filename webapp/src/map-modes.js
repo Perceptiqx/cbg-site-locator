@@ -559,7 +559,13 @@ export function refreshExploreList() {
     </div>`;
 }
 
-function isNarrowLegendViewport() {
+/** Phone / bottom-sheet breakpoint (<640). Used by framePadding — do not reuse for legend. */
+export function isPhoneViewport() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)')?.matches;
+}
+
+/** Legend dock breakpoint (<1024): in-panel collapsible. Do not merge with isPhoneViewport. */
+export function isNarrowLegendViewport() {
   // Below 1024: legend lives inside the panel/sheet (collapsible). ≥1024: floating map legend.
   return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)')?.matches;
 }

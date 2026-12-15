@@ -77,13 +77,53 @@ async function assertBasemapLoaded(page) {
   expect(id, 'basemap must not be OpenTopo terrain').not.toBe('terrain');
 }
 
+function attachPageErrors(page) {
+  const pageErrors = [];
+  page.on('pageerror', (e) => {
+    // S1.1 Item 0: never filter ReferenceError / TypeError (or any pageerror).
+    pageErrors.push(String(e?.message || e));
+  });
+  return pageErrors;
+}
+
 async function collectConsoleErrors(page) {
   const errors = [];
-  page.on('pageerror', e => errors.push(String(e?.message || e)));
   page.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   return errors;
+}
+
+/** Fail if document scrolls horizontally; name a wide element when over. */
+async function assertNoHorizontalOverflow(page) {
+  const info = await page.evaluate(() => {
+    const sw = document.documentElement.scrollWidth;
+    const iw = window.innerWidth;
+    if (sw <= iw + 1) return { ok: true, sw, iw };
+    let worst = null;
+    for (const el of document.body.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= iw + 1) continue;
+      if (!worst || r.width > worst.w) {
+        worst = {
+          w: Math.round(r.width),
+          tag: el.tagName,
+          id: el.id || '',
+          cls: (el.className && String(el.className).slice?.(0, 80)) || '',
+        };
+      }
+    }
+    return { ok: false, sw, iw, worst };
+  });
+  expect(
+    info.ok,
+    info.ok
+      ? 'ok'
+      : `horizontal overflow: scrollWidth ${info.sw} > innerWidth ${info.iw}`
+        + (info.worst
+          ? `; widest <${info.worst.tag}#${info.worst.id}.${info.worst.cls}> ≈${info.worst.w}px`
+          : ''),
+  ).toBe(true);
 }
 
 async function openPenuganchiprolu(page) {
@@ -111,6 +151,7 @@ test.describe('UI 9.4-S honest smoke (deployed preview)', () => {
   for (const vp of VIEWPORTS) {
     test(`${vp.name} ${vp.width}×${vp.height}: search → score → panel → tabs → basemap → napier → legend → evidence → pin`, async ({ page }) => {
       test.setTimeout(420_000);
+      const pageErrors = attachPageErrors(page);
       const errors = await collectConsoleErrors(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.addInitScript(() => {
@@ -122,6 +163,7 @@ test.describe('UI 9.4-S honest smoke (deployed preview)', () => {
       });
       await page.goto(previewUrl(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await waitAtlas(page);
+      expect(pageErrors, `pageerror before atlas ready: ${pageErrors.join(' | ')}`).toEqual([]);
       await assertBasemapLoaded(page);
       await dismissWelcome(page);
 
@@ -147,6 +189,8 @@ test.describe('UI 9.4-S honest smoke (deployed preview)', () => {
       }
 
       await openPenuganchiprolu(page);
+      expect(pageErrors, `pageerror on site open: ${pageErrors.join(' | ')}`).toEqual([]);
+      await assertNoHorizontalOverflow(page);
 
       await expect(page.locator('body')).not.toContainText(/Couldn't load that base map/i);
       const basemapId = await page.evaluate(() => window.__atlas?.basemap);
@@ -258,9 +302,20 @@ test.describe('UI 9.4-S honest smoke (deployed preview)', () => {
       expect(legendText).toMatch(/Cascade delivery search reach/i);
       expect(legendText).toMatch(/Napier procurement radius/i);
 
-      await shot(page, `${vp.name}-scored`);
+      // Evidence: phone Decision sheet after site open (SHA in filename via M94_SHA).
+      if (vp.width === 390 && vp.height === 844) {
+        await clickTab(page, 'decision');
+        await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11/);
+        await expect(page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first()).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+        await shot(page, `${vp.name}-decision-sheet`);
+      }
 
-      // Honesty: do not filter 5xx / Failed to load resource.
+      await shot(page, `${vp.name}-scored`);
+      expect(pageErrors, `pageerror during smoke: ${pageErrors.join(' | ')}`).toEqual([]);
+      await assertNoHorizontalOverflow(page);
+
+      // Honesty: do not filter 5xx / Failed to load resource. Never filter pageerror.
       const serious = errors.filter(e => !/favicon|ResizeObserver|net::ERR_ABORTED/i.test(e));
       expect(serious, `console errors: ${serious.slice(0, 5).join(' | ')}`).toEqual([]);
     });
