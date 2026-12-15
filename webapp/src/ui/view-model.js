@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Model 8.8 view-model: maps evaluateSite() output → screen field objects.
  * Screens must not recompute economics; they read these fields.

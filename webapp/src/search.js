@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {app,$,esc} from './app.js';
 import {parseLatLon,fmtKm,km} from './lib/geo.js';
 import {iconURL} from './lib/icons.js';

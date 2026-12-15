@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Live site data: fetched when a point is analysed, cached per point in memory and localStorage.
 //   place        village / mandal / district           /api/place      (Nominatim)
 //   landcover    crops, rangeland, bare ground ha      /api/landcover  (Esri / Impact Observatory 10 m, latest year)

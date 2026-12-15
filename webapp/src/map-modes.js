@@ -6,7 +6,7 @@
  * competitors ≤25 km as faded dots (hover labels).
  */
 import { app, esc } from './app.js';
-import { setVisible, layerIds, addRing, clearRings, lineTo } from './mapcore.js';
+import { layerIds, addRing, clearRings, lineTo } from './mapcore.js';
 import { setNapierLandVisible, napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
 import { bindNapierSite, applyNapierLandVisibility, clearNapierSite } from './napier-visibility.js';
 import { circle, km } from './lib/geo.js';
@@ -713,7 +713,7 @@ export function syncMapPadding() {
  * After fit, hard-jump the centre to the pin so right-docked tablet panels
  * cannot leave the camera over Maharashtra while the pin sits under the sheet.
  */
-export function autoFrameSite(extraCoords = []) {
+export function autoFrameSite(_extraCoords = []) {
   const map = app.map;
   if (!map?.fitBounds || !sitePt) return;
   const pad = framePadding();

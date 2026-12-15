@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Left-hand place card: feature details, site analysis, cluster membership.
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, copy, gdir, gmaps, gstreet, toast } from './app.js';

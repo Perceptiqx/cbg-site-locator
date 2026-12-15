@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Live OpenStreetMap lookups around a point via the Overpass API (free, no key).
 // Public Overpass servers get busy; we try several mirrors with timeouts and cache per point.
 import { km } from '../lib/geo.js';

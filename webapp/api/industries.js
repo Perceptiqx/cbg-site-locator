@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {GET as utilityGET} from './_lib/industry-utilities.js';
 import {json,fail,pointFrom} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';

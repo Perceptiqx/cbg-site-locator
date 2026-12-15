@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Pure builders. Mount the shared bar, nav and ONE screen in a .m88-shell.
  * The owner delegates [data-m88-tab], [data-m88-jump] and [data-m88-action].

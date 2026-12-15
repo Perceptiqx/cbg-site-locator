@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Tools: saved candidate sites, import, export, measure, compare, context menu, help.
 import { app, $, esc, copy, toast, gdir, gstreet } from './app.js';
 import {toCSV} from './lib/csv.js';

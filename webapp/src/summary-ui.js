@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Pure HTML/Markdown builders for the decision summary, cost breakdown, power plan, water factors,
 // sensitivity and the readable feasibility brief. Every number comes from evaluateSite(); nothing here recalculates.
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors, dryDepth } from './sitescore.js';

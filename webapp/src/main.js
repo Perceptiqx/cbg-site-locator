@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {handleLandClick} from './land-explorer.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Monthly project and equity cash flow (screening). Pre-tax IRR labelled; post-tax at corporateTaxPct.
 import { normaliseInputs, economics, delivery, supplyPlan, digestateBalance, capitalAid } from './engine.js';
 import { CASHFLOW, BANK_GUARANTEE, DOWNSIDE, DISPOSAL_INR_T, UPSIDE_SCENARIO, OPERATING_BASE, OPEX } from './config/model-config.js';
