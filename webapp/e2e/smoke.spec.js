@@ -206,7 +206,9 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
           return document.getElementById('panel')?.classList.contains('minimized') === true;
         });
         expect(minOk, 'minimizePanel must add .minimized').toBe(true);
-        await expect(page.locator('#panel')).toHaveClass(/minimized/);
+        // Stay minimized briefly so a late site-data-refresh cannot race the assert.
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => document.getElementById('panel')?.classList.contains('minimized'))).toBe(true);
         await page.evaluate(() => {
           if (typeof window.__cbgAtlas?.restorePanel === 'function') window.__cbgAtlas.restorePanel();
           else {
@@ -216,7 +218,7 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
             document.body.classList.remove('site-map-workspace');
           }
         });
-        await expect(page.locator('#panel')).not.toHaveClass(/minimized/);
+        expect(await page.evaluate(() => !document.getElementById('panel')?.classList.contains('minimized'))).toBe(true);
         await page.locator('#panel-expand').click({ force: true });
         const expandedW = await page.evaluate(() => Math.round(document.getElementById('panel').getBoundingClientRect().width));
         // Tablet capped at 50vw; desktop expands toward 60vw.

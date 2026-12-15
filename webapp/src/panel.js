@@ -129,7 +129,13 @@ export function initPanel() {
   document.addEventListener('catchment-radius-sync', e => {
     if (panel().classList.contains('minimized')) syncSiteFloat(e.detail?.km);
   });
-  const refreshOpen=()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);};
+  // Do not remount while minimized — showPoint→open() would clear .minimized and yank the map workspace.
+  const refreshOpen=()=>{
+    if(!panel().classList.contains('open')||panel().classList.contains('minimized'))return;
+    const s=app.selected;
+    if(s?.point)showPoint(s.point);
+    else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);
+  };
   document.addEventListener('site-data-refresh',refreshOpen);
   document.addEventListener('scoring-model-changed',refreshOpen);
   initPinCompare(({ ghost, current }) => {
