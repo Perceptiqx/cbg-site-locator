@@ -273,7 +273,7 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
           return !!(panel && !panel.hidden && getComputedStyle(panel).display !== 'none');
         }, tab, { timeout: 30_000 });
         if (tab === 'decision') {
-          await expect(page.locator('[data-feature="decision-gauge-evidence"] [data-evidence-ratio], [data-feature="decision-gauge-evidence"] .m88-num')).toHaveText(/^\s*0\/11\s*$/);
+          await expect(page.locator('[data-feature="decision-gauge-evidence"] [data-evidence-ratio]')).toHaveText('0/11');
           await expect(page.locator('[data-feature="decision-gauge-evidence"] .m88-lbl')).toHaveText('Evidence');
         }
         if (tab === 'checks') {
