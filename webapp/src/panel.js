@@ -161,7 +161,8 @@ function open(html) {
   document.getElementById('layers')?.classList.remove('open');
   document.getElementById('btn-layers')?.classList.remove('active');
   document.dispatchEvent(new CustomEvent('analysis-opened'));
-  openSheet(panel());
+  // Phone: after a search the sheet opens at PEEK (not half/full workspace).
+  openSheet(panel(), { snap: 'peek' });
 }
 
 function dropPin(pt) {

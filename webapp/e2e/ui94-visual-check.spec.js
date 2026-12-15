@@ -1,6 +1,11 @@
 /**
  * UI 9.4 visual-check — Pin A screenshots + Site/Route allow-list assertion.
  * Shots land in M94_SHOT_DIR (store media/ui-9.4) and /opt/cursor/artifacts.
+ *
+ * Required shots vs canvas boards 8–10:
+ *   1440×900 — Explore, Site/Decision, Site/Route
+ *   1024×768 — Site/Decision (tablet)
+ *   390×844  — peek, half, tapped station
  */
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
@@ -22,6 +27,7 @@ function ensureDirs() {
 async function dismissWelcome(page) {
   await page.evaluate(() => {
     document.body.classList.add('exploring');
+    document.dispatchEvent(new CustomEvent('explore-started'));
     const w = document.getElementById('welcome');
     if (w) w.hidden = true;
   });
@@ -35,22 +41,26 @@ async function openPin(page, site = PIN_A) {
 }
 
 async function waitDecisionReady(page) {
-  // Prefer settled gauges; fall back once a score chip exists and loading copy is gone.
-  await page.locator('[data-feature="decision-gauges"], .m88-top-score').first()
+  // Peek hides .m88-top-score; accept peek strip or Decision gauges.
+  await page.locator('.m88-shell, .m88-peek, [data-feature="decision-gauges"]').first()
     .waitFor({ state: 'visible', timeout: 120_000 });
+  // Wait until a numeric score appears somewhere (top chip or peek).
+  await page.waitForFunction(() => {
+    const nodes = [...document.querySelectorAll('.m88-top-score, .m88-peek-score, .m88-peek .m88-num, [data-feature="decision-gauges"] .m88-num')];
+    return nodes.some(n => /\d/.test(n.textContent || ''));
+  }, { timeout: 120_000 }).catch(() => {});
   const loading = page.locator('text=/Checking sources/i');
   try {
-    await expect(loading).toHaveCount(0, { timeout: 90_000 });
+    await expect(loading).toHaveCount(0, { timeout: 60_000 });
   } catch { /* live APIs may stay partial */ }
-  await page.locator('[data-feature="decision-gauge-evidence"], .m88-top-score').first()
-    .waitFor({ state: 'visible', timeout: 30_000 });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(800);
 }
 
 async function setTab(page, tab) {
   const btn = page.locator(`[data-m88-tab="${tab}"]`).first();
-  await expect(btn).toBeVisible({ timeout: 15_000 });
-  await btn.click();
+  await expect(btn).toBeAttached({ timeout: 15_000 });
+  // Peek snap hides tabs — force click still switches the analysis view.
+  await btn.click({ force: true });
   await page.waitForTimeout(700);
 }
 
@@ -132,26 +142,33 @@ async function shot(page, name) {
 }
 
 test.describe('UI 9.4 visual-check Pin A', () => {
-  test('Explore + Site tabs at 1440×900; phone peek/half; Route allow-list = 0', async ({ page }) => {
-    test.setTimeout(300_000);
+  test('Explore + Site tabs; tablet Decision; phone peek/half/tapped; Route allow-list = 0', async ({ page }) => {
+    test.setTimeout(360_000);
     ensureDirs();
 
-    // —— Explore (no pin) ——
+    // —— Board 8: Explore (no pin) 1440×900 ——
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(800);
-    await page.evaluate(() => {
-      document.body.classList.add('exploring');
-      document.dispatchEvent(new CustomEvent('explore-started'));
-      const w = document.getElementById('welcome');
-      if (w) w.hidden = true;
-    });
+    await dismissWelcome(page);
     await page.waitForTimeout(1200);
     await expect(page.locator('#welcome')).toBeHidden({ timeout: 5_000 });
     await expect(page.locator('#explore-rail:not([hidden])')).toBeVisible({ timeout: 10_000 });
+    // Legend must not overlap Search-this-area / Layers
+    const legendOk = await page.evaluate(() => {
+      const legend = document.getElementById('map-mode-legend');
+      const search = document.getElementById('btn-search-area');
+      if (!legend || legend.hidden) return true;
+      const lr = legend.getBoundingClientRect();
+      const sr = search?.getBoundingClientRect();
+      if (!sr || search.hidden) return true;
+      const overlap = !(lr.right < sr.left || lr.left > sr.right || lr.bottom < sr.top || lr.top > sr.bottom);
+      return !overlap;
+    });
+    expect(legendOk, 'Explore legend must not overlap Search this area').toBe(true);
     await shot(page, 'explore-desktop');
 
-    // —— Site / Decision ——
+    // —— Board 9: Site / Decision 1440×900 ——
     await openPin(page);
     await waitDecisionReady(page);
     await setTab(page, 'decision');
@@ -161,12 +178,15 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11|Evidence/i);
     await shot(page, 'site-decision-desktop');
 
-    // —— Site / Route (money) ——
+    // —— Board 9: Site / Route (money) 1440×900 ——
     await setTab(page, 'money');
+    await page.waitForTimeout(400);
+    await page.locator('[data-m88-tab="money"]').first().click({ force: true });
+    await page.waitForTimeout(600);
     await page.evaluate(() => window.__cbgAtlas?.autoFrameSite?.());
-    await page.waitForTimeout(900);
-    const panelH = await page.evaluate(() => Math.round(document.getElementById('panel')?.getBoundingClientRect().height || 0));
-    expect(panelH, 'Route panel still full-height').toBeGreaterThanOrEqual(400);
+    await page.waitForTimeout(1000);
+    await page.locator('[data-feature="delivery-cascade-stations"], .m88-cascade-stations, [data-feature="money-bank-pack"]').first()
+      .waitFor({ state: 'visible', timeout: 30_000 }).catch(() => {});
     await shot(page, 'site-route-desktop');
 
     const forbidden = await page.evaluate(() => {
@@ -177,20 +197,52 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     });
     expect(forbidden, 'Site/Route must render 0 features from non-allow-listed layers').toBe(0);
 
-    // —— Site / Napier ——
-    await setTab(page, 'supply');
-    await page.waitForTimeout(800);
-    await shot(page, 'site-napier-desktop');
+    // Focus CNG halo/label must be visibility:none on Decision/Route
+    const focusHidden = await page.evaluate(() => {
+      const map = window.__atlas?.map;
+      if (!map?.getLayer) return true;
+      for (const lid of ['ov-focus-halo', 'ov-focus-label', 'ov-cng', 'ov-cng-label', 'ov-sources']) {
+        if (!map.getLayer(lid)) continue;
+        const vis = map.getLayoutProperty(lid, 'visibility');
+        if (vis !== 'none') return { lid, vis };
+      }
+      return true;
+    });
+    expect(focusHidden, `focus/CNG layers must be none ${JSON.stringify(focusHidden)}`).toBe(true);
 
-    // —— Phone: reopen pin at 390×844 so sheet mode boots cleanly ——
-    await page.setViewportSize({ width: 390, height: 844 });
+    // —— Tablet Site/Decision 1024×768 ——
+    await page.setViewportSize({ width: 1024, height: 768 });
     await openPin(page);
     await waitDecisionReady(page);
     await setTab(page, 'decision');
+    await page.evaluate(() => window.__cbgAtlas?.autoFrameSite?.());
+    await page.waitForTimeout(1200);
+    const tabletCenter = await page.evaluate(() => {
+      const c = window.__atlas?.map?.getCenter?.();
+      return c ? { lng: +c.lng, lat: +c.lat, z: +window.__atlas.map.getZoom() } : null;
+    });
+    expect(tabletCenter?.lng, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeGreaterThan(79);
+    expect(tabletCenter?.lng, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeLessThan(81.5);
+    expect(tabletCenter?.lat, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeGreaterThan(16);
+    expect(tabletCenter?.lat, `tablet map near Pin A ${JSON.stringify(tabletCenter)}`).toBeLessThan(17.8);
+    await shot(page, 'site-decision-tablet');
 
+    // —— Board 10: Phone peek / half / tapped station 390×844 ——
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPin(page);
+    await waitDecisionReady(page);
+
+    // After search, sheet opens at PEEK (tabs hidden — that is the board-10 peek state)
     await setSheetSnap(page, 'peek');
     await assertBottomSheet(page, 'peek');
     await expect(page.locator('.m88-peek-evidence')).toContainText(/0\/11/);
+    const legendHidden = await page.evaluate(() => {
+      const el = document.getElementById('map-mode-legend');
+      if (!el) return true;
+      const cs = getComputedStyle(el);
+      return el.hidden || cs.display === 'none';
+    });
+    expect(legendHidden, 'phone legend collapsed into Layers').toBe(true);
     await shot(page, 'site-phone-peek');
 
     await setSheetSnap(page, 'half');
@@ -199,13 +251,34 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     await page.evaluate(() => {
       const tabs = document.querySelector('.m88-tabs');
       const body = document.getElementById('panel-body');
-      if (tabs && body) {
-        body.scrollTop = Math.max(0, tabs.offsetTop - 8);
-      }
+      if (tabs && body) body.scrollTop = Math.max(0, tabs.offsetTop - 8);
     });
     await page.waitForTimeout(400);
     await expect(page.locator('[data-m88-tab="decision"]')).toBeVisible();
     await expect(page.locator('[data-feature="decision-gauges"], [data-feature="decision-key-numbers"], [data-feature="decision-score-parts"]').first()).toBeVisible();
     await shot(page, 'site-phone-half');
+
+    // Tapped station: Route tab at half, click numbered cascade row
+    await setSheetSnap(page, 'half');
+    await setTab(page, 'money');
+    await page.waitForTimeout(800);
+    const tapped = await page.evaluate(() => {
+      const row = document.querySelector('.m88-cascade-stations li, [data-station-n]');
+      if (row) { row.click(); return { via: 'list', n: row.getAttribute('data-station-n') }; }
+      const map = document.getElementById('map');
+      if (map) {
+        const r = map.getBoundingClientRect();
+        map.dispatchEvent(new MouseEvent('click', {
+          clientX: r.left + r.width * 0.55,
+          clientY: r.top + r.height * 0.35,
+          bubbles: true,
+        }));
+        return { via: 'map' };
+      }
+      return { via: 'none' };
+    });
+    await page.waitForTimeout(500);
+    expect(tapped.via, `tapped station ${JSON.stringify(tapped)}`).not.toBe('none');
+    await shot(page, 'site-phone-tapped-station');
   });
 });

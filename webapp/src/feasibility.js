@@ -45,7 +45,7 @@ import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} f
 import {applyTabPreset} from './map-tab-presets.js';
 import {paintDelta,getGhostPin} from './pin-compare.js';
 import {pushAtlasState} from './map-url-state.js';
-import {setSiteRouteOverlay} from './map-modes.js';
+import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, applyRegistryVisibility} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
@@ -155,25 +155,20 @@ export function mountFeasibility(el, pt, opts = {}) {
     opts.onScore?.(scoreNow);
     if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
     app._lastAnalysis=opts.analysis||app._lastAnalysis;
-    // Route overlay from cascade plan / tap-off when available.
+    app._lastScored=A;
+    // Route overlay: numbered stations = chosen routes[] cascadeStations exactly.
     const tap=opts.analysis?.tapoff?.f;
     const routeMode=I.deliveryMode||A?.basisRoute||null;
-    const outlets=(A?.estimate?.procurement?.cascadePlan?.outlets||opts.analysis?.cascadeOutlets||[]).slice(0,24);
-    const stations=routeMode==='trunk'?[]:outlets.map((o,i)=>({
-      id:o.id||o.name||`s${i}`,
-      coordinates:o.lon!=null?[o.lon,o.lat]:(o.coordinates||o.f?.geometry?.coordinates||null),
-      label:String(i+1),
-      name:o.name||o.label,
-      fullName:o.name||o.label||`Station ${i+1}`,
-      color:'#1a73e8',
-    })).filter(s=>s.coordinates);
+    const stations=stationsFromAnalysis(opts.analysis,routeMode,A);
     const sub=opts.analysis?.power?.lead||A?.estimate?.power?.lead;
     setSiteRouteOverlay({
       tapoff:tap?{coordinates:tap.geometry.coordinates,label:tap.properties?.name||'Tap-off'}:null,
       stations,
+      alternatives:[],
       substation:sub?.c||sub?.at?{coordinates:sub.c||sub.at,label:sub.name||'33 kV',fullName:sub.name||'33 kV substation'}:null,
       routeMode,
     });
+    try{applyRegistryVisibility();autoFrameSite();}catch{/* map / DOM stubs in unit tests */}
     pushAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
     I={...A.inputs,evidenceFactorProofs:I.evidenceFactorProofs||A.inputs.evidenceFactorProofs||{},confirmedFactorIds:I.confirmedFactorIds||A.inputs.confirmedFactorIds||[]};
@@ -247,7 +242,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
     unwireResponsive?.();
     unwireResponsive=wireResponsiveShell(el);
-    if(typeof document?.getElementById==='function')openSheet(document.getElementById('panel'));
+    // Phone: after search / assessment settle, sheet opens at PEEK (not full workspace).
+    if(typeof document?.getElementById==='function')openSheet(document.getElementById('panel'),{snap:'peek'});
     enhanceTablesToCards(el);
     const basisLoad=A.basisNeeds||A.needs;
     const snapshot={estimation:{version:estimates.version,procurement:estimates.procurement,records:estimates.records,groundwater:estimates.groundwater,coverage:estimates.coverage,warnings:estimates.warnings,history,scoreRange:S.range,unresolvedRange:S.unresolvedRange,load:estimates.load&&{kwhDay:basisLoad.kwhDay??estimates.load.kwhDay,kwhKg:estimates.load.kwhKg,kva:basisLoad.kva??estimates.load.kva,transformerKva:estimates.load.transformerKva,components:estimates.load.components.map(c=>({id:c.id,kwhKg:c.kwhKg}))},power:{selected:estimates.power.options?.selected||null,tariffVerified:estimates.tariffVerified},water:{value:estimates.water.value,status:estimates.water.status,factors:estimates.water.factors}},version:4,modelVersion:S.modelVersion,score:S.score,decision:D.title,investigate:D.investigate,confidence:D.confidence,evidenceIndex:D.evidence,constraints:D.constraints,strategy:S.strategy,basisRoute:A.basisRoute||null,sensitivity:A.sensitivity&&{rows:A.sensitivity.rows.map(({path,label,low,high,marginLow,marginHigh,swing,changesDecision})=>({path,label,low,high,marginLow,marginHigh,swing,changesDecision})),unresolved:A.sensitivity.unresolved},assessedAt:new Date().toISOString(),inputs:I,parts:S.parts,gates:S.gates,gaContext:opts.analysis?.ga,economics:basisC,planEconomics:A.economics,investment:investmentSummary(A.investment),sources:{land:live.land?.source,groundwater:live.gw?.sources,power:live.osm?.fetched,industry:live.industries?.sources,governmentUtilities:live.utilities?.sources},industrySummary:live.industries?.summary,gaps:D.gaps};
@@ -397,8 +393,11 @@ export function mountFeasibility(el, pt, opts = {}) {
       const changed = f.length !== lastPts.length;
       lastPts = f;
       if (changed) { const box = el.querySelector('[data-wells-strip]'); if (box) box.innerHTML = wellsStrip(); }
+      // showFocus paints CNG into ov-focus-pts — re-hide non-allow-listed layers.
+      applyRegistryVisibility();
     });
     setFocusView({ land: view.land, groups: [...view.groups] });
+    applyRegistryVisibility();
   }
 
 

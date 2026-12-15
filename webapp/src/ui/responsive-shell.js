@@ -232,11 +232,15 @@ export function bindSheetDrag(panel = panelEl()) {
   };
 }
 
-export function openSheet(panel = panelEl()) {
+/**
+ * Open the phone/tablet sheet. Prefer snap:'peek' after a search so the map stays
+ * visible with name/score/margin/bankable/evidence only.
+ */
+export function openSheet(panel = panelEl(), { snap } = {}) {
   if (!browserDom() || !panel) return;
   const sheet = isSheetMode();
   document.body.classList.toggle('m88-sheet-mode', sheet);
-  if (sheet) applySnap(panel.dataset.sheetSnap || rememberedSnap());
+  if (sheet) applySnap(snap || panel.dataset.sheetSnap || 'peek');
   else {
     panel.style.removeProperty('--sheet-snap');
     delete panel.dataset.sheetSnap;

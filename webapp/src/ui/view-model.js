@@ -657,6 +657,27 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       flipsIf: chosenRoute?.flipsIf || A?.routePlan?.flipsIf || [],
       cascade: {
         stations: chosenRoute?.cascadeStations ?? A?.routePlan?.cascadeDetail?.stations?.length ?? null,
+        // Numbered list matching map ov-site-stations (routes[] station count + coords).
+        stationList: (() => {
+          const kRaw = chosenRoute?.cascadeStations;
+          const k = Number.isFinite(+kRaw) && +kRaw > 0 ? Math.round(+kRaw) : null;
+          if (chosenRoute?.mode === 'trunk' && !(chosenRoute.kgDayCascade > 0)) return [];
+          const rows = A?.routePlan?.cascadeDetail?.alloc?.rows;
+          const listed = A?.inputs?.cascadeStations
+            || A?.estimate?.inputs?.cascadeStations
+            || [];
+          const src = Array.isArray(rows) && rows.length ? rows : listed;
+          const limited = k != null ? src.slice(0, k) : src.slice(0, 24);
+          return limited.map((s, i) => ({
+            n: i + 1,
+            name: s.name || s.label || `Station ${i + 1}`,
+            km: s.roadKm ?? s.straightKm ?? s.d ?? null,
+            kgDay: s.kgDay ?? null,
+            type: s.type || null,
+            lon: s.lon ?? s.coordinates?.[0] ?? null,
+            lat: s.lat ?? s.coordinates?.[1] ?? null,
+          })).filter(s => s.lon != null && s.lat != null);
+        })(),
         trips: A?.estimate?.inputs?.cascadePlan?.tripsPerDay
           ?? A?.basisInputs?.cascadeLogistics?.tripsPerDay ?? null,
         trucks: A?.basisInputs?.cascadeLogistics?.trucks

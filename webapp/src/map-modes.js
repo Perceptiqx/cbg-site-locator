@@ -11,14 +11,19 @@ import { setNapierLandVisible, setNapierZoneVisible, napierHexFeatureCount, park
 import { circle, km } from './lib/geo.js';
 import { PLANT_STATUS_COLORS } from './config/layers.js';
 import { applyTabPreset, applyPermanentAllowList, getActiveMapTab, presetForTab } from './map-tab-presets.js';
-import { allowListFor, SITE_ROUTE_FORBIDDEN, mapLayerIdsForRegistry, VISIBLE_KEYS, EXPLORE_FUEL_ALLOW } from './map-layer-registry.js';
+import {
+  allowListFor, SITE_ROUTE_FORBIDDEN, mapLayerIdsForRegistry, VISIBLE_KEYS,
+  EXPLORE_FUEL_ALLOW, REGISTRY_IDS, MAP_LAYER_CATALOG,
+} from './map-layer-registry.js';
 import { FONT, FONT_BOLD } from './config/basemaps.js';
+import { SNAPS } from './ui/responsive-shell.js';
 
 export const MAP_MODE = { explore: 'explore', site: 'site' };
 
 const HOMES_M = 0.3; // 300 m
 const FRAME_KM = 25;
 const EMPTY = { type: 'FeatureCollection', features: [] };
+const FUEL_MIN_ZOOM = 11;
 
 const SYNTHETIC_LAYERS = [
   'ov-homes', 'ov-homes-label',
@@ -44,8 +49,15 @@ export function getSitePin() {
   return sitePt;
 }
 
+function browserDom() {
+  return typeof document !== 'undefined'
+    && typeof document.getElementById === 'function'
+    && typeof document.createElement === 'function'
+    && typeof document.body?.appendChild === 'function';
+}
+
 function ensureChrome() {
-  if (typeof document === 'undefined') return;
+  if (!browserDom()) return;
   if (!exploreRail) {
     exploreRail = document.getElementById('explore-rail');
     if (!exploreRail) {
@@ -82,7 +94,15 @@ function ensureChrome() {
 
 function ensureSiteOverlays() {
   const map = app.map;
-  if (!map?.getSource || map.getSource('ov-homes')) return;
+  if (!map?.getSource) return;
+  // MapLibre throws if addSource runs before the basemap style finishes loading.
+  if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) {
+    map.once?.('load', () => { try { ensureSiteOverlays(); } catch { /* */ } });
+    map.once?.('idle', () => { try { ensureSiteOverlays(); } catch { /* */ } });
+    return;
+  }
+  if (map.getSource('ov-homes')) return;
+  try {
   map.addSource('ov-homes', { type: 'geojson', data: EMPTY });
   map.addLayer({
     id: 'ov-homes', type: 'line', source: 'ov-homes',
@@ -111,19 +131,20 @@ function ensureSiteOverlays() {
   map.addLayer({
     id: 'ov-site-stations', type: 'circle', source: 'ov-site-stations',
     paint: {
-      'circle-radius': ['case', ['==', ['get', 'selected'], 1], 14, 8],
+      'circle-radius': ['case', ['==', ['get', 'selected'], 1], 16, 11],
       'circle-color': ['coalesce', ['get', 'color'], '#1a73e8'],
-      'circle-stroke-color': '#fff', 'circle-stroke-width': 2,
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5,
     },
   });
   map.addLayer({
     id: 'ov-site-stations-label', type: 'symbol', source: 'ov-site-stations',
     layout: {
+      // Numbers sit in the circle so they match the panel cascade list 1..n.
       'text-field': ['get', 'label'], 'text-font': FONT_BOLD, 'text-size': 12,
-      'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true,
-      'text-allow-overlap': false, 'text-max-width': 6,
+      'text-offset': [0, 0], 'text-anchor': 'center', 'text-optional': false,
+      'text-allow-overlap': true, 'text-ignore-placement': true, 'text-max-width': 4,
     },
-    paint: { 'text-color': '#202124', 'text-halo-color': '#fff', 'text-halo-width': 1.6 },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': '#1a73e8', 'text-halo-width': 0.2 },
   });
   // Competitor CBG plants ≤25 km — small faded dots; labels on hover only (empty text-field).
   map.addSource('ov-competitors', { type: 'geojson', data: EMPTY });
@@ -159,6 +180,9 @@ function ensureSiteOverlays() {
       'fill-opacity': 0.28,
     },
   }, map.getLayer('ov-states-fill') ? 'ov-states-fill' : undefined);
+  } catch (err) {
+    console.warn('ensureSiteOverlays', err?.message || err);
+  }
 }
 
 /** Clusters only for CBG plants (never CNG / industries / etc.). */
@@ -174,46 +198,74 @@ function setClusterVisible(on) {
   }
 }
 
-function setSyntheticVisibility(allow) {
+/** Set visibility on every MapLibre layer owned by a registry key. */
+function setRegistryLayerVisibility(id, on) {
   const map = app.map;
   if (!map?.getLayer) return;
-  const want = {
-    'ov-homes': allow.has('ov-homes'),
-    'ov-homes-label': allow.has('ov-homes'),
-    'ov-site-route': allow.has('ov-site-route'),
-    'ov-site-stations': allow.has('ov-site-stations'),
-    'ov-site-stations-label': allow.has('ov-site-stations'),
-    'ov-competitors': allow.has('ov-competitors'),
-    'ov-competitors-label': allow.has('ov-competitors'),
-    'ov-suitability': allow.has('ov-suitability'),
-  };
-  for (const [lid, on] of Object.entries(want)) {
-    if (map.getLayer(lid)) {
-      try { map.setLayoutProperty(lid, 'visibility', on ? 'visible' : 'none'); } catch { /* style swap */ }
-    }
+  const lids = mapLayerIdsForRegistry(id, layerIds);
+  for (const lid of lids) {
+    if (!map.getLayer(lid)) continue;
+    try { map.setLayoutProperty(lid, 'visibility', on ? 'visible' : 'none'); } catch { /* style swap */ }
   }
 }
 
-/** Apply full registry allow-list for mode + tab. Hidden = not faded. */
+/**
+ * Apply full registry allow-list for mode + tab. Hidden = not faded.
+ * Walks every catalogued registry id (focus CNG halo/labels, napier hatch, li-*, links…).
+ */
 export function applyRegistryVisibility(modeArg = mode, tabArg = getActiveMapTab()) {
   const allow = applyPermanentAllowList(modeArg, tabArg);
-  setSyntheticVisibility(allow);
+  const map = app.map;
+  for (const id of REGISTRY_IDS) {
+    // Permanent keys already toggled via setVisible; still force MapLibre companions.
+    setRegistryLayerVisibility(id, allow.has(id));
+  }
+  // Competitor labels always off (dots only; hover tooltip via map-selection).
+  if (map?.getLayer?.('ov-competitors-label')) {
+    try { map.setLayoutProperty('ov-competitors-label', 'visibility', 'none'); } catch { /* */ }
+  }
+  // Extra catalog keys not in REGISTRY_IDS alias list
+  for (const id of Object.keys(MAP_LAYER_CATALOG)) {
+    if (REGISTRY_IDS.includes(id)) continue;
+    if (id === 'ov-competitors-label') continue;
+    setRegistryLayerVisibility(id, allow.has(id));
+  }
   if (modeArg === MAP_MODE.explore) {
     setClusterVisible(true);
     applyExploreZoomGates();
+    setBasemapPoiVisible(true);
   } else {
     setClusterVisible(false);
+    // Site: force fuel permanent layers off even if customise raced.
+    for (const id of EXPLORE_FUEL_ALLOW) setRegistryLayerVisibility(id, false);
+    // Hide basemap fuel/POI symbol labels so Site mode stays quiet (boards 9–10).
+    setBasemapPoiVisible(false);
   }
   return allow;
 }
 
-/** CNG / fuel / CGD icons hidden below zoom 10 in Explore. */
+/** Hide OpenMapTiles / OpenFreeMap POI & fuel labels in Site mode. */
+function setBasemapPoiVisible(on) {
+  const map = app.map;
+  if (!map?.getStyle || !map.getLayer) return;
+  let layers = [];
+  try { layers = map.getStyle()?.layers || []; } catch { return; }
+  for (const layer of layers) {
+    const id = layer?.id || '';
+    if (!id || id.startsWith('ov-') || id.startsWith('li-')) continue;
+    if (layer.type !== 'symbol' && layer.type !== 'circle') continue;
+    if (!/poi|fuel|station|amenity|shop|parking|bus|rail|airport|golf|park|attraction/i.test(id)) continue;
+    try { map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); } catch { /* */ }
+  }
+}
+
+/** CNG / fuel / CGD icons hidden below zoom 11 in Explore. */
 function applyExploreZoomGates() {
   const map = app.map;
   if (!map?.getZoom || mode !== MAP_MODE.explore) return;
-  const showFuel = map.getZoom() >= 10;
+  const showFuel = map.getZoom() >= FUEL_MIN_ZOOM;
   for (const id of EXPLORE_FUEL_ALLOW) {
-    const lids = layerIds[id] || [];
+    const lids = mapLayerIdsForRegistry(id, layerIds);
     const on = showFuel && (app.visible[id] !== false);
     for (const lid of lids) {
       if (!map.getLayer(lid)) continue;
@@ -276,6 +328,13 @@ export function setSiteRouteOverlay({ tapoff, stations = [], alternatives = [], 
   ensureSiteOverlays();
   const map = app.map;
   if (!map || !sitePt) return;
+  if (!map.getSource?.('ov-site-stations')) {
+    // Style still loading — retry once overlays exist.
+    map.once?.('load', () => {
+      try { setSiteRouteOverlay({ tapoff, stations, alternatives, substation, routeMode }); } catch { /* */ }
+    });
+    return;
+  }
   const showStations = routeMode !== 'trunk';
   const lines = [];
   const pts = [];
@@ -415,9 +474,19 @@ export function refreshExploreList() {
     </div>`;
 }
 
+function isPhoneViewport() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)')?.matches;
+}
+
 function renderLegend(preset) {
   ensureChrome();
   if (!legendEl) return;
+  // Phone: legend collapses into the Layers button — never overlap chrome.
+  if (isPhoneViewport()) {
+    legendEl.hidden = true;
+    legendEl.innerHTML = '';
+    return;
+  }
   const layers = [];
   if (mode === MAP_MODE.explore) {
     layers.push(['Gas trunk', '#f9ab00'], ['Operational', '#188038'], ['Under construction', '#f29900'], ['Registered', '#1a73e8'], ['Suitability', '#34a853']);
@@ -448,46 +517,68 @@ export function getPanelPadWidth() {
   return Math.min(raw, cap);
 }
 
-/** Keep the pin visually centred in the map area not covered by the left panel. */
+/**
+ * fitBounds / setPadding insets so the pin lands in the centre of the *visible* map:
+ * desktop left panel → left = panel + 24; tablet right dock → right = panel + 24;
+ * phone sheet → bottom = peek height.
+ */
+export function framePadding() {
+  const top = 72;
+  let left = 32;
+  let right = 32;
+  let bottom = 48;
+  if (typeof document === 'undefined') return { top, bottom, left, right };
+  const panel = document.getElementById('panel');
+  const open = panel?.classList.contains('open') && !panel.classList.contains('minimized');
+  const sheet = document.body.classList.contains('m88-sheet-mode') || isPhoneViewport();
+  if (open && sheet) {
+    const vh = window.innerHeight || 844;
+    bottom = Math.round(vh * (SNAPS.peek / 100)) + 24;
+    return { top: 56, bottom, left: 16, right: 16 };
+  }
+  if (open) {
+    const w = getPanelPadWidth() + 24;
+    const pr = panel.getBoundingClientRect();
+    const vw = window.innerWidth || 1440;
+    // Tablet right-dock: panel sits in the right half of the viewport.
+    if (pr.left > vw * 0.45) right = Math.max(48, w);
+    else left = Math.max(48, w);
+  }
+  return { top, bottom, left, right };
+}
+
+/** Keep the pin visually centred in the map area not covered by the panel / sheet. */
 export function syncMapPadding() {
   const map = app.map;
   if (!map?.setPadding || typeof document === 'undefined') return;
-  const panel = document.getElementById('panel');
-  const open = panel?.classList.contains('open') && !panel.classList.contains('minimized');
-  const sheet = document.body.classList.contains('m88-sheet-mode');
-  const w = getPanelPadWidth();
-  const bottom = open && sheet ? Math.round((panel.getBoundingClientRect().height || 0) * 0.5) : 0;
-  map.setPadding({ top: 60, bottom: Math.max(30, bottom), left: w ? w + 24 : 30, right: 30 });
+  try { map.resize?.(); } catch { /* */ }
+  map.setPadding(framePadding());
 }
 
 /**
- * Auto-frame: fitBounds to the 25 km ring (or route stations if wider),
- * padding = panel width + 24 so the pin sits centred in the visible map.
+ * Auto-frame: fitBounds to the 25 km ring.
+ * Called after assessment settles and on every tab / route change.
  */
 export function autoFrameSite(extraCoords = []) {
   const map = app.map;
   if (!map?.fitBounds || !sitePt) return;
+  const pad = framePadding();
   syncMapPadding();
+  // Spec: fitBounds to the 25 km ring (pin centred in the visible map).
   const ring = circle(sitePt, FRAME_KM);
   const lons = [];
   const lats = [];
   for (const c of ring.geometry.coordinates[0]) {
     lons.push(c[0]); lats.push(c[1]);
   }
-  for (const s of lastRouteStations) {
-    if (s?.coordinates) { lons.push(s.coordinates[0]); lats.push(s.coordinates[1]); }
-  }
-  for (const c of extraCoords) {
-    if (c && Number.isFinite(c[0])) { lons.push(c[0]); lats.push(c[1]); }
-  }
-  // Prefer the pin-centred 25 km ring; only expand if route stations sit outside.
-  const pad = getPanelPadWidth() + 24;
   try {
     map.fitBounds(
       [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-      { padding: { top: 72, bottom: 48, left: Math.max(48, pad), right: 32 }, maxZoom: 11.5, duration: 600 },
+      { padding: pad, maxZoom: 11.2, duration: 600 },
     );
-  } catch { /* map stub / empty */ }
+  } catch {
+    try { map.jumpTo?.({ center: sitePt, zoom: 10.5 }); } catch { /* stub */ }
+  }
 }
 
 export function enterExploreMode() {
@@ -520,84 +611,127 @@ export function enterExploreMode() {
   }
 }
 
-function stationsFromAnalysis(analysis, routeMode) {
-  if (routeMode === 'trunk') return [];
-  const outlets = analysis?.cascadeOutlets
+/**
+ * Numbered cascade stations for the chosen routes[] row.
+ * Count = routes[].cascadeStations; coords from cascade station list / alloc rows.
+ */
+export function stationsFromAnalysis(analysis, routeMode, scored = null) {
+  const A = scored || analysis || app._lastScored || {};
+  const routes = A.routes || analysis?.routes || [];
+  const selectedId = A.selectedRouteId || analysis?.selectedRouteId;
+  const chosen = (selectedId && selectedId !== 'best'
+    ? routes.find(r => r.id === selectedId)
+    : null)
+    || routes.find(r => r.chosen)
+    || routes.find(r => r.mode === routeMode)
+    || null;
+  const modeKey = routeMode
+    || chosen?.mode
+    || A.basisRoute
+    || analysis?.basisRoute
+    || null;
+  if (modeKey === 'trunk' || (chosen?.mode === 'trunk' && !(chosen.kgDayCascade > 0))) return [];
+
+  const kRaw = chosen?.cascadeStations;
+  const k = Number.isFinite(+kRaw) && +kRaw > 0 ? Math.round(+kRaw) : null;
+
+  const detailRows = A.routePlan?.cascadeDetail?.alloc?.rows
+    || chosen?._cascade?.alloc?.rows
+    || null;
+  const listed = A.inputs?.cascadeStations
+    || analysis?.cascadeStations
+    || A.estimate?.inputs?.cascadeStations
     || analysis?.estimate?.procurement?.cascadePlan?.outlets
+    || analysis?.cascadeOutlets
     || [];
-  // Prefer explicit cascadeStations list when it carries coordinates (routes[] match).
-  const listed = analysis?.cascadeStations;
-  const src = Array.isArray(listed) && listed.some(s => s?.coordinates || s?.lon != null)
-    ? listed
-    : outlets;
-  return src.slice(0, 24).map((o, i) => ({
+  const src = Array.isArray(detailRows) && detailRows.length
+    ? detailRows
+    : (Array.isArray(listed) ? listed : []);
+  const limited = k != null ? src.slice(0, k) : src.slice(0, 24);
+  return limited.map((o, i) => ({
     id: o.id || o.name || `s${i}`,
-    coordinates: o.lon != null ? [o.lon, o.lat] : (o.coordinates || o.f?.geometry?.coordinates || null),
+    coordinates: o.lon != null ? [+o.lon, +o.lat] : (o.coordinates || o.f?.geometry?.coordinates || null),
     label: String(i + 1),
     name: o.name || o.label,
     fullName: o.name || o.label || `Station ${i + 1}`,
+    roadKm: o.roadKm ?? o.straightKm ?? o.d ?? null,
     color: '#1a73e8',
-  })).filter(s => s.coordinates);
+  })).filter(s => s.coordinates && Number.isFinite(s.coordinates[0]));
 }
 
-export function enterSiteMode(pt, { analysis, routeMode, frame = true } = {}) {
-  const entering = mode !== MAP_MODE.site;
-  mode = MAP_MODE.site;
-  sitePt = pt;
-  if (typeof document !== 'undefined') {
-    document.body?.classList.add('map-mode-site');
-    document.body?.classList.remove('map-mode-explore');
-  }
-  ensureChrome();
-  ensureSiteOverlays();
-  if (exploreRail) exploreRail.hidden = true;
-  if (searchBtn) searchBtn.hidden = true;
+export function getLastRouteStations() {
+  return lastRouteStations.slice();
+}
 
-  if (entering) {
-    parkNapierHex();
-    setNapierLandVisible(false);
-  }
-
-  try { setPinRings(pt); } catch { /* map stub */ }
-  setHomesRing(pt);
-  setCompetitors(pt);
-
-  const rMode = routeMode
-    || analysis?.basisRoute
-    || analysis?.inputs?.deliveryMode
-    || app._lastAnalysis?.basisRoute
-    || null;
-  const tap = analysis?.tapoff?.f;
-  const stations = stationsFromAnalysis(analysis, rMode);
-  const sub = analysis?.power?.lead || analysis?.osm?.substations?.[0];
-  setSiteRouteOverlay({
-    tapoff: tap ? { coordinates: tap.geometry.coordinates, label: tap.properties?.name || 'Tap-off' } : null,
-    stations,
-    alternatives: (analysis?.cng ? [analysis.cng] : []).filter(x => x?.f).map(x => ({
-      coordinates: x.f.geometry.coordinates, label: x.f.properties?.name,
-    })),
-    substation: sub?.c || sub?.at
-      ? { coordinates: sub.c || sub.at, label: sub.name || '33 kV', fullName: sub.name || '33 kV substation' }
-      : null,
-    routeMode: rMode,
-  });
-
-  const tab = getActiveMapTab();
+export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } = {}) {
+  // Never throw into panel open / analysis-opened — MapLibre style may still be loading.
   try {
-    const preset = entering ? applyTabPreset(tab) : presetForTab(tab);
-    applyRegistryVisibility(MAP_MODE.site, tab);
-    parkNapierHex();
-    if (!preset.overlays?.napierLand) setNapierLandVisible(false);
-    renderLegend(preset);
-  } catch {
-    parkNapierHex();
-    applyRegistryVisibility(MAP_MODE.site, tab);
-  }
+    const entering = mode !== MAP_MODE.site;
+    mode = MAP_MODE.site;
+    sitePt = pt;
+    if (typeof document !== 'undefined') {
+      document.body?.classList.add('map-mode-site');
+      document.body?.classList.remove('map-mode-explore');
+    }
+    ensureChrome();
+    ensureSiteOverlays();
+    if (exploreRail) exploreRail.hidden = true;
+    if (searchBtn) searchBtn.hidden = true;
 
-  syncMapPadding();
-  if (frame) autoFrameSite();
-  if (typeof document !== 'undefined') {
-    document.dispatchEvent(new CustomEvent('map-mode', { detail: { mode, pt } }));
+    if (entering) {
+      try { parkNapierHex(); } catch { /* */ }
+      try { setNapierLandVisible(false); } catch { /* style loading */ }
+    }
+
+    try { setPinRings(pt); } catch { /* map stub */ }
+    try { setHomesRing(pt); } catch { /* */ }
+    try { setCompetitors(pt); } catch { /* */ }
+
+    const rMode = routeMode
+      || scored?.basisRoute
+      || analysis?.basisRoute
+      || analysis?.inputs?.deliveryMode
+      || app._lastAnalysis?.basisRoute
+      || null;
+    const tap = analysis?.tapoff?.f;
+    const stations = stationsFromAnalysis(analysis, rMode, scored || app._lastScored);
+    const sub = analysis?.power?.lead || analysis?.osm?.substations?.[0] || scored?.estimate?.power?.lead;
+    // Never paint fuel/CNG outside the chosen route stations (no faint alt lines).
+    try {
+      setSiteRouteOverlay({
+        tapoff: tap ? { coordinates: tap.geometry.coordinates, label: tap.properties?.name || 'Tap-off' } : null,
+        stations,
+        alternatives: [],
+        substation: sub?.c || sub?.at
+          ? { coordinates: sub.c || sub.at, label: sub.name || '33 kV', fullName: sub.name || '33 kV substation' }
+          : null,
+        routeMode: rMode,
+      });
+    } catch { /* */ }
+
+    const tab = getActiveMapTab();
+    try {
+      const preset = entering ? applyTabPreset(tab) : presetForTab(tab);
+      applyRegistryVisibility(MAP_MODE.site, tab);
+      try { parkNapierHex(); } catch { /* */ }
+      if (!preset.overlays?.napierLand) {
+        try { setNapierLandVisible(false); } catch { /* */ }
+      }
+      renderLegend(preset);
+    } catch {
+      try { parkNapierHex(); } catch { /* */ }
+      try { applyRegistryVisibility(MAP_MODE.site, tab); } catch { /* */ }
+    }
+
+    try { syncMapPadding(); } catch { /* */ }
+    if (frame) {
+      try { autoFrameSite(); } catch { /* */ }
+    }
+    if (typeof document !== 'undefined') {
+      document.dispatchEvent(new CustomEvent('map-mode', { detail: { mode, pt } }));
+    }
+  } catch (err) {
+    console.warn('enterSiteMode', err?.message || err);
   }
 }
 
@@ -613,13 +747,29 @@ export function initMapModes() {
   const pinAlready = app.selected?.point
     || (app.selected?.f?.geometry?.type === 'Point' ? app.selected.f.geometry.coordinates : null);
   const panelOpen = typeof document !== 'undefined' && document.getElementById('panel')?.classList.contains('open');
-  if (pinAlready || panelOpen) enterSiteMode(pinAlready || sitePt || [0, 0], { analysis: app._lastAnalysis || null });
+  if (pinAlready || panelOpen) enterSiteMode(pinAlready || sitePt || [0, 0], { analysis: app._lastAnalysis || null, scored: app._lastScored || null });
   else enterExploreMode();
+
+  // If Site mode started before the basemap style finished, rebuild overlays once idle.
+  app.map?.once?.('idle', () => {
+    try {
+      ensureSiteOverlays();
+      if (mode === MAP_MODE.site && sitePt) {
+        enterSiteMode(sitePt, {
+          analysis: app._lastAnalysis || null,
+          scored: app._lastScored || null,
+          frame: true,
+        });
+      } else if (mode === MAP_MODE.explore) {
+        applyRegistryVisibility(MAP_MODE.explore);
+      }
+    } catch { /* */ }
+  });
 
   document.addEventListener('analysis-opened', () => {
     const pt = app.selected?.point
       || (app.selected?.f?.geometry?.type === 'Point' ? app.selected.f.geometry.coordinates : null);
-    if (pt) enterSiteMode(pt, { analysis: app._lastAnalysis || null });
+    if (pt) enterSiteMode(pt, { analysis: app._lastAnalysis || null, scored: app._lastScored || null });
     syncMapPadding();
   });
   document.addEventListener('analysis-closed', () => {

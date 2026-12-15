@@ -62,6 +62,9 @@ test('UI 9.4 Site/Route allow-list hides statewide CNG/fuel/napier/buffers', () 
   assert.equal(allow.has('cng'), false);
   assert.equal(allow.has('_napierLand'), false);
   assert.equal(allow.has('substations'), false);
+  assert.equal(allow.has('ov-focus-pts'), false, 'CNG focus halo/labels hidden on Route');
+  assert.equal(allow.has('sources'), false, 'industry/feedstock dots hidden');
+  assert.equal(allow.has('_opp'), false, 'pipeline buffer / opp surface hidden');
 });
 
 test('UI 9.4 applyTabPreset switches active tab', () => {

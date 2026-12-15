@@ -165,11 +165,20 @@ body:has(#panel.open) #btn-search-area { display: none !important; }
 /* Phone: keep 44px targets; sheet snaps owned by model884-responsive */
 @media (max-width: 639px) {
   .map-chip-btn, .explore-plant, #btn-search-area { min-height: 44px; }
-  .map-mode-legend { left: 12px; right: 12px; max-width: none; bottom: calc(var(--sheet-snap, 28) * 1dvh + 12px); }
+  /* Legend collapses into Layers button — never overlap map chrome */
+  .map-mode-legend { display: none !important; }
   #explore-rail { top: 120px; left: 12px; right: 12px; width: auto; max-height: 40dvh; }
-  body.m88-sheet-mode:has(#panel.open) .map-mode-legend {
-    bottom: calc(var(--sheet-snap, 60) * 1dvh + 12px);
-  }
+}
+
+/* Explore: legend sits clear of Search-this-area / Layers / attribution */
+body.map-mode-explore .map-mode-legend {
+  left: 16px;
+  right: auto;
+  bottom: 56px;
+  max-width: min(360px, calc(100vw - 120px));
+}
+body.map-mode-explore #btn-search-area {
+  top: 170px;
 }
 
 body.map-mode-site .map-caption { opacity: 0.85; }

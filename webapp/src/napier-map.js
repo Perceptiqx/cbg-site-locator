@@ -147,6 +147,10 @@ async function paintSmoothRaster(geojson) {
 function ensureLayers() {
   const map = app.map;
   if (!map) return;
+  if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) {
+    map.once?.('load', () => { try { ensureLayers(); } catch { /* */ } });
+    return;
+  }
   if (!map.getSource(SRC)) {
     map.addSource(SRC, { type: 'geojson', data: EMPTY });
     map.addLayer({

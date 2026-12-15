@@ -241,7 +241,8 @@ export function setVisible(id, on) {
   const ids = id === '_opp' ? ['ov-opp']
     : id === '_rings' ? ['ov-rings', 'ov-rings-label']
     : id === '_states' ? ['ov-states-fill', 'ov-states-line']
-    : id === '_napierLand' ? ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-zone-line']
+    : id === '_napierLand' ? ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-smooth-img']
+    : id === '_napierZone' ? ['ov-napier-zone-line']
     : layerIds[id] || [];
   if (map?.getLayer) {
     for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');

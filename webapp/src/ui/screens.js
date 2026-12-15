@@ -686,6 +686,7 @@ export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
   const m = vm.money;
   const loanState = whatIfState?.loanState || detailBags.loanState || {};
   return screen('Money', `${moneyHeadlineHTML(vm)}
+    ${cascadeStationListHTML(vm)}
     <div class="m88-actions" data-feature="money-bank-pack">${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"', true)}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
     ${priceToProfitHTML(vm, { detailId: whatIfState?.waterfallDetailId })}
     ${loanCoverHTML(vm, loanState)}
@@ -826,6 +827,22 @@ function cascadeFleetCardHTML(vm) {
     + `<div class="m88-facts">${facts.map(([l, v]) => `<div class="m88-fact"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`);
 }
 
+/** Numbered cascade list — same order/labels as map ov-site-stations (routes[]). */
+function cascadeStationListHTML(vm) {
+  const list = vm.site?.cascade?.stationList || [];
+  if (!list.length) {
+    return section('delivery-cascade-stations', heading('Cascade stations', hint('From routes[] · numbers match the map'))
+      + hint('Waiting for assessment, or this route has no cascade stations.'));
+  }
+  const rows = list.map(s => `<li data-station-n="${s.n}" data-sel-key="site-station:${esc(String(s.n))}">
+    <b class="m88-station-n">${s.n}</b>
+    <span class="m88-station-name">${esc(s.name)}</span>
+    <span class="m88-station-meta">${fin(s.km) ? `${num(s.km, 1)} km` : ''}${fin(s.kgDay) ? ` · ${num(s.kgDay, 0)} kg/day` : ''}</span>
+  </li>`).join('');
+  return section('delivery-cascade-stations', heading('Cascade stations', hint('From routes[] · numbers match the map'))
+    + `<ol class="m88-cascade-stations" data-feature="delivery-cascade-stations">${rows}</ol>`);
+}
+
 function powerWaterCardHTML(vm) {
   const p = vm.site.powerWater || {};
   const facts = [
@@ -855,6 +872,7 @@ export function siteHTML(vm, A, detailBags = {}, opts = {}) {
   const radii = [10, 15, 20, 25, 30, 40, 50], custom = fin(km) && !radii.includes(km);
   return screen('Delivery & site', `${deliveryHeadlinesHTML(vm)}
     ${routesTableHTML(vm)}
+    ${cascadeStationListHTML(vm)}
     ${routeCompareHTML(vm, opts)}
     <div class="m88-pair">${cascadeFleetCardHTML(vm)}${powerWaterCardHTML(vm)}</div>
     ${deliveryMapHTML(vm)}
