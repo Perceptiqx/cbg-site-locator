@@ -7,7 +7,7 @@ import './analysis-workspace.css';
 import './ui/model88.css';
 import './ui/model884-responsive.css';
 import {sharedSitePoint} from './panel-navigation.js';
-import { bindSheetDrag } from './ui/responsive-shell.js';
+import { bindSheetDrag, raiseSheetForContent } from './ui/responsive-shell.js';
 import {initProduct} from './product.js';
 import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
@@ -15,7 +15,7 @@ import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
 import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, setBasemap, onOverlaysReady, waitForBasemapTiles, basemapTilesLoaded } from './mapcore.js';
 import { buildIndex } from './analysis.js';
-import { initPanel, showFeature, showPoint, closePanel } from './panel.js';
+import { initPanel, showFeature, showPoint, closePanel, minimizePanel, restorePanel } from './panel.js';
 import { initSearch } from './search.js';
 import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-panel.js';
 import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
@@ -252,6 +252,9 @@ async function boot() {
     basemapTilesLoaded,
     napierHexFeatureCount,
     inspectSiteStation,
+    minimizePanel,
+    restorePanel,
+    raiseSheetForContent,
     /** Count numbered cascade station features on ov-site-stations (excludes tap-off / SS). */
     countRouteStationsRendered: () => {
       const map = app.map;

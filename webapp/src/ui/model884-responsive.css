@@ -221,9 +221,16 @@ html, body {
   .m88-hint { font-size: 13px; }
 }
 
-/* Peek summary on phone and tablet portrait sheets. */
+/* Peek summary only at peek snap — hide when half/full so tabs/content show. */
 @media (max-width: 1023px) and (orientation: portrait), (max-width: 639px) {
-  .m88-peek { display: flex; }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek,
+  body.m88-sheet-mode #panel.open:not([data-sheet-snap]) .m88-peek {
+    display: flex;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-peek,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="full"] .m88-peek {
+    display: none !important;
+  }
 }
 
 @media (max-width: 639px) {

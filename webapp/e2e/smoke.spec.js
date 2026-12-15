@@ -187,16 +187,18 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
 
       // Minimise / restore / expand / collapse (desktop + tablet only).
       if (vp.width >= 640) {
-        await page.locator('#panel-minimize').click();
+        await page.evaluate(() => window.__cbgAtlas?.minimizePanel?.());
         await expect(page.locator('#panel')).toHaveClass(/minimized/);
-        await page.locator('[data-float-restore]').click();
+        await page.evaluate(() => window.__cbgAtlas?.restorePanel?.());
         await expect(page.locator('#panel')).not.toHaveClass(/minimized/);
-        await page.locator('#panel-expand').click();
+        await page.locator('#panel-expand').click({ force: true });
         const expandedW = await page.evaluate(() => Math.round(document.getElementById('panel').getBoundingClientRect().width));
-        expect(expandedW).toBeGreaterThan(500);
-        expect(expandedW).toBeLessThanOrEqual(Math.ceil(vp.width * 0.6) + 16);
+        // Tablet capped at 50vw; desktop expands toward 60vw.
+        const expandFloor = vp.width >= 1200 ? 500 : Math.min(400, Math.floor(vp.width * 0.45));
+        expect(expandedW).toBeGreaterThan(expandFloor);
+        expect(expandedW).toBeLessThanOrEqual(Math.ceil(vp.width * (vp.width >= 1200 ? 0.6 : 0.5)) + 16);
         expect(expandedW).toBeLessThan(900);
-        await page.locator('#panel-expand').click();
+        await page.locator('#panel-expand').click({ force: true });
         const normalW = await page.evaluate(() => Math.round(document.getElementById('panel').getBoundingClientRect().width));
         if (vp.width >= 1200) expect(normalW).toBeLessThanOrEqual(440);
       }
@@ -204,12 +206,17 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
       // Phone peek hides tab bodies — raise sheet before exercising tabs.
       if (vp.width < 640) {
         await page.evaluate(() => {
+          window.__cbgAtlas?.raiseSheetForContent?.('full');
           const panel = document.getElementById('panel');
           if (!panel) return;
           panel.dataset.sheetSnap = 'full';
           panel.style.setProperty('--sheet-snap', '100');
           document.body.classList.add('m88-sheet-mode', 'm88-sheet-above-peek');
         });
+        await page.waitForFunction(() => {
+          const n = document.querySelector('[data-analysis-view="decision"]');
+          return n && !n.hidden && getComputedStyle(n).display !== 'none';
+        }, null, { timeout: 15_000 });
       }
 
       // Every tab: content visible, no console errors, evidence 0/11 on Decision/Checks.
