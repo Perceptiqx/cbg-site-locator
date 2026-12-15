@@ -560,7 +560,7 @@ export function getPanelPadWidth() {
 /**
  * fitBounds / setPadding insets so the pin lands in the centre of the *visible* map:
  * desktop left panel → left = panel + 24; tablet right dock → right = panel + 24;
- * phone sheet → bottom = peek height.
+ * phone sheet → bottom = actual sheet height (peek/half/full), not always peek.
  */
 export function framePadding() {
   const top = 72;
@@ -573,7 +573,13 @@ export function framePadding() {
   const sheet = document.body.classList.contains('m88-sheet-mode') || isPhoneViewport();
   if (open && sheet) {
     const vh = window.innerHeight || 844;
-    bottom = Math.round(vh * (SNAPS.peek / 100)) + 24;
+    const pr = panel.getBoundingClientRect();
+    const snap = panel.dataset.sheetSnap || 'peek';
+    const snapPct = SNAPS[snap] || SNAPS.peek;
+    // Prefer measured sheet height so half/full keep the pin in the map band.
+    const measured = Math.round(pr.height || 0);
+    const fromSnap = Math.round(vh * (snapPct / 100));
+    bottom = Math.min(vh - 120, Math.max(measured, fromSnap) + 16);
     return { top: 56, bottom, left: 16, right: 16 };
   }
   if (open) {

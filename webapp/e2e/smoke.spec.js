@@ -277,7 +277,7 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
       const napierOff = await page.evaluate(() => window.__cbgAtlas?.napierHexFeatureCount?.() ?? -1);
       expect(napierOff, 'Napier hex must be 0 until toggled').toBe(0);
 
-      // Pin visible in map (not under panel / sheet). On phone, half-sheet so map band shows.
+      // Pin visible in map (not under panel / sheet). On phone, half-sheet + reframe.
       if (vp.width < 640) {
         await page.evaluate(() => {
           const panel = document.getElementById('panel');
@@ -285,9 +285,13 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
           panel.dataset.sheetSnap = 'half';
           panel.style.setProperty('--sheet-snap', '60');
           document.body.classList.add('m88-sheet-mode', 'm88-sheet-above-peek');
+        });
+        // Allow sheet height to settle, then pad+frame so pin sits in the map band.
+        await page.waitForTimeout(400);
+        await page.evaluate(() => {
           window.__cbgAtlas?.autoFrameSite?.();
         });
-        await page.waitForTimeout(800);
+        await page.waitForTimeout(600);
       }
       const pinVisible = await page.evaluate(() => {
         const pin = document.querySelector('.drop-pin');
