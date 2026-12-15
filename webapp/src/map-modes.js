@@ -19,6 +19,7 @@ import {
 import { FONT, FONT_BOLD } from './config/basemaps.js';
 import { SNAPS } from './ui/responsive-shell.js';
 import { CASCADE_PRIORS_90 } from './logistics/cascade.js';
+import { DETOUR } from './delivery-model.js';
 
 export const MAP_MODE = { explore: 'explore', site: 'site' };
 
@@ -311,15 +312,59 @@ function setHomesRing(pt) {
   });
 }
 
-function setPinRings(pt) {
+/**
+ * Straight-line km for the cascade search ring = road maxOneWayKm / detour.
+ * Do not change CASCADE_PRIORS_90.maxOneWayKm; only the map ring uses the detoured radius.
+ */
+export function cascadeReachStraightKm(priors = CASCADE_PRIORS_90, detour = DETOUR.base) {
+  const road = +priors?.maxOneWayKm?.value;
+  const d = +detour > 0 ? +detour : DETOUR.base;
+  if (!(road > 0)) return null;
+  return road / d;
+}
+
+/** True when the chosen route uses cascade outlets (cascade or blend-*). */
+export function routeShowsCascadeReach(routeMode) {
+  const id = String(routeMode || '').toLowerCase();
+  return id === 'cascade' || id.startsWith('blend-') || id.includes('cascade');
+}
+
+/** Legend / ring label — numbers come from config, not literals. */
+export function cascadeReachLabel(straightKm, priors = CASCADE_PRIORS_90) {
+  const n = Number.isFinite(+straightKm) ? Math.round(+straightKm) : null;
+  const unit = priors?.maxOneWayKm?.unit || 'km';
+  return n != null
+    ? `Cascade delivery search reach ≈ ${n} ${unit}`
+    : `Cascade delivery search reach (${priors?.maxOneWayKm?.source || 'maxOneWayKm'})`;
+}
+
+export function napierProcurementRadiusKm(analysis = app._lastAnalysis, scored = app._lastScored) {
+  const live = analysis?.inputs?.radius
+    ?? scored?.inputs?.radius
+    ?? analysis?.scoreInputs?.analysis?.inputs?.radius
+    ?? null;
+  const r = +live;
+  return Number.isFinite(r) && r > 0 ? r : 25;
+}
+
+export function napierProcurementLabel(radiusKm) {
+  const r = Number.isFinite(+radiusKm) ? +radiusKm : 25;
+  return `Napier procurement radius ${r} km`;
+}
+
+function setPinRings(pt, routeMode) {
   clearRings();
   if (!pt) return;
   // Board 9: dark-grey dashed 10 / 25 km rings.
   addRing(pt, 10, '#5f6368');
   addRing(pt, 25, '#5f6368');
-  // Cascade delivery search reach at O.maxOneWayKm (do not change the prior).
-  const cascadeKm = +CASCADE_PRIORS_90?.maxOneWayKm?.value || 100;
-  addRing(pt, cascadeKm, '#1a73e8', `Cascade delivery search reach ≈ ${cascadeKm} km`);
+  // Cascade/blend only: straight-line ring at maxOneWayKm / detour (≈74 km for 100/1.35).
+  if (routeShowsCascadeReach(routeMode)) {
+    const straight = cascadeReachStraightKm();
+    if (straight != null) {
+      addRing(pt, straight, '#1a73e8', cascadeReachLabel(straight));
+    }
+  }
 }
 
 function setCompetitors(pt) {
@@ -519,19 +564,26 @@ function isNarrowLegendViewport() {
   return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)')?.matches;
 }
 
-function legendRows(preset) {
+export function legendRows(preset, { routeMode, napierRadiusKm } = {}) {
   const layers = [];
   if (mode === MAP_MODE.explore) {
     layers.push(['Gas trunk', '#f9ab00'], ['Operational', '#188038'], ['Under construction', '#f29900'], ['Registered', '#1a73e8'], ['Suitability', '#34a853']);
   } else {
     const o = preset?.overlays || {};
-    const cascadeKm = +CASCADE_PRIORS_90?.maxOneWayKm?.value || 100;
-    const napierR = 25;
+    const rMode = routeMode
+      ?? app._lastScored?.basisRoute
+      ?? app._lastAnalysis?.basisRoute
+      ?? app._lastAnalysis?.inputs?.deliveryMode
+      ?? null;
+    const napierR = napierRadiusKm != null ? +napierRadiusKm : napierProcurementRadiusKm();
     if (o.route !== false) layers.push(['Chosen route', '#0b8043']);
     if (o.rings !== false) {
       layers.push(['10 / 25 km', '#5f6368']);
-      layers.push([`Cascade delivery search reach ≈ ${cascadeKm} km`, '#1a73e8']);
-      layers.push([`Napier procurement radius ${napierR} km`, '#0b8043']);
+      if (routeShowsCascadeReach(rMode)) {
+        const straight = cascadeReachStraightKm();
+        layers.push([cascadeReachLabel(straight), '#1a73e8']);
+      }
+      layers.push([napierProcurementLabel(napierR), '#0b8043']);
     }
     if (o.homes) layers.push(['300 m homes', '#c5221f']);
     if (o.napierZone) layers.push(['Procurement zone', '#0b8043']);
@@ -569,7 +621,9 @@ function syncPanelLegend(rowsHtml, customiseBtn) {
 function renderLegend(preset) {
   ensureChrome();
   if (!legendEl) return;
-  const layers = legendRows(preset);
+  const layers = legendRows(preset, {
+    napierRadiusKm: napierProcurementRadiusKm(),
+  });
   const rowsHtml = layers.map(([l, c]) => `<span><i style="--swatch:${c}"></i>${esc(l)}</span>`).join('');
   const customiseBtn = `<button type="button" class="map-chip-btn" id="btn-map-customise">+ Customise</button>`;
   if (isNarrowLegendViewport()) {
@@ -798,16 +852,18 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
       try { setNapierLandVisible(desired); } catch { /* style loading */ }
     });
 
-    try { setPinRings(pt); } catch { /* map stub */ }
-    try { setHomesRing(pt); } catch { /* */ }
-    try { setCompetitors(pt); } catch { /* */ }
-
     const rMode = routeMode
       || scored?.basisRoute
       || analysis?.basisRoute
       || analysis?.inputs?.deliveryMode
+      || scored?.selectedRouteId
+      || analysis?.selectedRouteId
       || app._lastAnalysis?.basisRoute
       || null;
+
+    try { setPinRings(pt, rMode); } catch { /* map stub */ }
+    try { setHomesRing(pt); } catch { /* */ }
+    try { setCompetitors(pt); } catch { /* */ }
     const tap = analysis?.tapoff?.f;
     const stations = stationsFromAnalysis(analysis, rMode, scored || app._lastScored);
     const sub = analysis?.power?.lead || analysis?.osm?.substations?.[0] || scored?.estimate?.power?.lead;
@@ -914,6 +970,10 @@ export function initMapModes() {
       try { renderLegend(presetForTab(getActiveMapTab())); } catch { /* */ }
     });
   }
+  // Live I.radius → Napier procurement legend label.
+  document.addEventListener('catchment-radius-sync', () => {
+    try { renderLegend(presetForTab(getActiveMapTab())); } catch { /* */ }
+  });
   document.addEventListener('click', e => {
     if (e.target?.closest?.('#panel-map-legend #btn-map-customise')) {
       document.dispatchEvent(new CustomEvent('map-customise'));

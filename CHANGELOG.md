@@ -1,5 +1,11 @@
 # Changelog
 
+## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
+
+- **Cascade reach ring:** straight-line radius = `maxOneWayKm / DETOUR.base` (100 / 1.35 ≈ 74 km); label from config; drawn only for `cascade` / `blend-*`.
+- **Napier legend radius:** live `analysis.inputs.radius` (I.radius), not a hard-coded 25.
+- **entry-paths:** one test per path a–m × 5 viewports (13×5) + d2; shared `assertSiteState`; saved-site via `addInitScript`; FAIL or explicit SKIP table (no soft-pass `isVisible` guards).
+
 ## 9.4-S — Map modes stabilisation (2026-12-15)
 
 - **Napier land visibility:** single `napierLandDesired(mode, tab, per-site toggle)` in `napier-visibility.js`. Toggle is session/per-site only — not persisted across sites or reloads. Async `napierGridForPin` callbacks ask that function (no revive from `app.visible._napierLand`).
