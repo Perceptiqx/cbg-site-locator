@@ -220,9 +220,10 @@ test.describe('UI 9.4-S honest smoke (local vite preview or deployed)', () => {
       expect(pageErrors, `pageerror on site open: ${pageErrors.join(' | ')}`).toEqual([]);
       await assertNoHorizontalOverflow(page);
 
-      // Visible toast only — #toast keeps textContent after hide unless cleared.
-      await expect(page.locator('#toast.show')).toHaveCount(0);
-      await expect(page.locator('#toast.show')).not.toContainText(/Couldn't load that base map/i);
+      // #toast is always in the DOM; .show means visible. Do NOT call toContainText on
+      // `#toast.show` when count is 0 — Playwright fails with "element(s) not found".
+      await expect(page.locator('#toast')).not.toHaveClass(/show/);
+      await expect(page.locator('#toast')).not.toHaveText(/Couldn't load that base map/i);
       const basemapId = await page.evaluate(() => window.__atlas?.basemap);
       expect(basemapId, 'must not fall back to light-raster from overlay errors').not.toBe('light-raster');
       expect(basemapId, 'must not be blank/terrain').not.toMatch(/^(blank|terrain)$/);

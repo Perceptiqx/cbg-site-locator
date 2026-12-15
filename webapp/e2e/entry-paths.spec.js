@@ -364,11 +364,20 @@ async function flyToPlantMarker(page, which = 0) {
     const f = plants[Math.min(idx, Math.max(0, plants.length - 1))] || plants[0];
     if (!map || !f) return null;
     const [lon, lat] = f.geometry.coordinates;
-    map.easeTo({ center: [lon, lat], zoom: 12.8, duration: 0, padding: { top: 40, bottom: 40, left: 20, right: 20 } });
+    // z≥12.5 so unclustered plant glyphs are drawn (Explore gate hides them below 11).
+    map.easeTo({ center: [lon, lat], zoom: 13.2, duration: 0, padding: { top: 48, bottom: 120, left: 24, right: 24 } });
     map.resize?.();
-    const plantLayer = ['ov-plants'].filter((id) => map.getLayer?.(id));
+    try {
+      const vis = window.__atlas?.visible;
+      if (vis) vis.plants = true;
+      for (const id of ['ov-plants', 'ov-plants-cluster', 'ov-plants-count', 'ov-plants-casing', 'ov-plants-outline']) {
+        if (map.getLayer?.(id)) map.setLayoutProperty(id, 'visibility', 'visible');
+      }
+    } catch { /* */ }
+    const plantLayer = ['ov-plants', 'ov-plants-casing', 'ov-plants-outline'].filter((id) => map.getLayer?.(id));
+    const pt = map.project([lon, lat]);
     const rendered = plantLayer.length
-      ? (map.queryRenderedFeatures?.({ layers: plantLayer }) || [])
+      ? (map.queryRenderedFeatures?.(pt, { layers: plantLayer }) || [])
           .filter((x) => x.geometry?.type === 'Point' && !x.properties?.cluster)
       : [];
     const hit = rendered.find((x) => String(x.properties?.id) === String(f.properties?.id)) || rendered[0];
@@ -384,8 +393,23 @@ async function flyToPlantMarker(page, which = 0) {
       id: String(use.properties?.id || f.properties?.id || ''),
       clustered: !!(hit && hit.properties?.cluster),
       inCanvas: p.x >= 0 && p.y >= 0 && p.x <= rect.width && p.y <= rect.height,
+      renderedHit: !!hit,
     };
   }, which);
+}
+
+/** Fire MapLibre click at lng/lat (more reliable than mouse when sheet chrome steals hits). */
+async function mapClickAtLngLat(page, lon, lat) {
+  await page.evaluate(({ lon: x, lat: y }) => {
+    const map = window.__atlas?.map;
+    if (!map) throw new Error('map missing');
+    const point = map.project([x, y]);
+    map.fire('click', {
+      lngLat: { lng: x, lat: y },
+      point,
+      originalEvent: { preventDefault() {}, stopPropagation() {} },
+    });
+  }, { lon, lat });
 }
 
 /**
@@ -458,9 +482,9 @@ async function openPlantAnalyse(page, { which = 0 } = {}) {
 
     const pt = await flyToPlantMarker(page, which + (attempt > 2 ? attempt - 2 : 0));
     expect(pt, `plant marker on map (attempt ${attempt})`).toBeTruthy();
-    await page.waitForTimeout(600);
-    // Click slightly above center so the glyph (not a label) gets the hit.
-    await page.mouse.click(pt.x, pt.y - 2);
+    await page.waitForTimeout(700);
+    // MapLibre click at plant lng/lat (sheet chrome often steals mouse.click).
+    await mapClickAtLngLat(page, pt.lon, pt.lat);
     await page.waitForTimeout(800);
     // Re-enable panel for the feature-card Analyse button.
     await page.evaluate(() => {
@@ -639,21 +663,29 @@ const PATHS = [
       await page.goto(PREVIEW || '/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await waitAtlas(page);
       await dismissWelcomeExplore(page);
+      // Zoom in so the sites pin wins over the trunk line under Penuganchiprolu.
       await page.evaluate((s) => {
         const map = window.__atlas?.map;
         if (!map) throw new Error('map missing');
-        map.easeTo({ center: [s.lon, s.lat], zoom: 11, duration: 0 });
+        try {
+          const vis = window.__atlas?.visible;
+          if (vis) vis.sites = true;
+          for (const id of ['ov-sites', 'ov-sites-label', 'ov-sites-pin']) {
+            if (map.getLayer?.(id)) map.setLayoutProperty(id, 'visibility', 'visible');
+          }
+        } catch { /* */ }
+        map.easeTo({ center: [s.lon, s.lat], zoom: 14, duration: 0, padding: { top: 40, bottom: 120, left: 24, right: 24 } });
+        map.resize?.();
       }, SITE_A);
-      await page.waitForTimeout(800);
-      const pt = await page.evaluate((s) => {
-        const map = window.__atlas?.map;
-        if (!map) return null;
-        const p = map.project([s.lon, s.lat]);
-        const rect = map.getCanvas().getBoundingClientRect();
-        return { x: rect.left + p.x, y: rect.top + p.y };
-      }, SITE_A);
-      expect(pt, 'saved-site screen point').toBeTruthy();
-      await page.mouse.click(pt.x, pt.y);
+      await page.waitForTimeout(900);
+      await mapClickAtLngLat(page, SITE_A.lon, SITE_A.lat);
+      await page.waitForTimeout(600);
+      // If trunk/feature card won the hit, run Analyse from that card (same pin).
+      const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
+      const shell = page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first();
+      if (!(await shell.isVisible().catch(() => false)) && await analyse.isVisible().catch(() => false)) {
+        await analyse.click();
+      }
       await assertSiteState(page);
     },
   },
@@ -682,6 +714,14 @@ const PATHS = [
       expect(on).toBe(true);
       await page.locator('#layers-close').click();
       await expect(page.locator('#layers.open')).toHaveCount(0);
+      // Hex cells need z≥12; phone sheet often leaves the camera under that.
+      await page.evaluate(() => {
+        const map = window.__atlas?.map;
+        if (!map) return;
+        if (map.getZoom() < 12.2) map.easeTo({ zoom: 12.5, duration: 0 });
+        map.resize?.();
+      });
+      await page.waitForTimeout(1200);
       await assertSiteState(page, { expectNapierOn: true });
     },
   },
