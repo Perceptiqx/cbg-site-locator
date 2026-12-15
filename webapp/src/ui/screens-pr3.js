@@ -211,8 +211,8 @@ export function checksHTML(vm, A, opts = {}) {
     const r = rows[i];
     return `<tr data-check-id="${esc(c.id)}"${r.style ? ` style="${r.style}"` : ''}><th scope="row">${esc(r.title)}</th>${r.cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`;
   }).join('');
-  // Evidence = proofs attached / 11 (same as Decision / peek). Source-check count lives on the ledger footer.
-  const evidenceLine = `<p class="m88-checks-evidence" data-feature="checks-evidence" title="Proofs attached">Evidence <b>${num(evAttached)}/${num(evTotal)}</b> <span class="m88-hint">proofs attached</span></p>`;
+  // Evidence = proofs attached / 11 (same as Decision / peek). Source-check count lives on the ledger footer only.
+  const evidenceLine = `<p class="m88-checks-evidence" data-feature="checks-evidence" data-evidence-ratio="${num(evAttached)}/${num(evTotal)}" title="Proofs attached">Evidence <b>${num(evAttached)}/${num(evTotal)}</b> <span class="m88-hint">proofs attached</span></p>`;
   const todoBlock = opts.todoHTML || '';
   return screen('Checks & evidence', `${section('checks-summary', heading('Checks & evidence', `${chip(`Confidence ${num(conf.score, 0)}%`, scoreBand(conf.score))} ${hint(`Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}`, true)
     + evidenceLine

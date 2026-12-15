@@ -154,12 +154,25 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
         await page.locator('#panel.open').waitFor({ state: 'visible', timeout: 120_000 });
       }
 
-      // Wait for decision score / gauges to settle (assessment).
+      // Wait until Decision Evidence gauge is proofsAttached/11 (Pin A → 0/11) — not source-check n/N.
       await page.waitForFunction(() => {
-        const nodes = [...document.querySelectorAll('.m88-top-score, .m88-peek-score, [data-feature="decision-gauges"] .m88-num')];
-        return nodes.some(n => /\d/.test(n.textContent || ''));
-      }, { timeout: 180_000 }).catch(() => {});
-      await page.waitForTimeout(1500);
+        const ev = document.querySelector('[data-feature="decision-gauge-evidence"] [data-evidence-ratio], [data-feature="decision-gauge-evidence"] .m88-num');
+        const label = document.querySelector('[data-feature="decision-gauge-evidence"] .m88-lbl');
+        const text = (ev?.getAttribute?.('data-evidence-ratio') || ev?.textContent || '').replace(/\s+/g, '');
+        return label?.textContent?.trim() === 'Evidence' && text === '0/11';
+      }, null, { timeout: 180_000 });
+      await page.waitForTimeout(500);
+      // Decision Evidence gauge = proofs 0/11. Peek strip also carries Evidence 0/11 (may be CSS-hidden on desktop).
+      await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11/);
+      await expect(page.locator('[data-feature="decision-gauge-evidence"] .m88-lbl')).toHaveText('Evidence');
+      await expect(page.locator('[data-feature="decision-gauge-evidence"]')).not.toContainText(/sources checked/i);
+      const peekEv = page.locator('.m88-peek-evidence');
+      await expect(peekEv).toBeAttached();
+      await expect(peekEv).toHaveAttribute('data-evidence-ratio', '0/11');
+      if (vp.width < 640) {
+        // Phone peek/half may hide the strip — still require the ratio attribute for Pin A.
+        await expect(peekEv).toContainText(/Evidence\s*0\/11/);
+      }
 
       // Panel widths: normal ~420 desktop; never 1000; tablet ≤50%; phone sheet.
       const panelGeom = await page.evaluate(() => {
@@ -260,20 +273,30 @@ test.describe('UI 9.4-S smoke (deployed preview)', () => {
           return !!(panel && !panel.hidden && getComputedStyle(panel).display !== 'none');
         }, tab, { timeout: 30_000 });
         if (tab === 'decision') {
-          await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11/);
+          await expect(page.locator('[data-feature="decision-gauge-evidence"] [data-evidence-ratio], [data-feature="decision-gauge-evidence"] .m88-num')).toHaveText(/^\s*0\/11\s*$/);
+          await expect(page.locator('[data-feature="decision-gauge-evidence"] .m88-lbl')).toHaveText('Evidence');
         }
         if (tab === 'checks') {
-          await expect(page.locator('[data-feature="checks-evidence"]')).toContainText(/0\/11/);
+          await expect(page.locator('[data-feature="checks-evidence"]')).toContainText(/Evidence\s*0\/11/);
+          await expect(page.locator('[data-feature="checks-evidence"]')).not.toContainText(/sources checked/i);
           await expect(page.locator('[data-feature="todo-table"], [data-m88-todo]').first()).toBeVisible();
         }
         if (tab === 'ledger') {
           const foot = page.locator('[data-feature="ledger-source-footer"]');
           await foot.scrollIntoViewIfNeeded().catch(() => {});
           await expect(foot).toBeAttached();
-          await expect(foot).toContainText(/Sources checked|\/11/);
+          await expect(foot).toContainText(/Sources checked/);
         }
       }
       expect(await page.locator('[data-m88-tab="todo"]').count(), 'To-do tab removed').toBe(0);
+
+      // Land on Decision with Evidence 0/11 in frame before the smoke shot (not Workings source-check line).
+      await page.evaluate(() => {
+        document.querySelector('[data-m88-tab="decision"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        document.dispatchEvent(new CustomEvent('analysis-navigate', { detail: { section: 'decision', tab: 'decision' } }));
+      });
+      await page.locator('[data-feature="decision-gauge-evidence"]').scrollIntoViewIfNeeded().catch(() => {});
+      await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11/);
 
       // Napier hex 0 until Supply toggle.
       const napierOff = await page.evaluate(() => window.__cbgAtlas?.napierHexFeatureCount?.() ?? -1);

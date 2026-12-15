@@ -80,7 +80,7 @@ export function peekSummaryHTML(vm) {
         <span class="m88-peek-score m88-num" title="Site score">${score}<small>/100</small></span>
         <span class="m88-peek-margin m88-num m88-peek-profit" title="Base margin">${rs(k.profitBase)}<small>/kg</small></span>
         <span class="m88-peek-bank" title="Bankable">${esc(bank.label || (bank.ok ? 'Bankable' : '—'))}</span>
-        <span class="m88-peek-evidence" title="Proofs attached">Evidence ${esc(evN)}</span>
+        <span class="m88-peek-evidence" data-evidence-ratio="${esc(evN)}" title="Proofs attached">Evidence ${esc(evN)}</span>
       </div>
     </div>
     ${chip(bandWord(b), b)}
@@ -214,9 +214,14 @@ function gaugeHTML(feature, label, valueHtml, pct, band, sub) {
 export function decisionHTML(vm, A) {
   const { decision: d, shell: s, todo: t } = vm;
   const loading = d.sourcesIncomplete || s.sourcesLoading > 0;
-  const checking = d.checkingLabel || (s.sourceProgress ? `Checking sources ${s.sourceProgress.settled}/${s.sourceProgress.total}` : 'Checking sources…');
+  // Never present source-check n/N as "Evidence" here — Evidence is proofsAttached/11 only.
+  const checking = 'Checking live sources…';
   if (loading) {
-    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when every source check has finished.</p>${hint(checking)}</div>`, 'm88-hero'));
+    const sp = s.sourceProgress;
+    const srcHint = sp
+      ? `Live sources ${num(sp.settled)} of ${num(sp.total)} finished${sp.gaps ? ` · ${many(sp.gaps, 'gap')}` : ''}. Evidence stays proofs attached / 11 (0 until you upload).`
+      : 'Evidence is proofs attached / 11 — not the live-source counter.';
+    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when every source check has finished.</p>${hint(srcHint)}</div>`, 'm88-hero'));
   }
   const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
   const b = fail ? scoreBand(0) : scoreBand(d.score);
@@ -236,7 +241,7 @@ export function decisionHTML(vm, A) {
     <div data-feature="decision-score-ring">${gaugeHTML('decision-gauge-score', 'Site score', scoreDisplay, fail ? 100 : (fin(d.score) ? d.score : 0), b, 'out of 100')}</div>
     ${gaugeHTML('decision-gauge-bankable', 'Bankable', esc(bank.ok ? 'Yes' : (bank.label === 'Not tested' ? '—' : 'No')), bank.ok ? 100 : (fin(bank.baseCover) ? Math.min(100, (bank.baseCover / (bank.minBase || 1.3)) * 100) : 0), bank.band || scoreBand(null), esc(bank.reason || ''))}
     ${gaugeHTML('decision-gauge-confidence', 'Data confidence', fin(confPct) ? `${num(confPct, 0)}%` : '—', confPct, scoreBand(confPct), `Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}
-    ${gaugeHTML('decision-gauge-evidence', 'Evidence', `${num(evAttached)}/${num(evTotal)}`, evTotal ? 100 * evAttached / evTotal : 0, scoreBand(evTotal ? 100 * evAttached / evTotal : null), 'proofs attached')}
+    ${gaugeHTML('decision-gauge-evidence', 'Evidence', `<span data-evidence-ratio="${num(evAttached)}/${num(evTotal)}">${num(evAttached)}/${num(evTotal)}</span>`, evTotal ? 100 * evAttached / evTotal : 0, scoreBand(evTotal ? 100 * evAttached / evTotal : null), 'proofs attached')}
   </div>`;
   const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}
     ${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
