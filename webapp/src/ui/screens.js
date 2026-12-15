@@ -149,6 +149,8 @@ export function shellTopBarHTML(vm, opts = {}) {
 }
 
 export function tabsHTML(active = 'decision', openTodoCount = 0) {
+  // UI 9.4-S: To-do merges into Checks (one tab). `todo` requests redirect to checks.
+  const tab = active === 'todo' ? 'checks' : active;
   const tabs = {
     decision: ['Decision', 'Decision'],
     ledger: ['Score ledger', 'Ledger'],
@@ -158,11 +160,10 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
     insights: ['Insights', 'Insights'],
     checks: ['Checks & evidence', 'Checks'],
     compare: ['Compare', 'Compare'],
-    todo: ['To-do', 'To-do'],
     workings: ['Show workings (analysts)', 'Workings'],
   };
   return `<nav class="m88-tabs" aria-label="Analysis sections" data-feature="shell-tabs">${Object.entries(tabs).map(([id, [full, short]]) =>
-    `<button type="button" class="m88-tab" data-m88-tab="${id}"${active === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'todo' ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
+    `<button type="button" class="m88-tab" data-m88-tab="${id}"${tab === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'checks' && openTodoCount ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
 }
 
 /** Confirmed / Confirmed (policy) / Mapped / Estimate status chip. */
@@ -287,7 +288,7 @@ export function decisionHTML(vm, A) {
     countPhrase(t.counts.SITE, 'is a site check', 'are site checks'),
     countPhrase(t.counts.PAPER, 'is paperwork', 'are paperwork'),
   ].join(', ');
-  const nextSec = `<a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('todo')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
+  const nextSec = `<a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('checks')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
     ${hint(`${many(t.openCount, 'open item')} · ${nextCounts}`)}</div><span class="m88-btn m88-primary">Open the to-do list</span></a>`;
   return screen('Decision', `${hero}${gauges}${decisionTiles(vm)}${howTable}${topLostSec}${routeStrip}
     <div class="m88-pair">${whySec}${section('decision-risks', heading('What could go wrong') + (d.risks.map(r => `<p class="m88-bullet"><span class="m88-tag" style="${theme(scoreBand(r.stops ? 0 : 50))}">${esc(r.tag)}</span>${esc(r.text)}</p>`).join('') || hint('No specific risks flagged by the checks so far.')))}</div>

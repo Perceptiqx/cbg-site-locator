@@ -1,0 +1,73 @@
+name: UI 9.4-S smoke (preview)
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'webapp/**'
+      - '.github/workflows/ui94-smoke.yml'
+
+concurrency:
+  group: ui94-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.head_ref == 'cursor/ui-9.4-map-modes-e1d6' || contains(github.head_ref, 'ui-9.4')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: webapp
+    env:
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Wait for Vercel preview
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Prefer the branch alias; fall back to the latest successful deployment URL from the PR.
+          BRANCH_ALIAS="https://cbg-siting-atlas-git-cursor-ui-94-map-modes-e1d6-perceptiqx.vercel.app"
+          PREVIEW="$BRANCH_ALIAS"
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: ${VERCEL_AUTOMATION_BYPASS_SECRET:-}" "$PREVIEW/" || true)
+            echo "attempt $i → HTTP $code"
+            if [ "$code" = "200" ] || [ "$code" = "307" ] || [ "$code" = "308" ]; then
+              echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Preview not ready after wait" >&2
+          exit 1
+      - name: Run smoke against preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          CI: '1'
+        run: |
+          # Prefer automation bypass when share token is unavailable in CI.
+          if [ -n "${VERCEL_AUTOMATION_BYPASS_SECRET:-}" ]; then
+            export PREVIEW_URL="${PREVIEW_URL}"
+          fi
+          npx playwright test e2e/smoke.spec.js --reporter=list
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui94-smoke-shots
+          path: |
+            webapp/test-results/
+            webapp/playwright-report/
+          if-no-files-found: ignore

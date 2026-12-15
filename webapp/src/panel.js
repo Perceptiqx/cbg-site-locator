@@ -25,19 +25,34 @@ const panel = () => $('#panel');
 const body = () => $('#panel-body');
 const siteFloat = () => document.getElementById('site-float');
 
-/** Desktop (≥1200) expands by default; remembered choice wins once the user toggles. */
+/** Normal open is always 420 px. Expanded (60% vw) only when the user chose it. Never auto-open at 1000 px. */
 function preferredExpanded() {
   const saved = store.get(PANEL_EXPAND_KEY, null);
-  if (typeof saved === 'boolean') return saved;
-  return typeof window !== 'undefined' && window.matchMedia('(min-width: 1200px)').matches;
+  return saved === true;
+}
+function syncPanelActionLabels() {
+  const p = panel();
+  const expanded = p.classList.contains('expanded');
+  const minimized = p.classList.contains('minimized');
+  const expand = document.getElementById('panel-expand');
+  const minify = document.getElementById('panel-minimize');
+  if (expand) {
+    expand.setAttribute('aria-expanded', String(expanded));
+    // Label = action the control will perform next.
+    const next = expanded ? 'Collapse panel to 420 px' : 'Expand panel to 60% of the viewport';
+    expand.setAttribute('aria-label', next);
+    expand.title = next;
+    expand.textContent = expanded ? '⤡' : '⤢';
+  }
+  if (minify) {
+    const next = minimized ? 'Restore analysis panel' : 'Minimize panel to the map bar';
+    minify.setAttribute('aria-label', next);
+    minify.title = next;
+  }
 }
 function setExpanded(on) {
   panel().classList.toggle('expanded', !!on);
-  const btn = document.getElementById('panel-expand');
-  if (btn) {
-    btn.setAttribute('aria-expanded', String(!!on));
-    btn.setAttribute('aria-label', on ? 'Collapse analysis' : 'Expand analysis');
-  }
+  syncPanelActionLabels();
 }
 
 function siteTitle() {
@@ -58,7 +73,7 @@ export function minimizePanel() {
   if (!panel().classList.contains('open') || !document.getElementById('feas')) return;
   panel().classList.add('minimized');
   panel().classList.remove('expanded');
-  document.getElementById('panel-expand')?.setAttribute('aria-expanded', 'false');
+  syncPanelActionLabels();
   const float = siteFloat();
   if (float) {
     float.hidden = false;
@@ -70,6 +85,7 @@ export function minimizePanel() {
 
 export function restorePanel() {
   panel().classList.remove('minimized');
+  syncPanelActionLabels();
   const float = siteFloat();
   if (float) float.hidden = true;
   document.body.classList.remove('site-map-workspace');

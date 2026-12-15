@@ -13,7 +13,7 @@ import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
-import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, setBasemap, onOverlaysReady } from './mapcore.js';
+import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, setBasemap, onOverlaysReady, waitForBasemapTiles, basemapTilesLoaded } from './mapcore.js';
 import { buildIndex } from './analysis.js';
 import { initPanel, showFeature, showPoint, closePanel } from './panel.js';
 import { initSearch } from './search.js';
@@ -30,6 +30,7 @@ import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspe
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
 import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
+import { napierHexFeatureCount } from './napier-map.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
 import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
 import './map-modes.css';
@@ -247,6 +248,9 @@ async function boot() {
     MAP_MODE,
     getLastRouteStations,
     setBasemap,
+    waitForBasemapTiles,
+    basemapTilesLoaded,
+    napierHexFeatureCount,
     inspectSiteStation,
     /** Count numbered cascade station features on ov-site-stations (excludes tap-off / SS). */
     countRouteStationsRendered: () => {

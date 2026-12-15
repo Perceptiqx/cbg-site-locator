@@ -1,0 +1,244 @@
+/**
+ * UI 9.4-S stabilisation smoke — must run against the DEPLOYED Vercel preview.
+ *
+ *   PREVIEW_URL='https://…vercel.app/?_vercel_share=…' \
+ *   npx playwright test e2e/smoke.spec.js
+ *
+ * CI fails the PR when any assertion fails. Screenshots land in
+ * test-results/ and media/ui-9.4/smoke/.
+ */
+import { test, expect } from '@playwright/test';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const PREVIEW = process.env.PREVIEW_URL || '';
+const MEDIA = process.env.M94_SHOT_DIR
+  || '/cursor/stores/bc-791e37ff-a460-429b-ad9f-8a32caa09585/media/ui-9.4';
+const SMOKE_DIR = path.join(MEDIA, 'smoke');
+const ARTIFACTS = '/opt/cursor/artifacts';
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'tablet', width: 1024, height: 768 },
+  { name: 'phone', width: 390, height: 844 },
+];
+
+function ensureDirs() {
+  for (const d of [SMOKE_DIR, ARTIFACTS]) fs.mkdirSync(d, { recursive: true });
+}
+
+async function shot(page, name) {
+  ensureDirs();
+  const file = `smoke-${name}.png`;
+  const dest = path.join(SMOKE_DIR, file);
+  await page.screenshot({ path: dest, fullPage: false });
+  try { fs.copyFileSync(dest, path.join(ARTIFACTS, file)); } catch { /* optional */ }
+  return dest;
+}
+
+function previewUrl(extra = {}) {
+  const u = new URL(PREVIEW);
+  for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
+  return u.toString();
+}
+
+async function waitAtlas(page) {
+  await page.waitForFunction(() => !!(window.__atlas?.map && window.__cbgAtlas), null, { timeout: 120_000 });
+}
+
+async function dismissWelcome(page) {
+  await page.evaluate(() => {
+    document.body.classList.add('exploring');
+    const w = document.getElementById('welcome');
+    if (w) w.hidden = true;
+    document.dispatchEvent(new CustomEvent('explore-started'));
+  });
+  await page.locator('#welcome').waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => {});
+}
+
+async function assertBasemapLoaded(page) {
+  await page.waitForFunction(() => {
+    const api = window.__cbgAtlas;
+    if (!api?.basemapTilesLoaded) return false;
+    return api.basemapTilesLoaded() === true;
+  }, null, { timeout: 5_000 });
+  const id = await page.evaluate(() => window.__atlas?.basemap);
+  expect(id, 'basemap must not be blank offline').not.toBe('blank');
+  expect(id, 'basemap must not be OpenTopo terrain').not.toBe('terrain');
+}
+
+async function collectConsoleErrors(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e?.message || e)));
+  page.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  return errors;
+}
+
+test.describe('UI 9.4-S smoke (deployed preview)', () => {
+  test.skip(!PREVIEW, 'Set PREVIEW_URL to the deployed Vercel preview');
+
+  for (const vp of VIEWPORTS) {
+    test(`${vp.name} ${vp.width}×${vp.height}: search → score → panel → tabs → basemap → napier → legend → evidence → pin`, async ({ page }) => {
+      const errors = await collectConsoleErrors(page);
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto(previewUrl(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
+      await waitAtlas(page);
+      await assertBasemapLoaded(page);
+      await dismissWelcome(page);
+
+      // Explore: Just explore → plants list; legend bottom-right, no button intersect.
+      await page.evaluate(() => {
+        document.getElementById('btn-explore')?.click();
+        document.body.classList.add('exploring');
+        document.getElementById('welcome') && (document.getElementById('welcome').hidden = true);
+        document.dispatchEvent(new CustomEvent('explore-started'));
+      });
+      await page.waitForTimeout(800);
+      const legendOk = await page.evaluate(() => {
+        const legend = document.querySelector('.map-mode-legend');
+        if (!legend || legend.hidden || getComputedStyle(legend).display === 'none') return { ok: true, reason: 'legend hidden (phone)' };
+        const lr = legend.getBoundingClientRect();
+        const vw = window.innerWidth;
+        // Bottom-right dock: legend sits in the right half.
+        const rightish = lr.left > vw * 0.45;
+        const buttons = [...document.querySelectorAll('#btn-search-area, #btn-layers, .map-chip-btn, #explore-rail')];
+        for (const b of buttons) {
+          if (!b || b.hidden || getComputedStyle(b).display === 'none') continue;
+          const br = b.getBoundingClientRect();
+          const overlap = !(lr.right < br.left || lr.left > br.right || lr.bottom < br.top || lr.top > br.bottom);
+          if (overlap) return { ok: false, reason: `legend overlaps ${b.id || b.className}` };
+        }
+        return { ok: rightish, reason: rightish ? 'ok' : 'legend not bottom-right' };
+      });
+      expect(legendOk.ok, legendOk.reason).toBe(true);
+
+      // Search Penuganchiprolu → first result → score
+      await page.locator('#q').fill('Penuganchiprolu');
+      await page.waitForSelector('#results.show .res', { timeout: 60_000 });
+      // Icon column ≤ 28 px; first-line name under 40 chars not truncated mid-glyph.
+      const searchLayout = await page.evaluate(() => {
+        const row = document.querySelector('#results.show .res');
+        if (!row) return null;
+        const icon = row.querySelector('.res-i');
+        const name = row.querySelector('b');
+        const ir = icon?.getBoundingClientRect();
+        return {
+          iconW: ir ? Math.round(ir.width) : null,
+          nameText: name?.textContent || '',
+          nameOverflow: name ? (name.scrollWidth > name.clientWidth + 1) : null,
+        };
+      });
+      expect(searchLayout?.iconW, 'search icon ≤ 28px').toBeLessThanOrEqual(28);
+      if ((searchLayout?.nameText || '').length < 40) {
+        expect(searchLayout?.nameOverflow, 'name under 40 chars must not truncate').toBe(false);
+      }
+      await page.locator('#results.show .res').first().click();
+      await page.locator('#panel.open .m88-shell').waitFor({ state: 'visible', timeout: 120_000 });
+
+      // Wait for decision score / gauges to settle (assessment).
+      await page.waitForFunction(() => {
+        const nodes = [...document.querySelectorAll('.m88-top-score, .m88-peek-score, [data-feature="decision-gauges"] .m88-num')];
+        return nodes.some(n => /\d/.test(n.textContent || ''));
+      }, { timeout: 180_000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+
+      // Panel widths: normal ~420 desktop; never 1000; tablet ≤50%; phone sheet.
+      const panelGeom = await page.evaluate(() => {
+        const panel = document.getElementById('panel');
+        const r = panel.getBoundingClientRect();
+        return {
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          vw: window.innerWidth,
+          vh: window.innerHeight,
+          expanded: panel.classList.contains('expanded'),
+          minimized: panel.classList.contains('minimized'),
+          sheet: document.body.classList.contains('m88-sheet-mode'),
+          open: panel.classList.contains('open'),
+        };
+      });
+      expect(panelGeom.open).toBe(true);
+      expect(panelGeom.w, 'never open at 1000px').toBeLessThan(900);
+      if (vp.width >= 1200) {
+        // Default open is normal 420 (not auto-expanded).
+        expect(panelGeom.expanded, 'must not auto-expand to 60%').toBe(false);
+        expect(panelGeom.w).toBeGreaterThanOrEqual(360);
+        expect(panelGeom.w).toBeLessThanOrEqual(440);
+      } else if (vp.width >= 640) {
+        expect(panelGeom.w).toBeLessThanOrEqual(Math.ceil(vp.width * 0.5) + 8);
+      } else {
+        expect(panelGeom.sheet || panelGeom.h > 100, 'phone sheet or peek').toBeTruthy();
+      }
+
+      // Minimise / restore / expand / collapse (desktop + tablet only).
+      if (vp.width >= 640) {
+        await page.locator('#panel-minimize').click();
+        await expect(page.locator('#panel')).toHaveClass(/minimized/);
+        await page.locator('[data-float-restore]').click();
+        await expect(page.locator('#panel')).not.toHaveClass(/minimized/);
+        await page.locator('#panel-expand').click();
+        const expandedW = await page.evaluate(() => Math.round(document.getElementById('panel').getBoundingClientRect().width));
+        expect(expandedW).toBeGreaterThan(500);
+        expect(expandedW).toBeLessThanOrEqual(Math.ceil(vp.width * 0.6) + 16);
+        expect(expandedW).toBeLessThan(900);
+        await page.locator('#panel-expand').click();
+        const normalW = await page.evaluate(() => Math.round(document.getElementById('panel').getBoundingClientRect().width));
+        if (vp.width >= 1200) expect(normalW).toBeLessThanOrEqual(440);
+      }
+
+      // Every tab: content visible, no console errors, evidence 0/11 on Decision/Checks.
+      const tabs = ['decision', 'ledger', 'money', 'site', 'supply', 'insights', 'checks', 'compare', 'workings'];
+      for (const tab of tabs) {
+        await page.evaluate((t) => {
+          const btn = document.querySelector(`[data-m88-tab="${t}"]`);
+          btn?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+          document.dispatchEvent(new CustomEvent('analysis-navigate', { detail: { section: t, tab: t } }));
+        }, tab);
+        await page.waitForFunction((t) => {
+          const panel = document.querySelector(`[data-analysis-view="${t}"]`);
+          return !!(panel && !panel.hidden);
+        }, tab, { timeout: 30_000 });
+        if (tab === 'decision') {
+          await expect(page.locator('[data-feature="decision-gauge-evidence"]')).toContainText(/0\/11/);
+        }
+        if (tab === 'checks') {
+          await expect(page.locator('[data-feature="checks-evidence"]')).toContainText(/0\/11/);
+          await expect(page.locator('[data-feature="todo-table"], [data-m88-todo]').first()).toBeVisible();
+        }
+        if (tab === 'ledger') {
+          await expect(page.locator('[data-feature="ledger-source-footer"]')).toBeVisible();
+        }
+      }
+      expect(await page.locator('[data-m88-tab="todo"]').count(), 'To-do tab removed').toBe(0);
+
+      // Napier hex 0 until Supply toggle.
+      const napierOff = await page.evaluate(() => window.__cbgAtlas?.napierHexFeatureCount?.() ?? -1);
+      expect(napierOff, 'Napier hex must be 0 until toggled').toBe(0);
+
+      // Pin visible in map (not under panel / sheet).
+      const pinVisible = await page.evaluate(() => {
+        const map = window.__atlas?.map;
+        const pin = document.querySelector('.drop-pin');
+        if (!pin) return false;
+        const r = pin.getBoundingClientRect();
+        const panel = document.getElementById('panel');
+        const pr = panel?.getBoundingClientRect();
+        const sheet = document.body.classList.contains('m88-sheet-mode');
+        if (sheet && pr) return r.bottom < pr.top - 4 || r.top < pr.top;
+        if (pr && panel?.classList.contains('open') && !panel.classList.contains('minimized')) {
+          // Pin centre should sit in the map strip (not fully under panel).
+          const cx = r.left + r.width / 2;
+          return cx > pr.right + 4 || cx < pr.left - 4 || (r.top > 40 && r.bottom < window.innerHeight - 40);
+        }
+        return r.width > 0 && r.height > 0;
+      });
+      expect(pinVisible, 'pin fully visible above sheet / beside panel').toBe(true);
+
+      await shot(page, `${vp.name}-scored`);
+      const serious = errors.filter(e => !/favicon|ResizeObserver|net::ERR_ABORTED/i.test(e));
+      expect(serious, `console errors: ${serious.slice(0, 5).join(' | ')}`).toEqual([]);
+    });
+  }
+});

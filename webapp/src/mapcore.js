@@ -1,7 +1,7 @@
 // Map engine: sources, layers, filters, selection, base maps, terrain.
 import maplibregl from 'maplibre-gl';
 import { app, toast } from './app.js';
-import { BASEMAPS, LIGHT_BASEMAP_FALLBACKS, DEM, FONT, FONT_BOLD } from './config/basemaps.js';
+import { BASEMAPS, LIGHT_BASEMAP_FALLBACKS, DEFAULT_BASEMAP_ID, DEM, FONT, FONT_BOLD } from './config/basemaps.js';
 import { HOME_BOUNDS, CLUSTER_RADIUS_KM } from './config/layers.js';
 import { registerIcon, installIconHandler } from './lib/icons.js';
 import { circle, km } from './lib/geo.js';
@@ -15,16 +15,56 @@ const overlay = { rings: EMPTY, userRings: [], opp: EMPTY, sel: EMPTY, selLines:
 const listeners = new Set();
 export const onOverlaysReady = fn => listeners.add(fn);
 
-// ---------- map ----------
-export function createMap(container) {
-  // Board 8–10: light muted default. Never start on OpenTopoMap / terrain.
-  const stored = store.get('basemap');
-  const preferLight = !stored || stored === 'terrain' || stored === 'blank';
-  const bm = BASEMAPS.find(b => b.id === (preferLight ? 'light' : stored))
+function pickBasemap(id) {
+  return BASEMAPS.find(b => b.id === id)
+    || BASEMAPS.find(b => b.id === DEFAULT_BASEMAP_ID)
     || BASEMAPS.find(b => b.id === 'light')
     || BASEMAPS[0];
+}
+
+/** True when the active style has at least one rendered base tile / vector layer (not blank offline). */
+export function basemapTilesLoaded(map = app.map) {
+  if (!map?.isStyleLoaded?.()) return false;
+  if (app.basemap === 'blank') return false;
+  try {
+    const style = map.getStyle?.();
+    const sources = style?.sources || {};
+    const hasTileSource = Object.values(sources).some(s => s && (s.type === 'vector' || s.type === 'raster'));
+    if (!hasTileSource) return false;
+    // Prefer loaded() when MapLibre exposes it; otherwise style-loaded + tile source is enough.
+    if (typeof map.areTilesLoaded === 'function') return map.areTilesLoaded();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wait until basemap tiles are present, or reject after `ms` (default 5 s).
+ * Used by smoke / preview e2e — never treats blank offline as success.
+ */
+export function waitForBasemapTiles(ms = 5000, map = app.map) {
+  const start = Date.now();
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      if (basemapTilesLoaded(map)) return resolve(true);
+      if (Date.now() - start >= ms) {
+        return reject(new Error(`Basemap tiles not loaded within ${ms} ms (basemap=${app.basemap})`));
+      }
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
+// ---------- map ----------
+export function createMap(container) {
+  // Restore OpenFreeMap liberty default from working `dev` (20d6382). Never start on OpenTopo / blank.
+  const stored = store.get('basemap');
+  const preferDefault = !stored || stored === 'terrain' || stored === 'blank';
+  const bm = pickBasemap(preferDefault ? DEFAULT_BASEMAP_ID : stored);
   app.basemap = bm.id;
-  if (preferLight) store.set('basemap', 'light');
+  if (preferDefault) store.set('basemap', DEFAULT_BASEMAP_ID);
   const map = new maplibregl.Map({
     container, style: bm.style, bounds: HOME_BOUNDS, fitBoundsOptions: { padding: 30 }, hash: 'v', maxPitch: 75,
     attributionControl: { compact: true }, fadeDuration: 150, dragRotate: true,
@@ -38,7 +78,7 @@ export function createMap(container) {
     const msg = String(e?.error?.message || e?.error || '');
     // Only treat style-document / tile-source failures as basemap death — not overlay icon misses.
     const styleFail = /Failed to fetch|style|AJAXError|tile|404|CORS|network/i.test(msg)
-      || (!map.isStyleLoaded() && !LIGHT_BASEMAP_FALLBACKS.includes(app.basemap) && app.basemap !== 'blank');
+      || (!map.isStyleLoaded() && !LIGHT_BASEMAP_FALLBACKS.includes(app.basemap));
     if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
       const next = LIGHT_BASEMAP_FALLBACKS.find((id, i) => i >= rescueIdx && id !== app.basemap);
       rescueIdx += 1;
@@ -48,14 +88,27 @@ export function createMap(container) {
           setBasemap(next, false);
           toast("Couldn't load that base map. Switched to a light backup.", 3500);
           return;
-        } catch { /* try blank below */ }
+        } catch { /* try next light fallback */ }
+      }
+      // Never drop to blank offline — keep cycling light styles if anything remains.
+      const lastLight = LIGHT_BASEMAP_FALLBACKS[LIGHT_BASEMAP_FALLBACKS.length - 1];
+      if (lastLight && app.basemap !== lastLight) {
+        console.warn('Base map failed:', msg, '→', lastLight);
+        try {
+          setBasemap(lastLight, false);
+          toast("Couldn't load that base map. Switched to a light backup.", 3500);
+          return;
+        } catch { /* give up without blank */ }
       }
       fellBack = true;
-      console.warn('Base map failed:', msg);
-      setBasemap('blank', false);
-      toast("Couldn't load that base map. Showing the offline map instead.", 4000);
+      console.warn('Base map failed (staying on light style):', msg);
+      toast("Couldn't load that base map. Still on a light map style.", 4000);
     }
   });
+  // Soft assert: tiles should appear within 5 s; log only (smoke e2e hard-asserts).
+  setTimeout(() => {
+    if (!basemapTilesLoaded(map)) console.warn('Basemap tiles not confirmed within 5 s', app.basemap);
+  }, 5000);
   return map;
 }
 

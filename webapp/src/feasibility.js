@@ -236,9 +236,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${siteHTML(vm,A,details,{compareLeft,compareRight})}</section>
       <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${napierSupplyHTML(vm,A)}</section>
       <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${insightsHTML(vm,A)}</section>
-      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs})}</section>
+      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs,todoHTML:todoHTML(vm,A)})}</section>
       <section data-analysis-view="compare" role="tabpanel" aria-label="Compare">${compareHTML(vm,A,{sites:savedSites,sortKey:compareSortKey,sortDir:compareSortDir})}</section>
-      <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
     unwireResponsive?.();
     unwireResponsive=wireResponsiveShell(el);
@@ -929,6 +928,8 @@ export function mountFeasibility(el, pt, opts = {}) {
   };
 
   function switchView(next){
+    // UI 9.4-S: To-do merged into Checks.
+    if(next==='todo')next='checks';
     const root=el.closest?.('#panel-body'),changed=next!==selectedView;
     if(root)viewScroll[selectedView]=root.scrollTop;
     selectedView=next;applyAnalysisView(el,next);

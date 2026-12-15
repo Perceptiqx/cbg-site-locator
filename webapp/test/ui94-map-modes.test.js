@@ -171,10 +171,12 @@ test('UI 9.4 URL state round-trips pin, tab, route, zoom, selection, layers', ()
   assert.ok(parsed.layers.has('ipsv'));
 });
 
-test('UI 9.4 pin drag rescore delay is 400 ms; panel width 420', () => {
+test('UI 9.4 pin drag rescore delay is 400 ms; panel width 420 / expanded 60vw', () => {
   assert.equal(RESCORE_MS, 400);
   assert.match(css, /--panel-w:\s*420px/);
-  assert.match(css, /max-width:\s*min\(560px,\s*40vw\)/);
+  assert.match(css, /max-width:\s*min\(420px/);
+  assert.match(css, /#panel\.expanded[\s\S]*60vw/);
+  assert.doesNotMatch(css, /1000px/);
   assert.match(css, /panel-resize-handle/);
   assert.match(css, /pin-delta-chip/);
   assert.match(css, /drop-pin--ghost/);

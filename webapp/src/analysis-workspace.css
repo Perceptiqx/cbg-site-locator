@@ -1,6 +1,7 @@
 /* Focused analysis workspace; all original detail remains in accessible views. */
 #panel{--panel-w:420px;width:var(--panel-w);container-type:inline-size;}
-#panel.expanded{width:min(1000px,calc(100vw - 32px));}
+/* Expanded = 60% viewport so the map stays visible — never 1000 px. */
+#panel.expanded{width:min(60vw,calc(100vw - 32px));max-width:min(60vw,calc(100vw - 32px));}
 #panel-body{padding:4px 18px 24px;}
 #panel .card-head{padding:8px 0 6px;}#panel .card-head h2{font-size:19px;}
 #panel .actions{gap:6px;padding-bottom:4px;}#panel .act{font-size:10px;}#panel .act .ai{height:26px;width:28px;border-radius:8px;}

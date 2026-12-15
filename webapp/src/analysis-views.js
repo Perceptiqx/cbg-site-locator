@@ -1,7 +1,7 @@
 export const ANALYSIS_VIEWS = [
   ['decision', 'Decision'], ['ledger', 'Score ledger'], ['money', 'Money'], ['site', 'Delivery & site'],
   ['supply', 'Napier supply'], ['insights', 'Insights'], ['checks', 'Checks & evidence'], ['compare', 'Compare'],
-  ['todo', 'To-do'], ['workings', 'Show workings'],
+  ['workings', 'Show workings'],
 ];
 
 const sections = {
@@ -11,12 +11,13 @@ const sections = {
   site: ['feed', 'dung', 'mix', 'farms', 'sources', 'offtake', 'delivery', 'land-intelligence', 'water', 'power', 'utilities'],
   supply: ['supply-headlines', 'supply-map', 'supply-rings', 'supply-farmer', 'supply-villages', 'supply-guarantee'],
   insights: ['insights-crop', 'crop-insights'],
-  checks: ['checks-summary', 'checks-table'],
+  // To-do merged into Checks (UI 9.4-S).
+  checks: ['checks-summary', 'checks-table', 'todo-table', 'todo-bankable', 'todo-later', 'todo-ai', 'score', 'verify'],
   compare: ['compare-insights', 'compare-table'],
-  todo: ['score', 'verify'],
   workings: ['strategy', 'pricestack', 'evidence', 'ai'],
 };
 export function viewFor(section) {
+  if (section === 'todo' || section?.startsWith('todo-')) return 'checks';
   return ANALYSIS_VIEWS.find(([id]) => id === section || section?.startsWith(id + '-') || sections[id].includes(section))?.[0] || 'workings';
 }
 

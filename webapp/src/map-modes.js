@@ -901,7 +901,7 @@ export function initMapModes() {
   initPanelResize();
 }
 
-/** Desktop panel resize 360–560 px, never >40% viewport; collapse to strip via existing minimize. */
+/** Desktop panel resize around the 420 px normal width; expand mode uses 60% via CSS. */
 function initPanelResize() {
   if (typeof document === 'undefined') return;
   const panel = document.getElementById('panel');
@@ -917,8 +917,10 @@ function initPanelResize() {
   const onMove = (ev) => {
     const x = ev.clientX ?? ev.touches?.[0]?.clientX;
     if (x == null) return;
-    const cap = Math.floor(window.innerWidth * 0.4);
-    const next = Math.max(360, Math.min(560, Math.min(cap, startW + (x - startX))));
+    // Drag only adjusts the normal (non-expanded) width; expanded is 60vw via CSS.
+    if (panel.classList.contains('expanded')) return;
+    const cap = Math.min(480, Math.floor(window.innerWidth * 0.45));
+    const next = Math.max(360, Math.min(420, Math.min(cap, startW + (x - startX))));
     document.documentElement.style.setProperty('--panel-w', `${next}px`);
     panel.style.setProperty('--panel-w', `${next}px`);
     syncMapPadding();

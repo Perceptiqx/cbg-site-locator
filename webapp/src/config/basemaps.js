@@ -20,10 +20,13 @@ const raster = (id, tiles, attribution, extra = [], maxzoom = 19) => ({
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const esri = s => [`${ESRI}/${s}/MapServer/tile/{z}/{y}/{x}`];
 
-/** Light muted styles first — boards 8–10. OpenTopoMap is not a primary or fallback. */
+/**
+ * OpenFreeMap styles first (dev `20d6382` order: liberty / positron).
+ * OpenTopoMap / blank offline are never in the light rescue chain.
+ */
 export const BASEMAPS = [
-  { id: 'light', label: 'Light', thumb: '#f1f3f4', style: 'https://tiles.openfreemap.org/styles/positron' },
   { id: 'streets', label: 'Map', thumb: '#e8eaed', style: 'https://tiles.openfreemap.org/styles/liberty' },
+  { id: 'light', label: 'Light', thumb: '#f1f3f4', style: 'https://tiles.openfreemap.org/styles/positron' },
   {
     id: 'light-raster', label: 'Light (raster)', thumb: '#eceae4',
     style: raster(
@@ -57,8 +60,11 @@ export const BASEMAPS = [
   },
 ];
 
-/** Preferred rescue chain when a basemap style fails (never OpenTopoMap / terrain). */
-export const LIGHT_BASEMAP_FALLBACKS = Object.freeze(['light', 'streets', 'light-raster']);
+/** Preferred rescue chain when a basemap style fails (never OpenTopoMap / terrain / blank). */
+export const LIGHT_BASEMAP_FALLBACKS = Object.freeze(['streets', 'light', 'light-raster']);
+
+/** Default OpenFreeMap style (matches working `dev` / 20d6382 liberty). */
+export const DEFAULT_BASEMAP_ID = 'streets';
 
 // Elevation tiles for 3D terrain and hillshade (AWS open data, Terrarium encoding).
 export const DEM = {

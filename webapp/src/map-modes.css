@@ -7,10 +7,14 @@
 /* Keep position:absolute from style.css — relative collapses flex body to footer-only. */
 #panel {
   --panel-w: 420px;
-  width: min(var(--panel-w), 40vw);
-  max-width: min(560px, 40vw);
+  width: min(var(--panel-w), 420px);
+  max-width: min(420px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
+}
+#panel.expanded {
+  width: min(60vw, calc(100vw - 32px));
+  max-width: min(60vw, calc(100vw - 32px));
 }
 
 /* Desktop resize handle (360–560, capped at 40vw) */
@@ -151,15 +155,19 @@ body:has(#panel.open) #btn-search-area { display: none !important; }
 .layers-table th, .layers-table td { padding: 6px 8px; border-bottom: 1px solid #e4ece8; text-align: left; }
 .layers-table button.linkish { background: none; border: 0; color: #117d68; font: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
 
-/* Tablet landscape floating panel — keep absolute + stretch so body doesn't collapse */
+/* Tablet landscape floating panel — max 50% width so the map stays usable */
 @media (max-width: 1023px) and (min-width: 640px) {
   #panel {
     left: 12px; top: 96px; bottom: 20px;
-    width: min(420px, calc(100vw - 24px));
+    width: min(420px, 50vw, calc(100vw - 24px));
+    max-width: min(50vw, calc(100vw - 24px));
     max-height: none;
     border-radius: 16px;
   }
-  #panel.expanded { width: min(560px, calc(100vw - 24px)); }
+  #panel.expanded {
+    width: min(50vw, calc(100vw - 24px));
+    max-width: min(50vw, calc(100vw - 24px));
+  }
 }
 
 /* Phone: keep 44px targets; sheet snaps owned by model884-responsive */
