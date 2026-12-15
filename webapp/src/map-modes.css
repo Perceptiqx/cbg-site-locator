@@ -177,11 +177,39 @@ body:has(#panel.open) #btn-search-area { display: none !important; }
   }
 }
 
+/* Below 1024: floating map legend off — lives in #panel-map-legend (collapsible). */
+@media (max-width: 1023px) {
+  .map-mode-legend { display: none !important; }
+}
+.panel-map-legend {
+  margin: 0 12px 8px;
+  border: 1px solid #dde5e7;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+.panel-map-legend[hidden] { display: none !important; }
+.panel-map-legend > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-weight: 600;
+  list-style: none;
+}
+.panel-map-legend > summary::-webkit-details-marker { display: none; }
+.panel-map-legend[open] > summary { border-bottom: 1px solid #e4ece8; }
+.panel-map-legend .map-mode-legend__rows {
+  padding: 8px 12px 10px;
+  display: flex; flex-wrap: wrap; gap: 8px 12px;
+}
+.panel-map-legend .map-chip-btn { margin: 0 12px 10px; }
+@media (min-width: 1024px) {
+  .panel-map-legend { display: none !important; }
+}
+
 /* Phone: keep 44px targets; sheet snaps owned by model884-responsive */
 @media (max-width: 639px) {
   .map-chip-btn, .explore-plant, #btn-search-area { min-height: 44px; }
-  /* Legend collapses into Layers button — never overlap map chrome */
-  .map-mode-legend { display: none !important; }
   #explore-rail { top: 120px; left: 12px; right: 12px; width: auto; max-height: 40dvh; }
   /* Tapped cascade station card sits in the map band above the sheet */
   body.m88-sheet-mode #inspect-card.open {

@@ -1,6 +1,10 @@
 name: UI 9.4-S smoke (preview)
 
+# Honest smoke: wait for the Vercel deployment_status (or PR-head SHA deployment)
+# success URL. No BRANCH_ALIAS. No branch-name gate. Bypass secret required.
+
 on:
+  deployment_status:
   pull_request:
     branches: [dev]
     paths:
@@ -8,12 +12,17 @@ on:
       - '.github/workflows/ui94-smoke.yml'
 
 concurrency:
-  group: ui94-smoke-${{ github.event.pull_request.number || github.ref }}
+  group: ui94-smoke-${{ github.event.pull_request.number || github.event.deployment.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
   smoke:
-    if: github.head_ref == 'cursor/ui-9.4-map-modes-e1d6' || contains(github.head_ref, 'ui-9.4')
+    # Every PR to dev touching webapp/**, or a successful Preview deployment_status.
+    if: >
+      (github.event_name == 'pull_request') ||
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment.environment, 'Preview'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -23,101 +32,100 @@ jobs:
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.event.deployment.sha || github.sha }}
+
+      - name: Require bypass secret
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_AUTOMATION_BYPASS_SECRET:-}" ]; then
+            echo "::error::VERCEL_AUTOMATION_BYPASS_SECRET is missing. Add it as a repository Actions secret — honest smoke will not probe without the bypass header."
+            exit 1
+          fi
+          echo "Bypass secret present (${#VERCEL_AUTOMATION_BYPASS_SECRET} chars)."
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: webapp/package-lock.json
+
       - name: Install
         run: npm ci
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: Wait for Vercel preview
+
+      - name: Resolve preview URL (deployment_status or PR-head SHA)
         id: preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Stable git-branch alias for this PR branch (alias protection override
-          # may allow anonymous 200; bypass secret still preferred when set).
-          BRANCH_ALIAS="https://cbg-siting-atlas-git-cursor-ui-94-map-modes-e1d6-perceptiqx.vercel.app"
-          PREVIEW="$BRANCH_ALIAS"
-          SHA="${{ github.event.pull_request.head.sha }}"
-          BYPASS="${VERCEL_AUTOMATION_BYPASS_SECRET:-}"
-          CURL_AUTH=()
-          if [ -n "$BYPASS" ]; then
-            CURL_AUTH=(-H "x-vercel-protection-bypass: $BYPASS" -H "x-vercel-set-bypass-cookie: true")
-            echo "Bypass secret present (${#BYPASS} chars)."
+          BYPASS="${VERCEL_AUTOMATION_BYPASS_SECRET}"
+          CURL_AUTH=(-H "x-vercel-protection-bypass: $BYPASS" -H "x-vercel-set-bypass-cookie: true")
+
+          PREVIEW=""
+          SHA=""
+
+          if [ "${{ github.event_name }}" = "deployment_status" ]; then
+            PREVIEW="${{ github.event.deployment_status.environment_url }}"
+            if [ -z "$PREVIEW" ]; then
+              PREVIEW="${{ github.event.deployment_status.target_url }}"
+            fi
+            SHA="${{ github.event.deployment.sha }}"
+            echo "deployment_status URL=$PREVIEW sha=$SHA"
           else
-            echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET is empty — probing alias without bypass (alias override or public preview required)."
-          fi
-
-          probe() {
-            curl -s -o /dev/null -w '%{http_code}' "${CURL_AUTH[@]}" "$PREVIEW/" || true
-          }
-
-          # Optional: wait until GitHub sees a successful Vercel deployment for this SHA.
-          echo "Waiting for GitHub deployment status on $SHA …"
-          for i in $(seq 1 40); do
-            state=$(gh api "repos/${{ github.repository }}/deployments?sha=${SHA}&per_page=10" \
-              --jq '[.[] | select(.environment | test("Preview|preview|vercel"; "i"))] | .[0].id // empty' 2>/dev/null || true)
-            if [ -n "${state:-}" ]; then
-              dstate=$(gh api "repos/${{ github.repository }}/deployments/${state}/statuses" \
-                --jq '.[0].state // empty' 2>/dev/null || true)
-              echo "attempt $i → deployment $state state=${dstate:-unknown}"
-              if [ "$dstate" = "success" ]; then
-                break
+            SHA="${{ github.event.pull_request.head.sha }}"
+            echo "PR head SHA=$SHA — waiting ≤15 min for a successful Vercel Preview deployment…"
+            DEADLINE=$((SECONDS + 900))
+            while [ $SECONDS -lt $DEADLINE ]; do
+              DEP_JSON=$(gh api "repos/${{ github.repository }}/deployments?sha=${SHA}&per_page=20" 2>/dev/null || echo '[]')
+              DEP_ID=$(echo "$DEP_JSON" | python3 -c 'import json,sys; ds=json.load(sys.stdin); print(next((d["id"] for d in ds if "review" in (d.get("environment") or "").lower() or "preview" in (d.get("environment") or "").lower() or "vercel" in (d.get("environment") or "").lower()), "") or "")')
+              if [ -n "$DEP_ID" ]; then
+                ST_JSON=$(gh api "repos/${{ github.repository }}/deployments/${DEP_ID}/statuses" 2>/dev/null || echo '[]')
+                eval "$(echo "$ST_JSON" | python3 -c 'import json,sys; s=(json.load(sys.stdin) or [{}])[0]; print("DSTATE="+repr(s.get("state") or "")); print("DURL="+repr(s.get("environment_url") or s.get("target_url") or ""))')"
+                echo "deployment $DEP_ID state=${DSTATE:-?} url=${DURL:-}"
+                if [ "${DSTATE:-}" = "success" ] && [ -n "${DURL:-}" ]; then
+                  PREVIEW="$DURL"
+                  break
+                fi
+              else
+                echo "no Preview deployment record yet for $SHA"
               fi
-            else
-              echo "attempt $i → no Vercel deployment record yet"
-            fi
-            # Also accept HTTP readiness even if deployment API is quiet.
-            code=$(probe)
-            echo "attempt $i → HTTP $code"
-            if [ "$code" = "200" ] || [ "$code" = "307" ] || [ "$code" = "308" ]; then
-              echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
-              echo "Preview HTTP $code — ready"
-              exit 0
-            fi
-            if [ "$code" = "302" ] && [ -z "$BYPASS" ]; then
-              echo "::error::Preview returns HTTP 302 (Vercel Authentication). Set repo secret VERCEL_AUTOMATION_BYPASS_SECRET, or create an alias protection override for $PREVIEW"
-              # Keep polling briefly in case override/deploy races; fail after a few more tries.
-              if [ "$i" -ge 8 ]; then
-                exit 1
-              fi
-            fi
-            sleep 15
-          done
-
-          for i in $(seq 1 20); do
-            code=$(probe)
-            echo "HTTP probe $i → $code"
-            if [ "$code" = "200" ] || [ "$code" = "307" ] || [ "$code" = "308" ]; then
-              echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if [ "$code" = "302" ] && [ -z "$BYPASS" ]; then
-              echo "::error::Still HTTP 302 without bypass after deploy wait. Add VERCEL_AUTOMATION_BYPASS_SECRET to Actions secrets."
+              sleep 15
+            done
+            if [ -z "${PREVIEW:-}" ]; then
+              echo "::error::No successful Vercel Preview deployment for SHA $SHA within 15 minutes."
               exit 1
             fi
-            sleep 10
-          done
-          echo "Preview not ready after wait" >&2
-          exit 1
-      - name: Run smoke against preview
+          fi
+
+          PREVIEW="${PREVIEW%/}"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${CURL_AUTH[@]}" "$PREVIEW/" || true)
+          echo "HTTP probe → $code for $PREVIEW"
+          if [ "$code" != "200" ] && [ "$code" != "307" ] && [ "$code" != "308" ]; then
+            echo "::error::Preview not ready (HTTP $code) with bypass header. Refusing soft-pass."
+            exit 1
+          fi
+          echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Run smoke + entry-paths against preview
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
           CI: '1'
-          # Writable shot dir on the runner (store path is agent-only).
           M94_SHOT_DIR: ${{ github.workspace }}/webapp/test-results/ui94-media
+          M94_SHA: ${{ steps.preview.outputs.sha }}
         run: |
           mkdir -p "$M94_SHOT_DIR/smoke"
-          npx playwright test e2e/smoke.spec.js --reporter=list
+          npx playwright test e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
+
       - name: Upload smoke screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui94-smoke-shots
+          name: ui94-smoke-shots-${{ steps.preview.outputs.sha || github.sha }}
           path: |
             webapp/test-results/
             webapp/playwright-report/

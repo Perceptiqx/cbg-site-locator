@@ -51,6 +51,7 @@ import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
 import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
+import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility,clearNapierSite} from './napier-visibility.js';
 import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
@@ -129,7 +130,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierSite();clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -869,9 +870,9 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     else if (action==='toggle-napier-land') {
-      app.visible._napierLand=!app.visible._napierLand;
-      setNapierLandVisible(!!app.visible._napierLand);
-      toast(app.visible._napierLand?'Napier land on':'Napier land off');
+      const on = setNapierSiteToggle(!getNapierSiteToggle());
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
+      toast(on ? 'Napier land on' : 'Napier land off');
       return;
     }
     else if (b.dataset.m88CompareSort) {
@@ -1077,13 +1078,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   done('soil',tracked('soil',s=>soil(pt,{signal:s})));
   done('flood',tracked('flood',s=>flood(pt,{signal:s})));
   // Prompt B: Napier H3 suitability tiles → numbers panel + map layer + feedstock score inputs.
+  bindNapierSite(pt);
   tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}))
     .then(g=>{
       if(!isActive())return;
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
       setNapierLandData(g.geojson,g.zoneGeoJSON);
-      // UI 9.2: Napier grid stays off unless the user toggles it; procurement outline can stay on.
-      if(app.visible._napierLand)setNapierLandVisible(true);
+      // Ask the single visibility fn — never restore from persisted app.visible._napierLand.
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
       if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
       queueRender();
     }).catch(e=>failed('napierGrid',e));

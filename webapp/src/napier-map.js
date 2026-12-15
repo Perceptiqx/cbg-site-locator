@@ -286,14 +286,21 @@ export function setNapierLandVisible(on) {
     parkNapierHex();
   }
   syncLayerVisibility();
-  store.set('visible', app.visible);
+  // Never persist Napier land across reloads — strip before writing visible bag.
+  persistVisibleWithoutNapierLand();
 }
 
 export function setNapierZoneVisible(on) {
   app.visible._napierZone = !!on;
   ensureLayers();
   syncLayerVisibility();
-  store.set('visible', app.visible);
+  persistVisibleWithoutNapierLand();
+}
+
+function persistVisibleWithoutNapierLand() {
+  const bag = { ...(app.visible || {}) };
+  delete bag._napierLand;
+  store.set('visible', bag);
 }
 
 export function setNapierLandData(geojson, zoneGeoJSON) {
@@ -342,7 +349,7 @@ export function clearNapierLand() {
   if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
 }
 
-/** UI 9.4 Site mode: hex cells not rendered (0 features); zone may remain. */
+/** Park hex geometry so Site mode renders 0 features; zone may remain. Prefer applyNapierLandVisibility. */
 let parkedGeo = null;
 export function parkNapierHex() {
   const map = app.map;
@@ -354,6 +361,12 @@ export function parkNapierHex() {
     if (typeof map?.getSource === 'function' && map.getSource(SRC_SMOOTH) && typeof map.removeSource === 'function') map.removeSource(SRC_SMOOTH);
   } catch { /* test doubles */ }
   if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
+  // Force layout none on hex layers.
+  for (const lid of NAPIER_HEX_LAYER_IDS) {
+    if (map?.getLayer?.(lid)) {
+      try { map.setLayoutProperty(lid, 'visibility', 'none'); } catch { /* */ }
+    }
+  }
   syncLayerVisibility();
 }
 

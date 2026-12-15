@@ -342,7 +342,10 @@ export function setVisible(id, on) {
   if (map?.getLayer) {
     for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
   }
-  store.set('visible', app.visible);
+  // Napier land is session/per-site only — never persist across reloads.
+  const bag = { ...(app.visible || {}) };
+  delete bag._napierLand;
+  store.set('visible', bag);
   if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('map-visibility'));
 }
 
@@ -355,8 +358,8 @@ export const layerOfMapLayer = lid => Object.keys(layerIds).find(id => layerIds[
 function ringsFC() {
   return { type: 'FeatureCollection', features: overlay.userRings };
 }
-export function addRing(center, r, color = '#d93025') {
-  overlay.userRings.push(circle(center, r, { label: `${r} km`, color }));
+export function addRing(center, r, color = '#d93025', label) {
+  overlay.userRings.push(circle(center, r, { label: label || `${r} km`, color }));
   app.map.getSource('ov-rings')?.setData(ringsFC());
   if (app.visible._rings === false) setVisible('_rings', true);
 }

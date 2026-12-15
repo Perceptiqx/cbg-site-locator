@@ -66,6 +66,13 @@ async function boot() {
     prepareFeatures(c.id); applyFilters(c.id);
   });
   app.visible._rings = vis._rings ?? true; app.visible._states = vis._states ?? true; app.visible._opp = false;
+  // Napier land is session/per-site only — never restore from localStorage.
+  app.visible._napierLand = false;
+  if (vis._napierLand) {
+    const bag = { ...vis };
+    delete bag._napierLand;
+    store.set('visible', bag);
+  }
 
   restorePublicSnapshot();
   loadUserSites();

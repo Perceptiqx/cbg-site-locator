@@ -5,6 +5,7 @@
 import { setFocusPrefs, getFocusPrefs } from './product-state.js';
 import { setVisible } from './mapcore.js';
 import { setNapierLandVisible, setNapierZoneVisible } from './napier-map.js';
+import { applyNapierLandVisibility } from './napier-visibility.js';
 import { app } from './app.js';
 import { allowListFor, VISIBLE_KEYS, SITE_TAB_ALLOW, EXPLORE_ALLOW } from './map-layer-registry.js';
 
@@ -111,7 +112,9 @@ export function applyTabPreset(tab) {
     applyPermanentAllowList(mode, activeTab);
     setFocusPrefs({ ...getFocusPrefs(), ...(preset.focus || {}) });
     const o = preset.overlays || {};
-    setNapierLandVisible(!!o.napierLand);
+    // Presets never force Napier land on — only the per-site toggle can.
+    applyNapierLandVisibility((desired) => setNapierLandVisible(desired), { tab: activeTab });
+    void o.napierLand;
     if (o.napierZone != null) setNapierZoneVisible(!!o.napierZone);
   } catch { /* map / napier not ready (unit tests) */ }
   if (typeof document !== 'undefined') {

@@ -7,7 +7,8 @@
  */
 import { app, esc } from './app.js';
 import { setVisible, layerIds, addRing, clearRings, lineTo } from './mapcore.js';
-import { setNapierLandVisible, setNapierZoneVisible, napierHexFeatureCount, parkNapierHex, restoreNapierHex, queryRenderedNapierHexCount, NAPIER_HEX_LAYER_IDS } from './napier-map.js';
+import { setNapierLandVisible, napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
+import { bindNapierSite, applyNapierLandVisibility, clearNapierSite } from './napier-visibility.js';
 import { circle, km } from './lib/geo.js';
 import { PLANT_STATUS_COLORS } from './config/layers.js';
 import { applyTabPreset, applyPermanentAllowList, getActiveMapTab, presetForTab } from './map-tab-presets.js';
@@ -17,6 +18,7 @@ import {
 } from './map-layer-registry.js';
 import { FONT, FONT_BOLD } from './config/basemaps.js';
 import { SNAPS } from './ui/responsive-shell.js';
+import { CASCADE_PRIORS_90 } from './logistics/cascade.js';
 
 export const MAP_MODE = { explore: 'explore', site: 'site' };
 
@@ -315,6 +317,9 @@ function setPinRings(pt) {
   // Board 9: dark-grey dashed 10 / 25 km rings.
   addRing(pt, 10, '#5f6368');
   addRing(pt, 25, '#5f6368');
+  // Cascade delivery search reach at O.maxOneWayKm (do not change the prior).
+  const cascadeKm = +CASCADE_PRIORS_90?.maxOneWayKm?.value || 100;
+  addRing(pt, cascadeKm, '#1a73e8', `Cascade delivery search reach ≈ ${cascadeKm} km`);
 }
 
 function setCompetitors(pt) {
@@ -509,34 +514,75 @@ export function refreshExploreList() {
     </div>`;
 }
 
-function isPhoneViewport() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)')?.matches;
+function isNarrowLegendViewport() {
+  // Below 1024: legend lives inside the panel/sheet (collapsible). ≥1024: floating map legend.
+  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)')?.matches;
 }
 
-function renderLegend(preset) {
-  ensureChrome();
-  if (!legendEl) return;
-  // Phone: legend collapses into the Layers button — never overlap chrome.
-  if (isPhoneViewport()) {
-    legendEl.hidden = true;
-    legendEl.innerHTML = '';
-    return;
-  }
+function legendRows(preset) {
   const layers = [];
   if (mode === MAP_MODE.explore) {
     layers.push(['Gas trunk', '#f9ab00'], ['Operational', '#188038'], ['Under construction', '#f29900'], ['Registered', '#1a73e8'], ['Suitability', '#34a853']);
   } else {
     const o = preset?.overlays || {};
+    const cascadeKm = +CASCADE_PRIORS_90?.maxOneWayKm?.value || 100;
+    const napierR = 25;
     if (o.route !== false) layers.push(['Chosen route', '#0b8043']);
-    if (o.rings !== false) layers.push(['10 / 25 km', '#5f6368']);
+    if (o.rings !== false) {
+      layers.push(['10 / 25 km', '#5f6368']);
+      layers.push([`Cascade delivery search reach ≈ ${cascadeKm} km`, '#1a73e8']);
+      layers.push([`Napier procurement radius ${napierR} km`, '#0b8043']);
+    }
     if (o.homes) layers.push(['300 m homes', '#c5221f']);
     if (o.napierZone) layers.push(['Procurement zone', '#0b8043']);
     if (o.substations) layers.push(['Substation', '#f9ab00']);
     layers.push(['Competitors ≤25 km', '#5f6368']);
   }
+  return layers;
+}
+
+function syncPanelLegend(rowsHtml, customiseBtn) {
+  if (typeof document === 'undefined') return;
+  let host = document.getElementById('panel-map-legend');
+  const panel = document.getElementById('panel');
+  if (!isNarrowLegendViewport()) {
+    if (host) host.hidden = true;
+    return;
+  }
+  if (!host && panel) {
+    host = document.createElement('details');
+    host.id = 'panel-map-legend';
+    host.className = 'panel-map-legend';
+    host.open = false;
+    // Prefer sheet/panel body top so it never floats over the map.
+    const body = document.getElementById('panel-body');
+    if (body?.parentElement) body.parentElement.insertBefore(host, body);
+    else panel.prepend(host);
+  }
+  if (!host) return;
+  host.hidden = false;
+  host.innerHTML = `<summary>Map legend</summary>
+    <div class="map-mode-legend__rows">${rowsHtml}</div>
+    ${customiseBtn || ''}`;
+}
+
+function renderLegend(preset) {
+  ensureChrome();
+  if (!legendEl) return;
+  const layers = legendRows(preset);
+  const rowsHtml = layers.map(([l, c]) => `<span><i style="--swatch:${c}"></i>${esc(l)}</span>`).join('');
+  const customiseBtn = `<button type="button" class="map-chip-btn" id="btn-map-customise">+ Customise</button>`;
+  if (isNarrowLegendViewport()) {
+    legendEl.hidden = true;
+    legendEl.innerHTML = '';
+    syncPanelLegend(rowsHtml, customiseBtn);
+    return;
+  }
+  const panelHost = document.getElementById('panel-map-legend');
+  if (panelHost) panelHost.hidden = true;
   legendEl.innerHTML = `
-    <div class="map-mode-legend__rows">${layers.map(([l, c]) => `<span><i style="--swatch:${c}"></i>${esc(l)}</span>`).join('')}</div>
-    <button type="button" class="map-chip-btn" id="btn-map-customise">+ Customise</button>`;
+    <div class="map-mode-legend__rows">${rowsHtml}</div>
+    ${customiseBtn}`;
   legendEl.hidden = false;
 }
 
@@ -650,7 +696,10 @@ export function enterExploreMode() {
   ensureChrome();
   ensureSiteOverlays();
   clearSiteOverlays();
-  restoreNapierHex();
+  clearNapierSite();
+  applyNapierLandVisibility((desired) => {
+    try { setNapierLandVisible(desired); } catch { /* */ }
+  }, { mode: 'explore' });
   applyRegistryVisibility(MAP_MODE.explore, getActiveMapTab());
   ensureSuitability().then(() => {
     if (mode !== MAP_MODE.explore) return;
@@ -734,6 +783,7 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
     const entering = mode !== MAP_MODE.site;
     mode = MAP_MODE.site;
     sitePt = pt;
+    bindNapierSite(pt);
     if (typeof document !== 'undefined') {
       document.body?.classList.add('map-mode-site');
       document.body?.classList.remove('map-mode-explore');
@@ -743,20 +793,10 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
     if (exploreRail) exploreRail.hidden = true;
     if (searchBtn) searchBtn.hidden = true;
 
-    if (entering) {
-      try { parkNapierHex(); } catch { /* */ }
-      try { setNapierLandVisible(false); } catch { /* style loading */ }
-    }
-    // Every Site tab: force Napier hex/grid layers to visibility none unless Supply toggle is on.
-    if (!app.visible?._napierLand) {
-      try { parkNapierHex(); } catch { /* */ }
-      const map = app.map;
-      for (const lid of NAPIER_HEX_LAYER_IDS) {
-        if (map?.getLayer?.(lid)) {
-          try { map.setLayoutProperty(lid, 'visibility', 'none'); } catch { /* */ }
-        }
-      }
-    }
+    // Single visibility path — no redundant parkNapierHex; async callbacks use the same fn.
+    applyNapierLandVisibility((desired) => {
+      try { setNapierLandVisible(desired); } catch { /* style loading */ }
+    });
 
     try { setPinRings(pt); } catch { /* map stub */ }
     try { setHomesRing(pt); } catch { /* */ }
@@ -788,14 +828,15 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
     try {
       const preset = entering ? applyTabPreset(tab) : presetForTab(tab);
       applyRegistryVisibility(MAP_MODE.site, tab);
-      try { parkNapierHex(); } catch { /* */ }
-      if (!preset.overlays?.napierLand) {
-        try { setNapierLandVisible(false); } catch { /* */ }
-      }
+      applyNapierLandVisibility((desired) => {
+        try { setNapierLandVisible(desired); } catch { /* */ }
+      }, { tab });
       renderLegend(preset);
     } catch {
-      try { parkNapierHex(); } catch { /* */ }
       try { applyRegistryVisibility(MAP_MODE.site, tab); } catch { /* */ }
+      applyNapierLandVisibility((desired) => {
+        try { setNapierLandVisible(desired); } catch { /* */ }
+      }, { tab });
     }
 
     try { syncMapPadding(); } catch { /* */ }
@@ -813,6 +854,10 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
 export function exitSiteMode() {
   clearRings();
   clearSiteOverlays();
+  clearNapierSite();
+  applyNapierLandVisibility((desired) => {
+    try { setNapierLandVisible(desired); } catch { /* */ }
+  }, { mode: 'explore' });
   enterExploreMode();
 }
 
@@ -857,8 +902,21 @@ export function initMapModes() {
     if (mode === MAP_MODE.site) {
       applyRegistryVisibility(MAP_MODE.site, e.detail?.tab || getActiveMapTab());
       renderLegend(e.detail?.preset);
-      if (!e.detail?.customise && e.detail?.tab !== 'supply') parkNapierHex();
+      applyNapierLandVisibility((desired) => {
+        try { setNapierLandVisible(desired); } catch { /* */ }
+      }, { tab: e.detail?.tab || getActiveMapTab() });
       autoFrameSite();
+    }
+  });
+  // Keep legend placement honest on resize (floating ≥1024 / in-panel <1024).
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', () => {
+      try { renderLegend(presetForTab(getActiveMapTab())); } catch { /* */ }
+    });
+  }
+  document.addEventListener('click', e => {
+    if (e.target?.closest?.('#panel-map-legend #btn-map-customise')) {
+      document.dispatchEvent(new CustomEvent('map-customise'));
     }
   });
   document.addEventListener('route-changed', e => {
