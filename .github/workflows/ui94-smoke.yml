@@ -38,17 +38,69 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Prefer the branch alias; fall back to the latest successful deployment URL from the PR.
+          # Stable git-branch alias for this PR branch (alias protection override
+          # may allow anonymous 200; bypass secret still preferred when set).
           BRANCH_ALIAS="https://cbg-siting-atlas-git-cursor-ui-94-map-modes-e1d6-perceptiqx.vercel.app"
           PREVIEW="$BRANCH_ALIAS"
+          SHA="${{ github.event.pull_request.head.sha }}"
+          BYPASS="${VERCEL_AUTOMATION_BYPASS_SECRET:-}"
+          CURL_AUTH=()
+          if [ -n "$BYPASS" ]; then
+            CURL_AUTH=(-H "x-vercel-protection-bypass: $BYPASS" -H "x-vercel-set-bypass-cookie: true")
+            echo "Bypass secret present (${#BYPASS} chars)."
+          else
+            echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET is empty — probing alias without bypass (alias override or public preview required)."
+          fi
+
+          probe() {
+            curl -s -o /dev/null -w '%{http_code}' "${CURL_AUTH[@]}" "$PREVIEW/" || true
+          }
+
+          # Optional: wait until GitHub sees a successful Vercel deployment for this SHA.
+          echo "Waiting for GitHub deployment status on $SHA …"
           for i in $(seq 1 40); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: ${VERCEL_AUTOMATION_BYPASS_SECRET:-}" "$PREVIEW/" || true)
+            state=$(gh api "repos/${{ github.repository }}/deployments?sha=${SHA}&per_page=10" \
+              --jq '[.[] | select(.environment | test("Preview|preview|vercel"; "i"))] | .[0].id // empty' 2>/dev/null || true)
+            if [ -n "${state:-}" ]; then
+              dstate=$(gh api "repos/${{ github.repository }}/deployments/${state}/statuses" \
+                --jq '.[0].state // empty' 2>/dev/null || true)
+              echo "attempt $i → deployment $state state=${dstate:-unknown}"
+              if [ "$dstate" = "success" ]; then
+                break
+              fi
+            else
+              echo "attempt $i → no Vercel deployment record yet"
+            fi
+            # Also accept HTTP readiness even if deployment API is quiet.
+            code=$(probe)
             echo "attempt $i → HTTP $code"
+            if [ "$code" = "200" ] || [ "$code" = "307" ] || [ "$code" = "308" ]; then
+              echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
+              echo "Preview HTTP $code — ready"
+              exit 0
+            fi
+            if [ "$code" = "302" ] && [ -z "$BYPASS" ]; then
+              echo "::error::Preview returns HTTP 302 (Vercel Authentication). Set repo secret VERCEL_AUTOMATION_BYPASS_SECRET, or create an alias protection override for $PREVIEW"
+              # Keep polling briefly in case override/deploy races; fail after a few more tries.
+              if [ "$i" -ge 8 ]; then
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+
+          for i in $(seq 1 20); do
+            code=$(probe)
+            echo "HTTP probe $i → $code"
             if [ "$code" = "200" ] || [ "$code" = "307" ] || [ "$code" = "308" ]; then
               echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            sleep 15
+            if [ "$code" = "302" ] && [ -z "$BYPASS" ]; then
+              echo "::error::Still HTTP 302 without bypass after deploy wait. Add VERCEL_AUTOMATION_BYPASS_SECRET to Actions secrets."
+              exit 1
+            fi
+            sleep 10
           done
           echo "Preview not ready after wait" >&2
           exit 1
@@ -56,11 +108,10 @@ jobs:
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
           CI: '1'
+          # Writable shot dir on the runner (store path is agent-only).
+          M94_SHOT_DIR: ${{ github.workspace }}/webapp/test-results/ui94-media
         run: |
-          # Prefer automation bypass when share token is unavailable in CI.
-          if [ -n "${VERCEL_AUTOMATION_BYPASS_SECRET:-}" ]; then
-            export PREVIEW_URL="${PREVIEW_URL}"
-          fi
+          mkdir -p "$M94_SHOT_DIR/smoke"
           npx playwright test e2e/smoke.spec.js --reporter=list
       - name: Upload smoke screenshots
         if: always()
