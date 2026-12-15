@@ -26,6 +26,7 @@ import { industrySnapshot } from './live/industries.js';
 import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
 import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
+// hitSiteStation also used for Delivery hover (station # + t/day)
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
 import { initMapModes, syncMapPadding, getMapMode, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
@@ -107,6 +108,25 @@ async function boot() {
   map.on('mousemove', e => {
     $('#coords').textContent = `${fmtLL([e.lngLat.lng, e.lngLat.lat])} · z${map.getZoom().toFixed(1)}`;
     if (measure.on) return;
+    // Board 9 Delivery: numbered cascade station hover shows name + t/day.
+    if (siteAnalysisActive()) {
+      const station = hitSiteStation(e.point);
+      if (station) {
+        map.getCanvas().style.cursor = 'pointer';
+        const p = station.properties || {};
+        const tDay = Number.isFinite(+p.tDay) ? `${(+p.tDay).toFixed(2)} t/day`
+          : (Number.isFinite(+p.kgDay) ? `${(+p.kgDay / 1000).toFixed(2)} t/day` : null);
+        const bits = [
+          p.kind || ( /^\d+$/.test(String(p.label || '')) ? `Station ${p.label}` : null),
+          tDay,
+          Number.isFinite(+p.d) ? `${(+p.d).toFixed(1)} km` : null,
+        ].filter(Boolean);
+        pop.setLngLat(station.geometry?.type === 'Point' ? station.geometry.coordinates : e.lngLat)
+          .setHTML(`<b>${esc(p.fullName || p.name || p.label || 'Station')}</b><small>${esc(bits.join(' · '))}</small>`)
+          .addTo(map);
+        return;
+      }
+    }
     const focus = hitFocus(e.point);
     if (focus) {
       map.getCanvas().style.cursor = 'pointer';
@@ -228,6 +248,17 @@ async function boot() {
     getLastRouteStations,
     setBasemap,
     inspectSiteStation,
+    /** Count numbered cascade station features on ov-site-stations (excludes tap-off / SS). */
+    countRouteStationsRendered: () => {
+      const map = app.map;
+      if (!map?.queryRenderedFeatures || !map.getLayer?.('ov-site-stations')) return -1;
+      try {
+        return map.queryRenderedFeatures({ layers: ['ov-site-stations'] })
+          .filter(f => /^\d+$/.test(String(f.properties?.label || ''))).length;
+      } catch {
+        return -1;
+      }
+    },
   };
 }
 

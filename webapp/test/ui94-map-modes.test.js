@@ -39,6 +39,8 @@ setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
 
 test('UI 9.4 tab presets exist for Decision / Money / Napier / Insights / Checks', () => {
   assert.equal(presetForTab('decision').id, 'decision');
+  assert.equal(TAB_PRESETS.decision.overlays.napierZone, true, 'Decision shows procurement zone');
+  assert.equal(TAB_PRESETS.site.overlays.napierZone, true, 'Delivery shows procurement zone');
   assert.equal(TAB_PRESETS.money.overlays.route, true);
   assert.equal(TAB_PRESETS.supply.overlays.napierZone, true);
   assert.equal(TAB_PRESETS.supply.overlays.napierLand, false, 'Napier land only via toggle');

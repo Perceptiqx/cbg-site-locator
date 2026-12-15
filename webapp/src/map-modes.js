@@ -122,8 +122,13 @@ function ensureSiteOverlays() {
     id: 'ov-site-route', type: 'line', source: 'ov-site-route',
     paint: {
       'line-color': ['coalesce', ['get', 'color'], '#0b8043'],
-      'line-width': ['case', ['==', ['get', 'faint'], 1], 1.2, 2.6],
-      'line-dasharray': ['case', ['==', ['get', 'faint'], 1], ['literal', [2, 2]], ['literal', [1, 0]]],
+      'line-width': ['case', ['==', ['get', 'faint'], 1], 1.2, 2.2],
+      // Board 9: dashed links from pin to cascade stations / tap-off / substation.
+      'line-dasharray': ['case',
+        ['==', ['get', 'faint'], 1], ['literal', [2, 2]],
+        ['==', ['get', 'dashed'], 1], ['literal', [3, 2]],
+        ['literal', [3, 2]],
+      ],
       'line-opacity': ['case', ['==', ['get', 'faint'], 1], 0.35, 0.95],
     },
   });
@@ -307,8 +312,9 @@ function setHomesRing(pt) {
 function setPinRings(pt) {
   clearRings();
   if (!pt) return;
+  // Board 9: dark-grey dashed 10 / 25 km rings.
   addRing(pt, 10, '#5f6368');
-  addRing(pt, 25, '#202124');
+  addRing(pt, 25, '#5f6368');
 }
 
 function setCompetitors(pt) {
@@ -356,17 +362,21 @@ export function setSiteRouteOverlay({ tapoff, stations = [], alternatives = [], 
   const lines = [];
   const pts = [];
   if (tapoff?.coordinates) {
-    lines.push(lineTo(sitePt, tapoff.coordinates, '#0b8043', tapoff.label || 'Tap-off'));
+    const tapLine = lineTo(sitePt, tapoff.coordinates, '#0b8043', tapoff.label || 'Tap-off');
+    tapLine.properties.dashed = 1;
+    lines.push(tapLine);
     pts.push({
       type: 'Feature',
-      properties: { label: tapoff.label || 'Tap-off', color: '#0b8043', selected: 1, fullName: tapoff.label || 'Tap-off' },
+      properties: { label: 'T', color: '#0b8043', selected: 1, fullName: tapoff.label || 'Tap-off', kind: 'Tap-off' },
       geometry: { type: 'Point', coordinates: tapoff.coordinates },
     });
   }
   if (showStations) {
     stations.forEach((s, i) => {
       if (!s?.coordinates) return;
-      lines.push(lineTo(sitePt, s.coordinates, s.color || '#1a73e8', s.label || `${i + 1}`));
+      const link = lineTo(sitePt, s.coordinates, s.color || '#1a73e8', s.label || `${i + 1}`);
+      link.properties.dashed = 1;
+      lines.push(link);
       pts.push({
         type: 'Feature',
         properties: {
@@ -375,6 +385,9 @@ export function setSiteRouteOverlay({ tapoff, stations = [], alternatives = [], 
           selected: s.selected ? 1 : 0,
           id: s.id,
           fullName: s.fullName || s.name || s.label || String(i + 1),
+          kgDay: s.kgDay ?? null,
+          tDay: Number.isFinite(+s.kgDay) ? +(+s.kgDay / 1000).toFixed(2) : null,
+          kind: 'Cascade station',
         },
         geometry: { type: 'Point', coordinates: s.coordinates },
       });
@@ -389,13 +402,16 @@ export function setSiteRouteOverlay({ tapoff, stations = [], alternatives = [], 
     });
   }
   if (substation?.coordinates) {
-    lines.push(lineTo(sitePt, substation.coordinates, '#f9ab00', substation.label || 'Substation'));
+    const ssLine = lineTo(sitePt, substation.coordinates, '#f9ab00', substation.label || 'Substation');
+    ssLine.properties.dashed = 1;
+    lines.push(ssLine);
     pts.push({
       type: 'Feature',
       properties: {
         label: substation.label || 'SS',
         color: '#f9ab00',
         fullName: substation.fullName || substation.label || '33 kV substation',
+        kind: '33 kV substation',
       },
       geometry: { type: 'Point', coordinates: substation.coordinates },
     });
@@ -690,6 +706,7 @@ export function stationsFromAnalysis(analysis, routeMode, scored = null) {
     name: o.name || o.label,
     fullName: o.name || o.label || `Station ${i + 1}`,
     roadKm: o.roadKm ?? o.straightKm ?? o.d ?? null,
+    kgDay: o.kgDay ?? o.dayKg ?? o.allocKg ?? o.kg ?? null,
     color: '#1a73e8',
   })).filter(s => s.coordinates && Number.isFinite(s.coordinates[0]));
 }

@@ -146,14 +146,18 @@ async function ensureOnlineBasemap(page) {
     const app = window.__atlas;
     const setBm = window.__cbgAtlas?.setBasemap;
     if (!app?.map) return;
-    // Always prefer a known-good raster basemap for Explore board-8 shots.
-    if (app.basemap === 'blank' || app.basemap === 'streets' || app.basemap === 'light') {
-      if (typeof setBm === 'function') setBm('terrain', false);
+    // Boards 8–10: light muted only — never OpenTopoMap / terrain.
+    if (app.basemap === 'blank' || app.basemap === 'terrain' || !app.basemap) {
+      if (typeof setBm === 'function') setBm('light', false);
     }
-    document.querySelectorAll('.toast').forEach(el => el.remove());
+    const t = document.getElementById('toast');
+    if (t) { t.classList.remove('show'); t.textContent = ''; }
   });
   await page.waitForTimeout(1800);
-  await page.evaluate(() => document.querySelectorAll('.toast').forEach(el => el.remove()));
+  await page.evaluate(() => {
+    const t = document.getElementById('toast');
+    if (t) { t.classList.remove('show'); t.textContent = ''; }
+  });
 }
 
 async function shot(page, name) {
@@ -277,6 +281,19 @@ test.describe('UI 9.4 visual-check Pin A', () => {
     });
     await page.waitForTimeout(300);
     await shot(page, 'site-route-desktop');
+
+    const routeStationCheck = await page.evaluate(() => {
+      const n = window.__cbgAtlas?.countRouteStationsRendered?.() ?? -1;
+      const A = window.__atlas?._lastScored || window.__atlas?._lastAnalysis || {};
+      const routes = A.routes || [];
+      const chosen = routes.find(r => r.chosen) || routes[0];
+      const expected = Number.isFinite(+chosen?.cascadeStations) ? Math.round(+chosen.cascadeStations) : null;
+      return { n, expected, mode: chosen?.mode || null };
+    });
+    if (routeStationCheck.expected != null && routeStationCheck.expected > 0) {
+      expect(routeStationCheck.n, `ov-site-stations count matches routes[] ${JSON.stringify(routeStationCheck)}`)
+        .toBe(routeStationCheck.expected);
+    }
 
     const forbidden = await page.evaluate(() => {
       if (window.__cbgAtlas?.countNonAllowlistedRendered) {

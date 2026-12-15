@@ -176,15 +176,21 @@ body:has(#panel.open) #btn-search-area { display: none !important; }
   }
 }
 
-/* Explore: legend sits clear of Search-this-area / Layers / attribution */
+/* Explore: legend docked bottom-right inside the map — never overlaps plants panel / Search */
 body.map-mode-explore .map-mode-legend {
-  left: 16px;
-  right: auto;
-  bottom: 56px;
-  max-width: min(360px, calc(100vw - 120px));
+  left: auto;
+  right: 16px;
+  bottom: 48px;
+  max-width: min(280px, calc(100vw - 48px));
+  z-index: 5;
 }
 body.map-mode-explore #btn-search-area {
   top: 170px;
+}
+body.map-mode-site .map-mode-legend {
+  left: auto;
+  right: 16px;
+  bottom: 48px;
 }
 
 body.map-mode-site .map-caption { opacity: 0.85; }

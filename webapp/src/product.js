@@ -140,6 +140,8 @@ export function initProduct() {
   $('#btn-start-search').onclick = () => { $('#q').focus(); };
   $('#btn-explore-map').onclick = () => {
     document.body.classList.add('exploring');
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.hidden = true;
     document.dispatchEvent(new CustomEvent('explore-started'));
   };
   // #btn-layers is owned by layers-panel (opens the full drawer). Do not double-bind here.

@@ -96,8 +96,9 @@ export const EXPLORE_FUEL_ALLOW = Object.freeze(['cng', 'cgs', 'mother', 'infra'
  * ov-site-route / ov-site-stations only. Trunk schematic stays via pipelines.
  */
 export const SITE_TAB_ALLOW = Object.freeze({
+  // Board 9 Decision: pin, rings, zone, route (+ competitors / homes).
   decision: [
-    'sites', 'pipelines', '_rings',
+    'sites', 'pipelines', '_rings', '_napierZone',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
@@ -106,8 +107,9 @@ export const SITE_TAB_ALLOW = Object.freeze({
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
+  // Board 9 Delivery: same + numbered cascade stations.
   site: [
-    'sites', 'pipelines', '_rings',
+    'sites', 'pipelines', '_rings', '_napierZone',
     'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-hillshade', 'ov-measure', 'ov-sel',
   ],

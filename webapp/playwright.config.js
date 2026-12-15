@@ -15,11 +15,14 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command: `npm run build && npx vite preview --host 127.0.0.1 --port ${PORT}`,
-    port: PORT,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  // When shooting a deployed Vercel preview, skip the local vite server.
+  webServer: process.env.PREVIEW_URL
+    ? undefined
+    : {
+      command: `npm run build && npx vite preview --host 127.0.0.1 --port ${PORT}`,
+      port: PORT,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+    },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
 });

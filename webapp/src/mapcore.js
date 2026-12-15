@@ -1,7 +1,7 @@
 // Map engine: sources, layers, filters, selection, base maps, terrain.
 import maplibregl from 'maplibre-gl';
 import { app, toast } from './app.js';
-import { BASEMAPS, DEM, FONT, FONT_BOLD } from './config/basemaps.js';
+import { BASEMAPS, LIGHT_BASEMAP_FALLBACKS, DEM, FONT, FONT_BOLD } from './config/basemaps.js';
 import { HOME_BOUNDS, CLUSTER_RADIUS_KM } from './config/layers.js';
 import { registerIcon, installIconHandler } from './lib/icons.js';
 import { circle, km } from './lib/geo.js';
@@ -17,8 +17,14 @@ export const onOverlaysReady = fn => listeners.add(fn);
 
 // ---------- map ----------
 export function createMap(container) {
-  const bm = BASEMAPS.find(b => b.id === store.get('basemap')) || BASEMAPS[0];
+  // Board 8–10: light muted default. Never start on OpenTopoMap / terrain.
+  const stored = store.get('basemap');
+  const preferLight = !stored || stored === 'terrain' || stored === 'blank';
+  const bm = BASEMAPS.find(b => b.id === (preferLight ? 'light' : stored))
+    || BASEMAPS.find(b => b.id === 'light')
+    || BASEMAPS[0];
   app.basemap = bm.id;
+  if (preferLight) store.set('basemap', 'light');
   const map = new maplibregl.Map({
     container, style: bm.style, bounds: HOME_BOUNDS, fitBoundsOptions: { padding: 30 }, hash: 'v', maxPitch: 75,
     attributionControl: { compact: true }, fadeDuration: 150, dragRotate: true,
@@ -27,23 +33,27 @@ export function createMap(container) {
   installIconHandler(map);
   map.on('style.load', addOverlays);
   let fellBack = false;
+  let rescueIdx = 0;
   map.on('error', e => {
     const msg = String(e?.error?.message || e?.error || '');
     // Only treat style-document / tile-source failures as basemap death — not overlay icon misses.
     const styleFail = /Failed to fetch|style|AJAXError|tile|404|CORS|network/i.test(msg)
-      || (!map.isStyleLoaded() && app.basemap !== 'blank' && app.basemap !== 'terrain' && app.basemap !== 'satellite');
+      || (!map.isStyleLoaded() && !LIGHT_BASEMAP_FALLBACKS.includes(app.basemap) && app.basemap !== 'blank');
     if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
+      const next = LIGHT_BASEMAP_FALLBACKS.find((id, i) => i >= rescueIdx && id !== app.basemap);
+      rescueIdx += 1;
+      if (next) {
+        console.warn('Base map failed:', msg, '→', next);
+        try {
+          setBasemap(next, false);
+          toast("Couldn't load that base map. Switched to a light backup.", 3500);
+          return;
+        } catch { /* try blank below */ }
+      }
       fellBack = true;
       console.warn('Base map failed:', msg);
-      // Prefer an online raster basemap over the blank offline sheet (boards 8–10).
-      const rescue = app.basemap === 'terrain' ? 'satellite' : 'terrain';
-      try {
-        setBasemap(rescue, false);
-        toast("Couldn't load that base map. Switched to a backup map.", 3500);
-      } catch {
-        setBasemap('blank', false);
-        toast("Couldn't load that base map. Showing the offline map instead.", 4000);
-      }
+      setBasemap('blank', false);
+      toast("Couldn't load that base map. Showing the offline map instead.", 4000);
     }
   });
   return map;
@@ -113,12 +123,22 @@ function addOverlays() {
 
   // distance rings the user adds
   src('ov-rings', ringsFC());
-  map.addLayer({ id: 'ov-rings', type: 'line', source: 'ov-rings', layout: { visibility: app.visible._rings === false ? 'none' : 'visible' }, paint: { 'line-color': ['coalesce', ['get', 'color'], '#202124'], 'line-width': 1.3, 'line-dasharray': [4, 3], 'line-opacity': 0.7 } });
+  // Board 9: 10/25 km rings — dark-grey 1.5 px dashed with small labels.
+  map.addLayer({
+    id: 'ov-rings', type: 'line', source: 'ov-rings',
+    layout: { visibility: app.visible._rings === false ? 'none' : 'visible' },
+    paint: {
+      'line-color': ['coalesce', ['get', 'color'], '#5f6368'],
+      'line-width': 1.5,
+      'line-dasharray': [4, 3],
+      'line-opacity': 0.9,
+    },
+  });
   map.addLayer({
     id: 'ov-rings-label', type: 'symbol', source: 'ov-rings', layout: {
       visibility: app.visible._rings === false ? 'none' : 'visible',
-      'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 11, 'symbol-spacing': 400,
-    }, paint: { 'text-color': '#3c4043', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+      'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 10, 'symbol-spacing': 360,
+    }, paint: { 'text-color': '#5f6368', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
   });
 
   // site focus: dim outside the analysis radius, land shading inside it

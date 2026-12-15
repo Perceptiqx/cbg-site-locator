@@ -177,8 +177,9 @@ function ensureLayers() {
       id: ZONE_LINE, type: 'line', source: SRC_ZONE,
       layout: { visibility: zoneOn() ? 'visible' : 'none' },
       paint: {
+        // Board 9: procurement-zone outline green 2.5 px.
         'line-color': '#0b8043',
-        'line-width': 2.0,
+        'line-width': 2.5,
         'line-opacity': 0.95,
       },
     });

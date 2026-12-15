@@ -13,9 +13,9 @@ export const TAB_PRESETS = {
   decision: {
     id: 'decision',
     label: 'Decision',
-    note: 'Pin, rings and chosen route',
+    note: 'Pin, rings, zone and chosen route',
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: false },
+    overlays: { rings: true, napierLand: false, napierZone: true, homes: true, route: true, substations: true },
   },
   money: {
     id: 'money',
@@ -29,7 +29,7 @@ export const TAB_PRESETS = {
     label: 'Delivery',
     note: 'Route access for delivery & site',
     focus: { land: false, water: false, power: true, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true },
+    overlays: { rings: true, napierLand: false, napierZone: true, homes: true, route: true, substations: true },
   },
   supply: {
     id: 'supply',
