@@ -176,6 +176,10 @@ export function bindSheetDrag(panel = panelEl()) {
     startY = (e.touches ? e.touches[0].clientY : e.clientY);
     startSnap = panel.dataset.sheetSnap || rememberedSnap();
     panel.classList.add('m88-sheet-dragging');
+    // Keep pointermove on the grab even when the cursor leaves it (mouse + Playwright).
+    if (e.pointerId != null && typeof grab.setPointerCapture === 'function') {
+      try { grab.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
   };
   const onMove = e => {
     if (!dragging) return;
@@ -210,6 +214,22 @@ export function bindSheetDrag(panel = panelEl()) {
   window.addEventListener('touchmove', onMove, { passive: false });
   window.addEventListener('touchend', onEnd);
 
+  // Peek strip is the expand affordance — tap opens tabs (half). Product path for phone UX.
+  const onPeekActivate = e => {
+    if (!isSheetMode() || !panel.classList.contains('open')) return;
+    if ((panel.dataset.sheetSnap || 'peek') !== 'peek') return;
+    if (!e.target.closest?.('.m88-peek')) return;
+    e.preventDefault?.();
+    applySnap('half');
+  };
+  const onPeekKey = e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.closest?.('.m88-peek')) return;
+    onPeekActivate(e);
+  };
+  panel.addEventListener('click', onPeekActivate);
+  panel.addEventListener('keydown', onPeekKey);
+
   const syncMode = () => {
     document.body.classList.toggle('m88-sheet-mode', isSheetMode());
     if (isSheetMode() && panel.classList.contains('open')) applySnap(panel.dataset.sheetSnap || rememberedSnap());
@@ -229,6 +249,8 @@ export function bindSheetDrag(panel = panelEl()) {
 
   return () => {
     mq.removeEventListener?.('change', syncMode);
+    panel.removeEventListener('click', onPeekActivate);
+    panel.removeEventListener('keydown', onPeekKey);
   };
 }
 

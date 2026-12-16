@@ -90,6 +90,7 @@ html, body {
   display: none; align-items: center; gap: 10px; padding: 10px 14px;
   border: 1px solid var(--m88-line, #E2E5DF); border-radius: 12px; background: #fff;
 }
+.m88-peek[role="button"] { cursor: pointer; }
 .m88-peek-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .m88-peek-name {
   font-weight: 700; font-size: 15px; line-height: 1.25;

@@ -15,6 +15,11 @@ const overlay = { rings: EMPTY, userRings: [], opp: EMPTY, sel: EMPTY, selLines:
 const listeners = new Set();
 export const onOverlaysReady = fn => listeners.add(fn);
 
+/** Module-scoped so setBasemap can clear confirmation while a new style loads. */
+let basemapConfirmed = false;
+let rescueIdx = 0;
+let fellBack = false;
+
 function pickBasemap(id) {
   return BASEMAPS.find(b => b.id === id)
     || BASEMAPS.find(b => b.id === DEFAULT_BASEMAP_ID)
@@ -72,10 +77,14 @@ export function createMap(container) {
   });
   app.map = map;
   installIconHandler(map);
-  map.on('style.load', addOverlays);
-  let fellBack = false;
-  let rescueIdx = 0;
-  let basemapConfirmed = false;
+  basemapConfirmed = false;
+  rescueIdx = 0;
+  fellBack = false;
+  // Style document loaded ⇒ stop rescue. Overlay add races must not abandon streets/light.
+  map.on('style.load', () => {
+    basemapConfirmed = true;
+    addOverlays();
+  });
   map.on('error', e => {
     const msg = String(e?.error?.message || e?.error || '');
     // Overlay / layer races must never trip basemap rescue (prior `/style/` and
@@ -83,38 +92,30 @@ export function createMap(container) {
     if (/non-existing layer|does not exist|Layer .+ does not exist|source .+ does not exist|\bov-|\bli-/i.test(msg)) {
       return;
     }
-    // Once basemap tiles are on screen, keep the current style — tile/sprite flakes
-    // and brief isStyleLoaded() gaps during overlay work are not style death.
+    // Once the style document has loaded (or tiles are on screen), keep it.
     if (basemapConfirmed || basemapTilesLoaded(map)) {
       basemapConfirmed = true;
       return;
     }
     // Only the *style document* failing while still loading — not arbitrary tile 404s.
-    const styleDocFail = /openfreemap\.org\/styles|\/styles\/(?:liberty|positron|dark)/i.test(msg)
+    const styleDocFail = /openfreemap\.org\/styles|basemaps\.cartocdn\.com|\/styles\/(?:liberty|positron|dark)/i.test(msg)
       && /Failed to fetch|AJAXError|CORS|NetworkError|404|Unable to (?:parse|download)|load/i.test(msg);
     const styleFail = styleDocFail
       || /Failed to (?:load|fetch) style|Unable to parse.*style|AJAXError.*style/i.test(msg);
     if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
-      const next = LIGHT_BASEMAP_FALLBACKS.find((id, i) => i >= rescueIdx && id !== app.basemap);
+      const next = LIGHT_BASEMAP_FALLBACKS.find(
+        (id, i) => i >= rescueIdx && id !== app.basemap && id !== 'light-raster',
+      );
       rescueIdx += 1;
       if (next) {
         console.warn('Base map failed:', msg, '→', next);
         try {
-          setBasemap(next, false);
+          setBasemap(next, false, { rescue: true });
           toast("Couldn't load that base map. Switched to a light backup.", 3500);
           return;
         } catch { /* try next light fallback */ }
       }
-      // Never drop to blank offline — keep cycling light styles if anything remains.
-      const lastLight = LIGHT_BASEMAP_FALLBACKS[LIGHT_BASEMAP_FALLBACKS.length - 1];
-      if (lastLight && app.basemap !== lastLight) {
-        console.warn('Base map failed:', msg, '→', lastLight);
-        try {
-          setBasemap(lastLight, false);
-          toast("Couldn't load that base map. Switched to a light backup.", 3500);
-          return;
-        } catch { /* give up without blank */ }
-      }
+      // Never auto-rescue to light-raster / blank — stay on last streets|light attempt.
       fellBack = true;
       console.warn('Base map failed (staying on light style):', msg);
       toast("Couldn't load that base map. Still on a light map style.", 4000);
@@ -401,8 +402,15 @@ export const areaAround = (c, r = CLUSTER_RADIUS_KM) => circle(c, r);
 export function setMeasure(fc) { overlay.measure = fc; app.map.getSource('ov-measure')?.setData(fc); }
 
 // ---------- base maps & terrain ----------
-export function setBasemap(id, remember = true) {
+export function setBasemap(id, remember = true, { rescue = false } = {}) {
   const bm = BASEMAPS.find(b => b.id === id); if (!bm) return;
+  // Manual picker resets the rescue chain; rescue steps must not.
+  if (!rescue) {
+    rescueIdx = 0;
+    fellBack = false;
+  }
+  // Wait for the next style.load before treating the map as confirmed again.
+  basemapConfirmed = false;
   app.basemap = id; if (remember) store.set('basemap', id);
   app.map.setStyle(bm.style); // overlays are re-added on 'style.load'
   document.dispatchEvent(new CustomEvent('basemap', { detail: id }));

@@ -73,7 +73,8 @@ export function peekSummaryHTML(vm) {
   const score = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';
   const evN = `${num(ev.attached ?? 0)}/${num(ev.total ?? 11)}`;
   // Board 10 peek: name, score, margin, bankable, evidence (Pin A → 0/11).
-  return `<div class="m88-peek" data-feature="shell-peek" style="${theme(b)}">
+  // role=button: tap/Enter raises peek → half so tabs become reachable on phone.
+  return `<div class="m88-peek" data-feature="shell-peek" role="button" tabindex="0" aria-label="Expand analysis sheet" style="${theme(b)}">
     <div class="m88-peek-copy">
       <div class="m88-peek-name">${esc(name)}</div>
       <div class="m88-peek-verdict">${esc(d.headline || bandWord(b))}</div>
