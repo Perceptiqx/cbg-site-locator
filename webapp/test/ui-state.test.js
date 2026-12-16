@@ -25,15 +25,18 @@ test('the live five-screen shell keeps the site tools, source details and editab
  try{
   assert.match(e.innerHTML,/<div class="m88-shell">/);
   assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);
-  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','todo','workings']);
+  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','workings']);
+  assert.doesNotMatch(e.innerHTML,/data-m88-tab="todo"/);
   const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
   assert.match(section('site'),/Supplier network fixture/);
   for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
   for(const feature of ['data-auto-reset','data-analysis-progress','data-score-proof','data-ai-box','data-sec="strategy"','data-sec="pricestack"','data-sec="evidence"'])assert.ok(section('workings').includes(feature),feature);
   assert.match(section('money'),/data-m88-sizes/);assert.match(section('money'),/data-k="interestPct"/);
+  assert.match(section('checks'),/data-feature="checks-evidence"/);
+  assert.match(section('checks'),/data-m88-todo=/);
   const t={dataset:{m88Todo:'verify:economics'},checked:true};
   e.onchange({target:t});
-  assert.match(section('todo'),/data-m88-todo="verify:economics"[^>]+checked/);
+  assert.match(section('checks'),/data-m88-todo="verify:economics"[^>]+checked/);
   assert.equal(e._scenario.inputs.evidence.todos['verify:economics'].done,true);
   assert.notEqual(e._scenario.inputs.manualOverrides.plantCapexCr,true);
   assert.equal(data.has('cbg-atlas:userSites'),false);

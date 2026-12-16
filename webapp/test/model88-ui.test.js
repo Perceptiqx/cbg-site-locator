@@ -13,7 +13,7 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BANNED = /\b(p10|p90|calibration|TPD band|competingSupplyPct|ham\/yr|never pass|Model 8\.\d)\b/i;
-const MAIN_TABS = ['decision', 'money', 'site', 'todo'];
+const MAIN_TABS = ['decision', 'money', 'site', 'checks'];
 
 function pinA() {
   const wells = Array.from({ length: 8 }, (_, i) => ({
@@ -76,7 +76,7 @@ test('8.8 UI: no banned internal terms on Decision/Money/Site/To-do', () => {
     decision: decisionHTML(vm, A),
     money: moneyHTML(vm, A, moneyWhatIf(A)),
     site: siteHTML(vm, A, {}),
-    todo: todoHTML(vm, A),
+    checks: todoHTML(vm, A), // To-do content now lives under Checks
   };
   for (const tab of MAIN_TABS) {
     const text = stripTags(parts[tab]);

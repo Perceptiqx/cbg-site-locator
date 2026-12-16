@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Pure builders. Mount the shared bar, nav and ONE screen in a .m88-shell.
  * The owner delegates [data-m88-tab], [data-m88-jump] and [data-m88-action].
@@ -65,11 +66,26 @@ const decisionBand = d => (d.gateFail || d.outcome === 'NOT FEASIBLE') ? scoreBa
 
 /** Peek chrome for phone/tablet sheet: score chip, verdict, profit/kg. */
 export function peekSummaryHTML(vm) {
-  const d = vm.decision, k = d.keyNumbers, b = decisionBand(d);
-  return `<div class="m88-peek" data-feature="shell-peek" style="${theme(b)}">
+  const d = vm.decision, k = d.keyNumbers || {}, s = vm.shell || {}, b = decisionBand(d);
+  const bank = d.bankable || {};
+  const ev = d.evidence || {};
+  const name = s.placeName || 'Pinned site';
+  const score = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';
+  const evN = `${num(ev.attached ?? 0)}/${num(ev.total ?? 11)}`;
+  // Board 10 peek: name, score, margin, bankable, evidence (Pin A → 0/11).
+  // role=button: tap/Enter raises peek → half so tabs become reachable on phone.
+  return `<div class="m88-peek" data-feature="shell-peek" role="button" tabindex="0" aria-label="Expand analysis sheet" style="${theme(b)}">
+    <div class="m88-peek-copy">
+      <div class="m88-peek-name">${esc(name)}</div>
+      <div class="m88-peek-verdict">${esc(d.headline || bandWord(b))}</div>
+      <div class="m88-peek-metrics">
+        <span class="m88-peek-score m88-num" title="Site score">${score}<small>/100</small></span>
+        <span class="m88-peek-margin m88-num m88-peek-profit" title="Base margin">${rs(k.profitBase)}<small>/kg</small></span>
+        <span class="m88-peek-bank" title="Bankable">${esc(bank.label || (bank.ok ? 'Bankable' : '—'))}</span>
+        <span class="m88-peek-evidence" data-evidence-ratio="${esc(evN)}" title="Proofs attached">Evidence ${esc(evN)}</span>
+      </div>
+    </div>
     ${chip(bandWord(b), b)}
-    <span class="m88-peek-verdict">${esc(d.headline)}</span>
-    <span class="m88-peek-profit m88-num">${rs(k.profitBase)}<small>/kg</small></span>
   </div>`;
 }
 
@@ -135,6 +151,8 @@ export function shellTopBarHTML(vm, opts = {}) {
 }
 
 export function tabsHTML(active = 'decision', openTodoCount = 0) {
+  // UI 9.4-S: To-do merges into Checks (one tab). `todo` requests redirect to checks.
+  const tab = active === 'todo' ? 'checks' : active;
   const tabs = {
     decision: ['Decision', 'Decision'],
     ledger: ['Score ledger', 'Ledger'],
@@ -144,11 +162,10 @@ export function tabsHTML(active = 'decision', openTodoCount = 0) {
     insights: ['Insights', 'Insights'],
     checks: ['Checks & evidence', 'Checks'],
     compare: ['Compare', 'Compare'],
-    todo: ['To-do', 'To-do'],
     workings: ['Show workings (analysts)', 'Workings'],
   };
   return `<nav class="m88-tabs" aria-label="Analysis sections" data-feature="shell-tabs">${Object.entries(tabs).map(([id, [full, short]]) =>
-    `<button type="button" class="m88-tab" data-m88-tab="${id}"${active === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'todo' ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
+    `<button type="button" class="m88-tab" data-m88-tab="${id}"${tab === id ? ' aria-current="page"' : ''}><span class="m88-tab-full">${esc(full)}</span><span class="m88-tab-short">${esc(short)}</span>${id === 'checks' && openTodoCount ? ` <span class="m88-count">${num(openTodoCount)}</span>` : ''}</button>`).join('')}</nav>`;
 }
 
 /** Confirmed / Confirmed (policy) / Mapped / Estimate status chip. */
@@ -199,9 +216,14 @@ function gaugeHTML(feature, label, valueHtml, pct, band, sub) {
 export function decisionHTML(vm, A) {
   const { decision: d, shell: s, todo: t } = vm;
   const loading = d.sourcesIncomplete || s.sourcesLoading > 0;
-  const checking = d.checkingLabel || (s.sourceProgress ? `Checking sources ${s.sourceProgress.settled}/${s.sourceProgress.total}` : 'Checking sources…');
+  // Never present source-check n/N as "Evidence" here — Evidence is proofsAttached/11 only.
+  const checking = 'Checking live sources…';
   if (loading) {
-    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when every source check has finished.</p>${hint(checking)}</div>`, 'm88-hero'));
+    const sp = s.sourceProgress;
+    const srcHint = sp
+      ? `Live sources ${num(sp.settled)} of ${num(sp.total)} finished${sp.gaps ? ` · ${many(sp.gaps, 'gap')}` : ''}. Evidence stays proofs attached / 11 (0 until you upload).`
+      : 'Evidence is proofs attached / 11 — not the live-source counter.';
+    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when every source check has finished.</p>${hint(srcHint)}</div>`, 'm88-hero'));
   }
   const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
   const b = fail ? scoreBand(0) : scoreBand(d.score);
@@ -210,8 +232,8 @@ export function decisionHTML(vm, A) {
   const bank = d.bankable || {};
   const conf = d.dataConfidence || {};
   const ev = d.evidence || {};
-  const evSettled = ev.settled ?? s.sourceProgress?.settled;
-  const evTotal = ev.total ?? s.sourceProgress?.total ?? 11;
+  const evAttached = ev.attached ?? 0;
+  const evTotal = ev.total ?? 11;
   const confPct = conf.score ?? null;
   const siteChip = fail ? chip('Site · Not feasible', scoreBand(0)) : chip(`Site · ${d.siteVerdict?.label || b.label}`, b);
   const bankChip = chip(`Bankable · ${bank.label || 'Not tested'}`, bank.band || scoreBand(null));
@@ -221,7 +243,7 @@ export function decisionHTML(vm, A) {
     <div data-feature="decision-score-ring">${gaugeHTML('decision-gauge-score', 'Site score', scoreDisplay, fail ? 100 : (fin(d.score) ? d.score : 0), b, 'out of 100')}</div>
     ${gaugeHTML('decision-gauge-bankable', 'Bankable', esc(bank.ok ? 'Yes' : (bank.label === 'Not tested' ? '—' : 'No')), bank.ok ? 100 : (fin(bank.baseCover) ? Math.min(100, (bank.baseCover / (bank.minBase || 1.3)) * 100) : 0), bank.band || scoreBand(null), esc(bank.reason || ''))}
     ${gaugeHTML('decision-gauge-confidence', 'Data confidence', fin(confPct) ? `${num(confPct, 0)}%` : '—', confPct, scoreBand(confPct), `Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}
-    ${gaugeHTML('decision-gauge-evidence', 'Evidence', fin(evSettled) ? `${num(evSettled)}/${num(evTotal)}` : `—/${num(evTotal)}`, fin(evSettled) && evTotal ? 100 * evSettled / evTotal : 0, scoreBand(fin(evSettled) && evTotal ? 100 * evSettled / evTotal : null), 'source checks settled')}
+    ${gaugeHTML('decision-gauge-evidence', 'Evidence', `<span data-evidence-ratio="${num(evAttached)}/${num(evTotal)}">${num(evAttached)}/${num(evTotal)}</span>`, evTotal ? 100 * evAttached / evTotal : 0, scoreBand(evTotal ? 100 * evAttached / evTotal : null), 'proofs attached')}
   </div>`;
   const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}
     ${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
@@ -273,7 +295,7 @@ export function decisionHTML(vm, A) {
     countPhrase(t.counts.SITE, 'is a site check', 'are site checks'),
     countPhrase(t.counts.PAPER, 'is paperwork', 'are paperwork'),
   ].join(', ');
-  const nextSec = `<a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('todo')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
+  const nextSec = `<a class="m88-card m88-next" data-feature="decision-next-step" ${tabLink('checks')}><div><b>Next step: ${epc && power ? 'get an EPC quote and a DISCOM letter' : esc(next[0]?.what || 'review the completed checks')}</b>
     ${hint(`${many(t.openCount, 'open item')} · ${nextCounts}`)}</div><span class="m88-btn m88-primary">Open the to-do list</span></a>`;
   return screen('Decision', `${hero}${gauges}${decisionTiles(vm)}${howTable}${topLostSec}${routeStrip}
     <div class="m88-pair">${whySec}${section('decision-risks', heading('What could go wrong') + (d.risks.map(r => `<p class="m88-bullet"><span class="m88-tag" style="${theme(scoreBand(r.stops ? 0 : 50))}">${esc(r.tag)}</span>${esc(r.text)}</p>`).join('') || hint('No specific risks flagged by the checks so far.')))}</div>
@@ -343,13 +365,19 @@ export function ledgerHTML(vm, A, opts = {}) {
     cells: [esc(g.status || '—'), esc(g.text || '')],
     style: theme(scoreBand(g.ok === false || g.status === 'fail' ? 0 : g.ok === true || g.status === 'pass' ? 100 : 50)),
   }));
+  const p = vm.shell?.sourceProgress;
+  const sourceFoot = `<footer class="m88-ledger-footer" data-feature="ledger-source-footer" aria-live="polite">${
+    p ? `Sources checked ${num(p.settled)}/${num(p.total)}${p.gaps ? ` · ${many(p.gaps, 'gap')}` : ''}${p.skipped ? ` · ${p.skipped} skipped` : ''}`
+      : 'Source checks pending'
+  }</footer>`;
   return screen('Score ledger', `${section('ledger-summary', heading('Score ledger', hint(`Data confidence: Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`), true) + sortBar)}
     ${section('ledger-factors', table(['Factor', 'Part', 'Measured', 'Earned / avail.', 'Lost', 'Status'], body, 'm88-wide m88-ledger-table')
       + `<div class="m88-table-cards" data-feature="table-cards">${cards}</div>`)}
     ${section('ledger-detail-panel', detailHtml)}
     ${section('ledger-gates', heading('Gates') + (gateItems.length
       ? table(['Gate', 'Status', 'Detail'], gateItems.map(r => tr(r.title, r.cells)).join(''), '', '', gateItems)
-      : hint('No gates on this assessment.')))}`);
+      : hint('No gates on this assessment.')))}
+    ${sourceFoot}`);
 }
 
 function moneyHeadlineHTML(vm) {
@@ -666,6 +694,7 @@ export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
   const m = vm.money;
   const loanState = whatIfState?.loanState || detailBags.loanState || {};
   return screen('Money', `${moneyHeadlineHTML(vm)}
+    ${cascadeStationListHTML(vm)}
     <div class="m88-actions" data-feature="money-bank-pack">${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"', true)}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
     ${priceToProfitHTML(vm, { detailId: whatIfState?.waterfallDetailId })}
     ${loanCoverHTML(vm, loanState)}
@@ -806,6 +835,22 @@ function cascadeFleetCardHTML(vm) {
     + `<div class="m88-facts">${facts.map(([l, v]) => `<div class="m88-fact"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`);
 }
 
+/** Numbered cascade list — same order/labels as map ov-site-stations (routes[]). */
+function cascadeStationListHTML(vm) {
+  const list = vm.site?.cascade?.stationList || [];
+  if (!list.length) {
+    return section('delivery-cascade-stations', heading('Cascade stations', hint('From routes[] · numbers match the map'))
+      + hint('Waiting for assessment, or this route has no cascade stations.'));
+  }
+  const rows = list.map(s => `<li data-station-n="${s.n}" data-sel-key="site-station:${esc(String(s.n))}">
+    <b class="m88-station-n">${s.n}</b>
+    <span class="m88-station-name">${esc(s.name)}</span>
+    <span class="m88-station-meta">${fin(s.km) ? `${num(s.km, 1)} km` : ''}${fin(s.kgDay) ? ` · ${num(s.kgDay, 0)} kg/day` : ''}</span>
+  </li>`).join('');
+  return section('delivery-cascade-stations', heading('Cascade stations', hint('From routes[] · numbers match the map'))
+    + `<ol class="m88-cascade-stations" data-feature="delivery-cascade-stations">${rows}</ol>`);
+}
+
 function powerWaterCardHTML(vm) {
   const p = vm.site.powerWater || {};
   const facts = [
@@ -835,6 +880,7 @@ export function siteHTML(vm, A, detailBags = {}, opts = {}) {
   const radii = [10, 15, 20, 25, 30, 40, 50], custom = fin(km) && !radii.includes(km);
   return screen('Delivery & site', `${deliveryHeadlinesHTML(vm)}
     ${routesTableHTML(vm)}
+    ${cascadeStationListHTML(vm)}
     ${routeCompareHTML(vm, opts)}
     <div class="m88-pair">${cascadeFleetCardHTML(vm)}${powerWaterCardHTML(vm)}</div>
     ${deliveryMapHTML(vm)}

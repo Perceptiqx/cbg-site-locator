@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Three separate outputs:
 //   A. strategic site score (weighted parts; cost & margin uses the site's cheapest available route),
 //   B. evidence completeness and confidence,

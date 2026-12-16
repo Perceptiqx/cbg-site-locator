@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // One-at-a-time sensitivity on the margin and on unresolved score inputs. Deterministic bounds, not probabilities.
 import { economics } from './engine.js';
 import { SITE_WEIGHTS, tierOf } from './sitescore.js';

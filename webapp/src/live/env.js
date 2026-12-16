@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Free, key-less environmental lookups: 10-year rainfall (Open-Meteo archive) and soil (ISRIC SoilGrids).
 const cache = new Map();
 const memo = (k, f) => { if (!cache.has(k)) cache.set(k, f().catch(e => { cache.delete(k); throw e; })); return cache.get(k); };

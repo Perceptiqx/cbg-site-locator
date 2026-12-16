@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js';
 import {viewFor,applyAnalysisView} from './analysis-views.js';
 import {analysisViewModel} from './ui/view-model.js';
@@ -6,7 +7,7 @@ import {supplyHTML as napierSupplyHTML,insightsHTML,checksHTML,compareHTML,siteB
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
 import {withConfirmedFactors} from './evidence-checks.js';
-import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
+import {wireResponsiveShell,openSheet,raiseSheetForContent,enhanceTablesToCards} from './ui/responsive-shell.js';
 import {defaultLoanStructure,evaluateLoanStructure,findPassingStructures} from './loan-structure.js';
 import {downloadBankPackPdf,downloadBankPackExcel} from './bank-pack.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
@@ -42,11 +43,16 @@ import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
 import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explorer.js';
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
+import {applyTabPreset} from './map-tab-presets.js';
+import {paintDelta,getGhostPin} from './pin-compare.js';
+import {pushAtlasState} from './map-url-state.js';
+import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, applyRegistryVisibility} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
 import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
+import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility,clearNapierSite} from './napier-visibility.js';
 import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
@@ -125,7 +131,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierSite();clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -147,6 +153,25 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
     const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;
+    const scoreNow=A?.score?.score;
+    opts.onScore?.(scoreNow);
+    if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
+    app._lastAnalysis=opts.analysis||app._lastAnalysis;
+    app._lastScored=A;
+    // Route overlay: numbered stations = chosen routes[] cascadeStations exactly.
+    const tap=opts.analysis?.tapoff?.f;
+    const routeMode=I.deliveryMode||A?.basisRoute||null;
+    const stations=stationsFromAnalysis(opts.analysis,routeMode,A);
+    const sub=opts.analysis?.power?.lead||A?.estimate?.power?.lead;
+    setSiteRouteOverlay({
+      tapoff:tap?{coordinates:tap.geometry.coordinates,label:tap.properties?.name||'Tap-off'}:null,
+      stations,
+      alternatives:[],
+      substation:sub?.c||sub?.at?{coordinates:sub.c||sub.at,label:sub.name||'33 kV',fullName:sub.name||'33 kV substation'}:null,
+      routeMode,
+    });
+    try{applyRegistryVisibility();autoFrameSite();}catch{/* map / DOM stubs in unit tests */}
+    pushAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
     I={...A.inputs,evidenceFactorProofs:I.evidenceFactorProofs||A.inputs.evidenceFactorProofs||{},confirmedFactorIds:I.confirmedFactorIds||A.inputs.confirmedFactorIds||[]};
     progress.calculated();
@@ -213,12 +238,13 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${siteHTML(vm,A,details,{compareLeft,compareRight})}</section>
       <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${napierSupplyHTML(vm,A)}</section>
       <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${insightsHTML(vm,A)}</section>
-      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs})}</section>
+      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs,todoHTML:todoHTML(vm,A)})}</section>
       <section data-analysis-view="compare" role="tabpanel" aria-label="Compare">${compareHTML(vm,A,{sites:savedSites,sortKey:compareSortKey,sortDir:compareSortDir})}</section>
-      <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
     unwireResponsive?.();
     unwireResponsive=wireResponsiveShell(el);
+    // Preserve sheet snap across re-renders (search opens peek once via panel.openPanel).
+    // Forcing peek here was resetting half/full after every source tick / tab switch.
     if(typeof document?.getElementById==='function')openSheet(document.getElementById('panel'));
     enhanceTablesToCards(el);
     const basisLoad=A.basisNeeds||A.needs;
@@ -369,8 +395,12 @@ export function mountFeasibility(el, pt, opts = {}) {
       const changed = f.length !== lastPts.length;
       lastPts = f;
       if (changed) { const box = el.querySelector('[data-wells-strip]'); if (box) box.innerHTML = wellsStrip(); }
+      // showFocus paints gas/plants into ov-focus-pts — re-hide non-allow-listed layers
+      // (statewide ipsv T glyphs + plant B must stay off on Site boards 9–10).
+      applyRegistryVisibility();
     });
     setFocusView({ land: view.land, groups: [...view.groups] });
+    applyRegistryVisibility();
   }
 
 
@@ -561,6 +591,19 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
     if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
     progress.calculating();paintProgress();
+    if(k==='route'){
+      // Shell route select: map onto deliveryMode when a concrete route id is chosen.
+      I.route=v;
+      if(v&&v!=='best'){I.deliveryMode=v;I.manualOverrides={...I.manualOverrides,deliveryMode:true,route:true};}
+      else I.manualOverrides={...I.manualOverrides,route:true};
+      I=normaliseInputs(I);setDraft(pt,I,null);
+      progress.calculating();paintProgress();
+      clearTimeout(renderTimer);renderTimer=setTimeout(()=>{
+        render();
+        document.dispatchEvent(new CustomEvent('route-changed',{detail:{route:I.deliveryMode||v}}));
+      },0);
+      return;
+    }
     setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,null);
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
@@ -828,9 +871,9 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     else if (action==='toggle-napier-land') {
-      app.visible._napierLand=!app.visible._napierLand;
-      setNapierLandVisible(!!app.visible._napierLand);
-      toast(app.visible._napierLand?'Napier land on':'Napier land off');
+      const on = setNapierSiteToggle(!getNapierSiteToggle());
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
+      toast(on ? 'Napier land on' : 'Napier land off');
       return;
     }
     else if (b.dataset.m88CompareSort) {
@@ -888,13 +931,23 @@ export function mountFeasibility(el, pt, opts = {}) {
   };
 
   function switchView(next){
+    // UI 9.4-S: To-do merged into Checks.
+    if(next==='todo')next='checks';
     const root=el.closest?.('#panel-body'),changed=next!==selectedView;
     if(root)viewScroll[selectedView]=root.scrollTop;
     selectedView=next;applyAnalysisView(el,next);
+    // Phone peek hides tab bodies — raise to half so Ledger/Checks content is visible.
+    raiseSheetForContent('half');
+    if(changed){
+      applyTabPreset(next);
+      pushAtlasState({pin:pt,tab:next,route:I.deliveryMode||lastA?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
+    }
     if(changed&&next==='money')scheduleWorkbench();
     if(changed&&root&&viewScroll[next]>0){root.scrollTop=viewScroll[next];return true;}
     return false;
   }
+  // Initial site-mode map preset for Decision.
+  applyTabPreset(selectedView);
   function navigateAnalysis(e){if(!isActive())return;const restored=switchView(viewFor(e.detail?.section||'overview'));if(restored&&e.detail?.tab)e.detail.restored=true;}
   document.addEventListener('analysis-navigate',navigateAnalysis);
   function paintProgress(){if(!isActive())return;const host=el.querySelector('[data-analysis-progress]');if(host){const expanded=host.querySelector?.('details')?.open;host.innerHTML=progressHTML(progress.snapshot());if(expanded){const d=host.querySelector('details');if(d)d.open=true;}}}
@@ -1026,13 +1079,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   done('soil',tracked('soil',s=>soil(pt,{signal:s})));
   done('flood',tracked('flood',s=>flood(pt,{signal:s})));
   // Prompt B: Napier H3 suitability tiles → numbers panel + map layer + feedstock score inputs.
+  bindNapierSite(pt);
   tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}))
     .then(g=>{
       if(!isActive())return;
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
       setNapierLandData(g.geojson,g.zoneGeoJSON);
-      // UI 9.2: Napier grid stays off unless the user toggles it; procurement outline can stay on.
-      if(app.visible._napierLand)setNapierLandVisible(true);
+      // Ask the single visibility fn — never restore from persisted app.visible._napierLand.
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
       if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
       queueRender();
     }).catch(e=>failed('napierGrid',e));

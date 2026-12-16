@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
+
+- **Item 0 (P0):** restore `isPhoneViewport()` (&lt;640) for `framePadding`; keep `isNarrowLegendViewport()` (&lt;1024) for legend only — fixes ReferenceError on every site open. ESLint flat `no-undef`/`no-unused-vars` + CI lint. Smoke/entry-paths fail on any `pageerror` and horizontal overflow.
+- **Cascade reach ring:** straight-line radius = `maxOneWayKm / DETOUR.base` (100 / 1.35 ≈ 74 km); label from config; drawn only for `cascade` / `blend-*`.
+- **Napier legend radius:** live `analysis.inputs.radius` (I.radius), not a hard-coded 25.
+- **entry-paths:** one test per path a–m × 5 viewports (13×5) + d2; shared `assertSiteState`; saved-site via `addInitScript`; FAIL or explicit SKIP table (no soft-pass `isVisible` guards).
+
+## 9.4-S — Map modes stabilisation (2026-12-15)
+
+- **Napier land visibility:** single `napierLandDesired(mode, tab, per-site toggle)` in `napier-visibility.js`. Toggle is session/per-site only — not persisted across sites or reloads. Async `napierGridForPin` callbacks ask that function (no revive from `app.visible._napierLand`).
+- **Legend &lt;1024:** floating map legend hidden; collapsible `#panel-map-legend` inside the panel/sheet. ≥1024 unchanged (floating bottom-right).
+- **Cascade reach ring:** dashed ring at `CASCADE_PRIORS_90.maxOneWayKm` (100 km, unchanged) labelled “Cascade delivery search reach ≈ N km”; legend also lists “Napier procurement radius 25 km”.
+- **Honest smoke:** `ui94-smoke.yml` resolves preview from `deployment_status` / PR-head SHA URL (15 min fail), every PR to `dev` touching `webapp/**`, no `BRANCH_ALIAS` / branch-name gate, bypass secret required. `smoke.spec.js` + `entry-paths.spec.js` use real clicks only (no `?site=` fallback, no synthetic events / forced DOM); console 5xx not filtered.
+
 ## 9.3.1 — Sculpted repayment fixed at close (2026-12-14)
 
 - **Sculpted principal** is set once on the **base** CFADS at financial close (weights ∝ CFADS / target cover), then **scaled** so the loan is fully repaid exactly at tenor end — no faster, no balloon.

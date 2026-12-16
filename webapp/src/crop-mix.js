@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * UI 9.2 — crop mix within 10 / 25 km rings.
  * Allocates mandal season×crop acres by WorldCover cropland share of each mandal inside the ring.
