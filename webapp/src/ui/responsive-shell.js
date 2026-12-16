@@ -162,7 +162,7 @@ export function bindSheetDrag(panel = panelEl()) {
     return g;
   })();
 
-  let startY = 0, startSnap = 'half', dragging = false;
+  let startY = 0, startSnap = 'half', dragging = false, moved = false;
 
   const nearest = ratio => {
     const pct = ratio * 100;
@@ -173,6 +173,7 @@ export function bindSheetDrag(panel = panelEl()) {
   const onStart = e => {
     if (!isSheetMode() || !panel.classList.contains('open')) return;
     dragging = true;
+    moved = false;
     startY = (e.touches ? e.touches[0].clientY : e.clientY);
     startSnap = panel.dataset.sheetSnap || rememberedSnap();
     panel.classList.add('m88-sheet-dragging');
@@ -185,6 +186,7 @@ export function bindSheetDrag(panel = panelEl()) {
     if (!dragging) return;
     const y = e.touches ? e.touches[0].clientY : e.clientY;
     const dy = startY - y;
+    if (Math.abs(dy) > 6) moved = true;
     const vh = window.innerHeight || 1;
     const base = SNAPS[startSnap] / 100;
     const next = Math.min(0.96, Math.max(0.22, base + dy / vh));
@@ -197,6 +199,11 @@ export function bindSheetDrag(panel = panelEl()) {
     panel.classList.remove('m88-sheet-dragging');
     const y = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
     const dy = startY - y;
+    // Tap (no drag) on grab: peek → half so tabs are reachable without a swipe.
+    if (!moved) {
+      if ((panel.dataset.sheetSnap || startSnap) === 'peek') applySnap('half');
+      return;
+    }
     // Swipe down on handle closes to peek, never fully hides.
     if (dy < -40) {
       applySnap('peek');

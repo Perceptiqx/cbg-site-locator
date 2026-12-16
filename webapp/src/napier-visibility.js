@@ -48,8 +48,11 @@ export function setNapierSiteToggle(on) {
  * @returns {boolean} whether Napier hex/grid layers should be visible
  */
 export function napierLandDesired(args = {}) {
-  const mode = args.mode ?? (typeof document !== 'undefined' && document.body?.classList.contains('map-mode-explore')
-    ? 'explore'
+  // Prefer explicit site mode — never treat a dual-class race as explore.
+  const mode = args.mode ?? (typeof document !== 'undefined'
+    ? (document.body?.classList.contains('map-mode-site')
+      ? 'site'
+      : (document.body?.classList.contains('map-mode-explore') ? 'explore' : 'site'))
     : 'site');
   const toggle = args.siteToggle != null ? !!args.siteToggle : siteToggle;
   // Explore: never show hex. Site: only the per-site toggle (any analysis tab).

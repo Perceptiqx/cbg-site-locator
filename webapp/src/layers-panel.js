@@ -196,6 +196,22 @@ export function initLayersPanel() {
     refreshLayersPanel();
   };
 
+  // display:none checkboxes sometimes skip native label toggle on mobile Chromium —
+  // force the flip when the click did not change the input.
+  el.addEventListener('click', e => {
+    const lab = e.target.closest?.('label.sw');
+    if (!lab || !el.contains(lab)) return;
+    const input = lab.querySelector('input[type="checkbox"]');
+    if (!input || input.disabled) return;
+    if (e.target === input) return;
+    const before = input.checked;
+    requestAnimationFrame(() => {
+      if (input.checked !== before) return;
+      input.checked = !before;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+
   el.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.focusMaster) {

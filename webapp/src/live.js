@@ -70,7 +70,8 @@ const inflight = new Map();
 const TIMEOUT_MS = { place: 30000, landcover: 75000, groundwater: 75000, osm: 75000, rain: 30000 };
 const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
 const pause = (ms, signal) => new Promise((resolve, reject) => { const t = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true }); });
-export async function fetchWithPolicy(url, opts = {}, { timeout = 60000, retries = 1 } = {}) {
+/** Default 2 retries — Vercel Hobby cold starts often 502 once before succeeding. */
+export async function fetchWithPolicy(url, opts = {}, { timeout = 60000, retries = 2 } = {}) {
   for (let attempt = 0; ; attempt++) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(new DOMException('Source check timed out', 'TimeoutError')), timeout);
     const onAbort = () => ctl.abort(opts.signal.reason);

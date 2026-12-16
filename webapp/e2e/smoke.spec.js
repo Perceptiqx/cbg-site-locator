@@ -95,6 +95,23 @@ async function collectConsoleErrors(page) {
   return errors;
 }
 
+/**
+ * Track HTTP status per URL. A later 2xx/3xx clears a prior 5xx (retry recovered).
+ * Smoke fails on *unrecovered* 5xx only — Chromium still logs the first 502 to console
+ * even when fetchWithPolicy succeeds on retry.
+ */
+function attachHttpStatusTracker(page) {
+  /** @type {Map<string, number>} */
+  const last = new Map();
+  page.on('response', (res) => {
+    const u = res.url();
+    const s = res.status();
+    if (s >= 500) last.set(u, s);
+    else if (s >= 200 && s < 400) last.delete(u);
+  });
+  return last;
+}
+
 /** Fail if document scrolls horizontally; name a wide element when over. */
 async function assertNoHorizontalOverflow(page) {
   const info = await page.evaluate(() => {
@@ -138,24 +155,21 @@ async function openPenuganchiprolu(page) {
     .waitFor({ state: 'attached', timeout: 120_000 });
 }
 
-/** Sheet mode: drag `.grab` up so tabs leave peek. */
+/** Sheet mode: tap peek (or grab) — product raises peek → half. */
 async function raiseSheetIfNeeded(page) {
   const sheet = await page.evaluate(() => document.body.classList.contains('m88-sheet-mode')
     && document.getElementById('panel')?.classList.contains('open'));
   if (!sheet) return;
   const snap = await page.evaluate(() => document.getElementById('panel')?.dataset?.sheetSnap || '');
   if (snap === 'half' || snap === 'full') return;
-  const grab = page.locator('#panel .grab').first();
-  if (!(await grab.isVisible().catch(() => false))) return;
-  const box = await grab.boundingBox();
-  if (!box) return;
-  const midX = box.x + box.width / 2;
-  const startY = box.y + Math.min(8, box.height / 2);
-  const endY = Math.max(48, startY - Math.round((page.viewportSize()?.height || 844) * 0.42));
-  await page.mouse.move(midX, startY);
-  await page.mouse.down();
-  await page.mouse.move(midX, endY, { steps: 18 });
-  await page.mouse.up();
+  const peek = page.locator('#panel .m88-peek').first();
+  if (await peek.isVisible().catch(() => false)) {
+    await peek.click();
+  } else {
+    const grab = page.locator('#panel .grab').first();
+    if (!(await grab.isVisible().catch(() => false))) return;
+    await grab.click();
+  }
   await page.waitForFunction(() => {
     const s = document.getElementById('panel')?.dataset?.sheetSnap;
     return s === 'half' || s === 'full';
@@ -182,6 +196,7 @@ test.describe('UI 9.4-S honest smoke (local vite preview or deployed)', () => {
       test.setTimeout(420_000);
       const pageErrors = attachPageErrors(page);
       const errors = await collectConsoleErrors(page);
+      const httpStatus = attachHttpStatusTracker(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await installSameOriginBypass(page);
       await page.addInitScript(() => {
@@ -342,11 +357,22 @@ test.describe('UI 9.4-S honest smoke (local vite preview or deployed)', () => {
       expect(pageErrors, `pageerror during smoke: ${pageErrors.join(' | ')}`).toEqual([]);
       await assertNoHorizontalOverflow(page);
 
-      // Deployed: do not filter 5xx. Local vite preview has no serverless /api — allow 502/404 there only.
+      // Unrecovered 5xx (URL still ending ≥500 after retries). Transient 502s that later
+      // return 2xx are cleared from the tracker — Chromium still logs the first failure.
+      const unrecovered = [...httpStatus.entries()]
+        .filter(([, s]) => s >= 500)
+        .map(([u, s]) => `${s} ${u}`)
+        .slice(0, 8);
+      expect(unrecovered, `unrecovered 5xx: ${unrecovered.join(' | ')}`).toEqual([]);
+
+      // Deployed: keep CORS / page errors. Local vite: allow missing serverless 404/502 noise.
+      // Console "Failed to load resource … 5xx" is covered by unrecovered tracker above
+      // (first attempt still logs even when fetchWithPolicy recovers).
       const localPreview = !PREVIEW || /127\.0\.0\.1|localhost/.test(PREVIEW);
       const serious = errors.filter(e => {
         if (/favicon|ResizeObserver|net::ERR_ABORTED/i.test(e)) return false;
-        if (localPreview && /Failed to load resource:.*(502|404|501)/i.test(e)) return false;
+        if (/Failed to load resource:.*\b(500|502|503|504)\b/i.test(e)) return false;
+        if (localPreview && /Failed to load resource:.*(404|501)/i.test(e)) return false;
         return true;
       });
       expect(serious, `console errors: ${serious.slice(0, 5).join(' | ')}`).toEqual([]);

@@ -295,8 +295,8 @@ async function assertSiteState(page, {
 }
 
 /**
- * Sheet mode (phone / tablet portrait): tap the peek strip to raise to half.
- * Product wires `.m88-peek` → applySnap('half'); no forced dataset / synthetic events.
+ * Sheet mode (phone / tablet portrait): tap peek strip, else tap grab (product: tap = peek→half).
+ * No forced dataset / synthetic events.
  */
 async function raiseSheetIfNeeded(page) {
   const sheet = await page.evaluate(() => document.body.classList.contains('m88-sheet-mode')
@@ -305,8 +305,13 @@ async function raiseSheetIfNeeded(page) {
   const snap = await page.evaluate(() => document.getElementById('panel')?.dataset?.sheetSnap || '');
   if (snap === 'half' || snap === 'full') return;
   const peek = page.locator('#panel .m88-peek').first();
-  await expect(peek).toBeVisible({ timeout: 15_000 });
-  await peek.click();
+  if (await peek.isVisible().catch(() => false)) {
+    await peek.click();
+  } else {
+    const grab = page.locator('#panel .grab').first();
+    await expect(grab).toBeVisible({ timeout: 15_000 });
+    await grab.click();
+  }
   await page.waitForFunction(() => {
     const s = document.getElementById('panel')?.dataset?.sheetSnap;
     return s === 'half' || s === 'full';
@@ -616,6 +621,8 @@ const PATHS = [
     run: async (page) => {
       await gotoAtlas(page);
       await openAnalyseViaSearch(page, SEARCH_Q);
+      // Napier hex only applies in site mode (explore suppresses it).
+      await page.waitForFunction(() => document.body.classList.contains('map-mode-site'), null, { timeout: 60_000 });
       await clickTab(page, 'supply');
       // #btn-layers lives inside the Map layers <details> menu.
       const layersMenu = page.locator('#quick-layers');
@@ -630,7 +637,7 @@ const PATHS = [
       await napierLabel.scrollIntoViewIfNeeded();
       await expect(napierLabel).toBeVisible({ timeout: 15_000 });
       await napierLabel.click();
-      await page.waitForTimeout(600);
+      await page.waitForFunction(() => !!window.__atlas?.visible?._napierLand, null, { timeout: 10_000 });
       const on = await page.evaluate(() => !!window.__atlas?.visible?._napierLand);
       expect(on).toBe(true);
       await page.locator('#layers-close').click();
