@@ -78,8 +78,10 @@ body:has(.toolbar) .map-caption{bottom:82px;}
 #panel.expanded{width:min(60vw,calc(100vw - 32px));max-width:min(60vw,calc(100vw - 32px));}
 #panel.minimized{transform:translateX(calc(-100% - 32px));pointer-events:none;}
 .panel-topbar{display:flex;align-items:center;gap:3px;padding:6px 10px 4px 18px;flex-shrink:0;}
-#site-float{position:absolute;z-index:9;left:16px;top:218px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:min(720px,calc(100vw - 32px));padding:10px 12px;border:1px solid #dde5e7;border-radius:12px;background:#fffffff5;box-shadow:var(--shadow-lg);}
+/* pointer-events:none on the chrome shell so the map still receives taps beside the chips */
+#site-float{position:absolute;z-index:9;left:16px;top:218px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:min(720px,calc(100vw - 32px));padding:10px 12px;border:1px solid #dde5e7;border-radius:12px;background:#fffffff5;box-shadow:var(--shadow-lg);pointer-events:none;}
 #site-float[hidden]{display:none!important;}
+#site-float > *{pointer-events:auto;}
 #site-float .site-float-meta{display:grid;gap:2px;min-width:140px;}
 #site-float .site-float-meta b{font-size:13px;}
 #site-float .site-float-meta small{font-size:11px;color:#5f736c;}

@@ -21,6 +21,7 @@
  * Only approved SKIP: expand/collapse (j) below 1024.
  */
 import { test, expect } from '@playwright/test';
+import { installSameOriginBypass } from './preview-bypass.js';
 
 const PREVIEW = process.env.PREVIEW_URL || '';
 
@@ -228,6 +229,7 @@ async function clearUiPrefs(page) {
 }
 
 async function gotoAtlas(page) {
+  await installSameOriginBypass(page);
   await clearUiPrefs(page);
   await page.goto(PREVIEW || '/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
   await waitAtlas(page);
@@ -504,11 +506,18 @@ const PATHS = [
       await expect(canvas).toBeVisible({ timeout: 30_000 });
       const box = await canvas.boundingBox();
       expect(box, 'map canvas bbox').toBeTruthy();
+      // Below the phone explore-rail (max-height 40dvh) so the map, not the list, gets the hit.
       const x = box.x + box.width * 0.55;
-      const y = box.y + box.height * 0.4;
-      // Chromium delivers contextmenu on right-click even at phone viewports.
-      await page.mouse.click(x, y, { button: 'right' });
+      const y = box.y + box.height * 0.72;
       const spot = page.locator('#ctx.show [data-c="analyse"], #ctx [data-c="analyse"]').first();
+      // Right-click (desktop) then pointer long-press (phone / no second button).
+      await page.mouse.click(x, y, { button: 'right' });
+      if (!(await spot.isVisible().catch(() => false))) {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.waitForTimeout(700);
+        await page.mouse.up();
+      }
       await expect(spot).toBeVisible({ timeout: 15_000 });
       await spot.click();
       await assertSiteState(page);
@@ -573,6 +582,7 @@ const PATHS = [
     name: 'g Saved site',
     run: async (page) => {
       // Saved-site via addInitScript — do not click through UI Save.
+      await installSameOriginBypass(page);
       await seedSavedSites(page, [SITE_A]);
       await clearUiPrefs(page);
       await page.goto(PREVIEW || '/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
@@ -680,6 +690,7 @@ const PATHS = [
     id: 'l',
     name: 'l Compare tab',
     run: async (page) => {
+      await installSameOriginBypass(page);
       await seedSavedSites(page, [SITE_A, SITE_B]);
       await clearUiPrefs(page);
       await page.goto(PREVIEW || '/', { waitUntil: 'domcontentloaded', timeout: 120_000 });

@@ -2,12 +2,13 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = Number(process.env.PW_PORT || 4173);
 const PREVIEW = process.env.PREVIEW_URL || '';
-const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || '';
 
-/** Extra headers / query for Vercel Deployment Protection when a bypass secret is present. */
-const previewHeaders = BYPASS
-  ? { 'x-vercel-protection-bypass': BYPASS, 'x-vercel-set-bypass-cookie': 'true' }
-  : undefined;
+/**
+ * Do NOT put Vercel bypass on `extraHTTPHeaders`.
+ * Those headers ride along on third-party fetches (OpenFreeMap, gstatic, open-meteo)
+ * and fail CORS preflight. Specs call `installSameOriginBypass(page)` instead
+ * (see e2e/preview-bypass.js).
+ */
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,7 +22,6 @@ export default defineConfig({
     baseURL: PREVIEW || `http://127.0.0.1:${PORT}`,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    ...(previewHeaders ? { extraHTTPHeaders: previewHeaders } : {}),
     ...(process.env.PW_STORAGE_STATE ? { storageState: process.env.PW_STORAGE_STATE } : {}),
   },
   // When shooting a deployed Vercel preview, skip the local vite server.

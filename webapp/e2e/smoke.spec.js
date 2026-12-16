@@ -14,6 +14,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
+import { installSameOriginBypass } from './preview-bypass.js';
 
 const PREVIEW = process.env.PREVIEW_URL || '';
 const SHA = (process.env.M94_SHA || process.env.GITHUB_SHA || 'local').slice(0, 12);
@@ -182,6 +183,7 @@ test.describe('UI 9.4-S honest smoke (local vite preview or deployed)', () => {
       const pageErrors = attachPageErrors(page);
       const errors = await collectConsoleErrors(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
+      await installSameOriginBypass(page);
       await page.addInitScript(() => {
         try {
           for (const k of [...Object.keys(localStorage)]) {

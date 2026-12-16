@@ -319,6 +319,7 @@ function closeLandParcel() {
 }
 
 // ---------- context menu ----------
+let ctxOpenedAt = 0;
 function contextMenu(pt, x, y) {
   const m = $('#ctx');
   m.innerHTML = `
@@ -335,6 +336,7 @@ function contextMenu(pt, x, y) {
   const r = app.map.getContainer().getBoundingClientRect();
   m.style.left = Math.min(x, r.width - 260) + 'px'; m.style.top = Math.min(y, r.height - 330) + 'px';
   m.classList.add('show');
+  ctxOpenedAt = Date.now();
   m.onclick = e => {
     const b = e.target.closest('[data-c],a'); if (!b) return; m.classList.remove('show');
     switch (b.dataset.c) {
@@ -405,13 +407,42 @@ export function initTools() {
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => { e.preventDefault(); depth = 0; drop.classList.remove('show'); if (e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]); });
 
-  // context menu (mouse and long-press)
+  // context menu (right-click + long-press for touch / phone viewports without a second button)
   const map = app.map;
   map.on('contextmenu', e => { e.preventDefault?.(); contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y); });
   let pressTimer;
-  map.on('touchstart', e => { if (e.points.length !== 1) return; pressTimer = setTimeout(() => contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y), 600); });
-  ['touchend', 'touchmove', 'movestart'].forEach(ev => map.on(ev, () => clearTimeout(pressTimer)));
-  document.addEventListener('click', e => { if (!e.target.closest('#ctx')) $('#ctx').classList.remove('show'); });
+  const clearPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+  map.on('touchstart', e => {
+    if (e.points.length !== 1) return;
+    pressTimer = setTimeout(() => contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y), 600);
+  });
+  // Pointer long-press (mouse / pen) — same 600 ms as touch; cancel on drag.
+  map.on('mousedown', e => {
+    if (e.originalEvent?.button !== 0) return;
+    const start = e.point;
+    clearPress();
+    pressTimer = setTimeout(() => contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y), 600);
+    const onMove = (ev) => {
+      if (Math.hypot(ev.point.x - start.x, ev.point.y - start.y) > 8) {
+        clearPress();
+        map.off('mousemove', onMove);
+        map.off('mouseup', onUp);
+      }
+    };
+    const onUp = () => {
+      clearPress();
+      map.off('mousemove', onMove);
+      map.off('mouseup', onUp);
+    };
+    map.on('mousemove', onMove);
+    map.on('mouseup', onUp);
+  });
+  ['touchend', 'touchmove', 'movestart'].forEach(ev => map.on(ev, clearPress));
+  // Ignore the mouseup→click that ends a long-press so the menu is not instantly dismissed.
+  document.addEventListener('click', e => {
+    if (Date.now() - ctxOpenedAt < 450) return;
+    if (!e.target.closest('#ctx')) $('#ctx').classList.remove('show');
+  });
 }
 export { showCompare, showHelp };
 
