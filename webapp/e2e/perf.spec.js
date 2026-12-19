@@ -74,26 +74,34 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
   });
   await dismissWelcome(page);
 
+  const tOpen = Date.now();
   const waterfall = [];
+  const pendingSizes = [];
   page.on('request', req => {
     req._p1 = Date.now();
   });
-  page.on('response', async res => {
+  page.on('response', res => {
     const req = res.request();
     const url = req.url();
     if (!/\/api\/|\/data\//.test(url)) return;
-    let size = 0;
-    try { size = Number(res.headers()['content-length'] || 0); } catch { /* */ }
-    waterfall.push({
+    const row = {
       request: url.replace(/^https?:\/\/[^/]+/, ''),
       startMs: (req._p1 || Date.now()) - tOpen,
       durationMs: Date.now() - (req._p1 || Date.now()),
-      size,
+      size: 0,
+      transferSize: 0,
+      encodedBodySize: 0,
+      decodedBodySize: 0,
+      bodyBytes: 0,
       status: res.status(),
-    });
+    };
+    waterfall.push(row);
+    pendingSizes.push((async () => {
+      await res.finished().catch(() => {});
+      try { row.bodyBytes = (await res.body()).byteLength; } catch { /* body unavailable */ }
+    })());
   });
 
-  const tOpen = Date.now();
   await openPinA(page);
 
   await page.waitForFunction(() => {
@@ -115,6 +123,28 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
     const h = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent || '';
     return /Groundwater/i.test(h) && /Provisional|Checking/i.test(h);
   });
+
+  await Promise.all(pendingSizes);
+  const resourceSizes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(e => /\/api\/|\/data\//.test(e.name))
+    .map(e => ({
+      name: e.name,
+      transferSize: e.transferSize || 0,
+      encodedBodySize: e.encodedBodySize || 0,
+      decodedBodySize: e.decodedBodySize || 0,
+    })));
+  const used = new Set();
+  for (const row of waterfall) {
+    const idx = resourceSizes.findIndex((e, i) => !used.has(i) && e.name.replace(/^https?:\/\/[^/]+/, '') === row.request);
+    if (idx >= 0) {
+      used.add(idx);
+      row.transferSize = resourceSizes[idx].transferSize;
+      row.encodedBodySize = resourceSizes[idx].encodedBodySize;
+      row.decodedBodySize = resourceSizes[idx].decodedBodySize;
+    }
+    // Prefer wire bytes. Cached or opaque timing can report 0, so fall back to body bytes.
+    row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || row.bodyBytes || 0;
+  }
 
   if (!warmContext) await context.close();
   else await page.close();
@@ -167,6 +197,9 @@ test.describe('P1 site analysis speed', () => {
       expect(report.warm.provisionalMs, 'provisional warm ≤ 4 s').toBeLessThanOrEqual(4000);
       expect(report.cold.finalP90Ms, 'final cold p90 ≤ 20 s').toBeLessThanOrEqual(20000);
       expect(cold.every(r => !r.gwBlocked), 'groundwater must not block the verdict').toBe(true);
+      const sized = lastWaterfall.filter(e => e.status >= 200 && e.status < 400);
+      expect(sized.length, 'cold waterfall recorded API and data requests').toBeGreaterThan(0);
+      expect(sized.every(e => e.size > 0), 'cold waterfall sizes must be non-zero').toBe(true);
       if (vp.name === 'desktop') {
         expect(report.cold.jsGz, 'initial JS transfer ≤ 350000 bytes').toBeLessThanOrEqual(350000);
       }
