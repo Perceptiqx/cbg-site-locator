@@ -76,7 +76,6 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
 
   const tOpen = Date.now();
   const waterfall = [];
-  const pendingSizes = [];
   page.on('request', req => {
     req._p1 = Date.now();
   });
@@ -84,7 +83,7 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
     const req = res.request();
     const url = req.url();
     if (!/\/api\/|\/data\//.test(url)) return;
-    const row = {
+    waterfall.push({
       request: url.replace(/^https?:\/\/[^/]+/, ''),
       startMs: (req._p1 || Date.now()) - tOpen,
       durationMs: Date.now() - (req._p1 || Date.now()),
@@ -92,14 +91,8 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
       transferSize: 0,
       encodedBodySize: 0,
       decodedBodySize: 0,
-      bodyBytes: 0,
       status: res.status(),
-    };
-    waterfall.push(row);
-    pendingSizes.push((async () => {
-      await res.finished().catch(() => {});
-      try { row.bodyBytes = (await res.body()).byteLength; } catch { /* body unavailable */ }
-    })());
+    });
   });
 
   await openPinA(page);
@@ -124,7 +117,8 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
     return /Groundwater/i.test(h) && /Provisional|Checking/i.test(h);
   });
 
-  await Promise.all(pendingSizes);
+  // Do not call response.finished()/body(): under Vercel bypass routing a request
+  // can stay open and those calls never return. Resource timing already has sizes.
   const resourceSizes = await page.evaluate(() => performance.getEntriesByType('resource')
     .filter(e => /\/api\/|\/data\//.test(e.name))
     .map(e => ({
@@ -142,8 +136,8 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
       row.encodedBodySize = resourceSizes[idx].encodedBodySize;
       row.decodedBodySize = resourceSizes[idx].decodedBodySize;
     }
-    // Prefer wire bytes. Cached or opaque timing can report 0, so fall back to body bytes.
-    row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || row.bodyBytes || 0;
+    // Prefer wire bytes. A cache hit can report transferSize 0 while decodedBodySize stays set.
+    row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || 0;
   }
 
   if (!warmContext) await context.close();
