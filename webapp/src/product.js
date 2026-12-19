@@ -136,13 +136,14 @@ export function initProduct() {
     toast('All map themes cleared');
     render();
   };
-  $('#btn-start-search').onclick = () => { $('#q').focus(); };
   $('#btn-explore-map').onclick = () => {
     document.body.classList.add('exploring');
     const welcome = document.getElementById('welcome');
     if (welcome) welcome.hidden = true;
     document.dispatchEvent(new CustomEvent('explore-started'));
+    void import('./feasibility.js');
   };
+  $('#btn-start-search').onclick = () => { $('#q').focus(); void import('./feasibility.js'); };
   // #btn-layers is owned by layers-panel (opens the full drawer). Do not double-bind here.
   // Keep Map layers menu and site panel from fighting for the map.
   document.addEventListener('click', e => {

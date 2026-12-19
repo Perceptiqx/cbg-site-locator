@@ -8,6 +8,7 @@
 - **Edge cache:** live APIs keyed at 0.01°, `s-maxage` 7 days + `stale-while-revalidate` 7 days (routes: 1 day). Errors, timeouts and `partial` responses are never cached.
 - **Bundle:** site analysis, bank pack and heavy extras load on demand. Point-in-mandal lookup moved to `/api/place?kind=mandal` so the 3 MB boundary file is not downloaded for scoring. Hobby stays at 12 serverless routes. Boot constants keep `feedstock_library.json` out of the initial JS chunk.
 - **Rain and livestock deadlines:** 10-year rainfall is fetched through `/api/landcover?kind=rain` with a server retry, so a slow Open-Meteo archive call cannot surface as a browser timeout. A failed livestock Overpass lookup returns HTTP 200 with `partial` and `ok: false`; the panel still shows the source as unavailable.
+- **Warm reopen:** the analysis chunk starts loading when the map is explored or a coordinate is typed. Live score inputs start before the first paint. The panel shows `Checking live sources…` until those inputs are in, then scores once instead of rebuilding every tab on the first empty pass.
 
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 

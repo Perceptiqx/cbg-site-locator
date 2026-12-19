@@ -144,9 +144,21 @@ export function mountFeasibility(el, pt, opts = {}) {
   applyFocusPrefs();
   let fitDone = true;
 
+  const paintChecking = () => {
+    if (!isActive()) return;
+    const checking = 'Checking live sources…';
+    el.innerHTML = `<div class="m88-shell"><div class="m88-peek" data-feature="shell-peek"><div class="m88-peek-verdict">${checking}</div><span class="m88-peek-score m88-num">—<small>/100</small></span></div><section data-analysis-view="decision" role="tabpanel" aria-label="Decision"><div data-feature="decision-verdict" class="m88-hero"><h1>${checking}</h1><p>Score, band and verdict appear when the score inputs are in.</p></div></section></div>`;
+    unwireResponsive?.();
+    unwireResponsive = wireResponsiveShell(el);
+    if (typeof document?.getElementById === 'function') openSheet(document.getElementById('panel'));
+  };
   const render = () => {
     if (!isActive()) return;
     clearTimeout(renderTimer);renderTimer=null;
+    if (!scoreInputsReady({ progress: progress.snapshot(), live })) {
+      paintChecking();
+      return;
+    }
     estimateFarms();
     const reading=captureReadingPosition(el);
     const activeInput=document.activeElement, activeKey=activeInput?.dataset?.k;
@@ -1080,7 +1092,8 @@ export function mountFeasibility(el, pt, opts = {}) {
   function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
-  render();
+  // Start live lookups before the first full score render so a warm reopen is not
+  // blocked behind evaluateSite + tab HTML. Score still waits for the same inputs.
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;queueRender();}}).catch(()=>{});
   // Static snapshot first: score can use mandal category without waiting for India-WRIS.
   tracked('gwCategory',async()=>{
@@ -1116,6 +1129,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   done('soil',tracked('soil',s=>soil(pt,{signal:s})));
   done('flood',tracked('flood',s=>flood(pt,{signal:s})));
   if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
+  render();
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };
