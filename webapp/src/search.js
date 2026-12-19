@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {app,$,esc} from './app.js';
 import {parseLatLon,fmtKm,km} from './lib/geo.js';
 import {iconURL} from './lib/icons.js';
@@ -47,7 +48,7 @@ export async function submitSearch(raw = $('#q')?.value){
 }
 export function initSearch(){
  const q=$('#q');q.setAttribute('role','combobox');q.setAttribute('aria-autocomplete','list');q.setAttribute('aria-controls','results');$('#results').setAttribute('role','listbox');
- q.addEventListener('input',()=>{cancel();const v=q.value.trim();active=-1;places=[];message='';$('#q-clear').classList.toggle('show',!!v);const ll=parseLatLon(v);local=ll?[{type:'coord',pt:ll,label:ll[1]+', '+ll[0]}]:match(v).map(x=>({type:'feature',...x}));render();if(v.length>=3&&!ll){busy=true;render();timer=setTimeout(()=>fetchPlaces(v),500);}});
+ q.addEventListener('input',()=>{cancel();const v=q.value.trim();active=-1;places=[];message='';$('#q-clear').classList.toggle('show',!!v);const ll=parseLatLon(v);local=ll?[{type:'coord',pt:ll,label:ll[1]+', '+ll[0]}]:match(v).map(x=>({type:'feature',...x}));render();if(v)void import('./feasibility.js');if(v.length>=3&&!ll){busy=true;render();timer=setTimeout(()=>fetchPlaces(v),500);}});
  q.addEventListener('keydown',async e=>{
  if(e.key==='Escape'){cancel();$('#results').classList.remove('show');q.setAttribute('aria-expanded','false');return;}
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!results.length)return;e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;render();}

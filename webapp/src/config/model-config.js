@@ -1,5 +1,13 @@
 // Model constants live in public/data/feedstock_library.json as { value, unit, source, confidence, status }.
 import LIBRARY from '../../public/data/feedstock_library.json' with { type: 'json' };
+import {
+  GAIL_OFFTAKE,
+  SNAPSHOT_STALE_DAYS,
+  COMPRESSION_PAY,
+  OFFTAKE_COSTING_81,
+} from './boot-constants.js';
+
+export { GAIL_OFFTAKE, SNAPSHOT_STALE_DAYS, COMPRESSION_PAY, OFFTAKE_COSTING_81 };
 
 export const GLOBALS = LIBRARY.globals;
 export const cfg = name => {
@@ -13,7 +21,6 @@ export const meta = name => {
 
 export const PRICE_SCHEMES = cfg('price_schemes');
 export const DEFAULT_PRICE_SCHEME = cfg('default_price_scheme');
-export const COMPRESSION_PAY = cfg('compression_pay_inr_per_kg');
 export const TRANSPORT_PAY_BANDS = cfg('transport_pay_bands');
 export const TRANSPORT_PAY_ROUTES = GLOBALS.transport_pay_bands.applies_to;
 export const INCLUDE_DELIVERY_PAY = cfg('include_delivery_pay_in_base');
@@ -54,7 +61,6 @@ export const PROJECT_COST = cfg('project_cost_priors');
 export const PROJECT_COST_RANGE = { low: GLOBALS.project_cost_priors.low, high: GLOBALS.project_cost_priors.high };
 export const OPEX = cfg('opex_priors');
 export const OPEX_RANGE = { low: GLOBALS.opex_priors.low, high: GLOBALS.opex_priors.high };
-export const GAIL_OFFTAKE = cfg('gail_offtake');
 export const ROUTE_PORTFOLIO = cfg('route_portfolio');
 export const DIGESTATE_MASS = cfg('digestate_mass_factor');
 export const FOM_MARKET = cfg('fom_market');
@@ -63,7 +69,6 @@ export const LAND_ACCOUNTING = cfg('land_accounting');
 export const LIVESTOCK_SITES = cfg('livestock_sites');
 export const SEASONALITY_81 = cfg('procurement_seasonality_81');
 export const INTERIM_INJECTION_81 = cfg('interim_injection_81');
-export const OFFTAKE_COSTING_81 = cfg('offtake_costing_81');
 export const DISPOSAL_INR_T = cfg('digestate_disposal_inr_per_t');
 export const DOWNSIDE = cfg('downside');
 export const CASHFLOW = cfg('cashflow');
@@ -78,7 +83,6 @@ export const GA_ABSORPTION_BAND = cfg('ga_station_absorption_band');
 export const BUILDINGS_MIN_CONFIDENCE = cfg('buildings_min_confidence');
 export const CROPLAND_NDVI_THRESHOLD = cfg('cropland_ndvi_threshold');
 export const GRID_CELL_M = cfg('grid_cell_m');
-export const SNAPSHOT_STALE_DAYS = cfg('snapshot_stale_days');
 export const HANDBOOK_POLICY_2026 = cfg('handbook_policy_2026');
 const signed = x => `${x < 0 ? '−' : '+'}${Math.round(Math.abs(x) * 100)}%`;
 const outAbs = DOWNSIDE.outputAbsUtil ?? (DOWNSIDE.output != null ? 1 + DOWNSIDE.output : 0.8);

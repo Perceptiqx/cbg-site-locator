@@ -1,5 +1,29 @@
 # Changelog
 
+## P1 — Site analysis speed (2026-12-20)
+
+- **Concurrency:** static `data/napier/*`, `data/*.json` and snapshots never enter `siteJob`. Live API `siteJob` limit is 6. Napier tiles start at pin open. Abort-on-close is unchanged.
+- **Groundwater:** site score uses the CGWB mandal category snapshot immediately (`/api/place?kind=mandal` + `gw_category_ap_tg.json`). Live India-WRIS wells start after place returns, with a 12 s deadline, and update the Water detail panel; final score still uses well trend when the live lookup returns.
+- **Progressive verdict:** site score and verdict show as soon as score inputs are in, labelled `Provisional — n sources still loading`. Bankable verdict, loan tester and bank pack stay disabled until money inputs are final.
+- **Edge cache:** live APIs keyed at 0.01°, `s-maxage` 7 days + `stale-while-revalidate` 7 days (routes: 1 day). Errors, timeouts and `partial` responses are never cached.
+- **Bundle:** site analysis, bank pack and heavy extras load on demand. Point-in-mandal lookup moved to `/api/place?kind=mandal` so the 3 MB boundary file is not downloaded for scoring. Hobby stays at 12 serverless routes. Boot constants keep `feedstock_library.json` out of the initial JS chunk.
+- **Rain and livestock deadlines:** 10-year rainfall is fetched through `/api/landcover?kind=rain` with a server retry, so a slow Open-Meteo archive call cannot surface as a browser timeout. A failed livestock Overpass lookup returns HTTP 200 with `partial` and `ok: false`; the panel still shows the source as unavailable.
+- **Warm reopen:** the analysis chunk starts loading when the map is explored or a coordinate is typed. Live score inputs start before the first paint. The panel shows `Checking live sources…` until those inputs are in, then scores once instead of rebuilding every tab on the first empty pass.
+
+## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
+
+- **Item 0 (P0):** restore `isPhoneViewport()` (&lt;640) for `framePadding`; keep `isNarrowLegendViewport()` (&lt;1024) for legend only — fixes ReferenceError on every site open. ESLint flat `no-undef`/`no-unused-vars` + CI lint. Smoke/entry-paths fail on any `pageerror` and horizontal overflow.
+- **Cascade reach ring:** straight-line radius = `maxOneWayKm / DETOUR.base` (100 / 1.35 ≈ 74 km); label from config; drawn only for `cascade` / `blend-*`.
+- **Napier legend radius:** live `analysis.inputs.radius` (I.radius), not a hard-coded 25.
+- **entry-paths:** one test per path a–m × 5 viewports (13×5) + d2; shared `assertSiteState`; saved-site via `addInitScript`; FAIL or explicit SKIP table (no soft-pass `isVisible` guards).
+
+## 9.4-S — Map modes stabilisation (2026-12-15)
+
+- **Napier land visibility:** single `napierLandDesired(mode, tab, per-site toggle)` in `napier-visibility.js`. Toggle is session/per-site only — not persisted across sites or reloads. Async `napierGridForPin` callbacks ask that function (no revive from `app.visible._napierLand`).
+- **Legend &lt;1024:** floating map legend hidden; collapsible `#panel-map-legend` inside the panel/sheet. ≥1024 unchanged (floating bottom-right).
+- **Cascade reach ring:** dashed ring at `CASCADE_PRIORS_90.maxOneWayKm` (100 km, unchanged) labelled “Cascade delivery search reach ≈ N km”; legend also lists “Napier procurement radius 25 km”.
+- **Honest smoke:** `ui94-smoke.yml` resolves preview from `deployment_status` / PR-head SHA URL (15 min fail), every PR to `dev` touching `webapp/**`, no `BRANCH_ALIAS` / branch-name gate, bypass secret required. `smoke.spec.js` + `entry-paths.spec.js` use real clicks only (no `?site=` fallback, no synthetic events / forced DOM); console 5xx not filtered.
+
 ## 9.3.1 — Sculpted repayment fixed at close (2026-12-14)
 
 - **Sculpted principal** is set once on the **base** CFADS at financial close (weights ∝ CFADS / target cover), then **scaled** so the loan is fully repaid exactly at tenor end — no faster, no balloon.

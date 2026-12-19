@@ -1,11 +1,12 @@
 // Right-hand drawer: base maps, 3D, analysis overlays, layer toggles, filters, legends.
-import { app, $, $$, esc, toast } from './app.js';
+import { app, $, $$, esc, toast, copy } from './app.js';
 import { BASEMAPS } from './config/basemaps.js';
 import { iconURL } from './lib/icons.js';
-import { setVisible, applyFilters, setBasemap, setTerrain, setOpportunity, clearRings } from './mapcore.js';
-import { setNapierShowExcluded } from './napier-map.js';
+import { setVisible, applyFilters, setBasemap, setTerrain, setOpportunity, clearRings, flyToFeature } from './mapcore.js';
+import { setNapierShowExcluded, setNapierLandVisible } from './napier-map.js';
+import { setNapierSiteToggle, applyNapierLandVisibility, getNapierSiteToggle } from './napier-visibility.js';
 import { scoreGrid } from './analysis.js';
-import { removeUserLayer, resetPortalView } from './tools.js';
+import { removeUserLayer } from './user-layers.js';
 import {
   FOCUS_MASTERS,
   MAP_GROUPS,
@@ -16,8 +17,25 @@ import {
   setFocusPrefs,
   toggleFocusMaster,
 } from './product-state.js';
+import { currentAtlasUrl } from './map-url-state.js';
+import { openCustomise, markCustomiseOverride } from './map-tab-presets.js';
 
 const open = new Set(); // expanded layer rows
+let tableMode = false;
+
+/** UI 9.4 layer panel groups. */
+const PANEL_GROUPS = [
+  { id: 'Gas', match: g => /gas|city gas|cgd|pipeline|injection|cng|cgs|mother|infra/i.test(g) },
+  { id: 'Power', match: g => /power|substation/i.test(g) },
+  { id: 'Water', match: g => /water|flood|gw/i.test(g) },
+  { id: 'Land', match: g => /land|feasibility|napier|kvk|crop/i.test(g) },
+  { id: 'Competition', match: g => /cbg plant|plant|industry|source/i.test(g) },
+  { id: 'Admin', match: g => /my sites|admin|boundary/i.test(g) },
+];
+
+function panelGroupFor(groupName) {
+  return PANEL_GROUPS.find(p => p.match(groupName))?.id || 'Admin';
+}
 
 const swatch = c => c.render === 'icon' ? iconURL(c.icon(app.raw[c.id]?.features[0]?.properties || {}))
   : iconURL({ shape: c.render === 'line' ? 'square' : 'circle', color: c.color, glyph: '' });
@@ -94,9 +112,21 @@ function themeMastersHTML() {
 export function refreshLayersPanel() {
   const el = $('#layers-body'); if (!el) return;
   const groups = {};
-  for (const id of app.order) (groups[app.cfg[id].group] ||= []).push(id);
+  for (const id of app.order) {
+    const bucket = panelGroupFor(app.cfg[id].group);
+    (groups[bucket] ||= []).push(id);
+  }
+  const tableRows = app.order.map(id => {
+    const c = app.cfg[id], n = app.view[id]?.features.length ?? 0, N = app.raw[id]?.features.length ?? 0;
+    return `<tr data-table-layer="${id}"><td><button type="button" class="linkish" data-zoom-layer="${id}">${esc(c.label)}</button></td><td>${panelGroupFor(c.group)}</td><td>${n === N ? N : `${n}/${N}`}</td><td>${app.visible[id] ? 'On' : 'Off'}</td></tr>`;
+  }).join('');
   el.innerHTML = `
     <section><button class="chip" id="reset-all-filters">Reset filters and selection</button></section>
+    <div class="layers-table-tools">
+      <button type="button" class="chip${tableMode ? ' on' : ''}" id="btn-layers-table" aria-pressed="${tableMode}">Table</button>
+      <button type="button" class="chip" id="btn-share-link">Share link</button>
+    </div>
+    ${tableMode ? `<section><h4>Layers table</h4><div class="tbl-wrap"><table class="layers-table"><thead><tr><th>Layer</th><th>Group</th><th>Count</th><th>State</th></tr></thead><tbody>${tableRows}</tbody></table></div></section>` : ''}
     ${presetsHTML()}
     ${themeMastersHTML()}
     ${focusOverlaysHTML()}
@@ -111,9 +141,9 @@ export function refreshLayersPanel() {
       <div class="row-btns"><button class="chip" id="opp-recalc">Recompute for this view</button></div>
       <label class="sw"><input type="checkbox" data-vis="_rings" ${app.visible._rings !== false ? 'checked' : ''}><span></span>Distance rings (10 / 25 km)</label>
       <div class="row-btns"><button class="chip" id="rings-clear">Clear my rings</button></div>
-      <label class="sw"><input type="checkbox" data-vis="_napierLand" ${app.visible._napierLand ? 'checked' : ''}><span></span>Napier land</label>
+      <label class="sw"><input type="checkbox" data-vis="_napierLand" ${getNapierSiteToggle() ? 'checked' : ''}><span></span>Napier land</label>
       <label class="sw"><input type="checkbox" data-vis="_napierZone" ${app.visible._napierZone !== false ? 'checked' : ''}><span></span>Procurement zone outline</label>
-      <label class="sw"><input type="checkbox" id="napier-show-excluded" ${app.napierShowExcluded ? 'checked' : ''} ${app.visible._napierLand ? '' : 'disabled'}><span></span>Show excluded (red / grey)</label>
+      <label class="sw"><input type="checkbox" id="napier-show-excluded" ${app.napierShowExcluded ? 'checked' : ''} ${getNapierSiteToggle() ? '' : 'disabled'}><span></span>Show excluded (red / grey)</label>
       <div class="grad napier-grad"><span style="color:#34a853">green</span><span style="color:#f9ab00">amber</span>${app.napierShowExcluded ? '<span style="color:#ea4335">red</span><span style="color:#9aa0a6">grey</span>' : ''}</div>
       <p class="hint">Napier land: smooth fill below zoom 12; H3 cells from zoom 12. Red/grey only with Show excluded.</p>
     </section>
@@ -133,7 +163,10 @@ export function refreshLayersPanel() {
     <p class="hint">Data built ${esc(app.manifest?.built?.slice(0, 16).replace('T', ' ') || '')} UTC · Drag a CSV or GeoJSON onto the map to add a layer.</p>`;
 }
 
+let layersPanelReady = false;
 export function initLayersPanel() {
+  if (layersPanelReady) return;
+  layersPanelReady = true;
   const el = $('#layers-body');
   $('#btn-layers').onclick = () => {
     const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
@@ -166,6 +199,22 @@ export function initLayersPanel() {
     refreshLayersPanel();
   };
 
+  // display:none checkboxes sometimes skip native label toggle on mobile Chromium —
+  // force the flip when the click did not change the input.
+  el.addEventListener('click', e => {
+    const lab = e.target.closest?.('label.sw');
+    if (!lab || !el.contains(lab)) return;
+    const input = lab.querySelector('input[type="checkbox"]');
+    if (!input || input.disabled) return;
+    if (e.target === input) return;
+    const before = input.checked;
+    requestAnimationFrame(() => {
+      if (input.checked !== before) return;
+      input.checked = !before;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+
   el.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.focusMaster) {
@@ -179,9 +228,17 @@ export function initLayersPanel() {
       return;
     }
     if (t.dataset.vis) {
+      if (t.dataset.vis === '_napierLand') {
+        setNapierSiteToggle(t.checked);
+        applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
+        markCustomiseOverride();
+        refreshLayersPanel();
+        document.dispatchEvent(new CustomEvent('map-visibility'));
+        return;
+      }
       setVisible(t.dataset.vis, t.checked);
+      markCustomiseOverride();
       if (t.dataset.vis === '_opp' && t.checked) computeOpportunity();
-      if (t.dataset.vis === '_napierLand') refreshLayersPanel();
       document.dispatchEvent(new CustomEvent('map-visibility'));
     } else if (t.id === 't-3d') setTerrain(t.checked);
     else if (t.dataset.facet) {
@@ -199,9 +256,21 @@ export function initLayersPanel() {
   });
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'btn-layers-table') { tableMode = !tableMode; refreshLayersPanel(); return; }
+    if (b.id === 'btn-share-link') {
+      const url = currentAtlasUrl();
+      copy(url);
+      toast('Share link copied');
+      return;
+    }
+    if (b.dataset.zoomLayer) {
+      const f = app.view[b.dataset.zoomLayer]?.features?.[0] || app.raw[b.dataset.zoomLayer]?.features?.[0];
+      if (f) flyToFeature(f);
+      return;
+    }
     if (b.dataset.mapPreset) applyPreset(b.dataset.mapPreset);
-    else if (b.dataset.mapGroup) applyTheme(b.dataset.mapGroup);
-    else if (b.id === 'reset-all-filters') { cancelOpportunity(); resetPortalView(); refreshLayersPanel(); }
+    else if (b.dataset.mapGroup) { markCustomiseOverride(); applyTheme(b.dataset.mapGroup); }
+    else if (b.id === 'reset-all-filters') { cancelOpportunity(); import('./tools.js').then(m => { m.resetPortalView(); refreshLayersPanel(); }); }
     else if (b.dataset.bm) { setBasemap(b.dataset.bm); refreshLayersPanel(); }
     else if (b.dataset.exp) { open.has(b.dataset.exp) ? open.delete(b.dataset.exp) : open.add(b.dataset.exp); refreshLayersPanel(); }
     else if (b.dataset.rm) { if (confirm('Remove this imported layer?')) { removeUserLayer(b.dataset.rm); refreshLayersPanel(); } }
@@ -213,6 +282,7 @@ export function initLayersPanel() {
     } else if (b.id === 'opp-recalc') { if (!app.visible._opp) setVisible('_opp', true); computeOpportunity(); refreshLayersPanel(); }
     else if (b.id === 'rings-clear') clearRings();
   });
+  document.addEventListener('map-customise', () => { openCustomise(); toggleLayers(true); });
   document.addEventListener('data-changed', refreshLayersPanel);
   document.addEventListener('basemap', refreshLayersPanel);
   document.addEventListener('focus-prefs-changed', refreshLayersPanel);

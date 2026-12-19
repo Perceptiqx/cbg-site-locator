@@ -14,26 +14,38 @@ function setup(){
 }
 before(async()=>{await build({logLevel:'silent',cacheDir:'test/.vite-cache-ui',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
-test('site panel renders automatic estimates and does not force a saved site',()=>{
+async function waitForPanel(e, re, ms = 2000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (re.test(e.innerHTML)) return;
+    await new Promise(r => setTimeout(r, 20));
+  }
+  assert.match(e.innerHTML, re);
+}
+test('site panel renders automatic estimates and does not force a saved site',async()=>{
  setup();const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
- ui.mountFeasibility(e,[80,17],{analysis:{score:80}});assert.match(e.innerHTML,/Automatic estimate/);assert.match(e.innerHTML,/5\/5 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
+ ui.mountFeasibility(e,[80,17],{analysis:{score:80}});await waitForPanel(e,/Automatic estimate/);assert.match(e.innerHTML,/5\/5 modelled parts/);assert.doesNotMatch(e.innerHTML,/Assessment incomplete/);assert.match(e.innerHTML,/Unsaved pin/);assert.equal(ui.siteScenario([81,18]).tpd,15);e._dispose();
 });
-test('the live five-screen shell keeps the site tools, source details and editable checklist',()=>{
+test('the live five-screen shell keeps the site tools, source details and editable checklist',async()=>{
  setup();
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
  ui.mountFeasibility(e,[80.314,17.314],{analysis:{score:80},offtakeHTML:'<p>Supplier network fixture</p>'});
+ await waitForPanel(e,/data-m88-tab="decision"/);
  try{
   assert.match(e.innerHTML,/<div class="m88-shell">/);
   assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);
-  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','todo','workings']);
+  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','workings']);
+  assert.doesNotMatch(e.innerHTML,/data-m88-tab="todo"/);
   const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
   assert.match(section('site'),/Supplier network fixture/);
   for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
   for(const feature of ['data-auto-reset','data-analysis-progress','data-score-proof','data-ai-box','data-sec="strategy"','data-sec="pricestack"','data-sec="evidence"'])assert.ok(section('workings').includes(feature),feature);
   assert.match(section('money'),/data-m88-sizes/);assert.match(section('money'),/data-k="interestPct"/);
+  assert.match(section('checks'),/data-feature="checks-evidence"/);
+  assert.match(section('checks'),/data-m88-todo=/);
   const t={dataset:{m88Todo:'verify:economics'},checked:true};
   e.onchange({target:t});
-  assert.match(section('todo'),/data-m88-todo="verify:economics"[^>]+checked/);
+  assert.match(section('checks'),/data-m88-todo="verify:economics"[^>]+checked/);
   assert.equal(e._scenario.inputs.evidence.todos['verify:economics'].done,true);
   assert.notEqual(e._scenario.inputs.manualOverrides.plantCapexCr,true);
   assert.equal(data.has('cbg-atlas:userSites'),false);
@@ -57,11 +69,12 @@ test('a failed source refresh keeps last good public layers and private sites',(
  ui.applyPublicSnapshot({layers:{},sources:[{id:'gobardhan',status:'failed'}]},{persist:true});
  assert.equal(ui.app.raw.plants.features[0].properties.name,'Last good');assert.equal(ui.app.raw.sites.features[0].properties.id,'private');
 });
-test('saving immediately after a numeric edit uses a matching new assessment',()=>{
+test('saving immediately after a numeric edit uses a matching new assessment',async()=>{
  setup();const toast={classList:{add(){},remove(){}}};document.querySelector=s=>s==='#toast'?toast:null;
  data.set('cbg-atlas:userSites',JSON.stringify([{id:'quick',lat:17.1,lon:80.1,inputs:{tpd:15}}]));
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
  ui.mountFeasibility(e,[80.1,17.1],{siteId:'quick',analysis:{score:80}});
+ await waitForPanel(e,/data-k="tpd"/);
  const target={dataset:{k:'tpd'},type:'number',value:'12',min:'1',max:'100',hasAttribute(){return false;}};
  e.oninput({target});const button={dataset:{},hasAttribute:k=>k==='data-save-scenario'};e.onclick({target:{closest:()=>button}});
  const saved=JSON.parse(data.get('cbg-atlas:userSites'))[0];assert.equal(saved.inputs.tpd,12);assert.equal(saved.snapshot.inputs.tpd,12);assert.ok(saved.snapshot.economics.costKg>0);e._dispose();
@@ -78,7 +91,7 @@ test('the mounted workbench renders and applies a capacity/route without saving'
  }finally{e._dispose();}
 });
 
-test('overview exposes model metrics and score clicks open their weighted evidence breakdown',()=>{
+test('overview exposes model metrics and score clicks open their weighted evidence breakdown',async()=>{
  setup();let scrolled;
  const proof={open:false,getBoundingClientRect:()=>({top:450})};
  const parts=['offtake','feedstock','water','power'].map(k=>({dataset:{scorePart:k},classList:{toggle(c,on){this.on=on;}}}));
@@ -86,6 +99,7 @@ test('overview exposes model metrics and score clicks open their weighted eviden
  document.getElementById=id=>id==='panel-body'?root:null;
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='details[data-score-proof]'?proof:null,querySelectorAll:()=>parts};
  ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
+ await waitForPanel(e,/Site economics and utility needs/);
  try{assert.match(e.innerHTML,/Site economics and utility needs/);assert.match(e.innerHTML,/Funding budget/);assert.match(e.innerHTML,/30% weight/);assert.match(e.innerHTML,/Running cost|Location cost/);
  const button={dataset:{breakdown:'feedstock'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(proof.open,true);assert.equal(parts[1].classList.on,true);assert.equal(parts[0].classList.on,false);assert.ok(scrolled.top>0);

@@ -1,0 +1,208 @@
+/**
+ * P1 site-analysis speed — Pin A cold/warm at desktop and phone.
+ *
+ *   PREVIEW_URL='https://…vercel.app' VERCEL_AUTOMATION_BYPASS_SECRET=… \
+ *   npx playwright test e2e/perf.spec.js
+ */
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { installSameOriginBypass } from './preview-bypass.js';
+
+const PREVIEW = process.env.PREVIEW_URL || '';
+const SHA = (process.env.M94_SHA || process.env.GITHUB_SHA || 'local').slice(0, 12);
+const OUT = process.env.P1_PERF_DIR || path.join(process.cwd(), 'test-results', 'p1-perf');
+const PIN = { lat: 16.883371, lon: 80.249547 };
+const RUNS = 3;
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900, mapMs: 3000 },
+  { name: 'phone', width: 390, height: 844, mapMs: 5000 },
+];
+
+function previewUrl() {
+  return PREVIEW ? new URL(PREVIEW).toString() : '/';
+}
+
+function median(xs) {
+  const a = [...xs].sort((x, y) => x - y);
+  return a[Math.floor(a.length / 2)];
+}
+function p90(xs) {
+  const a = [...xs].sort((x, y) => x - y);
+  return a[Math.min(a.length - 1, Math.ceil(a.length * 0.9) - 1)];
+}
+
+async function waitAtlas(page) {
+  await page.waitForFunction(
+    () => !!(window.__atlas?.map && window.__cbgAtlas?.basemapTilesLoaded),
+    null,
+    { timeout: 120_000 },
+  );
+}
+
+async function dismissWelcome(page) {
+  const explore = page.locator('#btn-explore-map');
+  if (await explore.isVisible().catch(() => false)) await explore.click();
+  else {
+    const find = page.locator('#btn-start-search');
+    if (await find.isVisible().catch(() => false)) await find.click();
+  }
+  await page.locator('#welcome').waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => {});
+}
+
+async function openPinA(page) {
+  await page.locator('#q').fill(`${PIN.lat}, ${PIN.lon}`);
+  await page.waitForSelector('#results.show .res', { timeout: 60_000 });
+  await page.locator('#results.show .res').first().click();
+  await page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first()
+    .waitFor({ state: 'attached', timeout: 120_000 });
+}
+
+async function measureOpen(browser, vp, { warmContext } = {}) {
+  const context = warmContext || await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: vp.width, height: vp.height });
+  await installSameOriginBypass(page);
+  const tNav = Date.now();
+  await page.goto(previewUrl(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await waitAtlas(page);
+  await page.waitForFunction(() => window.__cbgAtlas.basemapTilesLoaded() === true, null, { timeout: 30_000 });
+  const mapInteractiveMs = Date.now() - tNav;
+  const jsGz = await page.evaluate(() => {
+    const entries = performance.getEntriesByType('resource').filter(e => /\.js(\?|$)/.test(e.name));
+    return entries.reduce((s, e) => s + (e.transferSize || 0), 0);
+  });
+  await dismissWelcome(page);
+
+  const tOpen = Date.now();
+  const waterfall = [];
+  const pendingSizes = [];
+  page.on('request', req => {
+    req._p1 = Date.now();
+  });
+  page.on('response', res => {
+    const req = res.request();
+    const url = req.url();
+    if (!/\/api\/|\/data\//.test(url)) return;
+    const row = {
+      request: url.replace(/^https?:\/\/[^/]+/, ''),
+      startMs: (req._p1 || Date.now()) - tOpen,
+      durationMs: Date.now() - (req._p1 || Date.now()),
+      size: 0,
+      transferSize: 0,
+      encodedBodySize: 0,
+      decodedBodySize: 0,
+      bodyBytes: 0,
+      status: res.status(),
+    };
+    waterfall.push(row);
+    pendingSizes.push((async () => {
+      await res.finished().catch(() => {});
+      try { row.bodyBytes = (await res.body()).byteLength; } catch { /* body unavailable */ }
+    })());
+  });
+
+  await openPinA(page);
+
+  await page.waitForFunction(() => {
+    const h = document.querySelector('[data-feature="decision-verdict"] h1, .m88-peek-verdict');
+    const score = document.querySelector('[data-feature="decision-gauge-score"] .m88-num, .m88-peek-score');
+    const text = `${h?.textContent || ''} ${score?.textContent || ''}`;
+    return /Provisional|Not feasible|Feasible|Strong|Possible|Not enough/i.test(text) && /\d/.test(score?.textContent || '');
+  }, null, { timeout: 30_000 });
+  const provisionalMs = Date.now() - tOpen;
+
+  await page.waitForFunction(() => {
+    const h = document.querySelector('[data-feature="decision-verdict"] h1, .m88-peek-verdict');
+    const text = h?.textContent || '';
+    return text && !/Provisional|Checking/i.test(text);
+  }, null, { timeout: 45_000 });
+  const finalMs = Date.now() - tOpen;
+
+  const gwBlocked = await page.evaluate(() => {
+    const h = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent || '';
+    return /Groundwater/i.test(h) && /Provisional|Checking/i.test(h);
+  });
+
+  await Promise.all(pendingSizes);
+  const resourceSizes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(e => /\/api\/|\/data\//.test(e.name))
+    .map(e => ({
+      name: e.name,
+      transferSize: e.transferSize || 0,
+      encodedBodySize: e.encodedBodySize || 0,
+      decodedBodySize: e.decodedBodySize || 0,
+    })));
+  const used = new Set();
+  for (const row of waterfall) {
+    const idx = resourceSizes.findIndex((e, i) => !used.has(i) && e.name.replace(/^https?:\/\/[^/]+/, '') === row.request);
+    if (idx >= 0) {
+      used.add(idx);
+      row.transferSize = resourceSizes[idx].transferSize;
+      row.encodedBodySize = resourceSizes[idx].encodedBodySize;
+      row.decodedBodySize = resourceSizes[idx].decodedBodySize;
+    }
+    // Prefer wire bytes. Cached or opaque timing can report 0, so fall back to body bytes.
+    row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || row.bodyBytes || 0;
+  }
+
+  if (!warmContext) await context.close();
+  else await page.close();
+  return { mapInteractiveMs, provisionalMs, finalMs, jsGz, waterfall, gwBlocked, context: warmContext || null };
+}
+
+test.describe('P1 site analysis speed', () => {
+  test.setTimeout(900_000);
+
+  for (const vp of VIEWPORTS) {
+    test(`${vp.name} ${vp.width}x${vp.height}: 3-run medians`, async ({ browser }) => {
+      fs.mkdirSync(OUT, { recursive: true });
+      const cold = [];
+      const warm = [];
+      let lastWaterfall = [];
+      for (let i = 0; i < RUNS; i++) {
+        const c = await measureOpen(browser, vp);
+        cold.push(c);
+        lastWaterfall = c.waterfall;
+        const warmCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+        // Prime HTTP cache with a first open, then measure the second open in the same context.
+        const primer = await measureOpen(browser, vp, { warmContext: warmCtx });
+        const w = await measureOpen(browser, vp, { warmContext: warmCtx });
+        warm.push(w);
+        await warmCtx.close();
+        void primer;
+      }
+      const report = {
+        sha: SHA,
+        viewport: vp,
+        cold: {
+          mapInteractiveMs: median(cold.map(r => r.mapInteractiveMs)),
+          provisionalMs: median(cold.map(r => r.provisionalMs)),
+          finalMs: median(cold.map(r => r.finalMs)),
+          finalP90Ms: p90(cold.map(r => r.finalMs)),
+          jsGz: median(cold.map(r => r.jsGz)),
+        },
+        warm: {
+          mapInteractiveMs: median(warm.map(r => r.mapInteractiveMs)),
+          provisionalMs: median(warm.map(r => r.provisionalMs)),
+          finalMs: median(warm.map(r => r.finalMs)),
+        },
+        waterfall: lastWaterfall,
+        runs: { cold, warm },
+      };
+      fs.writeFileSync(path.join(OUT, `perf-${SHA}-${vp.name}.json`), JSON.stringify(report, null, 2));
+
+      expect(report.cold.mapInteractiveMs, 'map interactive cold').toBeLessThanOrEqual(vp.mapMs);
+      expect(report.cold.provisionalMs, 'provisional cold ≤ 8 s').toBeLessThanOrEqual(8000);
+      expect(report.warm.provisionalMs, 'provisional warm ≤ 4 s').toBeLessThanOrEqual(4000);
+      expect(report.cold.finalP90Ms, 'final cold p90 ≤ 20 s').toBeLessThanOrEqual(20000);
+      expect(cold.every(r => !r.gwBlocked), 'groundwater must not block the verdict').toBe(true);
+      const sized = lastWaterfall.filter(e => e.status >= 200 && e.status < 400);
+      expect(sized.length, 'cold waterfall recorded API and data requests').toBeGreaterThan(0);
+      expect(sized.every(e => e.size > 0), 'cold waterfall sizes must be non-zero').toBe(true);
+      if (vp.name === 'desktop') {
+        expect(report.cold.jsGz, 'initial JS transfer ≤ 350000 bytes').toBeLessThanOrEqual(350000);
+      }
+    });
+  }
+});

@@ -31,13 +31,14 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 #btn-search { color: var(--blue); font-size: 22px; }
 #results { display: none; background: var(--bg); border-radius: 0 0 var(--r) var(--r); box-shadow: var(--shadow); margin: -6px 0 0; padding: 10px 0 6px; max-height: 60vh; overflow: auto; }
 #results.show { display: block; }
-.res { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; text-align: left; padding: 8px 16px; }
+.res { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; border: 0; background: none; text-align: left; padding: 8px 16px; }
 .res:hover, .res.on { background: var(--soft); }
-.res span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.res b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.res small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.res > span { min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 2px; }
+/* First line (name): never ellipsize under 40 characters — wrap instead of truncating. */
+.res b { font-weight: 500; white-space: normal; overflow-wrap: anywhere; word-break: break-word; overflow: visible; text-overflow: unset; }
+.res small { white-space: normal; overflow-wrap: anywhere; word-break: break-word; overflow: visible; text-overflow: unset; }
 .res em { font-style: normal; color: var(--ink2); font-size: 12px; }
-.res-i { width: 22px; height: 22px; object-fit: contain; text-align: center; font-size: 16px; flex: none; }
+.res-i { width: 28px; max-width: 28px; height: 28px; object-fit: contain; text-align: center; font-size: 16px; flex: none; display: grid; place-items: center; }
 .res-h { padding: 8px 16px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); border-top: 1px solid var(--line); margin-top: 4px; }
 #chips { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
 #chips::-webkit-scrollbar { display: none; }
@@ -116,10 +117,20 @@ details summary { cursor: pointer; font-weight: 500; }
 .tb:hover { background: #f8f9fa; }
 .tb.active { background: #e8f0fe; color: #174ea6; }
 
-/* layers drawer (right) */
+/* layers drawer (right) — closed must NOT expand document.scrollWidth (no off-canvas translate). */
 #layers { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; width: 340px; max-width: 92vw; background: var(--bg); box-shadow: var(--shadow-lg);
-  transform: translateX(105%); transition: transform .25s ease; display: flex; flex-direction: column; }
-#layers.open { transform: none; }
+  display: flex; flex-direction: column; }
+#layers:not(.open) {
+  visibility: hidden;
+  pointer-events: none;
+  width: 0 !important;
+  max-width: 0 !important;
+  overflow: hidden;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+#layers.open { visibility: visible; pointer-events: auto; }
 #layers header { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px 6px 20px; font-size: 16px; border-bottom: 1px solid var(--line); }
 #layers-body { overflow: auto; padding: 0 16px 24px; flex: 1; }
 #layers section { padding: 12px 0; border-bottom: 1px solid var(--line); }

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {esc} from './app.js';
 import {input} from './scenario-ui.js';
 import {FEEDSTOCKS} from './engine.js';

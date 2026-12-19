@@ -12,7 +12,7 @@
       "includeFiles": "public/data/snapshots/tiles/{power,roads,water}/**"
     },
     "api/groundwater.js": {
-      "maxDuration": 60,
+      "maxDuration": 20,
       "regions": [
         "bom1"
       ]
@@ -22,7 +22,8 @@
       "includeFiles": "public/data/snapshots/tiles/**"
     },
     "api/place.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "public/data/{mandals_ap_tg.geojson,gw_category_ap_tg.json}"
     },
     "api/research.js": {
       "maxDuration": 300

@@ -3,7 +3,7 @@
 // truck hours are linear in distance, so the quantity-weighted mean one-way road distance reproduces the
 // per-outlet total exactly in the existing delivery formula.
 
-import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES, HANDBOOK_POLICY_2026, OFFTAKE_COSTING_81, CASCADE_COMPETITION, GAIL_SYNCHRO_CGD } from './config/model-config.js';
+import { COMPRESSION_PAY, TRANSPORT_PAY_BANDS, TRANSPORT_PAY_ROUTES, HANDBOOK_POLICY_2026, CASCADE_COMPETITION, GAIL_SYNCHRO_CGD } from './config/model-config.js';
 import { km } from './lib/geo.js';
 
 /** Match a CGD operator name to the GAIL synchro list. Unknown → unverified. */
@@ -44,7 +44,8 @@ export const CASCADE_WATER_LITRES = { base: 3000, low: 3000, high: 4500 };
 // One decant point handles about 2,700 kg/day, which bounds a mother/booster station.
 export const OUTLET_ABSORPTION_KG_DAY = { cng: { base: 1000, low: 500, high: 1500 }, mother: { base: 2000, low: 1000, high: 2700 } };
 export const CASCADE_LIMITS = { maxOneWayKm: 100, outletsConsidered: 80 };
-export const DETOUR = { base: OFFTAKE_COSTING_81?.detourBase ?? 1.35, min: 1.1, max: 2, shrinkKm: OFFTAKE_COSTING_81?.detourShrinkKm ?? 25 };
+export { DETOUR } from './delivery-detour.js';
+import { DETOUR } from './delivery-detour.js';
 export { CASCADE_COMPETITION };
 
 const plantCoords = p => (Array.isArray(p?.coords) ? p.coords : Number.isFinite(p?.lon) && Number.isFinite(p?.lat) ? [p.lon, p.lat] : null);
