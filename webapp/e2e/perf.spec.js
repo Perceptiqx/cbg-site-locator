@@ -65,6 +65,7 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
   await installSameOriginBypass(page);
   const tNav = Date.now();
   await page.goto(previewUrl(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await page.evaluate(() => performance.setResourceTimingBufferSize(2000));
   await waitAtlas(page);
   await page.waitForFunction(() => window.__cbgAtlas.basemapTilesLoaded() === true, null, { timeout: 30_000 });
   const mapInteractiveMs = Date.now() - tNav;
@@ -118,8 +119,10 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
   });
 
   // Do not call response.finished()/body(): under Vercel bypass routing a request
-  // can stay open and those calls never return. Resource timing already has sizes.
-  const resourceSizes = await page.evaluate(() => performance.getEntriesByType('resource')
+  // can stay open and those calls never return. Resource timing is recorded when
+  // the body finishes, which can be after the response event and after the verdict.
+  const pathOf = name => name.replace(/^https?:\/\/[^/]+/, '');
+  const readSizes = () => page.evaluate(() => performance.getEntriesByType('resource')
     .filter(e => /\/api\/|\/data\//.test(e.name))
     .map(e => ({
       name: e.name,
@@ -127,17 +130,29 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
       encodedBodySize: e.encodedBodySize || 0,
       decodedBodySize: e.decodedBodySize || 0,
     })));
-  const used = new Set();
-  for (const row of waterfall) {
-    const idx = resourceSizes.findIndex((e, i) => !used.has(i) && e.name.replace(/^https?:\/\/[^/]+/, '') === row.request);
-    if (idx >= 0) {
-      used.add(idx);
-      row.transferSize = resourceSizes[idx].transferSize;
-      row.encodedBodySize = resourceSizes[idx].encodedBodySize;
-      row.decodedBodySize = resourceSizes[idx].decodedBodySize;
+  const applySizes = resourceSizes => {
+    const used = new Set();
+    for (const row of waterfall) {
+      const idx = resourceSizes.findIndex((e, i) => !used.has(i) && pathOf(e.name) === row.request);
+      if (idx >= 0) {
+        used.add(idx);
+        row.transferSize = resourceSizes[idx].transferSize;
+        row.encodedBodySize = resourceSizes[idx].encodedBodySize;
+        row.decodedBodySize = resourceSizes[idx].decodedBodySize;
+      } else {
+        row.transferSize = 0;
+        row.encodedBodySize = 0;
+        row.decodedBodySize = 0;
+      }
+      // Prefer wire bytes. A cache hit can report transferSize 0 while decodedBodySize stays set.
+      row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || 0;
     }
-    // Prefer wire bytes. A cache hit can report transferSize 0 while decodedBodySize stays set.
-    row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || 0;
+  };
+  const sizeDeadline = Date.now() + 15_000;
+  applySizes(await readSizes());
+  while (Date.now() < sizeDeadline && waterfall.some(row => row.status >= 200 && row.status < 400 && !(row.size > 0))) {
+    await page.waitForTimeout(200);
+    applySizes(await readSizes());
   }
 
   if (!warmContext) await context.close();
