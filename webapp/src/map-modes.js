@@ -7,7 +7,7 @@
  */
 import { app, esc } from './app.js';
 import { layerIds, addRing, clearRings, lineTo } from './mapcore.js';
-import { setNapierLandVisible, napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
+import { setNapierLandVisible, napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map-api.js';
 import { bindNapierSite, applyNapierLandVisibility, clearNapierSite, napierLandDesired } from './napier-visibility.js';
 import { circle, km } from './lib/geo.js';
 import { PLANT_STATUS_COLORS } from './config/layers.js';
@@ -18,8 +18,8 @@ import {
 } from './map-layer-registry.js';
 import { FONT, FONT_BOLD } from './config/basemaps.js';
 import { SNAPS } from './ui/responsive-shell.js';
-import { CASCADE_PRIORS_90 } from './logistics/cascade.js';
-import { DETOUR } from './delivery-model.js';
+import { CASCADE_PRIORS_90 } from './logistics/cascade-priors.js';
+import { DETOUR } from './delivery-detour.js';
 
 export const MAP_MODE = { explore: 'explore', site: 'site' };
 
@@ -265,6 +265,13 @@ export function applyRegistryVisibility(modeArg = mode, tabArg = getActiveMapTab
     // Hide basemap fuel/POI symbol labels so Site mode stays quiet (boards 9–10).
     setBasemapPoiVisible(false);
   }
+  // Allow-lists hide _napierLand (SITE_ROUTE_FORBIDDEN). The per-site toggle is
+  // the only on-ramp, so a live-source render must not leave the flag or hex off.
+  try {
+    applyNapierLandVisibility((desired) => {
+      try { setNapierLandVisible(desired); } catch { /* style loading */ }
+    }, { mode: modeArg === MAP_MODE.explore ? 'explore' : 'site' });
+  } catch { /* map stub */ }
   return allow;
 }
 

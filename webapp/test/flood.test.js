@@ -124,7 +124,7 @@ test('score: fail becomes a critical constraint, review a material one, and the 
 
 test('cache key changes with the method version', () => {
   assert.equal(FLOOD_METHOD, 'hand-v3');
-  assert.equal(floodCacheKey(pt), '80.0000,17.0000:hand-v3');
+  assert.equal(floodCacheKey(pt), '80.00,17.00:hand-v3');
   assert.notEqual(floodCacheKey(pt, 'hand-v2'), floodCacheKey(pt, 'hand-v3'));
   assert.equal(_test.method, 'hand-v3');
   assert.match(_test.cacheKey(pt), /hand-v3/);

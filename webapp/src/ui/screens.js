@@ -215,7 +215,7 @@ function gaugeHTML(feature, label, valueHtml, pct, band, sub) {
 
 export function decisionHTML(vm, A) {
   const { decision: d, shell: s, todo: t } = vm;
-  const loading = d.sourcesIncomplete || s.sourcesLoading > 0;
+  const loading = d.sourcesIncomplete;
   // Never present source-check n/N as "Evidence" here — Evidence is proofsAttached/11 only.
   const checking = 'Checking live sources…';
   if (loading) {
@@ -223,7 +223,7 @@ export function decisionHTML(vm, A) {
     const srcHint = sp
       ? `Live sources ${num(sp.settled)} of ${num(sp.total)} finished${sp.gaps ? ` · ${many(sp.gaps, 'gap')}` : ''}. Evidence stays proofs attached / 11 (0 until you upload).`
       : 'Evidence is proofs attached / 11 — not the live-source counter.';
-    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when every source check has finished.</p>${hint(srcHint)}</div>`, 'm88-hero'));
+    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when the score inputs are in.</p>${hint(srcHint)}</div>`, 'm88-hero'));
   }
   const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
   const b = fail ? scoreBand(0) : scoreBand(d.score);
@@ -246,8 +246,10 @@ export function decisionHTML(vm, A) {
     ${gaugeHTML('decision-gauge-evidence', 'Evidence', `<span data-evidence-ratio="${num(evAttached)}/${num(evTotal)}">${num(evAttached)}/${num(evTotal)}</span>`, evTotal ? 100 * evAttached / evTotal : 0, scoreBand(evTotal ? 100 * evAttached / evTotal : null), 'proofs attached')}
   </div>`;
   const hero = section('decision-verdict', `<div class="m88-hero-copy"><div class="m88-actions">${siteChip}${bankChip}${closeChip}
-    ${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
-    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${hint(planning)}</div>`, 'm88-hero');
+    ${d.moneyFinal === false
+      ? `<button type="button" class="m88-btn" disabled data-feature="bank-pack-disabled">Bank pack (PDF)</button><button type="button" class="m88-btn" disabled>Bank pack (Excel)</button>`
+      : `${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}`}</div>
+    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${d.provisional ? hint((d.stillLoading || []).join(', ') || 'Sources still loading') : ''}${hint(planning)}</div>`, 'm88-hero');
   const howRows = d.parts.map(p => {
     const earned = fin(p.earned) ? num(p.earned, 1) : '—';
     const lost = fin(p.lost) ? num(p.lost, 1) : '—';
@@ -443,6 +445,10 @@ function priceToProfitHTML(vm, opts = {}) {
 }
 
 function loanCoverHTML(vm, loanState = {}) {
+  if (vm.decision?.moneyFinal === false) {
+    return section('money-loan-cover', heading('Loan cover', chip('Waiting for money inputs', scoreBand(null)))
+      + hint('The loan tester stays closed until every money input is final.'));
+  }
   const m = vm.money, V = m.investment || {};
   const base = loanState.baseCover ?? m.baseLoanCover ?? V.baseDebtCover;
   const bad = loanState.badYearCover ?? m.badYearLoanCover ?? m.loanCover;
@@ -695,7 +701,9 @@ export function moneyHTML(vm, A, whatIfState = {}, detailBags = {}) {
   const loanState = whatIfState?.loanState || detailBags.loanState || {};
   return screen('Money', `${moneyHeadlineHTML(vm)}
     ${cascadeStationListHTML(vm)}
-    <div class="m88-actions" data-feature="money-bank-pack">${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"', true)}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}</div>
+    <div class="m88-actions" data-feature="money-bank-pack">${vm.decision?.moneyFinal === false
+      ? `<button type="button" class="m88-btn m88-primary" disabled>Bank pack (PDF)</button><button type="button" class="m88-btn" disabled>Bank pack (Excel)</button>`
+      : `${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"', true)}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}`}</div>
     ${priceToProfitHTML(vm, { detailId: whatIfState?.waterfallDetailId })}
     ${loanCoverHTML(vm, loanState)}
     ${buildFundHTML(vm)}

@@ -17,7 +17,8 @@ import { buildAtlasUrl, parseAtlasState } from '../src/map-url-state.js';
 import { SNAPS, SHEET_SNAP_NAMES } from '../src/ui/responsive-shell.js';
 import { RESCORE_MS } from '../src/pin-compare.js';
 import { napierHexFeatureCount, parkNapierHex, setNapierLandData } from '../src/napier-map.js';
-import { MAP_MODE, getMapMode, enterSiteMode, enterExploreMode, siteModeNapierHexCount } from '../src/map-modes.js';
+import { MAP_MODE, getMapMode, enterSiteMode, enterExploreMode, siteModeNapierHexCount, applyRegistryVisibility } from '../src/map-modes.js';
+import { bindNapierSite, setNapierSiteToggle, clearNapierSite } from '../src/napier-visibility.js';
 import { app } from '../src/app.js';
 import { decisionHTML, ledgerHTML } from '../src/ui/screens.js';
 import { analysisViewModel } from '../src/ui/view-model.js';
@@ -115,6 +116,31 @@ test('UI 9.4 Site mode parks Napier hex to 0 features', () => {
   enterSiteMode([80.249547, 16.883371], {});
   assert.equal(getMapMode(), MAP_MODE.site);
   assert.equal(siteModeNapierHexCount(), 0);
+});
+
+test('registry re-apply keeps Napier land on when the site toggle is on', () => {
+  app.map = {
+    getSource: () => ({ setData() {} }),
+    getLayer: () => null,
+    setLayoutProperty() {},
+    setPaintProperty() {},
+    setPadding() {},
+    getZoom: () => 12.5,
+    addSource() {},
+    addLayer() {},
+    on() {},
+    getBounds: () => ({ contains: () => false }),
+    getCenter: () => ({ lng: 80.25, lat: 16.88 }),
+  };
+  app.visible = { _napierLand: false, _napierZone: true };
+  app.cfg = {};
+  bindNapierSite([80.249547, 16.883371]);
+  setNapierSiteToggle(true);
+  applyRegistryVisibility(MAP_MODE.site, 'supply');
+  assert.equal(app.visible._napierLand, true);
+  applyRegistryVisibility(MAP_MODE.site, 'decision');
+  assert.equal(app.visible._napierLand, true);
+  clearNapierSite();
 });
 
 test('UI 9.4 bidirectional station selection map ↔ panel key', () => {

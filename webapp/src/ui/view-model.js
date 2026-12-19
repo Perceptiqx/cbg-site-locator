@@ -332,7 +332,7 @@ const MOVERS = {
 };
 
 /** Project engine results into plain copy. Optional session data is supplied by the owning panel. */
-export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {} } = {}) {
+export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, moneyFinal = null, stillLoading = null } = {}) {
   const S = A?.score || {};
   const D = A?.decision || {};
   const C = A?.basisEconomics || A?.economics || {};
@@ -433,7 +433,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     ...(I.napierShare > 0 && P.coverage >= 1 ? [`Local grass supply covers ${fmt(P.coverage, 1)}× the plant’s needs within ${fmt(I.radius)} km.`] : []),
     ...(bad.marginKg > 0 ? [`Still profitable in a bad year: ${rs(bad.marginKg, 1)}/kg left after all costs.`] : []),
   ];
-  // Model 9.0: no score, band or verdict until all sources finish — show Checking sources n/N.
+  // Progressive verdict: show score as soon as score inputs are in; money stays gated until final.
   const openSourceTasks = (progress?.tasks || []).filter(t => ['queued', 'loading'].includes(t.state));
   const sourcesLoading = openSourceTasks.length || (progress?.complete === false
     ? Math.max(0, (progress.total || 0) - (progress.settled || 0)) : 0);
@@ -441,10 +441,16 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const settledN = progress?.settled ?? 0;
   const totalN = progress?.total ?? 0;
   const checkingLabel = totalN ? `Checking sources ${settledN}/${totalN}` : 'Checking sources…';
+  const canScore = scoreReady == null ? !sourcesIncomplete : !!scoreReady;
+  const moneyReady = moneyFinal == null ? !sourcesIncomplete : !!moneyFinal;
+  const loadingList = Array.isArray(stillLoading) ? stillLoading : openSourceTasks.filter(t => t.id !== 'gw').map(t => t.label);
+  const provisional = canScore && !moneyReady;
+  const provisionalText = `Provisional — ${loadingList.length} sources still loading${loadingList.length ? `: ${loadingList.join(', ')}` : ''}`;
   const outcome = D.feasibility?.outcome || D.investigate || null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
-  const cannotDecide = !sourcesIncomplete && (!D.feasibility || outcome === "CAN'T DECIDE YET");
-  const headline = sourcesIncomplete ? checkingLabel
+  const cannotDecide = canScore && moneyReady && (!D.feasibility || outcome === "CAN'T DECIDE YET");
+  const headline = !canScore ? checkingLabel
+    : provisional ? provisionalText
     : fails ? 'Not feasible'
     : cannotDecide ? 'Not enough evidence to decide yet.'
     : (D.feasibility?.headline || band.verdict || band.label || 'Feasible with conditions');
@@ -480,16 +486,16 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     || routeRows.find(r => r.id === selectedRouteId)
     || null;
   // Prefer one-decimal route score (Pin A ≈ 86.8) when present; else rounded site score.
-  const displayScore = sourcesIncomplete ? null
+  const displayScore = !canScore ? null
     : (fin(chosenRoute?.siteScore) ? chosenRoute.siteScore : score);
   const minBase = V.minDscrRequired ?? 1.3;
   const minBad = V.minDscrBadYear ?? 1.0;
   const baseCover = V.baseDebtCover ?? base.minDscr ?? null;
   const badCover = V.badYearDebtCover ?? V.scenarios?.downside?.minDscrPostRamp ?? null;
-  const bankableOk = V.ok === true && V.bankable === true;
-  const bankableNear = V.ok === true && !bankableOk && fin(baseCover) && baseCover >= minBase * 0.9;
-  const bankableBand = scoreBand(!V.ok ? null : bankableOk ? 100 : bankableNear ? 50 : 0);
-  const bankableLabel = !V.ok ? 'Not tested' : bankableOk ? 'Bankable' : 'Not bankable';
+  const bankableOk = moneyReady && V.ok === true && V.bankable === true;
+  const bankableNear = moneyReady && V.ok === true && !bankableOk && fin(baseCover) && baseCover >= minBase * 0.9;
+  const bankableBand = scoreBand(!moneyReady || !V.ok ? null : bankableOk ? 100 : bankableNear ? 50 : 0);
+  const bankableLabel = !moneyReady ? 'Waiting for money inputs' : !V.ok ? 'Not tested' : bankableOk ? 'Bankable' : 'Not bankable';
   const dataConfidence = S.dataConfidence || null;
   // Evidence gauge = proofs attached / 11 (not source-check settled). Pin A → 0/11.
   const proofMap = I.evidenceFactorProofs || A?.inputs?.evidenceFactorProofs || {};
@@ -527,18 +533,22 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     },
     decision: {
       score: displayScore,
-      scoreRounded: sourcesIncomplete ? null : score,
-      band: sourcesIncomplete ? { id: 'unknown', label: checkingLabel, score: null } : band,
-      sourcesIncomplete,
-      checkingLabel,
+      scoreRounded: !canScore ? null : score,
+      band: !canScore ? { id: 'unknown', label: checkingLabel, score: null } : band,
+      sourcesIncomplete: !canScore,
+      provisional,
+      moneyFinal: moneyReady,
+      stillLoading: loadingList,
+      checkingLabel: provisional ? provisionalText : checkingLabel,
       gateFail: fails,
       headline,
-      outcome: sourcesIncomplete ? null : (D.feasibility?.outcome || D.investigate || null),
-      reason: sourcesIncomplete ? checkingLabel
+      outcome: !canScore ? null : (D.feasibility?.outcome || D.investigate || null),
+      reason: !canScore ? checkingLabel
+        : provisional ? provisionalText
         : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
         : cannotDecide ? 'Check the missing site information before making a decision.'
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
-      planningRange: sourcesIncomplete ? null : (S.range || null),
+      planningRange: !canScore ? null : (S.range || null),
       openCount: openTodos,
       siteVerdict: { label: siteVerdictLabel, band },
       bankable: {

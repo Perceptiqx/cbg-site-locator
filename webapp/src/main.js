@@ -1,5 +1,4 @@
 /* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
-import {handleLandClick} from './land-explorer.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import './product.css';
@@ -18,10 +17,14 @@ import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, int
 import { buildIndex } from './analysis.js';
 import { initPanel, showFeature, showPoint, closePanel, minimizePanel, restorePanel, pinDragSuppressesMapClick } from './panel.js';
 import { initSearch } from './search.js';
-import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-panel.js';
-import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
+import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-api.js';
+import { loadUserSites } from './saved-sites.js';
+import { loadUserLayers } from './user-layers.js';
+import { measure } from './measure-state.js';
+import { closeModal } from './modal.js';
 import { store } from './lib/store.js';
-import { initSettings, restorePublicSnapshot, refreshOnStart } from './settings.js';
+import { restorePublicSnapshot, refreshOnStart } from './public-snapshot.js';
+import { bindContextMenu, setContextMeasure } from './context-menu.js';
 import { fmtLL, km } from './lib/geo.js';
 import { industrySnapshot } from './live/industries.js';
 import { loadManifest, loadSnapshot } from './live/snapshots.js';
@@ -31,7 +34,7 @@ import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspe
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
 import { initMapModes, syncMapPadding, getMapMode, getSitePin, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
-import { napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
+import { napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map-api.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
 import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
 import './map-modes.css';
@@ -78,6 +81,15 @@ async function boot() {
   restorePublicSnapshot();
   loadUserSites();
   loadUserLayers();
+  let toolsMod = null;
+  const toolsReady = async () => {
+    if (!toolsMod) {
+      toolsMod = await import('./tools.js');
+      toolsMod.initTools();
+    }
+    return toolsMod;
+  };
+  const settingsReady = () => import('./settings.js');
   buildIndex(app);
   document.addEventListener('data-changed', () => buildIndex(app));
   // Industry records fetched for an analysed pin join the reference layer (deduplicated by id or name + 1.5 km).
@@ -88,7 +100,28 @@ async function boot() {
     prepareFeatures('sources'); applyFilters('sources'); refreshLayersPanel();
   });
   industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
-  initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct(); initInspectCard();
+  initPanel(); initSearch(); initProduct(); initInspectCard();
+  $('#btn-layers').onclick = () => {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    toggleLayers(true);
+  };
+  $('#btn-settings').onclick = () => settingsReady().then(m => m.showSettings());
+  $('#modal-close').onclick = closeModal;
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+  const bindTool = (id, fn) => { const el = $(id); if (el) el.onclick = () => toolsReady().then(fn); };
+  bindTool('#btn-measure', m => m.toggleMeasure(undefined, undefined, measure.on ? measure.mode : 'land'));
+  bindTool('#btn-compare', m => m.showCompare());
+  bindTool('#btn-help', m => m.showHelp());
+  bindTool('#btn-import', () => $('#file').click());
+  bindTool('#btn-reset', m => m.resetPortalView());
+  bindTool('#btn-export', m => m.showExport());
+  $('#file').onchange = e => toolsReady().then(m => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    return m.importFiles(files);
+  });
+  bindContextMenu(map);
+  setContextMeasure((on, pt, mode) => toolsReady().then(m => m.toggleMeasure(on, pt, mode)));
   bindSheetDrag(document.getElementById('panel'));
   onOverlaysReady(() => { initMapModes(); syncMapPadding(); });
   $('#btn-menu').onclick = () => toggleLayers();
@@ -161,11 +194,14 @@ async function boot() {
   map.on('mouseout', () => { pop.remove(); hoverMapFeature(null, null); });
 
   // ---- click ----
-  map.on('click', e => {
+  map.on('click', async e => {
     pop.remove();
     if (pinDragSuppressesMapClick()) return;
-    if(!measure.on&&handleLandClick(e))return;
-    if (measure.on) return measureClick([e.lngLat.lng, e.lngLat.lat]);
+    if (!measure.on) {
+      const { handleLandClick } = await import('./land-explorer.js');
+      if (handleLandClick(e)) return;
+    }
+    if (measure.on) return toolsReady().then(m => m.measureClick([e.lngLat.lng, e.lngLat.lat]));
     if (siteAnalysisActive()) {
       const station = hitSiteStation(e.point);
       if (station) {
@@ -234,22 +270,22 @@ async function boot() {
     const k = e.key.toLowerCase();
     if (k === '/') { e.preventDefault(); $('#q').focus(); }
     else if (k === 'l') toggleLayers();
-    else if (k === 'm') toggleMeasure(undefined, undefined, 'land');
-    else if (k === 'c') showCompare();
+    else if (k === 'm') toolsReady().then(m => m.toggleMeasure(undefined, undefined, 'land'));
+    else if (k === 'c') toolsReady().then(m => m.showCompare());
     else if (k === '3') { setTerrain(!app.terrain); refreshLayersPanel(); }
     else if (k === 'escape') {
-      if (measure.on) toggleMeasure(false);
+      if (measure.on) toolsReady().then(m => m.toggleMeasure(false));
       else if (cardOpen()) closeInspect();
       else if ($('#modal').classList.contains('open')) closeModal();
       else if (app.selected && !document.getElementById('panel')?.classList.contains('open')) clearMapSelection();
       else { clearMapSelection(); closePanel(); }
     }
-    else if (k === 'enter' && measure.on) toggleMeasure(false);
+    else if (k === 'enter' && measure.on) toolsReady().then(m => m.toggleMeasure(false));
   });
 
   function cardOpen() { return $('#inspect-card')?.classList.contains('open'); }
 
-  setTimeout(refreshOnStart,500);
+  setTimeout(refreshOnStart, 500);
   // Non-blocking snapshot warm-up; missing snapshots cleanly fall back to library defaults.
   Promise.all([loadManifest(), loadSnapshot('policy'), loadSnapshot('ga_station_absorption'), loadSnapshot('livestock')]).then(([m]) => {
     if (m && typeof m === 'object') app.manifest = { ...(app.manifest || {}), ...m };

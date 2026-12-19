@@ -1,5 +1,13 @@
 # Changelog
 
+## P1 — Site analysis speed (2026-12-20)
+
+- **Concurrency:** static `data/napier/*`, `data/*.json` and snapshots never enter `siteJob`. Live API `siteJob` limit is 6. Napier tiles start at pin open. Abort-on-close is unchanged.
+- **Groundwater:** site score uses the CGWB mandal category snapshot immediately (`/api/place?kind=mandal` + `gw_category_ap_tg.json`). Live India-WRIS wells start after place returns, with a 12 s deadline, and update the Water detail panel; final score still uses well trend when the live lookup returns.
+- **Progressive verdict:** site score and verdict show as soon as score inputs are in, labelled `Provisional — n sources still loading`. Bankable verdict, loan tester and bank pack stay disabled until money inputs are final.
+- **Edge cache:** live APIs keyed at 0.01°, `s-maxage` 7 days + `stale-while-revalidate` 7 days (routes: 1 day). Errors, timeouts and `partial` responses are never cached.
+- **Bundle:** site analysis, bank pack and heavy extras load on demand. Point-in-mandal lookup moved to `/api/place?kind=mandal` so the 3 MB boundary file is not downloaded for scoring. Hobby stays at 12 serverless routes.
+
 ## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
 
 - **entry-paths:** counted paths are search-place Penuganchiprolu, coords, map-click-analyse, feature-card-analyse, saved-site, direct-url, drag-pin ~2 km, compare-open, leave-and-pick-another, back-forward A/B, basemap-change, radius 25→15, close-reopen, plus d2. Expand/collapse stays as uncounted ui-controls (skip below 1024).

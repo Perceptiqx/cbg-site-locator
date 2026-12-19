@@ -11,9 +11,8 @@ import {
   toggleFocusMaster,
 } from './product-state.js';
 import { setVisible, applyFilters } from './mapcore.js';
-import { refreshLayersPanel, toggleLayers } from './layers-panel.js';
+import { refreshLayersPanel, toggleLayers } from './layers-api.js';
 import { closePanel } from './panel.js';
-import { showCompare } from './tools.js';
 
 function analysing() {
   return !!document.getElementById('panel')?.classList.contains('open');
@@ -151,7 +150,7 @@ export function initProduct() {
   });
   $('#quick-tools').querySelector('.toolbar').addEventListener('click', () => { $('#quick-tools').open = false; });
   $('#btn-home').onclick = () => { closePanel(); toggleLayers(false); document.body.classList.remove('exploring'); };
-  $('#btn-shortlist').onclick = showCompare;
+  $('#btn-shortlist').onclick = () => import('./tools.js').then(m => m.showCompare());
   $('#btn-product-help').onclick = () => $('#btn-help').click();
   document.addEventListener('data-changed', render);
   document.addEventListener('change', e => { if (e.target.closest('#layers')) render(); });

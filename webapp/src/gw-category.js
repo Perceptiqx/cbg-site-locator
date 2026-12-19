@@ -7,14 +7,21 @@ let _pack = null;
 let _mandals = null;
 
 export async function loadGwCategoryPack(fetchImpl = fetch) {
-  if (_pack && _mandals) return { pack: _pack, mandals: _mandals };
-  const [pack, mandals] = await Promise.all([
-    fetchImpl('data/gw_category_ap_tg.json').then(r => r.json()),
-    fetchImpl('data/mandals_ap_tg.geojson').then(r => r.json()),
-  ]);
+  if (_pack) return { pack: _pack, mandals: _mandals };
+  const pack = await fetchImpl('data/gw_category_ap_tg.json').then(r => r.json());
   _pack = pack;
-  _mandals = mandals;
-  return { pack, mandals };
+  return { pack, mandals: _mandals };
+}
+
+/** Resolve CGWB category for a pin via the mandal API (original polygons; no 3 MB download). */
+export async function resolvePinCategory(pt, fetchImpl = fetch) {
+  await loadGwCategoryPack(fetchImpl);
+  const [lon, lat] = pt;
+  const r = await fetchImpl(`api/place?kind=mandal&lat=${lat}&lon=${lon}`);
+  if (!r.ok) throw new Error(`Mandal lookup HTTP ${r.status}`);
+  const d = await r.json();
+  if (d.error) throw new Error(d.error);
+  return d.category || gwCategoryAt(lon, lat, { live: null });
 }
 
 export function setGwCategoryData(pack, mandals) {

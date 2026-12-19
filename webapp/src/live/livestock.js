@@ -1,6 +1,7 @@
 // Goshalas, dairy farms and cattle sheds around a pin (OpenStreetMap via /api/osm?parts=livestock).
 // A separate source check: the herd behind each mapped site is not in OSM, so supply is estimated in livestock-sites.js.
 import { fetchWithPolicy } from '../live.js';
+import { cacheCoordParams } from '../lib/cache-coords.js';
 
 const cache = new Map();
 const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
@@ -14,7 +15,7 @@ const pause = (ms, signal) => new Promise((resolve, reject) => {
 export async function livestockAround(pt, { signal, force = false } = {}) {
   const key = `${pt}`;
   if (!force && cache.has(key) && Date.now() - cache.get(key).t < 300000) return cache.get(key).v;
-  const q = new URLSearchParams({ lat: pt[1], lon: pt[0], parts: 'livestock', ...(force ? { refresh: Date.now() } : {}) });
+  const q = new URLSearchParams({ ...cacheCoordParams(pt), parts: 'livestock', ...(force ? { refresh: Date.now() } : {}) });
   const url = `${import.meta.env.BASE_URL}api/osm?${q}`;
   // A livestock-only /api/osm call returns 502 when Overpass misses and this instance has no cache.
   // Keep retrying that miss until the source-check abort (100 s). Two retries only cover a few seconds,

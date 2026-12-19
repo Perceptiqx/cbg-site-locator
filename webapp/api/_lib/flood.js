@@ -1,5 +1,5 @@
 import {fromUrl} from 'geotiff';
-import {json,fail,pointFrom,fetchJSON,km} from './util.js';
+import {json,fail,pointFrom,fetchJSON,km,coordCacheKey,CACHE_7D} from './util.js';
 import {withRequestBudget,upstream,requestSignal} from './upstream.js';
 import {FLOOD_GATE} from '../../src/config/model-config.js';
 import {impoundmentFeatures,flowingWaterways,pointInImpoundment} from './osm-infra.js';
@@ -41,7 +41,7 @@ function pinElevMedian(dem,pt){
  return median(vals);
 }
 
-export function floodCacheKey(pt,method=FLOOD_METHOD){return pt.map(x=>x.toFixed(4)).join(',')+':'+method;}
+export function floodCacheKey(pt,method=FLOOD_METHOD){return coordCacheKey(pt)+':'+method;}
 
 /**
  * Model 8.5.2: ignore impounded tanks/reservoirs (OSM water=reservoir/basin, or JRC
@@ -143,7 +143,7 @@ export async function floodAt(pt,{signal=requestSignal()}={}){
 export async function GET(request){
  const pt=pointFrom(request.url);if(!pt)return fail('Valid India coordinates required');
  const key=floodCacheKey(pt),old=cache.get(key);
- if(old&&Date.now()-old.t<old.ttl)return json(old.value,{cache:old.value.ok?86400:0});
+ if(old&&Date.now()-old.t<old.ttl)return json(old.value,{cache:old.value.ok&&!old.value.partial?CACHE_7D:0,swr:CACHE_7D});
  try{
   if(!inflight.has(key))inflight.set(key,withRequestBudget(async()=>{
    const value=await floodAt(pt);
@@ -151,7 +151,7 @@ export async function GET(request){
    cache.set(key,{t:Date.now(),ttl:value.ok?TTL:PARTIAL_TTL,value});if(cache.size>50)cache.delete(cache.keys().next().value);
    return value;
   },55000).finally(()=>inflight.delete(key)));
-  const value=await inflight.get(key);return json(value,{cache:value.ok&&!value.stale?86400:0});
- }catch(e){if(old)return json({...old.value,stale:true,error:e.message});return fail('Flood screening unavailable: '+e.message,502);}
+  const value=await inflight.get(key);return json(value,{cache:value.ok&&!value.stale&&!value.partial?CACHE_7D:0,swr:CACHE_7D});
+ }catch(e){if(old)return json({...old.value,stale:true,partial:true,error:e.message});return fail('Flood screening unavailable: '+e.message,502);}
 }
 export const _test={reset:()=>{cache.clear();tiles.clear();token=null;},cacheKey:floodCacheKey,method:FLOOD_METHOD};

@@ -326,6 +326,16 @@ jobs:
           mkdir -p "$M94_SHOT_DIR/smoke"
           npx playwright test e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
 
+      - name: Run P1 site-analysis speed against preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          CI: '1'
+          M94_SHA: ${{ steps.preview.outputs.sha }}
+          P1_PERF_DIR: ${{ github.workspace }}/webapp/test-results/p1-perf
+        run: |
+          mkdir -p "$P1_PERF_DIR"
+          npx playwright test e2e/perf.spec.js --reporter=list
+
       - name: Upload smoke screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -334,4 +344,12 @@ jobs:
           path: |
             webapp/test-results/
             webapp/playwright-report/
+          if-no-files-found: ignore
+
+      - name: Upload P1 perf waterfall
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-perf-${{ steps.preview.outputs.sha || github.sha }}
+          path: webapp/test-results/p1-perf/
           if-no-files-found: ignore
