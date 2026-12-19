@@ -20,6 +20,16 @@ import { selectFromPanelRow, clearMapSelection } from './map-selection.js';
 
 let pin = null;
 let lastPinScore = null;
+let pinDragClickUntil = 0;
+
+/** True while a drop-pin drag (or the click that follows mouseup) should not leave analysis. */
+export function pinDragSuppressesMapClick() {
+  return Date.now() < pinDragClickUntil;
+}
+
+function armPinDragClickGuard(ms = 700) {
+  pinDragClickUntil = Date.now() + ms;
+}
 const FLOAT_RADII = [10, 15, 20, 25, 30, 40, 50];
 const PANEL_EXPAND_KEY = 'panelExpanded';
 const panel = () => $('#panel');
@@ -175,7 +185,16 @@ export function closePanel() {
   syncMapPadding();
 }
 
+function dismissWelcomeForAnalysis() {
+  const welcome = document.getElementById('welcome');
+  if (welcome && !welcome.hidden) welcome.hidden = true;
+  document.body.classList.add('exploring');
+}
+
 function open(html) {
+  dismissWelcomeForAnalysis();
+  const alreadyOpen = panel().classList.contains('open');
+  const keepSnap = alreadyOpen ? (panel().dataset.sheetSnap || null) : null;
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
@@ -192,19 +211,23 @@ function open(html) {
   document.getElementById('layers')?.classList.remove('open');
   document.getElementById('btn-layers')?.classList.remove('active');
   document.dispatchEvent(new CustomEvent('analysis-opened'));
-  // Phone: after a search the sheet opens at PEEK (not half/full workspace).
-  openSheet(panel(), { snap: 'peek' });
+  // First open lands at peek so the map stays visible. Re-open of the same
+  // analysis (pin drag re-score) keeps the snap the user already raised.
+  openSheet(panel(), { snap: keepSnap || 'peek' });
 }
 
 function dropPin(pt) {
   if (!pin) {
     const el = document.createElement('div'); el.className = 'drop-pin';
     pin = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(pt).addTo(app.map);
-    pin.on('dragstart', () => {
-      const l = pin.getLngLat();
-      placeGhostPin([l.lng, l.lat], lastPinScore);
-    });
-    pin.on('dragend', () => {
+    let dragActive = false;
+    const onWinUp = () => commitDrag();
+    const commitDrag = () => {
+      if (!dragActive) return;
+      dragActive = false;
+      window.removeEventListener('pointerup', onWinUp);
+      window.removeEventListener('mouseup', onWinUp);
+      armPinDragClickGuard(700);
       const prev = getGhostPin()?.pt;
       const prevScore = getGhostPin()?.score ?? lastPinScore;
       const l = pin.getLngLat();
@@ -218,7 +241,16 @@ function dropPin(pt) {
           return { score: lastPinScore };
         },
       });
+    };
+    pin.on('dragstart', () => {
+      dragActive = true;
+      armPinDragClickGuard(60_000);
+      window.addEventListener('pointerup', onWinUp);
+      window.addEventListener('mouseup', onWinUp);
+      const l = pin.getLngLat();
+      placeGhostPin([l.lng, l.lat], lastPinScore);
     });
+    pin.on('dragend', commitDrag);
   } else pin.setLngLat(pt);
 }
 
@@ -331,7 +363,7 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   const a = analyse(pt, ga);
   app._lastAnalysis = a;
   open('<div id="feas"></div>');
-  enterSiteMode(pt, { analysis: a });
+  enterSiteMode(pt, { analysis: a, frame: !keepPin });
   const reanalyse = (code, how, place,excludePlantId) => {
     const b = analyse(pt, code, how,excludePlantId);
     app._lastAnalysis = b;

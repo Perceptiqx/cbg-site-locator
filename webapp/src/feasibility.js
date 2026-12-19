@@ -45,8 +45,8 @@ import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explore
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
 import {applyTabPreset} from './map-tab-presets.js';
 import {paintDelta,getGhostPin} from './pin-compare.js';
-import {pushAtlasState} from './map-url-state.js';
-import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, applyRegistryVisibility} from './map-modes.js';
+import {syncAtlasState} from './map-url-state.js';
+import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, applyRegistryVisibility, getMapMode, MAP_MODE} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
@@ -100,6 +100,12 @@ const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]
  * Mounts the site analysis into `el` for point `pt`. opts.analysis: result of analyse(pt); opts.offtakeHTML: gas-offtake
  * detail; opts.reanalyse(gaCode, how, place): optional, returns { analysis, offtakeHTML } for a corrected GA.
  */
+/** Last pin whose camera was auto-framed. Pin-drag remounts must not undo zoom. */
+let framedPinKey = '';
+function siteFrameKey(p) {
+  return `${(+p[0]).toFixed(5)},${(+p[1]).toFixed(5)}`;
+}
+
 export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
@@ -130,7 +136,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
-  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
+  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';render();};
   el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierSite();clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
@@ -141,7 +147,9 @@ export function mountFeasibility(el, pt, opts = {}) {
     view.groups = new Set(fv.groups);
   };
   applyFocusPrefs();
-  let fitDone = true;
+  const pinFrameKey = siteFrameKey(pt);
+  // Same pin remount (drag re-score) keeps the user's zoom. New pin / first open frames once.
+  let fitDone = framedPinKey === pinFrameKey && getMapMode() === MAP_MODE.site;
 
   const render = () => {
     if (!isActive()) return;
@@ -170,8 +178,12 @@ export function mountFeasibility(el, pt, opts = {}) {
       substation:sub?.c||sub?.at?{coordinates:sub.c||sub.at,label:sub.name||'33 kV',fullName:sub.name||'33 kV substation'}:null,
       routeMode,
     });
-    try{applyRegistryVisibility();autoFrameSite();}catch{/* map / DOM stubs in unit tests */}
-    pushAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
+    try{
+      applyRegistryVisibility();
+      // Frame once per pin (and after radius change). Live re-renders must not undo zoom/pan.
+      if(!fitDone){autoFrameSite();fitDone=true;framedPinKey=pinFrameKey;}
+    }catch{/* map / DOM stubs in unit tests */}
+    syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
     I={...A.inputs,evidenceFactorProofs:I.evidenceFactorProofs||A.inputs.evidenceFactorProofs||{},confirmedFactorIds:I.confirmedFactorIds||A.inputs.confirmedFactorIds||[]};
     progress.calculated();
@@ -389,7 +401,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const fingerprint = [live.livestock, live.industries, live.utilities, industryFilter.category, industryFilter.role, live.land, live.gw, live.osm, I.radius, JSON.stringify(I.farmParcels), JSON.stringify(I.plantParcel), view.land, [...view.groups].sort().join(',')];
     if (!force && mapFingerprint && fingerprint.every((v, i) => v === mapFingerprint[i])) return;
     mapFingerprint = fingerprint;
-    const fit = !fitDone; fitDone = true;
+    const fit = !fitDone; fitDone = true; if (fit) framedPinKey = pinFrameKey;
     showFocus(pt, I.radius, { industries: { records: currentIndustryRows(live, pt, I.radius).filter(r => (industryFilter.category === 'all' || r.profile.category === industryFilter.category) && (industryFilter.role === 'all' || r.profile.role === industryFilter.role)) }, utilities: live.utilities, livestock: live.livestock, land: live.land, gw: live.gw, osm: { ...live.osm, industries: [] }, farms: I.farmParcels, plantParcel: I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
@@ -680,7 +692,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const label=el.querySelector('.m88-custom');label.hidden=false;label.querySelector('input').focus();return;
     }
     if(t.hasAttribute('data-rad-custom')||t.hasAttribute('data-m88-radius')){
-      landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();return;
+      landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';render();return;
     }
     if(t.dataset.m88Compare){
       if(t.dataset.m88Compare==='left')compareLeft=t.value;
@@ -902,7 +914,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-import-farms')) el.querySelector('[data-farms-file]').click();
     else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
     else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
-    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
+    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; framedPinKey=''; render(); }
     else if(b.hasAttribute('data-land-explorer')){landView.enabled=!landView.enabled;landView.selected=null;render();}
     else if(b.dataset.breakdown){
       switchView('workings');
@@ -940,7 +952,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     raiseSheetForContent('half');
     if(changed){
       applyTabPreset(next);
-      pushAtlasState({pin:pt,tab:next,route:I.deliveryMode||lastA?.basisRoute||null,zoom:app.map?.getZoom?.()}, {replace:true});
+      syncAtlasState({pin:pt,tab:next,route:I.deliveryMode||lastA?.basisRoute||null,zoom:app.map?.getZoom?.()});
     }
     if(changed&&next==='money')scheduleWorkbench();
     if(changed&&root&&viewScroll[next]>0){root.scrollTop=viewScroll[next];return true;}

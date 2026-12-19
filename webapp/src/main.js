@@ -16,7 +16,7 @@ import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
 import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, setBasemap, onOverlaysReady, waitForBasemapTiles, basemapTilesLoaded } from './mapcore.js';
 import { buildIndex } from './analysis.js';
-import { initPanel, showFeature, showPoint, closePanel, minimizePanel, restorePanel } from './panel.js';
+import { initPanel, showFeature, showPoint, closePanel, minimizePanel, restorePanel, pinDragSuppressesMapClick } from './panel.js';
 import { initSearch } from './search.js';
 import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-panel.js';
 import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
@@ -163,6 +163,7 @@ async function boot() {
   // ---- click ----
   map.on('click', e => {
     pop.remove();
+    if (pinDragSuppressesMapClick()) return;
     if(!measure.on&&handleLandClick(e))return;
     if (measure.on) return measureClick([e.lngLat.lng, e.lngLat.lat]);
     if (siteAnalysisActive()) {

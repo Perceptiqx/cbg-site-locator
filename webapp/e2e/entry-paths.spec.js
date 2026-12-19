@@ -1,24 +1,27 @@
 /**
- * UI 9.4-S1.2 — one Playwright test per entry path × 5 viewports (13×5) + d2.
+ * UI 9.4-S1.3 — one Playwright test per entry path × 5 viewports (a–m × 5) + d2.
  *
- * Exact path ids a–m + d2 only:
- *   a Just explore
- *   b Find a location (start search)
- *   c Search → result → Analyse panel
- *   d Feature card Analyse (plant list / inspect)
- *   e Tools “Analyse this spot”
- *   f Inspect “Analyse here instead”
- *   g Saved site
- *   h Layers panel Napier land checkbox
- *   i Minimise / restore panel
- *   j Expand / collapse panel (desktop)
- *   k Leave analysis / close panel
- *   l Compare tab
- *   m Tab Decision → Supply (Napier toggle host)
- *   d2 Napier ON then feature-card to site 2 → hex 0
+ * Counted paths:
+ *   a search-place Penuganchiprolu
+ *   b coords
+ *   c map-click-analyse
+ *   d feature-card-analyse (desktop plant card / phone tap marker)
+ *   e saved-site addInitScript
+ *   f direct-url
+ *   g drag-pin ~2 km
+ *   h compare-open
+ *   i leave-and-pick-another
+ *   j back-forward A/B
+ *   k basemap-change
+ *   l radius 25→15
+ *   m close-reopen
+ *   d2 Napier ON then site 2 → hex 0
  *
- * Phone / phone-sm for d and d2: tap plant marker on the map (not explore rail).
- * Only approved SKIP: expand/collapse (j) below 1024.
+ * Extra ui-controls (do not count): expand/collapse; only approved skip below 1024 px.
+ *
+ * After every counted path: pin ≤50 m, Decision + score, Napier hex 0 except
+ * explicit toggle, legend vs panel/sheet no intersect, header+tabs no overflow,
+ * documentElement.scrollWidth ≤ innerWidth (widest element named), zero pageerror.
  */
 import { test, expect } from '@playwright/test';
 import { installSameOriginBypass } from './preview-bypass.js';
@@ -34,12 +37,10 @@ const VIEWPORTS = [
 ];
 
 /** Only approved skip: expand/collapse below 1024. */
-const SKIP = {
-  j: {
-    tablet: 'Expand/collapse only on desktop panel chrome (≥1024)',
-    phone: 'Expand/collapse only on desktop panel chrome (≥1024)',
-    'phone-sm': 'Expand/collapse only on desktop panel chrome (≥1024)',
-  },
+const SKIP_EXPAND = {
+  tablet: 'Expand/collapse only on desktop panel chrome (≥1024)',
+  phone: 'Expand/collapse only on desktop panel chrome (≥1024)',
+  'phone-sm': 'Expand/collapse only on desktop panel chrome (≥1024)',
 };
 
 const SITE_A = {
@@ -58,6 +59,9 @@ const SITE_B = {
   inputs: { tpd: 12 },
   updatedAt: '2026-12-15T00:00:00.000Z',
 };
+
+const COORDS_A = '16.88711, 80.24327';
+const COORDS_B = '16.918, 80.366';
 
 async function waitAtlas(page) {
   await page.waitForFunction(
@@ -107,11 +111,6 @@ async function assertNoHorizontalOverflow(page) {
   ).toBe(true);
 }
 
-/**
- * Header / tab strips: must not extend past the viewport (page overflow).
- * Internal tab scrolling is OK only when the scroller itself fits in the viewport
- * and overflow-x is auto/scroll/overlay.
- */
 async function assertChromeNoHScroll(page) {
   const bad = await page.evaluate(() => {
     const iw = window.innerWidth;
@@ -145,12 +144,11 @@ async function assertChromeNoHScroll(page) {
   expect(bad, bad.join(' | ') || 'ok').toEqual([]);
 }
 
-/** Legend bbox must not intersect the open panel/sheet bbox. */
 async function assertLegendNotOverPanel(page) {
   const hit = await page.evaluate(() => {
     const panel = document.getElementById('panel');
     if (!panel?.classList.contains('open') || panel.classList.contains('minimized')) {
-      return { ok: true, reason: 'panel not open' };
+      return { ok: false, reason: 'panel not open for legend vs panel check' };
     }
     const pr = panel.getBoundingClientRect();
     const legends = [
@@ -158,7 +156,6 @@ async function assertLegendNotOverPanel(page) {
     ].filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0);
     if (!legends.length) return { ok: true, reason: 'no visible legend' };
     for (const el of legends) {
-      // In-panel legend lives inside #panel — intersection is expected; skip those.
       if (panel.contains(el)) continue;
       const lr = el.getBoundingClientRect();
       const overlap = !(lr.right <= pr.left || lr.left >= pr.right || lr.bottom <= pr.top || lr.top >= pr.bottom);
@@ -174,10 +171,6 @@ async function assertLegendNotOverPanel(page) {
   expect(hit.ok, hit.reason).toBe(true);
 }
 
-/**
- * Pin within 50 m of the analysis site point (haversine).
- * Uses __cbgAtlas / __atlas selected point vs map pin / sitePt.
- */
 async function assertPinWithin50m(page) {
   const info = await page.evaluate(() => {
     const toRad = (d) => (d * Math.PI) / 180;
@@ -208,22 +201,14 @@ async function assertPinWithin50m(page) {
 
 async function seedSavedSites(page, sites) {
   await page.addInitScript((rows) => {
-    try {
-      localStorage.setItem('cbg-atlas:userSites', JSON.stringify(rows));
-    } catch {
-      // Quota / private mode — later asserts FAIL if site cannot open.
-    }
+    localStorage.setItem('cbg-atlas:userSites', JSON.stringify(rows));
   }, sites);
 }
 
 async function clearUiPrefs(page) {
   await page.addInitScript(() => {
-    try {
-      for (const k of [...Object.keys(localStorage)]) {
-        if (/basemap|panelExpanded|visible/i.test(k)) localStorage.removeItem(k);
-      }
-    } catch {
-      // Pref clear is best-effort.
+    for (const k of [...Object.keys(localStorage)]) {
+      if (/basemap|panelExpanded|visible/i.test(k)) localStorage.removeItem(k);
     }
   });
 }
@@ -236,47 +221,39 @@ async function gotoAtlas(page) {
 }
 
 /**
- * Shared post-path assertion (S1.2):
- * zero pageerror · documentElement.scrollWidth ≤ innerWidth · header/tabs no h-scroll ·
- * legend vs panel non-intersect · pin ≤ 50 m · site panel / Napier hex as requested.
+ * Shared post-path assertion (S1.3):
+ * Decision + numeric score · pin ≤50 m · Napier hex 0 · legend vs panel ·
+ * header/tabs · document overflow · zero pageerror.
  */
-async function assertSiteState(page, {
-  exploreOnly = false,
-  allowWelcome = false,
-  expectNapierOn = false,
-  expectEvidence = false,
-  expectClosed = false,
-} = {}) {
+async function assertSiteState(page, { expectNapierOn = false } = {}) {
   const pageErrors = page.__s11PageErrors;
   if (pageErrors) {
     expect(pageErrors, `pageerror: ${pageErrors.join(' | ')}`).toEqual([]);
   }
   await assertNoHorizontalOverflow(page);
-  await assertChromeNoHScroll(page);
-
-  if (exploreOnly) {
-    if (!allowWelcome) {
-      await expect(page.locator('#welcome')).toBeHidden({ timeout: 15_000 });
-    }
-    const mode = await page.evaluate(() => {
-      const api = window.__cbgAtlas;
-      return api?.getMapMode?.() || window.__atlas?.mapMode || null;
-    });
-    if (mode != null) expect(mode).toBe('explore');
-    return;
-  }
-  if (expectClosed) {
-    await expect(page.locator('#panel.open')).toHaveCount(0);
-    return;
-  }
+  await raiseSheetIfNeeded(page);
+  await clickTab(page, 'decision');
   await expect(page.locator('#panel.open')).toBeVisible({ timeout: 120_000 });
-  await expect(page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first())
-    .toBeAttached({ timeout: 120_000 });
+  await expect(page.locator('[data-analysis-view="decision"]')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('button', { name: 'Decision' }).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForFunction(() => {
+    const view = document.querySelector('[data-analysis-view="decision"]');
+    const body = view?.textContent || '';
+    if (/Checking live sources/i.test(body) || /checking every source/i.test(body)) return false;
+    const gauge = document.querySelector('[data-feature="decision-gauge-score"]');
+    const peek = document.querySelector('.m88-peek-score');
+    const text = `${gauge?.textContent || ''} ${peek?.textContent || ''}`;
+    return !!(gauge && /\d/.test(text));
+  }, null, { timeout: 180_000 });
+  await raiseSheetIfNeeded(page);
+  await clickTab(page, 'decision');
+  await expect(page.locator('[data-feature="decision-gauge-score"]')).toBeVisible({ timeout: 15_000 });
+  const scoreText = await page.locator('[data-feature="decision-gauge-score"]').innerText();
+  expect(scoreText, 'Decision score must be numeric').toMatch(/\d/);
+  await assertChromeNoHScroll(page);
   await assertLegendNotOverPanel(page);
   await assertPinWithin50m(page);
   if (expectNapierOn) {
-    // Below z12 Napier uses smooth fill; hex cells appear from z12. Either
-    // rendered hex, source feature count, or the site toggle proves ON.
     await page.waitForFunction(() => {
       const vis = !!window.__atlas?.visible?._napierLand;
       if (!vis) return false;
@@ -288,73 +265,83 @@ async function assertSiteState(page, {
     const hex = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
     expect(hex, 'Napier hex must be 0 after this entry path').toBe(0);
   }
-  if (expectEvidence) {
-    await expect(page.locator('[data-feature="decision-gauge-evidence"]'))
-      .toContainText(/0\/11/, { timeout: 180_000 });
-  }
 }
 
-/**
- * Sheet mode (phone / tablet portrait): tap peek strip, else tap grab (product: tap = peek→half).
- * No forced dataset / synthetic events.
- */
 async function raiseSheetIfNeeded(page) {
   const sheet = await page.evaluate(() => document.body.classList.contains('m88-sheet-mode')
     && document.getElementById('panel')?.classList.contains('open'));
   if (!sheet) return;
-  const snap = await page.evaluate(() => document.getElementById('panel')?.dataset?.sheetSnap || '');
-  if (snap === 'half' || snap === 'full') return;
-  const peek = page.locator('#panel .m88-peek').first();
-  if (await peek.isVisible().catch(() => false)) {
+  const raised = async () => page.evaluate(() => {
+    const s = document.getElementById('panel')?.dataset?.sheetSnap;
+    const tabs = document.querySelector('[data-m88-tab="decision"]');
+    const tabBox = tabs?.getBoundingClientRect();
+    return (s === 'half' || s === 'full') && !!tabBox && tabBox.height > 0 && tabBox.width > 0;
+  });
+  if (await raised()) return;
+  // Grab tap is the on-screen peek→half control (S1.2). Peek can sit below the fold on 360–390.
+  const grab = page.locator('#panel.open .grab').first();
+  await expect(grab).toBeVisible({ timeout: 15_000 });
+  await grab.click();
+  const afterGrab = await raised();
+  if (!afterGrab) {
+    const peek = page.locator('#panel.open .m88-peek').first();
+    await expect(peek).toBeVisible({ timeout: 10_000 });
     await peek.click();
-  } else {
-    const grab = page.locator('#panel .grab').first();
-    await expect(grab).toBeVisible({ timeout: 15_000 });
-    await grab.click();
   }
   await page.waitForFunction(() => {
     const s = document.getElementById('panel')?.dataset?.sheetSnap;
-    return s === 'half' || s === 'full';
+    const tabs = document.querySelector('[data-m88-tab="decision"]');
+    const tabBox = tabs?.getBoundingClientRect();
+    return (s === 'half' || s === 'full') && !!tabBox && tabBox.height > 0;
   }, null, { timeout: 10_000 });
 }
 
 async function clickTab(page, tab) {
   await raiseSheetIfNeeded(page);
   const btn = page.locator(`[data-m88-tab="${tab}"]`).first();
-  await btn.scrollIntoViewIfNeeded().catch(() => {});
   await expect(btn).toBeVisible({ timeout: 30_000 });
-  await btn.click();
+  const already = await page.evaluate((t) => {
+    const el = document.querySelector(`[data-m88-tab="${t}"]`);
+    return el?.getAttribute('aria-current') === 'page';
+  }, tab);
+  if (!already) await btn.click();
   await page.waitForFunction((t) => {
     const panel = document.querySelector(`[data-analysis-view="${t}"]`);
     return !!(panel && !panel.hidden && getComputedStyle(panel).display !== 'none');
   }, tab, { timeout: 30_000 });
 }
 
-async function searchOpen(page, q) {
-  // Coordinates resolve client-side (no geocoder); place names use /api/search.
-  await page.locator('#q').fill(q);
-  await page.waitForSelector('#results.show .res', { timeout: 60_000 });
-  await page.locator('#results.show .res').first().click();
+async function waitAnalysisOpen(page) {
+  await expect(page.locator('#panel.open')).toBeVisible({ timeout: 120_000 });
   await page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first()
     .waitFor({ state: 'attached', timeout: 120_000 });
 }
 
-/** Pin A / Penuganchiprolu — coordinates preferred for local vite preview reliability. */
-const SEARCH_Q = '16.88711, 80.24327';
+async function searchPlace(page, name) {
+  await page.locator('#q').fill(name);
+  // CBG records can match the same string; wait for the Places group from /api/search.
+  await expect(page.locator('#results.show .res-h').filter({ hasText: 'Places & addresses' }))
+    .toBeVisible({ timeout: 60_000 });
+  const place = page.locator('#results.show button.res').filter({ hasText: '⌖' })
+    .filter({ hasText: new RegExp(name, 'i') }).first();
+  await expect(place).toBeVisible({ timeout: 15_000 });
+  await place.click();
+  await waitAnalysisOpen(page);
+}
+
+async function searchCoords(page, q) {
+  await page.locator('#q').fill(q);
+  await expect(page.locator('#results.show .res-h').filter({ hasText: 'Coordinates' }))
+    .toBeVisible({ timeout: 15_000 });
+  await page.locator('#results.show button.res').first().click();
+  await waitAnalysisOpen(page);
+}
 
 async function dismissWelcomeExplore(page) {
   await page.locator('#btn-explore-map').click();
   await expect(page.locator('#welcome')).toBeHidden({ timeout: 15_000 });
 }
 
-async function openAnalyseViaSearch(page, q = 'Penuganchiprolu') {
-  await searchOpen(page, q);
-}
-
-/**
- * Fly to a real plant from raw GeoJSON (Madhira corridor), return screen point.
- * Camera only — no forced layer visibility / pointer-events / map.fire.
- */
 async function flyToPlantMarker(page, which = 0) {
   return page.evaluate((idx) => {
     const map = window.__atlas?.map;
@@ -366,8 +353,6 @@ async function flyToPlantMarker(page, which = 0) {
     const f = plants[Math.min(idx, Math.max(0, plants.length - 1))] || plants[0];
     if (!map || !f) return null;
     const [lon, lat] = f.geometry.coordinates;
-    // z≥12.5 so unclustered plant glyphs are drawn (Explore gate hides them below 11).
-    // Bottom padding keeps the marker above the peek sheet.
     map.easeTo({ center: [lon, lat], zoom: 13.2, duration: 0, padding: { top: 48, bottom: 220, left: 24, right: 24 } });
     map.resize?.();
     const plantLayer = ['ov-plants', 'ov-plants-casing', 'ov-plants-outline'].filter((id) => map.getLayer?.(id));
@@ -394,53 +379,108 @@ async function flyToPlantMarker(page, which = 0) {
   }, which);
 }
 
-/** Honest map canvas click at a projected screen point (no map.fire). */
 async function mapMouseClick(page, x, y) {
   await page.mouse.click(x, y);
 }
 
+async function cameraTo(page, lon, lat, zoom = 13) {
+  await page.evaluate(([lo, la, z]) => {
+    const map = window.__atlas?.map;
+    if (!map) throw new Error('map missing');
+    map.easeTo({
+      center: [lo, la],
+      zoom: z,
+      duration: 0,
+      padding: { top: 48, bottom: 220, left: 24, right: 24 },
+    });
+    map.resize?.();
+  }, [lon, lat, zoom]);
+  await page.waitForTimeout(800);
+}
+
+async function screenPoint(page, lon, lat) {
+  return page.evaluate(([lo, la]) => {
+    const map = window.__atlas?.map;
+    if (!map) throw new Error('map missing');
+    const p = map.project([lo, la]);
+    const rect = map.getCanvas().getBoundingClientRect();
+    return { x: rect.left + p.x, y: rect.top + p.y, inCanvas: p.x >= 8 && p.y >= 8 && p.x <= rect.width - 8 && p.y <= rect.height - 8 };
+  }, [lon, lat]);
+}
+
+/** Click empty map near lon/lat; offset if a feature occupies the exact pixel. */
+async function clickEmptyMapNear(page, lon, lat, { waitAnalysis = true } = {}) {
+  await cameraTo(page, lon, lat, 13.4);
+  const target = await page.evaluate(([lo, la]) => {
+    const map = window.__atlas?.map;
+    if (!map) throw new Error('map missing');
+    const layers = (map.getStyle()?.layers || []).map((l) => l.id)
+      .filter((id) => /^(ov-|measure-|draw-)/.test(id) && map.getLayer(id));
+    const offsets = [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28], [40, 40], [-40, 24]];
+    const origin = map.project([lo, la]);
+    const rect = map.getCanvas().getBoundingClientRect();
+    for (const [dx, dy] of offsets) {
+      const px = origin.x + dx;
+      const py = origin.y + dy;
+      if (px < 8 || py < 8 || px > rect.width - 8 || py > rect.height - 8) continue;
+      const hits = layers.length
+        ? (map.queryRenderedFeatures([px, py], { layers }) || []).filter((f) => !f.properties?.cluster)
+        : [];
+      if (hits.length) continue;
+      const ll = map.unproject([px, py]);
+      return { x: rect.left + px, y: rect.top + py, lon: ll.lng, lat: ll.lat };
+    }
+    return { x: rect.left + origin.x, y: rect.top + origin.y, lon: lo, lat: la };
+  }, [lon, lat]);
+  await mapMouseClick(page, target.x, target.y);
+  if (waitAnalysis) await waitAnalysisOpen(page);
+  return target;
+}
+
+async function clickAnalyseIfFeatureCard(page) {
+  const shell = page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first();
+  const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
+  await expect(page.locator('#panel.open')).toBeVisible({ timeout: 30_000 });
+  const hasShell = await shell.count();
+  if (hasShell) return;
+  await expect(analyse).toBeVisible({ timeout: 15_000 });
+  await analyse.click();
+  await waitAnalysisOpen(page);
+}
+
 /**
- * Open a plant feature card then Analyse.
- * &lt;640 (phone/phone-sm): tap plant marker on the map — no explore rail.
- * ≥640: click plant in explore-rail list (opens feature card).
+ * Desktop: plant in explore-rail opens feature card → Analyse.
+ * Phone / phone-sm: tap plant marker on the map.
  */
 async function openPlantAnalyse(page, { which = 0 } = {}) {
   const w = page.viewportSize()?.width || 1440;
-  await page.evaluate(() => {
-    document.body.classList.add('exploring');
-    document.dispatchEvent(new CustomEvent('explore-started'));
-  });
-
   if (w >= 640) {
-    await page.evaluate(() => {
-      window.__atlas?.map?.easeTo?.({ center: [80.3, 16.9], zoom: 11.2, duration: 0 });
-    });
-    await page.waitForTimeout(900);
-    const plant = page.locator('#explore-rail .explore-plant').nth(which);
-    const railReady = await plant.isVisible().catch(() => false)
-      || await plant.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true).catch(() => false);
-    if (railReady) {
-      await plant.click();
-      // Feature-card Analyse only (ignore hidden "Analyse pin again" menu items).
-      const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
-      await expect(analyse).toBeVisible({ timeout: 30_000 });
-      await analyse.click();
-      return;
+    // Zoom out until the requested plant is in the explore rail (tablet width can clip site 2).
+    for (const zoom of [11.2, 10.4, 9.6, 8.8]) {
+      await page.evaluate((z) => {
+        window.__atlas?.map?.easeTo?.({ center: [80.3, 16.9], zoom: z, duration: 0 });
+      }, zoom);
+      await page.waitForTimeout(900);
+      const n = await page.locator('#explore-rail .explore-plant').count();
+      if (n > which) break;
     }
-    // Tablet / sparse view: fall through to map-marker tap (same as phone).
+    const plant = page.locator('#explore-rail .explore-plant').nth(which);
+    await expect(plant).toBeVisible({ timeout: 30_000 });
+    await plant.click();
+    const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
+    await expect(analyse).toBeVisible({ timeout: 30_000 });
+    await analyse.click();
+    await waitAnalysisOpen(page);
+    return;
   }
 
   for (let attempt = 0; attempt < 8; attempt++) {
-    // Dismiss accidental site / leave dialog from a prior miss (empty-map → showPoint).
-    const leaveCancel = page.locator('[data-leave="cancel"]').first();
-    if (await leaveCancel.isVisible().catch(() => false)) await leaveCancel.click().catch(() => {});
-    const analysing = await page.locator('#panel.open [data-feature="decision-gauge-evidence"], #panel.open .m88-hero').first().isVisible().catch(() => false);
-    if (analysing) {
-      await page.locator('#panel-close, button[aria-label="Close analysis"]').first().click().catch(() => {});
-      const leaveAnalyse = page.locator('[data-leave="analyse"]').first();
-      if (await leaveAnalyse.isVisible().catch(() => false)) await leaveAnalyse.click().catch(() => {});
-      else if (await leaveCancel.isVisible().catch(() => false)) await leaveCancel.click().catch(() => {});
-      await page.waitForTimeout(400);
+    if (await page.locator('[data-leave="cancel"]').count()) {
+      await page.locator('[data-leave="cancel"]').first().click();
+    }
+    if (await page.locator('#panel.open').count()) {
+      await page.locator('#panel-close').click();
+      await expect(page.locator('#panel.open')).toHaveCount(0);
     }
 
     const pt = await flyToPlantMarker(page, which + (attempt > 2 ? attempt - 2 : 0));
@@ -448,52 +488,89 @@ async function openPlantAnalyse(page, { which = 0 } = {}) {
     expect(pt.inCanvas, `plant screen point in canvas (attempt ${attempt})`).toBe(true);
     await page.waitForTimeout(700);
     await mapMouseClick(page, pt.x, pt.y);
-    await page.waitForTimeout(800);
     const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
-    if (await analyse.isVisible().catch(() => false)) {
+    await expect(page.locator('#panel.open')).toBeVisible({ timeout: 15_000 });
+    const analyseCount = await analyse.count();
+    if (analyseCount) {
+      await expect(analyse).toBeVisible({ timeout: 10_000 });
       await analyse.click();
+      await waitAnalysisOpen(page);
       return;
     }
   }
   throw new Error('plant feature card Analyse not found after map taps');
 }
 
+async function pinDistanceM(page, lon, lat) {
+  return page.evaluate(([lo, la]) => {
+    const site = window.__cbgAtlas?.getSitePin?.() || window.__atlas?.selected?.point;
+    if (!site) return null;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(site[1] - la);
+    const dLon = toRad(site[0] - lo);
+    const h = Math.sin(dLat / 2) ** 2
+      + Math.cos(toRad(la)) * Math.cos(toRad(site[1])) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }, [lon, lat]);
+}
+
+async function waitPinNear(page, lon, lat, maxM = 80) {
+  await page.waitForFunction(({ lo, la, max }) => {
+    const site = window.__cbgAtlas?.getSitePin?.() || window.__atlas?.selected?.point;
+    if (!site) return false;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(site[1] - la);
+    const dLon = toRad(site[0] - lo);
+    const h = Math.sin(dLat / 2) ** 2
+      + Math.cos(toRad(la)) * Math.cos(toRad(site[1])) * Math.sin(dLon / 2) ** 2;
+    const m = 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+    return m <= max;
+  }, { lo: lon, la: lat, max: maxM }, { timeout: 60_000 });
+}
+
+async function openLayersDrawer(page) {
+  const layersMenu = page.locator('#quick-layers');
+  const isOpen = await layersMenu.evaluate((el) => el.open);
+  if (!isOpen) await page.locator('#quick-layers > summary').click();
+  await page.locator('#btn-layers').click();
+  await expect(page.locator('#layers.open')).toBeVisible({ timeout: 15_000 });
+}
+
 const PATHS = [
   {
     id: 'a',
-    name: 'a Just explore',
+    name: 'a search-place Penuganchiprolu',
     run: async (page) => {
       await gotoAtlas(page);
-      await page.locator('#btn-explore-map').click();
-      await assertSiteState(page, { exploreOnly: true });
-      if ((page.viewportSize()?.width || 0) >= 640) {
-        await expect(page.locator('#explore-rail:not([hidden])')).toBeVisible({ timeout: 20_000 });
-      }
+      await searchPlace(page, 'Penuganchiprolu');
+      await assertSiteState(page);
     },
   },
   {
     id: 'b',
-    name: 'b Find a location (start search)',
+    name: 'b coords',
     run: async (page) => {
       await gotoAtlas(page);
-      await page.locator('#btn-start-search').click();
-      await expect(page.locator('#q')).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator('#q')).toBeFocused();
-      await assertSiteState(page, { exploreOnly: true, allowWelcome: true });
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await assertSiteState(page);
     },
   },
   {
     id: 'c',
-    name: 'c Search → result → Analyse panel',
+    name: 'c map-click-analyse',
     run: async (page) => {
       await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      await assertSiteState(page, { expectEvidence: true });
+      await dismissWelcomeExplore(page);
+      await clickEmptyMapNear(page, SITE_A.lon, SITE_A.lat);
+      await assertSiteState(page);
     },
   },
   {
     id: 'd',
-    name: 'd Feature card Analyse (plant list / inspect)',
+    name: 'd feature-card-analyse',
     run: async (page) => {
       await gotoAtlas(page);
       await dismissWelcomeExplore(page);
@@ -503,222 +580,238 @@ const PATHS = [
   },
   {
     id: 'e',
-    name: 'e Tools “Analyse this spot”',
+    name: 'e saved-site addInitScript',
     run: async (page) => {
-      await gotoAtlas(page);
-      await dismissWelcomeExplore(page);
-      const canvas = page.locator('canvas.maplibregl-canvas').first();
-      await expect(canvas).toBeVisible({ timeout: 30_000 });
-      const box = await canvas.boundingBox();
-      expect(box, 'map canvas bbox').toBeTruthy();
-      // Below the phone explore-rail (max-height 40dvh) so the map, not the list, gets the hit.
-      const x = box.x + box.width * 0.55;
-      const y = box.y + box.height * 0.72;
-      const spot = page.locator('#ctx.show [data-c="analyse"], #ctx [data-c="analyse"]').first();
-      // Right-click (desktop) then pointer long-press (phone / no second button).
-      await page.mouse.click(x, y, { button: 'right' });
-      if (!(await spot.isVisible().catch(() => false))) {
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.waitForTimeout(700);
-        await page.mouse.up();
-      }
-      await expect(spot).toBeVisible({ timeout: 15_000 });
-      await spot.click();
-      await assertSiteState(page);
-    },
-  },
-  {
-    id: 'f',
-    name: 'f Inspect “Analyse here instead”',
-    run: async (page) => {
-      await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      await assertSiteState(page, { expectEvidence: true });
-      // Minimize so the left panel does not intercept the station tap.
-      await page.locator('#panel-minimize').click();
-      await expect(page.locator('#panel.minimized')).toBeVisible({ timeout: 10_000 });
-      await page.evaluate(() => window.__atlas?.map?.resize?.());
-      await page.waitForTimeout(500);
-      const canvas = page.locator('canvas.maplibregl-canvas').first();
-      const inspectAnalyse = page.locator('#inspect-card.open [data-inspect-analyse]').first();
-      let opened = false;
-      for (let attempt = 0; attempt < 10; attempt++) {
-        const pt = await page.evaluate((idx) => {
-          const map = window.__atlas?.map;
-          if (!map) return null;
-          const layerIds = ['ov-site-stations', 'ov-site-stations-label']
-            .filter((id) => map.getLayer?.(id));
-          const feats = (layerIds.length
-            ? (map.queryRenderedFeatures?.({ layers: layerIds }) || [])
-            : [])
-            .filter((f) => f.geometry?.type === 'Point');
-          const seen = new Set();
-          const unique = [];
-          for (const f of feats) {
-            const key = String(f.properties?.label ?? f.properties?.id ?? '');
-            if (seen.has(key)) continue;
-            seen.add(key);
-            unique.push(f);
-          }
-          if (!unique.length) return null;
-          const rect = map.getCanvas().getBoundingClientRect();
-          const f = unique[Math.min(idx, unique.length - 1)];
-          const p = map.project(f.geometry.coordinates);
-          // Prefer hits in the upper map (above minimized chrome / site-float).
-          if (p.x < 8 || p.y < 8 || p.x > rect.width - 8 || p.y > rect.height * 0.72) return null;
-          return { canvasX: p.x, canvasY: p.y, label: String(f.properties?.label || '') };
-        }, attempt);
-        if (!pt) continue;
-        await canvas.click({ position: { x: pt.canvasX, y: pt.canvasY } });
-        await page.waitForTimeout(500);
-        if (await inspectAnalyse.isVisible().catch(() => false)) {
-          opened = true;
-          break;
-        }
-      }
-      expect(opened, 'Inspect “Analyse here instead” after station tap').toBe(true);
-      await inspectAnalyse.click();
-      await assertSiteState(page);
-    },
-  },
-  {
-    id: 'g',
-    name: 'g Saved site',
-    run: async (page) => {
-      // Saved-site via addInitScript — do not click through UI Save.
       await installSameOriginBypass(page);
       await seedSavedSites(page, [SITE_A]);
       await clearUiPrefs(page);
       await page.goto(PREVIEW || '/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await waitAtlas(page);
       await dismissWelcomeExplore(page);
-      // Zoom in so the sites pin wins over the trunk line under Penuganchiprolu.
-      const screen = await page.evaluate((s) => {
-        const map = window.__atlas?.map;
-        if (!map) throw new Error('map missing');
-        map.easeTo({ center: [s.lon, s.lat], zoom: 14, duration: 0, padding: { top: 40, bottom: 220, left: 24, right: 24 } });
-        map.resize?.();
-        const p = map.project([s.lon, s.lat]);
-        const rect = map.getCanvas().getBoundingClientRect();
-        return { x: rect.left + p.x, y: rect.top + p.y };
-      }, SITE_A);
-      await page.waitForTimeout(900);
+      await cameraTo(page, SITE_A.lon, SITE_A.lat, 14);
+      const screen = await screenPoint(page, SITE_A.lon, SITE_A.lat);
+      expect(screen.inCanvas, 'saved-site pin in canvas').toBe(true);
       await mapMouseClick(page, screen.x, screen.y);
-      await page.waitForTimeout(600);
-      // If trunk/feature card won the hit, run Analyse from that card (same pin).
-      const analyse = page.locator('#panel.open button.wide[data-act="analyse"], #panel.open button.act[data-act="analyse"]').first();
-      const shell = page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first();
-      if (!(await shell.isVisible().catch(() => false)) && await analyse.isVisible().catch(() => false)) {
-        await analyse.click();
+      await expect(page.locator('#panel.open')).toBeVisible({ timeout: 30_000 });
+      await clickAnalyseIfFeatureCard(page);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await assertSiteState(page);
+    },
+  },
+  {
+    id: 'f',
+    name: 'f direct-url',
+    run: async (page) => {
+      await installSameOriginBypass(page);
+      await clearUiPrefs(page);
+      const base = PREVIEW || '/';
+      const url = new URL(base, 'http://127.0.0.1');
+      url.searchParams.set('site', `${SITE_A.lat},${SITE_A.lon}`);
+      const href = PREVIEW ? url.toString() : `/?site=${SITE_A.lat},${SITE_A.lon}`;
+      await page.goto(href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+      await waitAtlas(page);
+      await waitAnalysisOpen(page);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await assertSiteState(page);
+    },
+  },
+  {
+    id: 'g',
+    name: 'g drag-pin ~2 km',
+    run: async (page) => {
+      await gotoAtlas(page);
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      // Zoom in so ~2 km is a clear drag (small zooms only move a few pixels).
+      // Re-apply if a late site-mode frame resets the camera.
+      for (let i = 0; i < 6; i++) {
+        await cameraTo(page, SITE_A.lon, SITE_A.lat, 14.2);
+        await page.waitForTimeout(700);
+        const z = await page.evaluate(() => window.__atlas?.map?.getZoom?.() || 0);
+        if (z >= 12.8) break;
       }
+      await page.waitForFunction(() => (window.__atlas?.map?.getZoom?.() || 0) >= 12.8, null, { timeout: 10_000 });
+      const marker = page.locator('.maplibregl-marker .drop-pin, .drop-pin').first();
+      await expect(marker).toBeVisible({ timeout: 15_000 });
+      const box = await marker.boundingBox();
+      expect(box, 'drop-pin bbox').toBeTruthy();
+      const dest = await page.evaluate(() => {
+        const map = window.__atlas?.map;
+        const pin = window.__cbgAtlas?.getSitePin?.() || window.__atlas?.selected?.point;
+        if (!map || !pin) throw new Error('pin missing for drag');
+        const dlon = 2 / (111.32 * Math.cos(pin[1] * Math.PI / 180));
+        const dlat = 2 / 111.32;
+        const from = map.project(pin);
+        const rect = map.getCanvas().getBoundingClientRect();
+        const panel = document.getElementById('panel');
+        const sheet = document.body.classList.contains('m88-sheet-mode') && panel?.classList.contains('open')
+          ? panel.getBoundingClientRect()
+          : null;
+        const maxY = sheet
+          ? Math.min(rect.height - 36, sheet.top - rect.top - 24)
+          : rect.height - 36;
+        const onMap = (to) => to.x > 36 && to.y > 36 && to.x < rect.width - 36 && to.y < maxY;
+        const candidates = [
+          [pin[0] + dlon, pin[1]],
+          [pin[0] - dlon, pin[1]],
+          [pin[0], pin[1] + dlat],
+          [pin[0], pin[1] - dlat],
+        ];
+        for (const c of candidates) {
+          const to = map.project(c);
+          if (onMap(to)) {
+            return {
+              x: rect.left + to.x,
+              y: rect.top + to.y,
+              span: Math.hypot(to.x - from.x, to.y - from.y),
+              zoom: map.getZoom(),
+            };
+          }
+        }
+        // Clamp onto the unobscured map if every 2 km neighbour is clipped.
+        const east = map.project(candidates[0]);
+        const x = Math.min(rect.width - 36, Math.max(36, east.x));
+        const y = Math.min(maxY, Math.max(36, east.y));
+        return {
+          x: rect.left + x,
+          y: rect.top + y,
+          span: Math.hypot(x - from.x, y - from.y),
+          zoom: map.getZoom(),
+        };
+      });
+      expect(dest.span, `2 km drag should span >40 px at z${dest.zoom}`).toBeGreaterThan(40);
+      const startX = box.x + box.width / 2;
+      const startY = box.y + 8;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(dest.x, dest.y - (box.height - 8), { steps: 24 });
+      await page.mouse.up();
+      await page.waitForFunction(({ lon, lat }) => {
+        const site = window.__cbgAtlas?.getSitePin?.() || window.__atlas?.selected?.point;
+        if (!site) return false;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const R = 6371000;
+        const dLat = toRad(site[1] - lat);
+        const dLon = toRad(site[0] - lon);
+        const h = Math.sin(dLat / 2) ** 2
+          + Math.cos(toRad(lat)) * Math.cos(toRad(site[1])) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))) > 400;
+      }, { lon: SITE_A.lon, lat: SITE_A.lat }, { timeout: 20_000 });
+      await waitAnalysisOpen(page);
       await assertSiteState(page);
     },
   },
   {
     id: 'h',
-    name: 'h Layers panel Napier land checkbox',
-    run: async (page) => {
-      await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      // Napier hex only applies in site mode (explore suppresses it).
-      await page.waitForFunction(() => document.body.classList.contains('map-mode-site'), null, { timeout: 60_000 });
-      await clickTab(page, 'supply');
-      // #btn-layers lives inside the Map layers <details> menu.
-      const layersMenu = page.locator('#quick-layers');
-      if (!(await layersMenu.evaluate((el) => el.open).catch(() => false))) {
-        await page.locator('#quick-layers > summary').click();
-      }
-      await page.locator('#btn-layers').click();
-      const layers = page.locator('#layers.open').first();
-      await expect(layers).toBeVisible({ timeout: 15_000 });
-      // .sw input is display:none — click the label (custom switch).
-      const napierLabel = page.locator('#layers.open label.sw:has(input[data-vis="_napierLand"])').first();
-      await napierLabel.scrollIntoViewIfNeeded();
-      await expect(napierLabel).toBeVisible({ timeout: 15_000 });
-      await napierLabel.click();
-      await page.waitForFunction(() => !!window.__atlas?.visible?._napierLand, null, { timeout: 10_000 });
-      const on = await page.evaluate(() => !!window.__atlas?.visible?._napierLand);
-      expect(on).toBe(true);
-      await page.locator('#layers-close').click();
-      await expect(page.locator('#layers.open')).toHaveCount(0);
-      // Hex cells need z≥12; phone sheet often leaves the camera under that.
-      await page.evaluate(() => {
-        const map = window.__atlas?.map;
-        if (!map) return;
-        if (map.getZoom() < 12.2) map.easeTo({ zoom: 12.5, duration: 0 });
-        map.resize?.();
-      });
-      await page.waitForTimeout(1200);
-      await assertSiteState(page, { expectNapierOn: true });
-    },
-  },
-  {
-    id: 'i',
-    name: 'i Minimise / restore panel',
-    run: async (page) => {
-      await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      await page.locator('#panel-minimize').click();
-      await expect(page.locator('#panel.minimized')).toBeVisible({ timeout: 10_000 });
-      // Restore is the dedicated float chip (clicking #site-float alone is a no-op).
-      const restore = page.locator('#site-float [data-float-restore]').first();
-      await expect(restore).toBeVisible({ timeout: 10_000 });
-      await restore.click();
-      await expect(page.locator('#panel.open:not(.minimized)')).toBeVisible({ timeout: 10_000 });
-      await assertSiteState(page);
-    },
-  },
-  {
-    id: 'j',
-    name: 'j Expand / collapse panel (desktop)',
-    run: async (page) => {
-      await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      await page.locator('#panel-expand').click();
-      await expect(page.locator('#panel.expanded')).toBeVisible({ timeout: 10_000 });
-      await page.locator('#panel-expand').click();
-      await expect(page.locator('#panel.open:not(.expanded)')).toBeVisible({ timeout: 10_000 });
-      await assertSiteState(page);
-    },
-  },
-  {
-    id: 'k',
-    name: 'k Leave analysis / close panel',
-    run: async (page) => {
-      await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      await assertSiteState(page);
-      await page.locator('#panel-close').click();
-      await assertSiteState(page, { expectClosed: true });
-    },
-  },
-  {
-    id: 'l',
-    name: 'l Compare tab',
+    name: 'h compare-open',
     run: async (page) => {
       await installSameOriginBypass(page);
       await seedSavedSites(page, [SITE_A, SITE_B]);
       await clearUiPrefs(page);
       await page.goto(PREVIEW || '/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await waitAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
+      await searchCoords(page, COORDS_A);
       await clickTab(page, 'compare');
       await expect(page.locator('[data-analysis-view="compare"]')).toBeVisible({ timeout: 30_000 });
       await assertSiteState(page);
     },
   },
   {
-    id: 'm',
-    name: 'm Tab Decision → Supply (Napier toggle host)',
+    id: 'i',
+    name: 'i leave-and-pick-another',
     run: async (page) => {
       await gotoAtlas(page);
-      await openAnalyseViaSearch(page, SEARCH_Q);
-      await clickTab(page, 'decision');
-      await clickTab(page, 'supply');
-      await expect(
-        page.locator('[data-feature="supply-napier-toggle"], [data-m88-action="toggle-napier-land"]').first(),
-      ).toBeVisible({ timeout: 15_000 });
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await clickEmptyMapNear(page, SITE_B.lon, SITE_B.lat, { waitAnalysis: false });
+      const leave = page.locator('[data-leave="analyse"]');
+      await expect(leave).toBeVisible({ timeout: 15_000 });
+      await leave.click();
+      await waitAnalysisOpen(page);
+      await page.waitForFunction(({ lon, lat }) => {
+        const site = window.__cbgAtlas?.getSitePin?.() || window.__atlas?.selected?.point;
+        if (!site) return false;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const R = 6371000;
+        const dLat = toRad(site[1] - lat);
+        const dLon = toRad(site[0] - lon);
+        const h = Math.sin(dLat / 2) ** 2
+          + Math.cos(toRad(lat)) * Math.cos(toRad(site[1])) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))) > 5000;
+      }, { lon: SITE_A.lon, lat: SITE_A.lat }, { timeout: 30_000 });
+      await assertSiteState(page);
+    },
+  },
+  {
+    id: 'j',
+    name: 'j back-forward A/B',
+    run: async (page) => {
+      await gotoAtlas(page);
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await searchCoords(page, COORDS_B);
+      await waitPinNear(page, SITE_B.lon, SITE_B.lat);
+      await page.goBack();
+      await waitAtlas(page);
+      await waitAnalysisOpen(page);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await page.goForward();
+      await waitAtlas(page);
+      await waitAnalysisOpen(page);
+      await waitPinNear(page, SITE_B.lon, SITE_B.lat);
+      await assertSiteState(page);
+    },
+  },
+  {
+    id: 'k',
+    name: 'k basemap-change',
+    run: async (page) => {
+      await gotoAtlas(page);
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await openLayersDrawer(page);
+      const light = page.locator('#layers.open [data-bm="light"]').first();
+      await expect(light).toBeVisible({ timeout: 15_000 });
+      await light.click();
+      await page.waitForFunction(() => window.__atlas?.basemap === 'light', null, { timeout: 30_000 });
+      await page.waitForFunction(() => window.__cbgAtlas?.basemapTilesLoaded?.() === true, null, { timeout: 60_000 });
+      await page.locator('#layers-close').click();
+      await expect(page.locator('#layers.open')).toHaveCount(0);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await assertSiteState(page);
+    },
+  },
+  {
+    id: 'l',
+    name: 'l radius 25→15',
+    run: async (page) => {
+      await gotoAtlas(page);
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await clickTab(page, 'site');
+      const radius = page.locator('[data-m88-radius]').first();
+      await expect(radius).toBeVisible({ timeout: 15_000 });
+      await expect(radius).toHaveValue('25');
+      await radius.selectOption('15');
+      await expect(radius).toHaveValue('15');
+      await page.waitForFunction(() => {
+        const el = document.querySelector('[data-m88-radius]');
+        return el && el.value === '15';
+      }, null, { timeout: 15_000 });
+      await assertSiteState(page);
+    },
+  },
+  {
+    id: 'm',
+    name: 'm close-reopen',
+    run: async (page) => {
+      await gotoAtlas(page);
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
+      await page.locator('#panel-close').click();
+      await expect(page.locator('#panel.open')).toHaveCount(0);
+      await searchCoords(page, COORDS_A);
+      await waitPinNear(page, SITE_A.lon, SITE_A.lat);
       await assertSiteState(page);
     },
   },
@@ -729,11 +822,10 @@ const PATH_D2 = {
   name: 'd2 Napier ON then feature-card to site 2 → hex 0',
   run: async (page) => {
     await gotoAtlas(page);
-    await openAnalyseViaSearch(page, SEARCH_Q);
+    await searchCoords(page, COORDS_A);
     await clickTab(page, 'supply');
     await page.locator('[data-m88-action="toggle-napier-land"]').first().click();
-    await page.waitForTimeout(700);
-    expect(await page.evaluate(() => !!window.__atlas?.visible?._napierLand)).toBe(true);
+    await page.waitForFunction(() => !!window.__atlas?.visible?._napierLand, null, { timeout: 10_000 });
     await page.locator('#panel-close').click();
     await expect(page.locator('#panel.open')).toHaveCount(0);
     await openPlantAnalyse(page, { which: 1 });
@@ -742,14 +834,11 @@ const PATH_D2 = {
   },
 };
 
-test.describe('UI 9.4-S1.2 entry paths a–m × viewports', () => {
-  // Local vite preview: omit PREVIEW_URL (playwright webServer). Deployed: set PREVIEW_URL.
+test.describe('UI 9.4-S1.3 entry paths a–m × viewports', () => {
   for (const vp of VIEWPORTS) {
     for (const path of PATHS) {
-      const skipReason = SKIP[path.id]?.[vp.name];
       test(`${vp.name}: ${path.name}`, async ({ page }) => {
         test.setTimeout(300_000);
-        if (skipReason) test.skip(true, skipReason);
         const pageErrors = attachPageErrors(page);
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await path.run(page);
@@ -760,13 +849,31 @@ test.describe('UI 9.4-S1.2 entry paths a–m × viewports', () => {
 
     test(`${vp.name}: ${PATH_D2.name}`, async ({ page }) => {
       test.setTimeout(300_000);
-      const skipReason = SKIP.d2?.[vp.name];
-      if (skipReason) test.skip(true, skipReason);
       const pageErrors = attachPageErrors(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await PATH_D2.run(page);
       expect(pageErrors, `pageerror end of d2: ${pageErrors.join(' | ')}`).toEqual([]);
       await assertNoHorizontalOverflow(page);
+    });
+  }
+});
+
+test.describe('UI 9.4-S1.3 ui-controls (not counted)', () => {
+  for (const vp of VIEWPORTS) {
+    test(`${vp.name}: expand/collapse panel`, async ({ page }) => {
+      test.setTimeout(300_000);
+      const skipReason = SKIP_EXPAND[vp.name];
+      if (skipReason) test.skip(true, skipReason);
+      const pageErrors = attachPageErrors(page);
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await gotoAtlas(page);
+      await searchCoords(page, COORDS_A);
+      await page.locator('#panel-expand').click();
+      await expect(page.locator('#panel.expanded')).toBeVisible({ timeout: 10_000 });
+      await page.locator('#panel-expand').click();
+      await expect(page.locator('#panel.open:not(.expanded)')).toBeVisible({ timeout: 10_000 });
+      await assertSiteState(page);
+      expect(pageErrors, `pageerror end of expand/collapse: ${pageErrors.join(' | ')}`).toEqual([]);
     });
   }
 });

@@ -957,7 +957,8 @@ export function initMapModes() {
         enterSiteMode(sitePt, {
           analysis: app._lastAnalysis || null,
           scored: app._lastScored || null,
-          frame: true,
+          // Overlays may need a rebuild after the style loads; do not undo a zoom the user already set.
+          frame: false,
         });
       } else if (mode === MAP_MODE.explore) {
         applyRegistryVisibility(MAP_MODE.explore);
@@ -968,7 +969,9 @@ export function initMapModes() {
   document.addEventListener('analysis-opened', () => {
     const pt = app.selected?.point
       || (app.selected?.f?.geometry?.type === 'Point' ? app.selected.f.geometry.coordinates : null);
-    if (pt) enterSiteMode(pt, { analysis: app._lastAnalysis || null, scored: app._lastScored || null });
+    // Pin-drag re-score reopens the same site workspace; keep the user's zoom.
+    const frame = mode !== MAP_MODE.site;
+    if (pt) enterSiteMode(pt, { analysis: app._lastAnalysis || null, scored: app._lastScored || null, frame });
     syncMapPadding();
   });
   document.addEventListener('analysis-closed', () => {
@@ -976,7 +979,7 @@ export function initMapModes() {
     syncMapPadding();
   });
   document.addEventListener('analysis-minimized', syncMapPadding);
-  document.addEventListener('analysis-restored', () => { syncMapPadding(); autoFrameSite(); });
+  document.addEventListener('analysis-restored', () => { syncMapPadding(); });
   document.addEventListener('map-tab-preset', e => {
     if (mode === MAP_MODE.site) {
       applyRegistryVisibility(MAP_MODE.site, e.detail?.tab || getActiveMapTab());
@@ -984,7 +987,7 @@ export function initMapModes() {
       applyNapierLandVisibility((desired) => {
         try { setNapierLandVisible(desired); } catch { /* */ }
       }, { tab: e.detail?.tab || getActiveMapTab() });
-      autoFrameSite();
+      // Keep the user's zoom/pan; first site open already framed the pin.
     }
   });
   // Keep legend placement honest on resize (floating ≥1024 / in-panel <1024).

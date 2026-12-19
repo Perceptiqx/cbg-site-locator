@@ -232,6 +232,22 @@ html, body {
 }
 
 @media (max-width: 639px) {
+  /* Peek stays inside 28dvh on 360–390 so the strip and grab stay on screen. */
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"]:has(.m88-shell) {
+    overflow: hidden;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek {
+    flex-wrap: nowrap;
+    padding: 8px 10px;
+    margin: 2px 8px 6px;
+    max-width: calc(100% - 16px);
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek-metrics {
+    flex-wrap: nowrap;
+    gap: 6px 8px;
+    font-size: 12px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek-score { font-size: 16px; }
   body.m88-subsheet-active .m88-subsheet-open {
     position: fixed; inset: var(--m88-safe-top) 0 0 0; z-index: 30;
     margin: 0; border-radius: 0; background: var(--m88-ground, #F4F5F2);

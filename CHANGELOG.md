@@ -1,5 +1,14 @@
 # Changelog
 
+## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
+
+- **entry-paths:** counted paths are search-place Penuganchiprolu, coords, map-click-analyse, feature-card-analyse, saved-site, direct-url, drag-pin ~2 km, compare-open, leave-and-pick-another, back-forward A/B, basemap-change, radius 25→15, close-reopen, plus d2. Expand/collapse stays as uncounted ui-controls (skip below 1024).
+- **assertSiteState:** Decision + numeric score, pin ≤50 m, Napier hex 0 unless toggled, legend vs panel, header/tabs, document overflow, zero pageerror — every path × five viewports. No `isVisible` guards.
+- **History:** pin changes `pushState` so Back/Forward restore sites A then B. Opening analysis hides the welcome card.
+- **Pin drag:** mouseup after dragging the drop-pin no longer fires a map click that opens Leave analysis. Frame the site once so a later zoom-in for a ~2 km drag is kept. Style-idle overlay rebuild and panel restore no longer reframe the camera.
+- **Phone peek:** compact the peek strip so it stays inside the 28dvh snap on 360–390; grab tap raises the sheet. Re-opening the same analysis keeps the raised snap.
+- **Camera:** pin-drag re-score no longer auto-frames back to the 25 km ring.
+
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 
 - **Item 0 (P0):** restore `isPhoneViewport()` (&lt;640) for `framePadding`; keep `isNarrowLegendViewport()` (&lt;1024) for legend only — fixes ReferenceError on every site open. ESLint flat `no-undef`/`no-unused-vars` + CI lint. Smoke/entry-paths fail on any `pageerror` and horizontal overflow.

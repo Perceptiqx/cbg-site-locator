@@ -81,6 +81,12 @@ export function currentAtlasUrl(extra = {}) {
 
 let writing = false;
 
+export function pinsEqual(a, b, eps = 1e-5) {
+  if (!a && !b) return true;
+  if (!a || !b || a.length < 2 || b.length < 2) return false;
+  return Math.abs(+a[0] - +b[0]) < eps && Math.abs(+a[1] - +b[1]) < eps;
+}
+
 export function pushAtlasState(state, { replace = false } = {}) {
   if (typeof history === 'undefined') return;
   const url = buildAtlasUrl({ href: location.href, ...state });
@@ -88,6 +94,17 @@ export function pushAtlasState(state, { replace = false } = {}) {
   if (replace) history.replaceState({ atlas: true, ...state }, '', url);
   else history.pushState({ atlas: true, ...state }, '', url);
   writing = false;
+}
+
+/**
+ * Write atlas URL state. A different pin pushes a history entry so Back
+ * restores the previous site; same-pin tab/route/zoom updates replace.
+ */
+export function syncAtlasState(state) {
+  if (typeof location === 'undefined') return;
+  const cur = parseAtlasState(location.href);
+  const pinChanged = !!(state.pin && cur.pin && !pinsEqual(cur.pin, state.pin));
+  pushAtlasState(state, { replace: !pinChanged });
 }
 
 export function bindAtlasHistory(onPop) {
