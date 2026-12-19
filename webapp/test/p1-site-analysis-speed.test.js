@@ -187,3 +187,72 @@ test('recorded-fixture water score part is unchanged for all 16 golden pins', ()
   const loan = evaluateLoanStructure(A.basisInputs || A.inputs, defaultLoanStructure(A.basisInputs || A.inputs));
   assert.ok(Math.abs(loan.badYearCover - 0.86) < 0.08, `Pin A cover ${loan.badYearCover}`);
 });
+
+test('livestock Overpass failure returns 200 partial instead of 502', async () => {
+  const { GET: osm, _test: osmTest } = await import('../api/osm.js');
+  const fetch = globalThis.fetch;
+  osmTest.reset();
+  osmTest.setForceOverpass(true);
+  globalThis.fetch = async () => new Response('Busy', { status: 503 });
+  try {
+    const r = await osm(new Request('https://local/api/osm?lat=16.89&lon=80.24&parts=livestock&refresh=1&overpass=1'));
+    const d = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(d.partial, true);
+    assert.equal(d.parts.livestock.ok, false);
+    assert.equal(d.livestockCount, 0);
+    assert.match(r.headers.get('cache-control') || '', /no-store/);
+  } finally {
+    globalThis.fetch = fetch;
+    osmTest.reset();
+  }
+});
+
+test('rain lookup is same-origin and summarises Open-Meteo daily series', async () => {
+  const { GET: rainGET, _test: rainTest } = await import('../api/_lib/rain.js');
+  const { GET: landcover } = await import('../api/landcover.js');
+  rainTest.reset();
+  const fetch = globalThis.fetch;
+  const time = [], precipitation_sum = [], et0 = [];
+  for (let y = 2016; y <= 2025; y++) {
+    time.push(`${y}-01-15`, `${y}-07-15`);
+    precipitation_sum.push(10, 90);
+    et0.push(80, 120);
+  }
+  globalThis.fetch = async () => Response.json({ daily: { time, precipitation_sum, et0_fao_evapotranspiration: et0 } });
+  try {
+    const summarised = rainTest.summariseRain({ daily: { time, precipitation_sum, et0_fao_evapotranspiration: et0 } }, 2016, 2025);
+    assert.equal(summarised.mean, 100);
+    assert.equal(summarised.years, '2016-2025');
+    const r = await landcover(new Request('https://local/api/landcover?kind=rain&lat=16.89&lon=80.24'));
+    const d = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(d.mean, 100);
+    assert.equal(d.partial, undefined);
+    const viaLib = await rainGET(new Request('https://local/api/landcover?kind=rain&lat=16.89&lon=80.24'));
+    assert.equal((await viaLib.json()).mean, 100);
+  } finally {
+    globalThis.fetch = fetch;
+    rainTest.reset();
+  }
+});
+
+test('rain lookup failure is 200 partial and is not cached', async () => {
+  const { GET: landcover } = await import('../api/landcover.js');
+  const { _test: rainTest } = await import('../api/_lib/rain.js');
+  rainTest.reset();
+  const fetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('archive timeout'); };
+  try {
+    const r = await landcover(new Request('https://local/api/landcover?kind=rain&lat=16.88&lon=80.25'));
+    const d = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(d.partial, true);
+    assert.equal(d.mean, null);
+    assert.match(d.error, /Rainfall unavailable/);
+    assert.match(r.headers.get('cache-control') || '', /no-store/);
+  } finally {
+    globalThis.fetch = fetch;
+    rainTest.reset();
+  }
+});
