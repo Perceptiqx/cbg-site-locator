@@ -94,7 +94,7 @@ const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === fals
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
 
-const TASK_MS = { place: 35000, land: 120000, gw: 12000, rain: 40000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000, napierGrid: 20000, gwCategory: 8000 };
+const TASK_MS = { place: 35000, land: 120000, gw: 12000, rain: 110000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000, napierGrid: 20000, gwCategory: 8000 };
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
 /**

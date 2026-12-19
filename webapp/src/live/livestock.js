@@ -20,10 +20,12 @@ export async function livestockAround(pt, { signal, force = false } = {}) {
   // A livestock-only /api/osm call returns 502 when Overpass misses and this instance has no cache.
   // Keep retrying that miss until the source-check abort (100 s). Two retries only cover a few seconds,
   // and a later 200 is what clears the unrecovered-5xx tracker.
+  // A 200 partial (ok: false) is a settled miss: the panel shows the source as unavailable.
   let attempt = 0;
   for (;;) {
     try {
       const d = await fetchWithPolicy(url, { signal, cache: force ? 'no-store' : 'default' }, { timeout: 75000, retries: 0 });
+      if (d.parts?.livestock && d.parts.livestock.ok === false) throw new Error(d.parts.livestock.error || 'Livestock lookup unavailable');
       const out = {
         source: d.source, fetched: d.fetched, parts: d.parts, radiusKm: d.parts?.livestock?.radiusKm ?? 50,
         sites: (d.livestock || []).map(s => ({ ...s, c: s.at })), count: d.livestockCount ?? (d.livestock || []).length, truncated: !!d.livestockTruncated,

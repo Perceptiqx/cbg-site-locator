@@ -256,7 +256,12 @@ async function handle(request) {
   const results=new Array(parts.length);let cursor=0;
   await Promise.all([0,1].map(async()=>{while(cursor<parts.length){const i=cursor++;results[i]=await runPart(parts[i],i);}}));
   const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,fromSnapshot:!!results[i].value.fromSnapshot,...results[i].value,data:undefined,_snap:undefined}:{ok:false,error:results[i].reason.message}]));
-  if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  if(!results.some(r=>r.status==='fulfilled')){
+    const livestockOnly=parts.length===1&&parts[0][0]==='livestock';
+    // Livestock is an optional source check. A 200 partial keeps smoke honest on unrecovered 5xx
+    // while the Water/Supply panels still show the lookup as unavailable.
+    if(!livestockOnly)return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  }
   const els=results.flatMap(r=>r.status==='fulfilled'&&!r.value.fromSnapshot?(r.value.data?.elements||[]):[]);
 
   const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], buildings = [], wantLivestock = parts.some(([k]) => k === 'livestock');

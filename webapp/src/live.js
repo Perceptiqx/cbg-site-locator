@@ -4,7 +4,7 @@
 //   landcover    crops, rangeland, bare ground ha      /api/landcover  (Esri / Impact Observatory 10 m, latest year)
 //   groundwater  well depths (CGWB + state telemetry), mandal category   /api/groundwater (India-WRIS, NWDP)
 //   osm          substations, lines, villages, roads, agro-industries   /api/osm (Overpass)
-//   rain         last 12 months and 10-year mean       Open-Meteo archive (ERA5), straight from the browser
+//   rain         10-year mean and ET₀                  /api/landcover?kind=rain (Open-Meteo ERA5)
 //   research     Claude + web search                   /api/research (passcode)
 import { store } from './lib/store.js';
 import { cacheCoordParams } from './lib/cache-coords.js';
@@ -124,19 +124,10 @@ export function load(kind, pt, { force = false, signal } = {}) {
 export const peek = (kind, pt) => cached(kind, pt);
 
 async function rainfall([lon, lat], signal) {
-  const end = new Date(Date.now() - 6 * 864e5), start = new Date(end);
-  start.setFullYear(end.getFullYear() - 10);
-  const day = d => d.toISOString().slice(0, 10);
-  const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&start_date=${day(start)}&end_date=${day(end)}&daily=precipitation_sum&timezone=Asia%2FKolkata`;
-  const d = await fetchWithPolicy(url, { signal }, { timeout: TIMEOUT_MS.rain });
-  const t = d.daily?.time || [], p = d.daily?.precipitation_sum || [];
-  const cut = day(new Date(end - 365 * 864e5));
-  let last12 = 0, total = 0, n = 0;
-  t.forEach((x, i) => { const v = p[i] ?? 0; total += v; n++; if (x > cut) last12 += v; });
-  return {
-    source: 'Open-Meteo historical weather API (ERA5 reanalysis)', source_url: 'https://open-meteo.com/en/docs/historical-weather-api',
-    last12_mm: Math.round(last12), mean_annual_mm: Math.round((total / n) * 365.25), through: day(end),
-  };
+  const q = new URLSearchParams({ kind: 'rain', ...cacheCoordParams([lon, lat]) });
+  const d = await fetchWithPolicy(`${API}landcover?${q}`, { signal }, { timeout: 50000 });
+  if (!Number.isFinite(d.mean)) throw new Error(d.error || 'Rainfall lookup failed');
+  return d;
 }
 
 // ---------- research agent ----------
