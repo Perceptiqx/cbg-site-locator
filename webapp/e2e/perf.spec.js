@@ -168,7 +168,7 @@ test.describe('P1 site analysis speed', () => {
       expect(report.cold.finalP90Ms, 'final cold p90 ≤ 20 s').toBeLessThanOrEqual(20000);
       expect(cold.every(r => !r.gwBlocked), 'groundwater must not block the verdict').toBe(true);
       if (vp.name === 'desktop') {
-        expect(report.cold.jsGz, 'initial JS transfer ≤ 350 KB').toBeLessThanOrEqual(350 * 1024);
+        expect(report.cold.jsGz, 'initial JS transfer ≤ 350000 bytes').toBeLessThanOrEqual(350000);
       }
     });
   }

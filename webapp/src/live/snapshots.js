@@ -1,6 +1,6 @@
 // Non-blocking snapshot & gzip-tile loader with last-good cache and library fallback.
 import { store } from '../lib/store.js';
-import { SNAPSHOT_STALE_DAYS } from '../config/model-config.js';
+import { SNAPSHOT_STALE_DAYS } from '../config/boot-constants.js';
 import { tileId } from '../../shared/grid-tile.js';
 
 const memSnapshots = new Map();

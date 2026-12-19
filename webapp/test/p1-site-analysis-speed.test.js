@@ -20,6 +20,9 @@ import { evaluateSite } from '../src/assessment.js';
 import { setSubstationsCatalog } from '../src/power-substations.js';
 import { setSubstationsCatalog as setSS } from '../src/estimation.js';
 import { loadFixture } from './golden/load-fixture.js';
+import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
+import { GAIL_OFFTAKE, SNAPSHOT_STALE_DAYS, COMPRESSION_PAY, OFFTAKE_COSTING_81, APTG_GRID_BBOX, APTG_TILE_DEG, GRID_CELL_M } from '../src/config/boot-constants.js';
+import { GAIL_OFFTAKE as GAIL_FROM_MODEL } from '../src/config/model-config.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -28,6 +31,17 @@ const SS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/substations_ap_tg.ge
 const GW = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/gw_category_ap_tg.json'), 'utf8'));
 const MANDALS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/mandals_ap_tg.geojson'), 'utf8'));
 setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
+
+test('boot constants match feedstock_library.json and share the model object', () => {
+  assert.deepEqual(GAIL_OFFTAKE, LIBRARY.globals.gail_offtake.value);
+  assert.deepEqual(SNAPSHOT_STALE_DAYS, LIBRARY.globals.snapshot_stale_days.value);
+  assert.deepEqual(COMPRESSION_PAY, LIBRARY.globals.compression_pay_inr_per_kg.value);
+  assert.deepEqual(OFFTAKE_COSTING_81, LIBRARY.globals.offtake_costing_81.value);
+  assert.deepEqual(APTG_GRID_BBOX, LIBRARY.globals.aptg_grid_bbox.value);
+  assert.equal(APTG_TILE_DEG, LIBRARY.globals.aptg_tile_deg.value);
+  assert.deepEqual(GRID_CELL_M, LIBRARY.globals.grid_cell_m.value);
+  assert.equal(GAIL_FROM_MODEL, GAIL_OFFTAKE);
+});
 
 test('siteJob limit is 6 concurrent live jobs', async () => {
   assert.equal(SITE_JOB_LIMIT, 6);

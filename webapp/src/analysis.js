@@ -5,7 +5,7 @@
 // Feedstock, land, village-distance rules and road access are NOT in the score.
 import { km, inPolygonFeature } from './lib/geo.js';
 import { CLUSTER_RADIUS_KM } from './config/layers.js';
-import { GAIL_OFFTAKE } from './config/model-config.js';
+import { GAIL_OFFTAKE } from './config/boot-constants.js';
 import { scoreBandColor } from './ui/score-band.js';
 
 export const WEIGHTS = { tapoff: 0.45, cng: 0.35, cgs: 0.2 };
