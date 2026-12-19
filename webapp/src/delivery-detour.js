@@ -1,4 +1,4 @@
-import { OFFTAKE_COSTING_81 } from './config/model-config.js';
+import { OFFTAKE_COSTING_81 } from './config/boot-constants.js';
 
 export const DETOUR = {
   base: OFFTAKE_COSTING_81?.detourBase ?? 1.35,

@@ -1,4 +1,4 @@
-import { COMPRESSION_PAY } from '../config/model-config.js';
+import { COMPRESSION_PAY } from '../config/boot-constants.js';
 
 /** Default priors (Model 9.0). Status is unverified until a supplier quote replaces the value. */
 export const CASCADE_PRIORS_90 = {
