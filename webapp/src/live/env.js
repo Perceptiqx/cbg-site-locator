@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Free, key-less environmental lookups: 10-year rainfall (Open-Meteo archive) and soil (ISRIC SoilGrids).
+import { cacheCoordParams } from '../lib/cache-coords.js';
 const cache = new Map();
 const memo = (k, f) => { if (!cache.has(k)) cache.set(k, f().catch(e => { cache.delete(k); throw e; })); return cache.get(k); };
 
@@ -19,9 +20,9 @@ export function rainfall([lon, lat],{signal}={}) {
   });
 }
 
-export function soil([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('soil:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/soil?'+new URLSearchParams({lon,lat}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Soil raster failed');return d;});}
+export function soil([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('soil:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/soil?'+new URLSearchParams(cacheCoordParams([lon,lat])),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Soil raster failed');return d;});}
 
-export function flood([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('flood:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/landcover?'+new URLSearchParams({kind:'flood',lon,lat}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Flood screening failed');return d;});}
+export function flood([lon,lat],{signal}={}){return (signal?(_k,f)=>f():memo)('flood:'+lon+','+lat,async()=>{const r=await fetch(import.meta.env.BASE_URL+'api/landcover?'+new URLSearchParams({kind:'flood',...cacheCoordParams([lon,lat])}),{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Flood screening failed');return d;});}
 
 function texture(sand, clay) {
   if (sand == null || clay == null) return 'unknown';

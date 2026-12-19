@@ -4,7 +4,7 @@
  */
 import { setFocusPrefs, getFocusPrefs } from './product-state.js';
 import { setVisible } from './mapcore.js';
-import { setNapierLandVisible, setNapierZoneVisible } from './napier-map.js';
+import { setNapierLandVisible, setNapierZoneVisible } from './napier-map-api.js';
 import { applyNapierLandVisibility } from './napier-visibility.js';
 import { app } from './app.js';
 import { allowListFor, VISIBLE_KEYS, SITE_TAB_ALLOW, EXPLORE_ALLOW } from './map-layer-registry.js';

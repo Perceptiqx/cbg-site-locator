@@ -6,7 +6,7 @@ import { setVisible, applyFilters, setBasemap, setTerrain, setOpportunity, clear
 import { setNapierShowExcluded, setNapierLandVisible } from './napier-map.js';
 import { setNapierSiteToggle, applyNapierLandVisibility, getNapierSiteToggle } from './napier-visibility.js';
 import { scoreGrid } from './analysis.js';
-import { removeUserLayer, resetPortalView } from './tools.js';
+import { removeUserLayer } from './user-layers.js';
 import {
   FOCUS_MASTERS,
   MAP_GROUPS,
@@ -163,7 +163,10 @@ export function refreshLayersPanel() {
     <p class="hint">Data built ${esc(app.manifest?.built?.slice(0, 16).replace('T', ' ') || '')} UTC · Drag a CSV or GeoJSON onto the map to add a layer.</p>`;
 }
 
+let layersPanelReady = false;
 export function initLayersPanel() {
+  if (layersPanelReady) return;
+  layersPanelReady = true;
   const el = $('#layers-body');
   $('#btn-layers').onclick = () => {
     const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
@@ -267,7 +270,7 @@ export function initLayersPanel() {
     }
     if (b.dataset.mapPreset) applyPreset(b.dataset.mapPreset);
     else if (b.dataset.mapGroup) { markCustomiseOverride(); applyTheme(b.dataset.mapGroup); }
-    else if (b.id === 'reset-all-filters') { cancelOpportunity(); resetPortalView(); refreshLayersPanel(); }
+    else if (b.id === 'reset-all-filters') { cancelOpportunity(); import('./tools.js').then(m => { m.resetPortalView(); refreshLayersPanel(); }); }
     else if (b.dataset.bm) { setBasemap(b.dataset.bm); refreshLayersPanel(); }
     else if (b.dataset.exp) { open.has(b.dataset.exp) ? open.delete(b.dataset.exp) : open.add(b.dataset.exp); refreshLayersPanel(); }
     else if (b.dataset.rm) { if (confirm('Remove this imported layer?')) { removeUserLayer(b.dataset.rm); refreshLayersPanel(); } }

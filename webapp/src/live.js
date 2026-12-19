@@ -7,6 +7,7 @@
 //   rain         last 12 months and 10-year mean       Open-Meteo archive (ERA5), straight from the browser
 //   research     Claude + web search                   /api/research (passcode)
 import { store } from './lib/store.js';
+import { cacheCoordParams } from './lib/cache-coords.js';
 
 const API = import.meta.env.BASE_URL + 'api/';
 const OSM_FIELDS = { power: ['substations', 'lines'], places: ['places', 'residential'], roads: ['roads'], industry: ['industries'] };
@@ -45,13 +46,17 @@ async function getJSON(url, opts) {
 }
 
 const q = ([lon, lat]) => `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
+const qCache = pt => {
+  const c = cacheCoordParams(pt);
+  return `lat=${c.lat}&lon=${c.lon}`;
+};
 const FETCHERS = {
   osm: async (pt, signal) => {
-    const d = await fetchWithPolicy(`${API}osm?${q(pt)}`, { signal }, { timeout: TIMEOUT_MS.osm });
+    const d = await fetchWithPolicy(`${API}osm?${qCache(pt)}`, { signal }, { timeout: TIMEOUT_MS.osm });
     const failed = Object.keys(d.parts || {}).filter(k => !d.parts[k].ok);
     if (!failed.length) return d;
     try {
-      const r = await fetchWithPolicy(`${API}osm?${q(pt)}&parts=${failed.join(',')}`, { signal }, { timeout: TIMEOUT_MS.osm, retries: 0 });
+      const r = await fetchWithPolicy(`${API}osm?${qCache(pt)}&parts=${failed.join(',')}`, { signal }, { timeout: TIMEOUT_MS.osm, retries: 0 });
       for (const k of failed) {
         if (!r.parts[k]?.ok) continue;
         d.parts[k] = r.parts[k];
@@ -67,7 +72,7 @@ export const KINDS = ['place', 'landcover', 'groundwater', ...Object.keys(FETCHE
 // One shared request per kind/point. Each caller can abort its own wait; the upstream request is
 // aborted only when every waiting caller has gone. Forced refreshes never join an older request.
 const inflight = new Map();
-const TIMEOUT_MS = { place: 30000, landcover: 75000, groundwater: 75000, osm: 75000, rain: 30000 };
+const TIMEOUT_MS = { place: 30000, landcover: 75000, groundwater: 12000, osm: 75000, rain: 30000 };
 const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
 const pause = (ms, signal) => new Promise((resolve, reject) => { const t = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true }); });
 /** Default 2 retries — Vercel Hobby cold starts often 502 once before succeeding. */
@@ -111,8 +116,8 @@ export function load(kind, pt, { force = false, signal } = {}) {
   const hit = !force && cached(kind, pt);
   if (hit) return Promise.resolve(hit);
   const partial = v => v?.parts && Object.values(v.parts).some(p => !p.ok); // retry partial OSM answers next time
-  const url = s => `${API}${kind}?${q(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`;
-  const start = s => (kind !== 'rain' && (force || !FETCHERS[kind]) ? fetchWithPolicy(url(), { signal: s, cache: force ? 'no-store' : 'default' }, { timeout: TIMEOUT_MS[kind] || 60000 }) : FETCHERS[kind](pt, s))
+  const url = s => `${API}${kind}?${kind === 'place' ? q(pt) : qCache(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`;
+  const start = s => (kind !== 'rain' && (force || !FETCHERS[kind]) ? fetchWithPolicy(url(), { signal: s, cache: force ? 'no-store' : 'default' }, { timeout: TIMEOUT_MS[kind] || 60000, retries: kind === 'groundwater' ? 0 : 2 }) : FETCHERS[kind](pt, s))
     .then(v => { if (!partial(v)) remember(kind, pt, v); return v; });
   return joinShared(`${kind}:${keyOf(pt)}${force ? ':force:' + (++forceSeq) : ''}`, start, signal);
 }

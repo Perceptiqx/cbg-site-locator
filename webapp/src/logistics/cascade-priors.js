@@ -1,0 +1,38 @@
+import { COMPRESSION_PAY } from '../config/model-config.js';
+
+/** Default priors (Model 9.0). Status is unverified until a supplier quote replaces the value. */
+export const CASCADE_PRIORS_90 = {
+  fillBar: { value: 250, unit: 'bar', status: 'unverified', source: 'Planning fill pressure for Type-I cascades; confirm with OEM quote' },
+  usableKgTypeI: { value: 800, unit: 'kg', status: 'unverified', source: 'Usable kg per 4,500 water-litre Type I cascade (planning); confirm with fill test' },
+  usableKgTypeIV: { value: null, unit: 'kg', status: 'unverified', source: 'Type IV cascade option — capacity unverified until vendor quote' },
+  cascadeType: { value: 'typeI', unit: 'enum', status: 'unverified', source: 'Default Type I; Type IV selectable when usable kg is quoted' },
+  kgPerStationDay: { value: 1000, unit: 'kg/day', status: 'unverified', source: 'Planning CBG uptake per CNG station; per-station override allowed' },
+  cascadeCapexLakh: { value: 26, unit: 'lakh INR', status: 'unverified', source: 'Cascade capital ₹26 lakh each (planning); replace with GeM/OEM quote' },
+  truckCapexLakh: { value: 35, unit: 'lakh INR', status: 'unverified', source: 'Truck capital ₹35 lakh each (planning); replace with dealer quote' },
+  capitalRecovery: { value: 0.1315, unit: 'fraction/yr', status: 'unverified', source: 'Capital recovery factor 0.1315 (planning annuity)' },
+  speedKmh: { value: 35, unit: 'km/h', status: 'unverified', source: 'Average road speed including rural legs' },
+  swapHours: { value: 0.75, unit: 'h', status: 'unverified', source: 'Drop-and-swap time at station' },
+  fillBufferHours: { value: 0.25, unit: 'h', status: 'unverified', source: 'Plant fill buffer per cycle' },
+  workingHours: { value: 20, unit: 'h/day', status: 'unverified', source: 'Working hours per truck-day (two-shift)' },
+  spare: { value: 0.15, unit: 'fraction', status: 'unverified', source: 'Fleet spare 15%' },
+  driversPerTruck: { value: 2, unit: 'count', status: 'unverified', source: 'Two drivers per truck (two-shift)' },
+  reliefPerTrucks: { value: 4, unit: 'trucks', status: 'unverified', source: 'One relief driver per four trucks' },
+  driverLakhYr: { value: 3, unit: 'lakh INR/yr', status: 'unverified', source: 'Driver cost ₹3 lakh/yr including benefits' },
+  dieselInrPerL: { value: 95, unit: 'INR/L', status: 'unverified', source: 'Diesel ₹95/L planning; revise with pump receipt' },
+  kmPerLitre: { value: 4, unit: 'km/L', status: 'unverified', source: 'Truck fuel economy 4 km/L laden average' },
+  tollsInrPerKm: { value: 0, unit: 'INR/km', status: 'unverified', source: 'Tolls ₹/vehicle-km — enter from route quotes (default 0 until quoted)' },
+  truckFixedLakhYr: { value: 2.5, unit: 'lakh INR/yr', status: 'unverified', source: 'Truck insurance, permits and maintenance ₹2.5 lakh/yr' },
+  cascadeMaintPct: { value: 0.03, unit: 'fraction/yr', status: 'unverified', source: 'Cascade maintenance + hydro-test 3%/yr of cascade capital' },
+  plantFillingPanelLakhYr: { value: 20, unit: 'lakh INR/yr', status: 'unverified', source: 'Plant filling panel O&M ₹20 lakh/yr' },
+  escalateFuel: { value: 0.04, unit: 'fraction/yr', status: 'unverified', source: 'Fuel escalation 4%/yr (cash-flow years after year 1)' },
+  escalateWages: { value: 0.06, unit: 'fraction/yr', status: 'unverified', source: 'Wage escalation 6%/yr' },
+  escalateMaint: { value: 0.05, unit: 'fraction/yr', status: 'unverified', source: 'Maintenance escalation 5%/yr' },
+  compressionPayInrPerKg: {
+    value: COMPRESSION_PAY?.cascade ?? 8,
+    unit: 'INR/kg',
+    status: 'unverified',
+    source: 'GAIL compression payment ₹8/kg — flat; revised each scheme period',
+  },
+  operatingDays: { value: 330, unit: 'days/yr', status: 'unverified', source: 'Operating days for annualisation' },
+  maxOneWayKm: { value: 100, unit: 'km', status: 'unverified', source: 'Cascade search radius 100 km road' },
+};

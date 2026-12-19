@@ -1,6 +1,6 @@
 import {readRaster} from './_lib/raster.js';
 // Same-origin, dated annual statistics. No browser SAS token or cross-origin TIFF needed.
-import {json,fail,fetchJSON,pointFrom,circleRing} from './_lib/util.js';
+import {json,fail,fetchJSON,pointFrom,circleRing,coordCacheKey,CACHE_7D} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {GET as floodGET} from './_lib/flood.js';
 const SVC='https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer';
@@ -49,10 +49,12 @@ async function build(pt){
 export async function GET(request){
  if(new URL(request.url).searchParams.get('kind')==='flood')return floodGET(request);
  const pt=pointFrom(request.url);if(!pt)return fail('Valid India lat/lon required');
- const key=pt.map(v=>v.toFixed(3)).join(','),force=new URL(request.url).searchParams.has('refresh'),old=cache.get(key);
- if(!force&&old&&Date.now()-old.t<864e5)return json(old.value,{cache:86400});
+ const key=coordCacheKey(pt),force=new URL(request.url).searchParams.has('refresh'),old=cache.get(key);
+ if(!force&&old&&Date.now()-old.t<864e5){const partial=!!(old.value.providerFailures||[]).length;return json({...old.value,partial},{cache:partial?0:CACHE_7D,swr:CACHE_7D});}
  try{
   if(!inflight.has(key))inflight.set(key,withRequestBudget(()=>build(pt),47000).then(value=>{cache.set(key,{value,t:Date.now()});if(cache.size>16)cache.delete(cache.keys().next().value);return value;}).finally(()=>inflight.delete(key)));
-  return json(await inflight.get(key),{cache:86400});
- }catch(e){if(old)return json({...old.value,stale:true,providerFailures:[e.message]});return fail(`Annual land statistics failed: ${e.message}`,502);}
+  const value=await inflight.get(key);
+  const partial=!!(value.providerFailures||[]).length;
+  return json({...value,partial},{cache:partial?0:CACHE_7D,swr:CACHE_7D});
+ }catch(e){if(old)return json({...old.value,stale:true,partial:true,providerFailures:[e.message]});return fail(`Annual land statistics failed: ${e.message}`,502);}
 }

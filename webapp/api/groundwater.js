@@ -8,7 +8,7 @@ import {upstream,withRequestBudget} from './_lib/upstream.js';
 // GET /api/groundwater?lat=..&lon=..&r=50
 import https from 'node:https';
 import tls from 'node:tls';
-import { json, fail, pointFrom, km, UA } from './_lib/util.js';
+import { json, fail, pointFrom, km, UA, CACHE_7D } from './_lib/util.js';
 import DISTRICTS from './_lib/districts.js';
 import WRIS_CA from './_lib/wris-ca.js';
 import { NWDP_RES, nwdpStations, apwrimsStations, summarise, gwCategory, median } from './_lib/gwsources.js';
@@ -16,7 +16,7 @@ import { NWDP_RES, nwdpStations, apwrimsStations, summarise, gwCategory, median 
 const API = 'https://indiawris.gov.in/Dataset/Ground%20Water%20Level';
 const PAGE = 5000, MAX_PAGES = 5, WINDOW_DAYS = 240;
 const day = d => d.toISOString().slice(0, 10);
-const DEADLINE_MS = 40000; // the function may run 60 s: answer with whatever has arrived by then
+const DEADLINE_MS = 12000; // live well trend must not block the site verdict
 const deadline = (p,label) => {let timer;return Promise.race([p,new Promise((_,no)=>{timer=setTimeout(()=>no(new Error(`${label} timed out`)),DEADLINE_MS);})]).finally(()=>clearTimeout(timer));};
 const CA = [...tls.rootCertificates, WRIS_CA];
 
@@ -153,7 +153,8 @@ async function groundwater(request) {
     districts_queried: names.map(([s, n]) => `${n} (${s})`),
     seasonal_swing_m: swing, seasonal_swing_n: swings.length,
     radius_km: r, errors, category, stations,
-  }, { cache: errors.length ? 1800 : 21600 });
+    partial: errors.length > 0,
+  }, { cache: errors.length ? 0 : CACHE_7D, swr: CACHE_7D });
 }
 
-export const GET=request=>withRequestBudget(()=>groundwater(request),39000);
+export const GET=request=>withRequestBudget(()=>groundwater(request),12000);

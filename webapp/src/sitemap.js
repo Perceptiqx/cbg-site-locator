@@ -5,6 +5,7 @@ import {LIVESTOCK_LABEL} from '../shared/livestock-classify.js';
 import { app } from './app.js';
 import { circle, km, destination } from './lib/geo.js';
 import { setFocus, setFocusView, clearFocus } from './mapcore.js';
+import { bumpFocusEpoch, currentFocusEpoch, bumpShadeJob, currentShadeJob, resetFocus as resetFocusState } from './site-focus-state.js';
 import { toAcres } from './live/landcover.js';
 import { landAreaAt } from './land-accounts.js';
 import {mergeIndustryLeads,selectIndustries} from '../shared/industry-model.js';
@@ -78,10 +79,9 @@ export function pointsWithin(center, r, { gw, osm, industries, utilities, farms=
   return out.sort((a, b) => a.properties.d - b.properties.d);
 }
 
-let shadeJob = 0;
 /** Paints farmland / convertible land inside r km from the land-cover grid into an image overlay. */
 async function landImage(center, r, grid) {
-  const job = ++shadeJob;
+  const job = bumpShadeJob();
   const { w, n, res, W, H, data } = grid;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), px = img.data;
@@ -89,7 +89,7 @@ async function landImage(center, r, grid) {
   for (const st of Object.values(LAND_STYLE)) for (const c of st.classes) lut.set([...st.color, 200], c * 4);
   const [lon0, lat0] = center, kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57, r2 = r * r;
   for (let y = 0; y < H; y++) {
-    if(y%32===0){await new Promise(resolve=>setTimeout(resolve,0));if(job!==shadeJob)return null;}
+    if(y%32===0){await new Promise(resolve=>setTimeout(resolve,0));if(job!==currentShadeJob())return null;}
     const dy = (n - (y + 0.5) * (grid.resY||res) - lat0) * ky, dy2 = dy * dy;
     if (dy2 > r2) continue;
     for (let x = 0; x < W; x++) {
@@ -103,7 +103,7 @@ async function landImage(center, r, grid) {
   }
   ctx.putImageData(img, 0, 0);
   const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
-  if (job !== shadeJob || !blob) return null;
+  if (job !== currentShadeJob() || !blob) return null;
   const e = w + W * res, s = n - H * res;
   return { url: URL.createObjectURL(blob), coordinates: [[w, n], [e, n], [e, s], [w, s]] };
 }
@@ -116,11 +116,11 @@ export function landAcres(land, r) {
   return { farm: sum(LAND_STYLE.farm.classes), open: sum(LAND_STYLE.open.classes), source: got.source };
 }
 
-let last = null, focusEpoch=0;
+let last = null;
 export async function showFocus(center,r,live={}, {fit=false}={}) {
   const key=`${center}|${r}`;
-  if(last?.key!==key){focusEpoch++;shadeJob++;last={key,img:false,pending:false};}
-  const epoch=focusEpoch;
+  if(last?.key!==key){bumpFocusEpoch();last={key,img:false,pending:false};}
+  const epoch=currentFocusEpoch();
   const ring={type:'FeatureCollection',features:[circle(center,r,{label:`${r} km`})]};
   const pts={type:'FeatureCollection',features:pointsWithin(center,r,live)};
   const assets=[];
@@ -133,9 +133,9 @@ export async function showFocus(center,r,live={}, {fit=false}={}) {
   if(fit){const sw=[destination(center,r,270)[0],destination(center,r,180)[1]],ne=[destination(center,r,90)[0],destination(center,r,0)[1]];
     app.map.stop();app.map.fitBounds([sw,ne],{padding:{top:70,bottom:30,left:window.innerWidth>760?Math.min((document.getElementById('panel')?.getBoundingClientRect().width||520)+32,window.innerWidth*.7):20,right:30},duration:450});}
   if(live.land?.grid&&!last.img&&!last.pending){last.pending=true;const img=await landImage(center,r,live.land.grid);
-    if(epoch!==focusEpoch||last?.key!==key){if(img)URL.revokeObjectURL(img.url);return null;}
+    if(epoch!==currentFocusEpoch()||last?.key!==key){if(img)URL.revokeObjectURL(img.url);return null;}
     last.pending=false;if(img){setFocus({img});last.img=true;}}
   return pts.features;
 }
 export { setFocusView, clearFocus };
-export function resetFocus(){focusEpoch++;shadeJob++;last=null;clearFocus();}
+export function resetFocus(){last=null;resetFocusState();}

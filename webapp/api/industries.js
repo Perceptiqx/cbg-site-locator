@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {GET as utilityGET} from './_lib/industry-utilities.js';
-import {json,fail,pointFrom} from './_lib/util.js';
+import {json,fail,pointFrom,coordCacheKey,CACHE_7D} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {connector} from './_lib/industry-connectors.js';
 import {checkDataGov} from './_lib/datagov.js';
@@ -53,8 +53,10 @@ const industriesGET=request=>withRequestBudget(async()=>{
  if(state.length>80||district.length>100||/[<>]/.test(state+district))return fail('Invalid district/state');
  const parts=u.searchParams.has('parts')?u.searchParams.get('parts').split(','):SOURCE_IDS;
  if(!parts.length||parts.some(p=>!SOURCE_IDS.includes(p)))return fail('Unknown industry connector');
- const ctx={pt,radius,state,district},key=JSON.stringify([ctx,parts,!!u.searchParams.get('refresh')]);
+ const ctx={pt,radius,state,district},key=JSON.stringify([coordCacheKey(pt),radius,state,district,parts,!!u.searchParams.get('refresh')]);
  try{if(!inflight.has(key))inflight.set(key,fetchIndustries(ctx,{parts,refresh:u.searchParams.has('refresh')}).finally(()=>inflight.delete(key)));
-  const result=await inflight.get(key);return json(result,{cache:0});
+  const result=await inflight.get(key);
+  const partial=!!(result.sources||[]).some(s=>['unavailable','partial','stale','limited'].includes(s.status));
+  return json({...result,partial},{cache:partial?0:CACHE_7D,swr:CACHE_7D});
  }catch(e){return fail('Industry pipeline unavailable; previous snapshot retained.',502);}
 },42000,request.signal);

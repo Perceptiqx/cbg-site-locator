@@ -58,8 +58,9 @@ test('parcel import retains explicit owner/survey provenance and drops identity/
  assert.ok(p.acres>1);assert.equal(p.record.survey_number,'12/A');assert.equal(p.record.owner_name,'Test owner');assert.equal(JSON.stringify(p).includes('private-'),false);assert.equal(p.areaBasis,'Approximate polygon geometry area');
  assert.throws(()=>parseFarmRecords({type:'Feature',geometry:{type:'Point',coordinates:[180,90]},properties:{acres:1}}));
 });
-test('client and server queues never exceed two active jobs; cancelled work never runs',async()=>{
- for(const run of [siteJob,upstream]){let active=0,max=0;await Promise.all(Array.from({length:12},()=>run(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,2);}
+test('client siteJob allows six live jobs; server upstream stays at two; cancelled work never runs',async()=>{
+ {let active=0,max=0;await Promise.all(Array.from({length:12},()=>siteJob(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,6);}
+ {let active=0,max=0;await Promise.all(Array.from({length:12},()=>upstream(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,2);}
  const c=new AbortController();c.abort();let ran=false;await assert.rejects(siteJob(()=>{ran=true;},c.signal));assert.equal(ran,false);
 });
 test('land histogram crosswalk respects real bins and rejects incomplete class coverage',()=>{

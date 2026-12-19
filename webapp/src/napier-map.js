@@ -2,7 +2,7 @@
 import maplibregl from 'maplibre-gl';
 import { app, esc } from './app.js';
 import { store } from './lib/store.js';
-import { CLASS_COLORS } from './napier-grid.js';
+import { CLASS_COLORS } from './napier-colors.js';
 
 const SRC = 'ov-napier-land';
 const SRC_ZONE = 'ov-napier-zone';

@@ -7,9 +7,8 @@ import { iconURL } from './lib/icons.js';
 import { km, fmtKm, fmtLL, bearing, compass } from './lib/geo.js';
 import { setSelection, clearSelection, lineTo, areaAround, flyToFeature, addRing } from './mapcore.js';
 import { CLUSTER_RADIUS_KM, PLANT_STATUS_COLORS } from './config/layers.js';
-import { addUserSite, removeUserSite, renameUserSite } from './tools.js';
-import { mountFeasibility } from './feasibility.js';
-import { resetFocus } from './sitemap.js';
+import { addUserSite, removeUserSite, renameUserSite } from './saved-sites.js';
+import { resetFocus } from './site-focus-state.js';
 import {jumpToAnalysis} from './panel-navigation.js';
 import { closeInspect } from './site-inspect.js';
 import { openSheet } from './ui/responsive-shell.js';
@@ -17,6 +16,14 @@ import { store } from './lib/store.js';
 import { onPinDragEnd, clearGhostPin, getGhostPin, placeGhostPin, initPinCompare } from './pin-compare.js';
 import { enterSiteMode, syncMapPadding } from './map-modes.js';
 import { selectFromPanelRow, clearMapSelection } from './map-selection.js';
+
+async function mountFeasibilityLazy(el, pt, opts) {
+  if (!el) return;
+  el.innerHTML = '<p class="hint">Opening site analysis…</p>';
+  const { mountFeasibility } = await import('./feasibility.js');
+  if (!el.isConnected) return;
+  mountFeasibility(el, pt, opts);
+}
 
 let pin = null;
 let lastPinScore = null;
@@ -281,7 +288,7 @@ export function showFeature(lid, f, { fly = false } = {}) {
     open(`<div id="feas"></div><table class="fields">${fieldRows(c,p)}</table>`);
     const a = analyse(pt, p.ga_code);
     const reanalyse = (code, how,place,excludePlantId) => { const b = analyse(pt, code, how,excludePlantId); return { analysis: b, offtakeHTML: analysisHTML(b, sel) }; };
-    mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.user?p.id:null, title:p.name, siteTools, saveSite, liveSnapshots:p.liveSnapshots });
+    mountFeasibilityLazy(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a, sel), reanalyse, siteId:p.user?p.id:null, title:p.name, siteTools, saveSite, liveSnapshots:p.liveSnapshots });
     return;
   }
   open(`
@@ -337,7 +344,7 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
     app._lastAnalysis = b;
     return { analysis: b, offtakeHTML: analysisHTML(b) };
   };
-  mountFeasibility(document.getElementById('feas'), pt, {
+  mountFeasibilityLazy(document.getElementById('feas'), pt, {
     analysis: a,
     offtakeHTML: analysisHTML(a),
     reanalyse,

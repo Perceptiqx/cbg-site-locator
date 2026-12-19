@@ -1,7 +1,7 @@
 // Live OpenStreetMap context around a point: Geofabrik AP/TG snapshots first, Overpass fallback.
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry,water]
 // Model 8.6: places + industry prefer Overture tiles (Overpass only as fallback).
-import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
+import { json, fail, fetchT, pointFrom, km, kmToSegment, coordCacheKey, CACHE_7D } from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
 import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
@@ -181,7 +181,7 @@ async function handle(request) {
   }
 
   const runPart=async([part,q],i)=>{
-   const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
+   const key=coordCacheKey(pt)+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
 
    // Snapshot-first for power/water/roads — tiled 0.25° extracts; never mark ✗ when tiles exist.
@@ -418,5 +418,6 @@ async function handle(request) {
     livestock: dedupeLivestock(livestock).sort(byD).slice(0, 150),
     industryCount: industries.length, industryTruncated: industries.length>60,
     industries: industries.sort(byD).slice(0, 60),
-  }, { cache: !want && allSnapPartsOk && Object.values(status).every(s => s.ok) ? 43200 : 0 });
+    partial: !(allSnapPartsOk && Object.values(status).every(s => s.ok)),
+  }, { cache: !want && allSnapPartsOk && Object.values(status).every(s => s.ok) ? CACHE_7D : 0, swr: CACHE_7D });
 }
