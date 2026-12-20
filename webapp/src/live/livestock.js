@@ -3,17 +3,37 @@
 import { fetchWithPolicy } from '../live.js';
 
 const cache = new Map();
+const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
+const pause = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms);
+  const onAbort = () => { clearTimeout(t); reject(signal.reason); };
+  if (signal?.aborted) { clearTimeout(t); reject(signal.reason); return; }
+  signal?.addEventListener('abort', onAbort, { once: true });
+});
+
 export async function livestockAround(pt, { signal, force = false } = {}) {
   const key = `${pt}`;
   if (!force && cache.has(key) && Date.now() - cache.get(key).t < 300000) return cache.get(key).v;
   const q = new URLSearchParams({ lat: pt[1], lon: pt[0], parts: 'livestock', ...(force ? { refresh: Date.now() } : {}) });
-  // Same retry budget as other live sources. A livestock-only /api/osm call returns 502 when Overpass misses.
-  const d = await fetchWithPolicy(`${import.meta.env.BASE_URL}api/osm?${q}`, { signal, cache: force ? 'no-store' : 'default' }, { timeout: 75000, retries: 2 });
-  const out = {
-    source: d.source, fetched: d.fetched, parts: d.parts, radiusKm: d.parts?.livestock?.radiusKm ?? 50,
-    sites: (d.livestock || []).map(s => ({ ...s, c: s.at })), count: d.livestockCount ?? (d.livestock || []).length, truncated: !!d.livestockTruncated,
-  };
-  if (Object.values(d.parts || {}).every(p => p.ok && !p.limited)) cache.set(key, { t: Date.now(), v: out });
-  return out;
+  const url = `${import.meta.env.BASE_URL}api/osm?${q}`;
+  // A livestock-only /api/osm call returns 502 when Overpass misses and this instance has no cache.
+  // Keep retrying that miss until the source-check abort (100 s). Two retries only cover a few seconds,
+  // and a later 200 is what clears the unrecovered-5xx tracker.
+  let attempt = 0;
+  for (;;) {
+    try {
+      const d = await fetchWithPolicy(url, { signal, cache: force ? 'no-store' : 'default' }, { timeout: 75000, retries: 0 });
+      const out = {
+        source: d.source, fetched: d.fetched, parts: d.parts, radiusKm: d.parts?.livestock?.radiusKm ?? 50,
+        sites: (d.livestock || []).map(s => ({ ...s, c: s.at })), count: d.livestockCount ?? (d.livestock || []).length, truncated: !!d.livestockTruncated,
+      };
+      if (Object.values(d.parts || {}).every(p => p.ok && !p.limited)) cache.set(key, { t: Date.now(), v: out });
+      return out;
+    } catch (e) {
+      if (signal?.aborted || !transient(e)) throw e;
+      attempt++;
+      await pause(Math.min(4000, 700 * attempt), signal);
+    }
+  }
 }
 export const clearLivestockCache = () => cache.clear();

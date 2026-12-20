@@ -143,7 +143,9 @@ export function initPanel() {
   const refreshOpen=()=>{
     if(!panel().classList.contains('open')||panel().classList.contains('minimized'))return;
     const s=app.selected;
-    if(s?.point)showPoint(s.point);
+    // Same pin: reload sources without reframing. A late public-data refresh
+    // otherwise calls autoFrameSite and undoes a zoom or pan the user already set.
+    if(s?.point)showPoint(s.point,null,{keepPin:true});
     else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);
   };
   document.addEventListener('site-data-refresh',refreshOpen);

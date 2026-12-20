@@ -13,6 +13,8 @@
 - **Live render:** analysis HTML is not rewritten while a pointer is down on the panel, so a Napier land click is not lost or flipped by a mid-click re-render. Same-pin remounts keep the per-site Napier toggle; closing analysis still clears it. Site-mode layer registry no longer turns Napier land back off after the user toggles it on.
 - **Decision after Compare:** a live source render that lands while a tab click is held no longer leaves the render timer stuck. After pointerup, Decision repaints and shows the score once every source check has finished.
 - **Livestock 502 recovery:** `/api/osm?parts=livestock` now uses the same two retries as other live source checks. One retry left a second 502 unrecovered, so the cow-dung source settled unavailable even when a later attempt would have succeeded.
+- **Late public-data refresh:** `refreshOnStart` remounts the open site with the pin kept, so the refresh no longer auto-frames and undoes a zoom or pan. That remount was resetting drag-pin zoom, snapping leave-and-pick back to the first site, and moving the drop-pin out from under a drag.
+- **Livestock busy window:** a cold `/api/osm?parts=livestock` miss takes one more Overpass pass before returning 502, and the client keeps retrying that 502 until the livestock source check aborts. Two client retries ended while Overpass was still busy, which left the URL at 502.
 
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 

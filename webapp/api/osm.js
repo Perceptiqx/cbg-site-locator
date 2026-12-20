@@ -2,7 +2,7 @@
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry,water]
 // Model 8.6: places + industry prefer Overture tiles (Overpass only as fallback).
 import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
-import {withRequestBudget} from './_lib/upstream.js';
+import {withRequestBudget, requestSignal} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
 import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
 import { inferVoltages, GATI_SHAKTI_PLACEHOLDER } from '../shared/voltage-inference.js';
@@ -221,6 +221,16 @@ async function handle(request) {
 
    try{const value=await overpass(q,i,part,pt);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
    catch(e){
+     // Livestock-only has no snapshot fallback. A cold instance with no cache returns 502,
+     // so take one more Overpass pass while the request budget is still open.
+     if(part==='livestock'&&!old&&!requestSignal()?.aborted){
+       try{
+         const value=await overpass(q,i+3,part,pt);
+         partCache.set(key,{value,t:Date.now()});
+         if(partCache.size>150)partCache.delete(partCache.keys().next().value);
+         return {status:'fulfilled',value};
+       }catch(e2){e=e2;}
+     }
      // Prefer extract over Overpass failure (never ✗) — but not when Overpass was forced (?overpass=1 / tests).
      if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
        const snap = await querySnapshot(pt, part, { states });
