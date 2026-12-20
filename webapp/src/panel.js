@@ -22,7 +22,11 @@ async function mountFeasibilityLazy(el, pt, opts) {
   // Same-site remounts keep the painted shell until the analysis chunk is ready,
   // so a phone sheet raise and an in-flight map click still see the open site.
   const keepShell = !!el.querySelector('.m88-shell, .m88-peek');
-  if (!keepShell) el.innerHTML = '<p class="hint">Opening site analysis…</p>';
+  // Paint the checking shell before the analysis chunk loads. Saved-site opens
+  // analysis directly, and entry paths look for this shell as soon as the panel opens.
+  if (!keepShell) {
+    el.innerHTML = '<div class="m88-shell"><div class="m88-peek" data-feature="shell-peek" role="button" tabindex="0" aria-label="Expand analysis sheet"><div class="m88-peek-copy"><div class="m88-peek-verdict">Checking live sources…</div><span class="m88-peek-score m88-num">—<small>/100</small></span></div></div></div>';
+  }
   const { mountFeasibility } = await import('./feasibility.js');
   if (!el.isConnected) return;
   if (keepShell) el._dispose?.();

@@ -290,7 +290,30 @@ async function boot() {
 
   function cardOpen() { return $('#inspect-card')?.classList.contains('open'); }
 
-  setTimeout(refreshOnStart, 500);
+  // Keep the 3 MB public refresh off first paint and off the open-site analysis.
+  // Start it after basemap tiles. If a site is checking or still provisional,
+  // wait until that verdict settles so refresh does not restart the live lookups.
+  const refreshWhenReady = async () => {
+    await waitForBasemapTiles(8000, map).catch(() => {});
+    const openBy = Date.now() + 8000;
+    while (Date.now() < openBy) {
+      const label = document.querySelector('#panel.open .m88-peek-verdict, #panel.open [data-feature="decision-verdict"] h1');
+      const text = label?.textContent || '';
+      if (label && /Checking|Provisional/i.test(text)) {
+        const scoredBy = Date.now() + 45000;
+        while (Date.now() < scoredBy) {
+          const now = document.querySelector('#panel.open .m88-peek-verdict, #panel.open [data-feature="decision-verdict"] h1');
+          if (!now || !/Checking|Provisional/i.test(now.textContent || '')) break;
+          await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        break;
+      }
+      if (label && text && !/Checking|Provisional/i.test(text)) break;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    refreshOnStart();
+  };
+  refreshWhenReady();
   // Non-blocking snapshot warm-up; missing snapshots cleanly fall back to library defaults.
   Promise.all([loadManifest(), loadSnapshot('policy'), loadSnapshot('ga_station_absorption'), loadSnapshot('livestock')]).then(([m]) => {
     if (m && typeof m === 'object') app.manifest = { ...(app.manifest || {}), ...m };

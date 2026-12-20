@@ -12,6 +12,8 @@
 - **Entry paths while checking:** the checking shell keeps the peek button and every analysis tab, including the Napier land toggle and catchment radius. The pin is written to the URL immediately so Back/Forward still restores sites A then B.
 - **Remount chrome:** a public-snapshot refresh reopens the same pin without closing the layers menu, reframing the camera, or blanking the analysis sheet. An empty-map click still asks to leave the site if that refresh lands during the click.
 - **Back/Forward:** changing the pin disposes the previous analysis immediately, so a stale site cannot push itself back into history after Back or Forward.
+- **First paint:** the public snapshot refresh starts after basemap tiles load, and waits while an open site is still checking or provisional, so the 3 MB refresh body does not compete with map interactive or restart the measured analysis. Opening a site paints the checking shell before the analysis chunk arrives.
+- **Waterfall sizes:** a finished `/api/` or `/data/` response whose resource-timing bytes are missing is sized from the Playwright request. A cache hit that reports a negative body size still counts the positive header bytes. Sizing waits until a post-verdict remount stops adding rows, so a late duplicate is not left at 0.
 
 ## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
 

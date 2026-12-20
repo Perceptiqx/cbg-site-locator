@@ -279,7 +279,13 @@ test('same-site remount keeps layers chrome, camera and the painted analysis she
   assert.match(panel, /keepFeas = keepShell && alreadyOpen && html === '<div id="feas"><\/div>'/);
   assert.match(panel, /open\('<div id="feas"><\/div>', \{ keepShell: sameSite \}\)/);
   assert.match(panel, /detail: \{ remount: alreadyOpen \}/);
-  assert.match(panel, /if \(!keepShell\) el\.innerHTML/);
+  assert.match(panel, /if \(!keepShell\) \{/);
+  assert.match(panel, /m88-shell/);
+  assert.match(main, /waitForBasemapTiles\(8000, map\)/);
+  assert.match(main, /refreshWhenReady/);
+  assert.match(main, /Checking\|Provisional/);
+  assert.doesNotMatch(main, /setTimeout\(refreshOnStart, 500\)/);
+  assert.doesNotMatch(main, /waitForBasemapTiles\(8000, map\)\.finally\(\(\) => \{ refreshOnStart\(\); \}\)/);
   assert.match(product, /if \(!e\.detail\?\.remount\)/);
   assert.match(main, /const analysisWasActive = siteAnalysisActive\(\)/);
   assert.match(main, /confirmLeaveAnalysis\(\{ nextPt: clickLngLat \}\)/);

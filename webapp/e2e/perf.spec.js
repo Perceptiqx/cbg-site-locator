@@ -80,7 +80,10 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
   page.on('request', req => {
     req._p1 = Date.now();
   });
+  const waterfallReqs = [];
+  let recording = true;
   page.on('response', res => {
+    if (!recording) return;
     const req = res.request();
     const url = req.url();
     if (!/\/api\/|\/data\//.test(url)) return;
@@ -94,6 +97,7 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
       decodedBodySize: 0,
       status: res.status(),
     });
+    waterfallReqs.push(req);
   });
 
   await openPinA(page);
@@ -148,12 +152,44 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
       row.size = row.transferSize || row.encodedBodySize || row.decodedBodySize || 0;
     }
   };
+  // A refresh remount can start the same lookups again after the verdict.
+  // Keep sizing until the waterfall stops growing and every 2xx row has bytes.
+  const fillMissingSizes = async () => {
+    for (let i = 0; i < waterfall.length; i++) {
+      const row = waterfall[i];
+      if (!(row.status >= 200 && row.status < 400) || row.size > 0) continue;
+      try {
+        const sizes = await Promise.race([
+          waterfallReqs[i].sizes(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('size timeout')), 3000)),
+        ]);
+        // A cache hit can report a negative body size. Count only positive bytes.
+        const body = sizes.responseBodySize > 0 ? sizes.responseBodySize : 0;
+        const headers = sizes.responseHeadersSize > 0 ? sizes.responseHeadersSize : 0;
+        const n = body + headers;
+        if (n > 0) {
+          row.size = n;
+          row.transferSize = body;
+        }
+      } catch { /* keep the resource-timing size; the gate still requires non-zero */ }
+    }
+  };
   const sizeDeadline = Date.now() + 15_000;
-  applySizes(await readSizes());
-  while (Date.now() < sizeDeadline && waterfall.some(row => row.status >= 200 && row.status < 400 && !(row.size > 0))) {
-    await page.waitForTimeout(200);
+  let stableLen = -1;
+  let stableAt = Date.now();
+  while (Date.now() < sizeDeadline) {
     applySizes(await readSizes());
+    await fillMissingSizes();
+    const unsized = waterfall.some(row => row.status >= 200 && row.status < 400 && !(row.size > 0));
+    if (waterfall.length !== stableLen || unsized) {
+      stableLen = waterfall.length;
+      stableAt = Date.now();
+    } else if (Date.now() - stableAt >= 1500) {
+      break;
+    }
+    await page.waitForTimeout(200);
   }
+  recording = false;
 
   if (!warmContext) await context.close();
   else await page.close();
