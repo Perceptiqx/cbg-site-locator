@@ -10,6 +10,7 @@ import { buildEvidenceChecks, confidenceLadder } from '../evidence-checks.js';
 import { savedAssessment, comparisonStatus } from '../saved-assessments.js';
 import { scoreBand } from './score-band.js';
 import { selectedRouteLabel } from '../route-label.js';
+import { getNapierSiteToggle } from '../napier-visibility.js';
 
 const fin = Number.isFinite;
 const statusChipHTML = (status) => {
@@ -79,13 +80,14 @@ function supplyHeadlines(S) {
 }
 
 function supplyMapCard() {
+  const on = getNapierSiteToggle();
   return section('supply-map', heading('Napier map', hint('Quiet by default · toggle Napier land for fill / cells'))
     + `<div class="m88-actions" data-feature="supply-map-actions">
-      ${button('Napier land', 'data-m88-action="toggle-napier-land" data-feature="supply-napier-toggle"')}
+      ${button(on ? 'Napier land on' : 'Napier land', `data-m88-action="toggle-napier-land" data-feature="supply-napier-toggle" aria-pressed="${on}"`)}
       ${button('Fit catchment', 'data-fit-site data-m88-action="fit-site"')}
       ${button('Map layers', 'data-m88-action="map-layers"')}
     </div>
-    <p class="m88-hint">Default: pin, 10/25 km rings, procurement zone outline. Napier land off — on zoom &lt;12 smooth fill, zoom ≥12 cells.</p>`);
+    <p class="m88-hint">Default: pin, 10/25 km rings, procurement zone outline. Napier land ${on ? 'on' : 'off'} — on zoom &lt;12 smooth fill, zoom ≥12 cells.</p>`);
 }
 
 function ringTable(G) {

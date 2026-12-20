@@ -52,7 +52,7 @@ import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
 import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
-import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility,clearNapierSite} from './napier-visibility.js';
+import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility} from './napier-visibility.js';
 import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
@@ -141,7 +141,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierSite();clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon);document.removeEventListener('pointercancel', releasePanelRender);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -155,8 +155,28 @@ export function mountFeasibility(el, pt, opts = {}) {
   // Same pin remount (drag re-score) keeps the user's zoom. New pin / first open frames once.
   let fitDone = framedPinKey === pinFrameKey && getMapMode() === MAP_MODE.site;
 
+  let pointerHeld = false;
+  let renderPending = false;
+  const holdPanelRender = () => { pointerHeld = true; };
+  const releasePanelRender = () => {
+    if (!pointerHeld) return;
+    pointerHeld = false;
+    if (renderPending && isActive()) {
+      renderPending = false;
+      queueRender();
+    }
+  };
+  // pointerup fires before click. Release on the next task so the Napier / tab
+  // click still lands on the button that received pointerdown.
+  const releasePanelRenderSoon = () => { setTimeout(releasePanelRender, 0); };
+  el.addEventListener('pointerdown', holdPanelRender);
+  document.addEventListener('pointerup', releasePanelRenderSoon);
+  document.addEventListener('pointercancel', releasePanelRender);
   const render = () => {
     if (!isActive()) return;
+    // Live source ticks rewrite the panel HTML. Holding that rewrite until
+    // pointerup keeps a Napier / tab click from landing on a replaced button.
+    if (pointerHeld) { renderPending = true; return; }
     clearTimeout(renderTimer);renderTimer=null;
     estimateFarms();
     const reading=captureReadingPosition(el);
@@ -890,6 +910,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const on = setNapierSiteToggle(!getNapierSiteToggle());
       applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
       toast(on ? 'Napier land on' : 'Napier land off');
+      render();
       return;
     }
     else if (b.dataset.m88CompareSort) {
@@ -985,7 +1006,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       throw err;
     });
   }
-  const queueRender=()=>{if(!isActive()||renderTimer)return;renderTimer=setTimeout(render,60);};
+  const queueRender=()=>{if(!isActive()||renderTimer)return;if(pointerHeld){renderPending=true;return;}renderTimer=setTimeout(render,60);};
   const failed=(k,e)=>{if(!isActive()||e?.name==='AbortError')return;if(live[k]?.fromSnapshot){live[k]={...live[k],stale:true,error:e.message||String(e)};}else{live.err[k]=e.message||String(e);}queueRender();};
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));

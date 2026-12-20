@@ -202,6 +202,7 @@ function open(html) {
       || document.documentElement.style.getPropertyValue('--panel-w')
       || '')
     : '';
+  const keepLayers = alreadyOpen && !!document.getElementById('layers')?.classList.contains('open');
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
@@ -224,10 +225,14 @@ function open(html) {
   }
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
-  const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
-  document.getElementById('layers')?.classList.remove('open');
-  document.getElementById('btn-layers')?.classList.remove('active');
-  document.dispatchEvent(new CustomEvent('analysis-opened'));
+  // A remount must not dismiss the layers drawer the user opened to change basemap.
+  if (!keepLayers) {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    document.getElementById('layers')?.classList.remove('open');
+    document.getElementById('btn-layers')?.classList.remove('active');
+    document.body.classList.remove('layers-open');
+  }
+  document.dispatchEvent(new CustomEvent('analysis-opened', { detail: { remount: alreadyOpen } }));
   // First open lands at peek so the map stays visible. Re-open of the same
   // analysis (pin drag re-score) keeps the snap the user already raised.
   openSheet(panel(), { snap: keepSnap || 'peek' });

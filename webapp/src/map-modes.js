@@ -8,7 +8,7 @@
 import { app, esc } from './app.js';
 import { layerIds, addRing, clearRings, lineTo } from './mapcore.js';
 import { setNapierLandVisible, napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
-import { bindNapierSite, applyNapierLandVisibility, clearNapierSite } from './napier-visibility.js';
+import { bindNapierSite, applyNapierLandVisibility, clearNapierSite, napierLandDesired } from './napier-visibility.js';
 import { circle, km } from './lib/geo.js';
 import { PLANT_STATUS_COLORS } from './config/layers.js';
 import { applyTabPreset, applyPermanentAllowList, getActiveMapTab, presetForTab } from './map-tab-presets.js';
@@ -248,8 +248,19 @@ export function applyRegistryVisibility(modeArg = mode, tabArg = getActiveMapTab
     for (const id of EXPLORE_FUEL_ALLOW) setRegistryLayerVisibility(id, false);
     for (const id of ['ipsv', 'plants', ...SITE_ROUTE_FORBIDDEN]) {
       if (allow.has(id)) continue;
+      // Supply / Layers "Napier land" is the only on-ramp. A later registry
+      // pass must not wipe that toggle or hide the hex the user just turned on.
+      if (id === '_napierLand' && napierLandDesired({ mode: 'site' })) {
+        try { if (app.visible) app.visible._napierLand = true; } catch { /* */ }
+        continue;
+      }
       setRegistryLayerVisibility(id, false);
       try { if (app.visible) app.visible[id] = false; } catch { /* */ }
+    }
+    if (napierLandDesired({ mode: 'site' })) {
+      applyNapierLandVisibility((desired) => {
+        try { setNapierLandVisible(desired); } catch { /* style loading */ }
+      }, { mode: 'site' });
     }
     // Hide basemap fuel/POI symbol labels so Site mode stays quiet (boards 9–10).
     setBasemapPoiVisible(false);

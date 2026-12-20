@@ -157,9 +157,12 @@ export function initProduct() {
   document.addEventListener('change', e => { if (e.target.closest('#layers')) render(); });
   document.addEventListener('map-visibility', render);
   document.addEventListener('focus-prefs-changed', render);
-  document.addEventListener('analysis-opened', () => {
-    $('#quick-layers').open = false;
-    toggleLayers(false);
+  document.addEventListener('analysis-opened', (e) => {
+    // Same-site remounts keep an open layers drawer so a basemap click is not stranded.
+    if (!e.detail?.remount) {
+      $('#quick-layers').open = false;
+      toggleLayers(false);
+    }
     render();
   });
   document.addEventListener('analysis-closed', render);
