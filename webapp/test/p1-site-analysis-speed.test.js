@@ -287,6 +287,8 @@ test('same-site remount keeps layers chrome, camera and the painted analysis she
   assert.doesNotMatch(main, /setTimeout\(refreshOnStart, 500\)/);
   assert.doesNotMatch(main, /waitForBasemapTiles\(8000, map\)\.finally\(\(\) => \{ refreshOnStart\(\); \}\)/);
   assert.match(product, /if \(!e\.detail\?\.remount\)/);
+  assert.match(panel, /quick-layers'\)\?\.open/);
   assert.match(main, /const analysisWasActive = siteAnalysisActive\(\)/);
+  assert.match(main, /!measure\.on && !analysisWasActive/);
   assert.match(main, /confirmLeaveAnalysis\(\{ nextPt: clickLngLat \}\)/);
 });

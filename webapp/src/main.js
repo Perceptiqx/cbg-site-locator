@@ -202,7 +202,10 @@ async function boot() {
     const clickPoint = { x: e.point.x, y: e.point.y };
     const clickLngLat = [e.lngLat.lng, e.lngLat.lat];
     const analysisWasActive = siteAnalysisActive();
-    if (!measure.on) {
+    // Land screening cells cover the catchment as soon as land data arrives.
+    // While analysis is open, a map click asks to leave. Consuming that click
+    // for a land cell hides the leave confirm.
+    if (!measure.on && !analysisWasActive) {
       const { handleLandClick } = await import('./land-explorer.js');
       if (handleLandClick(e)) return;
     }

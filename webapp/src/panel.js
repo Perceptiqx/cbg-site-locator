@@ -219,7 +219,12 @@ function open(html, { keepShell = false } = {}) {
       || document.documentElement.style.getPropertyValue('--panel-w')
       || '')
     : '';
-  const keepLayers = alreadyOpen && !!document.getElementById('layers')?.classList.contains('open');
+  // The header "Map layers" menu holds #btn-layers. A remount that closes that
+  // menu hides the button the basemap path is about to click.
+  const keepLayers = alreadyOpen && (
+    !!document.getElementById('layers')?.classList.contains('open')
+    || !!document.getElementById('quick-layers')?.open
+  );
   const feas = document.getElementById('feas');
   // Only a same-pin remount may keep the live shell. A pin change (search,
   // Back/Forward, leave) must dispose the previous analysis immediately so it
