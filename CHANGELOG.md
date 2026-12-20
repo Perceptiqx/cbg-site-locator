@@ -12,6 +12,7 @@
 - **Remount:** live GA / source remounts keep the open analysis tab and the expanded panel width. A remount no longer closes the layers drawer, so a basemap change cannot hang on a hidden Light button.
 - **Live render:** analysis HTML is not rewritten while a pointer is down on the panel, so a Napier land click is not lost or flipped by a mid-click re-render. Same-pin remounts keep the per-site Napier toggle; closing analysis still clears it. Site-mode layer registry no longer turns Napier land back off after the user toggles it on.
 - **Decision after Compare:** a live source render that lands while a tab click is held no longer leaves the render timer stuck. After pointerup, Decision repaints and shows the score once every source check has finished.
+- **Livestock 502 recovery:** `/api/osm?parts=livestock` now uses the same two retries as other live source checks. One retry left a second 502 unrecovered, so the cow-dung source settled unavailable even when a later attempt would have succeeded.
 
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 

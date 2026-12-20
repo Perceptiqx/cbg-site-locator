@@ -7,7 +7,8 @@ export async function livestockAround(pt, { signal, force = false } = {}) {
   const key = `${pt}`;
   if (!force && cache.has(key) && Date.now() - cache.get(key).t < 300000) return cache.get(key).v;
   const q = new URLSearchParams({ lat: pt[1], lon: pt[0], parts: 'livestock', ...(force ? { refresh: Date.now() } : {}) });
-  const d = await fetchWithPolicy(`${import.meta.env.BASE_URL}api/osm?${q}`, { signal, cache: force ? 'no-store' : 'default' }, { timeout: 75000, retries: 1 });
+  // Same retry budget as other live sources. A livestock-only /api/osm call returns 502 when Overpass misses.
+  const d = await fetchWithPolicy(`${import.meta.env.BASE_URL}api/osm?${q}`, { signal, cache: force ? 'no-store' : 'default' }, { timeout: 75000, retries: 2 });
   const out = {
     source: d.source, fetched: d.fetched, parts: d.parts, radiusKm: d.parts?.livestock?.radiusKm ?? 50,
     sites: (d.livestock || []).map(s => ({ ...s, c: s.at })), count: d.livestockCount ?? (d.livestock || []).length, truncated: !!d.livestockTruncated,
