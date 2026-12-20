@@ -276,7 +276,8 @@ test('same-site remount keeps layers chrome, camera and the painted analysis she
   const product = fs.readFileSync(path.join(HERE, '../src/product.js'), 'utf8');
   const main = fs.readFileSync(path.join(HERE, '../src/main.js'), 'utf8');
   assert.match(panel, /showPoint\(s\.point, null, \{ keepPin: true \}\)/);
-  assert.match(panel, /keepFeas = alreadyOpen && html === '<div id="feas"><\/div>'/);
+  assert.match(panel, /keepFeas = keepShell && alreadyOpen && html === '<div id="feas"><\/div>'/);
+  assert.match(panel, /open\('<div id="feas"><\/div>', \{ keepShell: sameSite \}\)/);
   assert.match(panel, /detail: \{ remount: alreadyOpen \}/);
   assert.match(panel, /if \(!keepShell\) el\.innerHTML/);
   assert.match(product, /if \(!e\.detail\?\.remount\)/);

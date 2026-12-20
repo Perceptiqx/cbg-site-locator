@@ -11,6 +11,7 @@
 - **Warm reopen:** the analysis chunk starts loading when the map is explored or a coordinate is typed. Live score inputs start before the first paint. The panel shows `Checking live sources…` until those inputs are in, then scores once instead of rebuilding every tab on the first empty pass.
 - **Entry paths while checking:** the checking shell keeps the peek button and every analysis tab, including the Napier land toggle and catchment radius. The pin is written to the URL immediately so Back/Forward still restores sites A then B.
 - **Remount chrome:** a public-snapshot refresh reopens the same pin without closing the layers menu, reframing the camera, or blanking the analysis sheet. An empty-map click still asks to leave the site if that refresh lands during the click.
+- **Back/Forward:** changing the pin disposes the previous analysis immediately, so a stale site cannot push itself back into history after Back or Forward.
 
 ## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
 

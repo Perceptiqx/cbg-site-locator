@@ -204,7 +204,7 @@ function dismissWelcomeForAnalysis() {
   document.body.classList.add('exploring');
 }
 
-function open(html) {
+function open(html, { keepShell = false } = {}) {
   dismissWelcomeForAnalysis();
   const alreadyOpen = panel().classList.contains('open');
   const keepSnap = alreadyOpen ? (panel().dataset.sheetSnap || null) : null;
@@ -217,9 +217,10 @@ function open(html) {
     : '';
   const keepLayers = alreadyOpen && !!document.getElementById('layers')?.classList.contains('open');
   const feas = document.getElementById('feas');
-  // Point-analysis remounts reuse the live #feas node so the checking/score shell
-  // stays on screen. Feature cards still replace the panel body.
-  const keepFeas = alreadyOpen && html === '<div id="feas"></div>' && !!feas;
+  // Only a same-pin remount may keep the live shell. A pin change (search,
+  // Back/Forward, leave) must dispose the previous analysis immediately so it
+  // cannot write the old site back into history.
+  const keepFeas = keepShell && alreadyOpen && html === '<div id="feas"></div>' && !!feas;
   if (!keepFeas) {
     feas?._dispose?.();
     body().innerHTML = html; body().scrollTop = 0;
@@ -433,11 +434,13 @@ function listItem(lid, f, meta, d) {
 
 // ---------- point analysis ----------
 export function showPoint(pt, title, { keepPin = false, ga } = {}) {
+  const prev = app.selected?.point;
+  const sameSite = !!(prev && Math.abs(+prev[0] - +pt[0]) < 1e-5 && Math.abs(+prev[1] - +pt[1]) < 1e-5);
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);
   const a = analyse(pt, ga);
   app._lastAnalysis = a;
-  open('<div id="feas"></div>');
+  open('<div id="feas"></div>', { keepShell: sameSite });
   enterSiteMode(pt, { analysis: a, frame: !keepPin });
   const reanalyse = (code, how, place,excludePlantId) => {
     const b = analyse(pt, code, how,excludePlantId);
