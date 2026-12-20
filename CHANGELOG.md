@@ -10,6 +10,7 @@
 - **Rain and livestock deadlines:** 10-year rainfall is fetched through `/api/landcover?kind=rain` with a server retry, so a slow Open-Meteo archive call cannot surface as a browser timeout. A failed livestock Overpass lookup returns HTTP 200 with `partial` and `ok: false`; the panel still shows the source as unavailable.
 - **Warm reopen:** the analysis chunk starts loading when the map is explored or a coordinate is typed. Live score inputs start before the first paint. The panel shows `Checking live sources…` until those inputs are in, then scores once instead of rebuilding every tab on the first empty pass.
 - **Entry paths while checking:** the checking shell keeps the peek button and every analysis tab, including the Napier land toggle and catchment radius. The pin is written to the URL immediately so Back/Forward still restores sites A then B.
+- **Remount chrome:** a public-snapshot refresh reopens the same pin without closing the layers menu, reframing the camera, or blanking the analysis sheet. An empty-map click still asks to leave the site if that refresh lands during the click.
 
 ## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
 

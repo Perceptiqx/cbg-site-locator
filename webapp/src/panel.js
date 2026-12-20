@@ -19,9 +19,13 @@ import { selectFromPanelRow, clearMapSelection } from './map-selection.js';
 
 async function mountFeasibilityLazy(el, pt, opts) {
   if (!el) return;
-  el.innerHTML = '<p class="hint">Opening site analysis…</p>';
+  // Same-site remounts keep the painted shell until the analysis chunk is ready,
+  // so a phone sheet raise and an in-flight map click still see the open site.
+  const keepShell = !!el.querySelector('.m88-shell, .m88-peek');
+  if (!keepShell) el.innerHTML = '<p class="hint">Opening site analysis…</p>';
   const { mountFeasibility } = await import('./feasibility.js');
   if (!el.isConnected) return;
+  if (keepShell) el._dispose?.();
   mountFeasibility(el, pt, opts);
 }
 
@@ -152,7 +156,7 @@ export function initPanel() {
     const s=app.selected;
     // Same pin: reload sources without reframing. A late public-data refresh
     // otherwise calls autoFrameSite and undoes a zoom or pan the user already set.
-    if(s?.point)showPoint(s.point,null,{keepPin:true});
+    if(s?.point)showPoint(s.point, null, { keepPin: true });
     else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);
   };
   document.addEventListener('site-data-refresh',refreshOpen);
@@ -212,8 +216,14 @@ function open(html) {
       || '')
     : '';
   const keepLayers = alreadyOpen && !!document.getElementById('layers')?.classList.contains('open');
-  document.getElementById('feas')?._dispose?.();
-  body().innerHTML = html; body().scrollTop = 0;
+  const feas = document.getElementById('feas');
+  // Point-analysis remounts reuse the live #feas node so the checking/score shell
+  // stays on screen. Feature cards still replace the panel body.
+  const keepFeas = alreadyOpen && html === '<div id="feas"></div>' && !!feas;
+  if (!keepFeas) {
+    feas?._dispose?.();
+    body().innerHTML = html; body().scrollTop = 0;
+  }
   panel().classList.add('open');
   if (keepMinimized) panel().classList.add('minimized');
   else panel().classList.remove('minimized');
@@ -233,7 +243,7 @@ function open(html) {
     setExpanded(keepExpanded);
   }
   const float = siteFloat(); if (float) float.hidden = true;
-  closeInspect();
+  if (!alreadyOpen) closeInspect();
   // A remount must not dismiss the layers drawer the user opened to change basemap.
   if (!keepLayers) {
     const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;

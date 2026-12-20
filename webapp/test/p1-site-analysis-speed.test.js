@@ -270,3 +270,16 @@ test('checking shell keeps peek, tabs, Napier toggle, radius and URL sync', () =
   assert.match(paint, /syncAtlasState\(\{pin:pt,tab:selectedView/);
   assert.doesNotMatch(paint, /decision-gauge-score/);
 });
+
+test('same-site remount keeps layers chrome, camera and the painted analysis shell', () => {
+  const panel = fs.readFileSync(path.join(HERE, '../src/panel.js'), 'utf8');
+  const product = fs.readFileSync(path.join(HERE, '../src/product.js'), 'utf8');
+  const main = fs.readFileSync(path.join(HERE, '../src/main.js'), 'utf8');
+  assert.match(panel, /showPoint\(s\.point, null, \{ keepPin: true \}\)/);
+  assert.match(panel, /keepFeas = alreadyOpen && html === '<div id="feas"><\/div>'/);
+  assert.match(panel, /detail: \{ remount: alreadyOpen \}/);
+  assert.match(panel, /if \(!keepShell\) el\.innerHTML/);
+  assert.match(product, /if \(!e\.detail\?\.remount\)/);
+  assert.match(main, /const analysisWasActive = siteAnalysisActive\(\)/);
+  assert.match(main, /confirmLeaveAnalysis\(\{ nextPt: clickLngLat \}\)/);
+});

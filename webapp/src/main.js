@@ -197,13 +197,18 @@ async function boot() {
   map.on('click', async e => {
     pop.remove();
     if (pinDragSuppressesMapClick()) return;
+    // Snapshot before the land-explorer import. A snapshot refresh can remount
+    // analysis while that await is in flight; the click must still leave or inspect.
+    const clickPoint = { x: e.point.x, y: e.point.y };
+    const clickLngLat = [e.lngLat.lng, e.lngLat.lat];
+    const analysisWasActive = siteAnalysisActive();
     if (!measure.on) {
       const { handleLandClick } = await import('./land-explorer.js');
       if (handleLandClick(e)) return;
     }
-    if (measure.on) return toolsReady().then(m => m.measureClick([e.lngLat.lng, e.lngLat.lat]));
-    if (siteAnalysisActive()) {
-      const station = hitSiteStation(e.point);
+    if (measure.on) return toolsReady().then(m => m.measureClick(clickLngLat));
+    if (analysisWasActive || siteAnalysisActive()) {
+      const station = hitSiteStation(clickPoint);
       if (station) {
         const p = { ...station.properties };
         const sitePt = selectedAnalysisPoint();
@@ -217,14 +222,14 @@ async function boot() {
           properties: p,
         });
       }
-      const focus = hitFocus(e.point);
+      const focus = hitFocus(clickPoint);
       if (focus) {
         const p = { ...focus.properties };
         const sitePt = selectedAnalysisPoint();
         if (sitePt && focus.geometry?.type === 'Point' && !Number.isFinite(+p.d)) p.d = +km(sitePt, focus.geometry.coordinates).toFixed(2);
         return inspectNeighbor(p, focus.geometry);
       }
-      const f = hit(e.point);
+      const f = hit(clickPoint);
       if (f) {
         const lid = layerOfMapLayer(f.layer.id);
         if (f.properties.cluster) {
@@ -240,11 +245,11 @@ async function boot() {
       }
       // Empty map click clears feature selection; leaving analysis still confirms.
       clearMapSelection();
-      confirmLeaveAnalysis({ nextPt: [e.lngLat.lng, e.lngLat.lat] });
+      confirmLeaveAnalysis({ nextPt: clickLngLat });
       return;
     }
     closeInspect();
-    const f = hit(e.point);
+    const f = hit(clickPoint);
     if (f) {
       const lid = layerOfMapLayer(f.layer.id);
       if (f.properties.cluster) {
@@ -261,7 +266,7 @@ async function boot() {
       return showFeature(lid, orig);
     }
     clearMapSelection();
-    showPoint([e.lngLat.lng, e.lngLat.lat]);
+    showPoint(clickLngLat);
   });
 
   // ---- keyboard ----
