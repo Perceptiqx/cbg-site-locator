@@ -45,7 +45,7 @@ import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explore
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
 import {applyTabPreset} from './map-tab-presets.js';
 import {paintDelta,getGhostPin} from './pin-compare.js';
-import {syncAtlasState} from './map-url-state.js';
+import {syncAtlasState, parseAtlasState, pinsEqual} from './map-url-state.js';
 import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, applyRegistryVisibility, getMapMode, MAP_MODE} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
@@ -117,7 +117,11 @@ export function mountFeasibility(el, pt, opts = {}) {
   let estimates, lastA=null, mapFingerprint='', autoKey='';
   const history=[];
   const progress=analysisProgress();
-  let selectedView='decision', vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
+  const atlas = typeof location !== 'undefined' ? parseAtlasState(location.href) : {};
+  const urlTabs = new Set(['decision', 'ledger', 'money', 'site', 'supply', 'insights', 'checks', 'compare', 'workings']);
+  // Same-pin remounts (live GA / source refresh) must keep the tab the user opened.
+  let selectedView = (atlas.pin && pinsEqual(atlas.pin, pt) && urlTabs.has(atlas.tab)) ? atlas.tab : 'decision';
+  let vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
   let waterfallDetailId=null, compareLeft=null, compareRight=null;
   let compareSortKey='score', compareSortDir='desc';
   let loanState={ structure:null, result:null, passers:null, noneMessage:null };

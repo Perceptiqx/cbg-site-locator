@@ -395,6 +395,10 @@ async function cameraTo(page, lon, lat, zoom = 13) {
     });
     map.resize?.();
   }, [lon, lat, zoom]);
+  await page.waitForFunction(() => {
+    const map = window.__atlas?.map;
+    return !!(map && (typeof map.isMoving !== 'function' || !map.isMoving()));
+  }, null, { timeout: 10_000 });
   await page.waitForTimeout(800);
 }
 
@@ -411,6 +415,18 @@ async function screenPoint(page, lon, lat) {
 /** Click empty map near lon/lat; offset if a feature occupies the exact pixel. */
 async function clickEmptyMapNear(page, lon, lat, { waitAnalysis = true } = {}) {
   await cameraTo(page, lon, lat, 13.4);
+  await page.waitForFunction(([lo, la]) => {
+    const map = window.__atlas?.map;
+    if (!map || (typeof map.isMoving === 'function' && map.isMoving())) return false;
+    const p = map.project([lo, la]);
+    const rect = map.getCanvas().getBoundingClientRect();
+    const panel = document.getElementById('panel');
+    const sheet = document.body.classList.contains('m88-sheet-mode') && panel?.classList.contains('open')
+      ? panel.getBoundingClientRect()
+      : null;
+    const maxY = sheet ? Math.min(rect.height - 8, sheet.top - rect.top - 12) : rect.height - 8;
+    return p.x >= 8 && p.y >= 8 && p.x <= rect.width - 8 && p.y <= maxY;
+  }, [lon, lat], { timeout: 10_000 });
   const target = await page.evaluate(([lo, la]) => {
     const map = window.__atlas?.map;
     if (!map) throw new Error('map missing');
@@ -419,10 +435,15 @@ async function clickEmptyMapNear(page, lon, lat, { waitAnalysis = true } = {}) {
     const offsets = [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28], [40, 40], [-40, 24]];
     const origin = map.project([lo, la]);
     const rect = map.getCanvas().getBoundingClientRect();
+    const panel = document.getElementById('panel');
+    const sheet = document.body.classList.contains('m88-sheet-mode') && panel?.classList.contains('open')
+      ? panel.getBoundingClientRect()
+      : null;
+    const maxY = sheet ? Math.min(rect.height - 8, sheet.top - rect.top - 12) : rect.height - 8;
     for (const [dx, dy] of offsets) {
       const px = origin.x + dx;
       const py = origin.y + dy;
-      if (px < 8 || py < 8 || px > rect.width - 8 || py > rect.height - 8) continue;
+      if (px < 8 || py < 8 || px > rect.width - 8 || py > maxY) continue;
       const hits = layers.length
         ? (map.queryRenderedFeatures([px, py], { layers }) || []).filter((f) => !f.properties?.cluster)
         : [];
@@ -650,7 +671,7 @@ const PATHS = [
         const maxY = sheet
           ? Math.min(rect.height - 36, sheet.top - rect.top - 24)
           : rect.height - 36;
-        const onMap = (to) => to.x > 36 && to.y > 36 && to.x < rect.width - 36 && to.y < maxY;
+        const onMap = (to) => to.x > 36 && to.y > 36 && to.x < rect.width - 56 && to.y < maxY;
         const candidates = [
           [pin[0] + dlon, pin[1]],
           [pin[0] - dlon, pin[1]],
@@ -670,7 +691,7 @@ const PATHS = [
         }
         // Clamp onto the unobscured map if every 2 km neighbour is clipped.
         const east = map.project(candidates[0]);
-        const x = Math.min(rect.width - 36, Math.max(36, east.x));
+        const x = Math.min(rect.width - 56, Math.max(36, east.x));
         const y = Math.min(maxY, Math.max(36, east.y));
         return {
           x: rect.left + x,

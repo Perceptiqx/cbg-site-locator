@@ -7,7 +7,9 @@
 - **History:** pin changes `pushState` so Back/Forward restore sites A then B. Opening analysis hides the welcome card.
 - **Pin drag:** mouseup after dragging the drop-pin no longer fires a map click that opens Leave analysis. Frame the site once so a later zoom-in for a ~2 km drag is kept. Style-idle overlay rebuild and panel restore no longer reframe the camera.
 - **Phone peek:** compact the peek strip so it stays inside the 28dvh snap on 360–390; grab tap raises the sheet. Re-opening the same analysis keeps the raised snap.
-- **Camera:** pin-drag re-score no longer auto-frames back to the 25 km ring.
+- **Camera:** pin-drag re-score no longer auto-frames back to the 25 km ring. Route changes rebuild overlays without reframing.
+- **Pin drag:** a slow drop-pin drag no longer opens the 600 ms map long-press menu, which previously swallowed the drag. Pointer-move keeps the pin under the cursor when map mousemove is interrupted.
+- **Remount:** live GA / source remounts keep the open analysis tab and the expanded panel width.
 
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 

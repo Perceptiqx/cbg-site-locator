@@ -1010,7 +1010,8 @@ export function initMapModes() {
     enterSiteMode(sitePt, {
       analysis: app._lastAnalysis || null,
       routeMode: e.detail?.route || e.detail?.mode,
-      frame: true,
+      // Keep the user's zoom; route overlay rebuild must not steal the camera.
+      frame: false,
     });
   });
   app.map?.on?.('moveend', () => {

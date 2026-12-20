@@ -33,6 +33,7 @@ export function applyAnalysisView(el, view) {
     if (tab.dataset.m88Tab === view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
     tab.setAttribute('aria-controls', 'analysis-view-' + tab.dataset.m88Tab);
+    if (tab.dataset.m88Tab === view) tab.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }
   for (const button of el.closest?.('#panel')?.querySelectorAll('[data-panel-jump]') || []) {
     const target = viewFor(button.dataset.panelJump), active = target === view;

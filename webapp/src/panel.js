@@ -195,16 +195,33 @@ function open(html) {
   dismissWelcomeForAnalysis();
   const alreadyOpen = panel().classList.contains('open');
   const keepSnap = alreadyOpen ? (panel().dataset.sheetSnap || null) : null;
+  const keepExpanded = alreadyOpen && panel().classList.contains('expanded');
+  const keepMinimized = alreadyOpen && panel().classList.contains('minimized');
+  const keepWidth = alreadyOpen
+    ? (panel().style.getPropertyValue('--panel-w')
+      || document.documentElement.style.getPropertyValue('--panel-w')
+      || '')
+    : '';
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
-  panel().classList.remove('minimized');
+  if (keepMinimized) panel().classList.add('minimized');
+  else panel().classList.remove('minimized');
   document.body.classList.remove('site-map-workspace');
-  // Always land at normal ~420 px; clear any prior drag width / expanded class.
-  document.documentElement.style.setProperty('--panel-w', '420px');
-  panel().style.setProperty('--panel-w', '420px');
-  setExpanded(preferredExpanded());
-  store.set(PANEL_EXPAND_KEY, false);
+  // First open lands at ~420 px. Same-site remounts (live GA, pin-drag re-score)
+  // must keep the expand/collapse the user already chose.
+  if (!alreadyOpen) {
+    document.documentElement.style.setProperty('--panel-w', '420px');
+    panel().style.setProperty('--panel-w', '420px');
+    setExpanded(preferredExpanded());
+    store.set(PANEL_EXPAND_KEY, false);
+  } else {
+    if (keepWidth) {
+      document.documentElement.style.setProperty('--panel-w', keepWidth);
+      panel().style.setProperty('--panel-w', keepWidth);
+    }
+    setExpanded(keepExpanded);
+  }
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
   const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
@@ -219,14 +236,51 @@ function open(html) {
 function dropPin(pt) {
   if (!pin) {
     const el = document.createElement('div'); el.className = 'drop-pin';
+    el.style.touchAction = 'none';
     pin = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(pt).addTo(app.map);
     let dragActive = false;
+    let grabDX = 0;
+    let grabDY = 0;
+    const onWinMove = (ev) => {
+      if (!dragActive || !app.map || !pin) return;
+      const canvas = app.map.getCanvas();
+      const rect = canvas.getBoundingClientRect();
+      const ll = app.map.unproject([
+        ev.clientX - rect.left - grabDX,
+        ev.clientY - rect.top - grabDY,
+      ]);
+      pin.setLngLat(ll);
+    };
     const onWinUp = () => commitDrag();
+    const beginDrag = (ev) => {
+      document.dispatchEvent(new CustomEvent('cancel-map-long-press'));
+      if (!dragActive) {
+        dragActive = true;
+        armPinDragClickGuard(60_000);
+        if (app.map && ev && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
+          const rect = app.map.getCanvas().getBoundingClientRect();
+          const pos = app.map.project(pin.getLngLat());
+          grabDX = (ev.clientX - rect.left) - pos.x;
+          grabDY = (ev.clientY - rect.top) - pos.y;
+        } else {
+          grabDX = 0;
+          grabDY = 0;
+        }
+        window.addEventListener('pointermove', onWinMove);
+        window.addEventListener('pointerup', onWinUp);
+        window.addEventListener('mouseup', onWinUp);
+        app.map?.dragPan?.disable?.();
+        const l = pin.getLngLat();
+        placeGhostPin([l.lng, l.lat], lastPinScore);
+      }
+    };
     const commitDrag = () => {
       if (!dragActive) return;
       dragActive = false;
+      window.removeEventListener('pointermove', onWinMove);
       window.removeEventListener('pointerup', onWinUp);
       window.removeEventListener('mouseup', onWinUp);
+      app.map?.dragPan?.enable?.();
       armPinDragClickGuard(700);
       const prev = getGhostPin()?.pt;
       const prevScore = getGhostPin()?.score ?? lastPinScore;
@@ -242,14 +296,11 @@ function dropPin(pt) {
         },
       });
     };
-    pin.on('dragstart', () => {
-      dragActive = true;
-      armPinDragClickGuard(60_000);
-      window.addEventListener('pointerup', onWinUp);
-      window.addEventListener('mouseup', onWinUp);
-      const l = pin.getLngLat();
-      placeGhostPin([l.lng, l.lat], lastPinScore);
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      beginDrag(ev);
     });
+    pin.on('dragstart', () => beginDrag());
     pin.on('dragend', commitDrag);
   } else pin.setLngLat(pt);
 }

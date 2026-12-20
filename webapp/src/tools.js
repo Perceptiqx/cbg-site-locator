@@ -13,6 +13,9 @@ import { closePanel, showPoint, showFeature } from './panel.js';
 import { ROUTE_NAMES } from './sitescore.js';
 import { moneyBand, scoreBand } from './ui/score-band.js';
 
+/** Cancel a pending map long-press and hide the context menu (pin drag). */
+export let cancelMapLongPress = () => {};
+
 const PATH_LABEL = { ...ROUTE_NAMES, interim: 'Interim cascade → injection' };
 const pathLabel = mode => PATH_LABEL[mode] || mode || '–';
 const fmtNum = (v, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-IN', { maximumFractionDigits: d }) : '–');
@@ -412,13 +415,23 @@ export function initTools() {
   map.on('contextmenu', e => { e.preventDefault?.(); contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y); });
   let pressTimer;
   const clearPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+  cancelMapLongPress = () => {
+    clearPress();
+    document.getElementById('ctx')?.classList.remove('show');
+  };
+  document.addEventListener('cancel-map-long-press', cancelMapLongPress);
+  const pressOnPin = (ev) => !!ev?.originalEvent?.target?.closest?.('.drop-pin, .maplibregl-marker');
   map.on('touchstart', e => {
     if (e.points.length !== 1) return;
+    if (pressOnPin(e)) return;
     pressTimer = setTimeout(() => contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y), 600);
   });
   // Pointer long-press (mouse / pen) — same 600 ms as touch; cancel on drag.
+  // Pin drags last longer than 600 ms on a slow pointer; opening the menu mid-drag
+  // steals map mousemove and the drop-pin never leaves the original spot.
   map.on('mousedown', e => {
     if (e.originalEvent?.button !== 0) return;
+    if (pressOnPin(e)) return;
     const start = e.point;
     clearPress();
     pressTimer = setTimeout(() => contextMenu([e.lngLat.lng, e.lngLat.lat], e.point.x, e.point.y), 600);
@@ -438,6 +451,10 @@ export function initTools() {
     map.on('mouseup', onUp);
   });
   ['touchend', 'touchmove', 'movestart'].forEach(ev => map.on(ev, clearPress));
+  window.addEventListener('pointermove', (ev) => {
+    if (!pressTimer) return;
+    if (Math.hypot(ev.movementX || 0, ev.movementY || 0) > 0) clearPress();
+  });
   // Ignore the mouseup→click that ends a long-press so the menu is not instantly dismissed.
   document.addEventListener('click', e => {
     if (Date.now() - ctxOpenedAt < 450) return;
