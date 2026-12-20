@@ -9,6 +9,7 @@
 - **Bundle:** site analysis, bank pack and heavy extras load on demand. Point-in-mandal lookup moved to `/api/place?kind=mandal` so the 3 MB boundary file is not downloaded for scoring. Hobby stays at 12 serverless routes. Boot constants keep `feedstock_library.json` out of the initial JS chunk.
 - **Rain and livestock deadlines:** 10-year rainfall is fetched through `/api/landcover?kind=rain` with a server retry, so a slow Open-Meteo archive call cannot surface as a browser timeout. A failed livestock Overpass lookup returns HTTP 200 with `partial` and `ok: false`; the panel still shows the source as unavailable.
 - **Warm reopen:** the analysis chunk starts loading when the map is explored or a coordinate is typed. Live score inputs start before the first paint. The panel shows `Checking live sources…` until those inputs are in, then scores once instead of rebuilding every tab on the first empty pass.
+- **Entry paths while checking:** the checking shell keeps the peek button and every analysis tab, including the Napier land toggle and catchment radius. The pin is written to the URL immediately so Back/Forward still restores sites A then B.
 
 ## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
 

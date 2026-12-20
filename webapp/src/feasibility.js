@@ -176,10 +176,36 @@ export function mountFeasibility(el, pt, opts = {}) {
   const paintChecking = () => {
     if (!isActive()) return;
     const checking = 'Checking live sources…';
-    el.innerHTML = `<div class="m88-shell"><div class="m88-peek" data-feature="shell-peek"><div class="m88-peek-verdict">${checking}</div><span class="m88-peek-score m88-num">—<small>/100</small></span></div><section data-analysis-view="decision" role="tabpanel" aria-label="Decision"><div data-feature="decision-verdict" class="m88-hero"><h1>${checking}</h1><p>Score, band and verdict appear when the score inputs are in.</p></div></section></div>`;
+    const wait = '<p>Score, band and verdict appear when the score inputs are in.</p>';
+    // Keep sheet chrome and every analysis tab while sources load. Entry paths
+    // open Supply / Site / Compare before the score is in, and phone/tablet
+    // must be able to raise the peek. Score stays hidden until score inputs are in.
+    const radii = [10, 15, 20, 25, 30, 40, 50];
+    const custom = Number.isFinite(I.radius) && !radii.includes(I.radius);
+    const siteRadius = `<div class="m88-card m88-radius" data-feature="site-radius"><label>Catchment
+    <select data-m88-radius aria-label="Catchment radius">${radii.map(r => `<option value="${r}"${r === I.radius ? ' selected' : ''}>${r} km</option>`).join('')}<option value="custom"${custom ? ' selected' : ''}>Custom</option></select></label></div>`;
+    const supplyActions = `<div class="m88-actions" data-feature="supply-map-actions">
+      <button type="button" class="m88-btn" data-m88-action="toggle-napier-land" data-feature="supply-napier-toggle">Napier land</button>
+      <button type="button" class="m88-btn" data-fit-site data-m88-action="fit-site">Fit catchment</button>
+      <button type="button" class="m88-btn" data-m88-action="map-layers">Map layers</button>
+    </div>`;
+    const panels = [
+      ['decision', 'Decision', `<div data-feature="decision-verdict" class="m88-hero"><h1>${checking}</h1>${wait}</div>`],
+      ['ledger', 'Score ledger', wait],
+      ['money', 'Money', wait],
+      ['site', 'Delivery & site', `${siteRadius}${wait}`],
+      ['supply', 'Napier supply', `${supplyActions}${wait}`],
+      ['insights', 'Insights', wait],
+      ['checks', 'Checks & evidence', wait],
+      ['compare', 'Compare', wait],
+      ['workings', 'Show workings', wait],
+    ];
+    el.innerHTML = `<div class="m88-shell"><div class="m88-peek" data-feature="shell-peek" role="button" tabindex="0" aria-label="Expand analysis sheet"><div class="m88-peek-copy"><div class="m88-peek-verdict">${checking}</div><span class="m88-peek-score m88-num">—<small>/100</small></span></div></div>${tabsHTML(selectedView)}${panels.map(([id, label, body]) => `<section data-analysis-view="${id}" role="tabpanel" aria-label="${label}">${body}</section>`).join('')}</div>`;
     unwireResponsive?.();
     unwireResponsive = wireResponsiveShell(el);
     if (typeof document?.getElementById === 'function') openSheet(document.getElementById('panel'));
+    applyAnalysisView(el, selectedView);
+    syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||null,zoom:app.map?.getZoom?.()});
   };
   const render = () => {
     if (!isActive()) return;

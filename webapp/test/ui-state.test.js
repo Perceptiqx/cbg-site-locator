@@ -30,7 +30,7 @@ test('the live five-screen shell keeps the site tools, source details and editab
  setup();
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
  ui.mountFeasibility(e,[80.314,17.314],{analysis:{score:80},offtakeHTML:'<p>Supplier network fixture</p>'});
- await waitForPanel(e,/data-m88-tab="decision"/);
+ await waitForPanel(e,/Supplier network fixture/);
  try{
   assert.match(e.innerHTML,/<div class="m88-shell">/);
   assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);

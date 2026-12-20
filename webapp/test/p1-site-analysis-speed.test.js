@@ -256,3 +256,17 @@ test('rain lookup failure is 200 partial and is not cached', async () => {
     rainTest.reset();
   }
 });
+
+test('checking shell keeps peek, tabs, Napier toggle, radius and URL sync', () => {
+  const src = fs.readFileSync(path.join(HERE, '../src/feasibility.js'), 'utf8');
+  const paint = src.slice(src.indexOf('const paintChecking'), src.indexOf('const render ='));
+  assert.match(paint, /role="button"/);
+  assert.match(paint, /tabsHTML\(selectedView\)/);
+  assert.match(paint, /data-m88-action="toggle-napier-land"/);
+  assert.match(paint, /data-m88-radius/);
+  assert.match(paint, /\['compare', 'Compare'/);
+  assert.match(paint, /data-analysis-view="\$\{id\}"/);
+  assert.match(paint, /applyAnalysisView\(el, selectedView\)/);
+  assert.match(paint, /syncAtlasState\(\{pin:pt,tab:selectedView/);
+  assert.doesNotMatch(paint, /decision-gauge-score/);
+});
