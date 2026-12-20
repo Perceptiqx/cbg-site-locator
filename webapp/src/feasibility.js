@@ -45,7 +45,7 @@ import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} f
 import {applyTabPreset} from './map-tab-presets.js';
 import {paintDelta,getGhostPin} from './pin-compare.js';
 import {syncAtlasState, parseAtlasState, pinsEqual} from './map-url-state.js';
-import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, applyRegistryVisibility, getMapMode, MAP_MODE} from './map-modes.js';
+import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, siteCameraMovedSinceFrame, applyRegistryVisibility, getMapMode, MAP_MODE} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
@@ -141,7 +141,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
-  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';render();};
+  const pinFrameKey = siteFrameKey(pt);
+  // Same pin remount (drag re-score) keeps the user's zoom. New pin / first open frames once.
+  let fitDone = framedPinKey === pinFrameKey && getMapMode() === MAP_MODE.site;
+  // Radius change must reframe even if the camera already left the opening overview.
+  let frameForced = false;
+  const keepMovedCamera = () => !frameForced && siteCameraMovedSinceFrame();
+  const markFramed = () => { fitDone = true; framedPinKey = pinFrameKey; frameForced = false; };
+  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';frameForced=true;render();};
   el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon);document.removeEventListener('pointercancel', releasePanelRender);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
@@ -152,10 +159,6 @@ export function mountFeasibility(el, pt, opts = {}) {
     view.groups = new Set(fv.groups);
   };
   applyFocusPrefs();
-  const pinFrameKey = siteFrameKey(pt);
-  // Same pin remount (drag re-score) keeps the user's zoom. New pin / first open frames once.
-  let fitDone = framedPinKey === pinFrameKey && getMapMode() === MAP_MODE.site;
-
   let pointerHeld = false;
   let renderPending = false;
   const holdPanelRender = () => { pointerHeld = true; };
@@ -252,7 +255,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     try{
       applyRegistryVisibility();
       // Frame once per pin (and after radius change). Live re-renders must not undo zoom/pan.
-      if(!fitDone){autoFrameSite();fitDone=true;framedPinKey=pinFrameKey;}
+      // A zoom or pan that landed before this first render stays.
+      if(!fitDone){if(!keepMovedCamera())autoFrameSite();markFramed();}
     }catch{/* map / DOM stubs in unit tests */}
     syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
@@ -473,7 +477,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const fingerprint = [live.livestock, live.industries, live.utilities, industryFilter.category, industryFilter.role, live.land, live.gw, live.osm, I.radius, JSON.stringify(I.farmParcels), JSON.stringify(I.plantParcel), view.land, [...view.groups].sort().join(',')];
     if (!force && mapFingerprint && fingerprint.every((v, i) => v === mapFingerprint[i])) return;
     mapFingerprint = fingerprint;
-    const fit = !fitDone; fitDone = true; if (fit) framedPinKey = pinFrameKey;
+    const fit = !fitDone && !keepMovedCamera(); if (!fitDone) markFramed();
     showFocus(pt, I.radius, { industries: { records: currentIndustryRows(live, pt, I.radius).filter(r => (industryFilter.category === 'all' || r.profile.category === industryFilter.category) && (industryFilter.role === 'all' || r.profile.role === industryFilter.role)) }, utilities: live.utilities, livestock: live.livestock, land: live.land, gw: live.gw, osm: { ...live.osm, industries: [] }, farms: I.farmParcels, plantParcel: I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
@@ -767,7 +771,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const label=el.querySelector('.m88-custom');label.hidden=false;label.querySelector('input').focus();return;
     }
     if(t.hasAttribute('data-rad-custom')||t.hasAttribute('data-m88-radius')){
-      landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';render();return;
+      landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';frameForced=true;render();return;
     }
     if(t.dataset.m88Compare){
       if(t.dataset.m88Compare==='left')compareLeft=t.value;
@@ -994,7 +998,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-import-farms')) el.querySelector('[data-farms-file]').click();
     else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
     else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
-    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; framedPinKey=''; render(); }
+    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; framedPinKey=''; frameForced = true; render(); }
     else if(b.hasAttribute('data-land-explorer')){landView.enabled=!landView.enabled;landView.selected=null;render();}
     else if(b.dataset.breakdown){
       switchView('workings');

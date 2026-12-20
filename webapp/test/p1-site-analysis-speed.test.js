@@ -23,6 +23,8 @@ import { loadFixture } from './golden/load-fixture.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
 import { GAIL_OFFTAKE, SNAPSHOT_STALE_DAYS, COMPRESSION_PAY, OFFTAKE_COSTING_81, APTG_GRID_BBOX, APTG_TILE_DEG, GRID_CELL_M } from '../src/config/boot-constants.js';
 import { GAIL_OFFTAKE as GAIL_FROM_MODEL } from '../src/config/model-config.js';
+import { app } from '../src/app.js';
+import { autoFrameSite, enterSiteMode, exitSiteMode, siteCameraMovedSinceFrame } from '../src/map-modes.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -291,4 +293,42 @@ test('same-site remount keeps layers chrome, camera and the painted analysis she
   assert.match(main, /const analysisWasActive = siteAnalysisActive\(\)/);
   assert.match(main, /!measure\.on && !analysisWasActive/);
   assert.match(main, /confirmLeaveAnalysis\(\{ nextPt: clickLngLat \}\)/);
+  const feasibility = fs.readFileSync(path.join(HERE, '../src/feasibility.js'), 'utf8');
+  const modes = fs.readFileSync(path.join(HERE, '../src/map-modes.js'), 'utf8');
+  assert.match(modes, /export function siteCameraMovedSinceFrame/);
+  assert.match(feasibility, /siteCameraMovedSinceFrame/);
+  assert.match(feasibility, /if\(!fitDone\)\{if\(!keepMovedCamera\(\)\)autoFrameSite\(\);markFramed\(\);\}/);
+  assert.match(feasibility, /const fit = !fitDone && !keepMovedCamera\(\)/);
+});
+
+test('a zoom after the site auto-frame is treated as a moved camera', () => {
+  let zoom = 9.2;
+  let center = { lng: 80.24327, lat: 16.88711 };
+  app.map = {
+    fitBounds() {},
+    setPadding() {},
+    resize() {},
+    jumpTo({ center: next, zoom: z }) {
+      center = { lng: next[0], lat: next[1] };
+      zoom = z;
+    },
+    getZoom: () => zoom,
+    getCenter: () => center,
+    getSource: () => ({ setData() {} }),
+    getLayer: () => null,
+    setLayoutProperty() {},
+    setPaintProperty() {},
+    addSource() {},
+    addLayer() {},
+    on() {},
+    getBounds: () => ({ contains: () => false }),
+  };
+  enterSiteMode([80.24327, 16.88711], { frame: true });
+  autoFrameSite();
+  assert.equal(siteCameraMovedSinceFrame(), false);
+  zoom = 13.4;
+  center = { lng: 80.366, lat: 16.918 };
+  assert.equal(siteCameraMovedSinceFrame(), true);
+  exitSiteMode();
+  assert.equal(siteCameraMovedSinceFrame(), false);
 });

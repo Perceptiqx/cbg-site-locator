@@ -38,6 +38,8 @@ const SYNTHETIC_LAYERS = [
 
 let mode = MAP_MODE.explore;
 let sitePt = null;
+/** Camera recorded by the last autoFrameSite. A later zoom or pan must not be undone by a late first frame. */
+let lastAutoFrame = null;
 let exploreRail = null;
 let searchBtn = null;
 let legendEl = null;
@@ -773,6 +775,35 @@ export function autoFrameSite(_extraCoords = []) {
       map.jumpTo?.({ center: sitePt, zoom: 10.5 });
     } catch { /* stub */ }
   }
+  try {
+    const c = map.getCenter?.();
+    const lon = Number.isFinite(c?.lng) ? c.lng : sitePt[0];
+    const lat = Number.isFinite(c?.lat) ? c.lat : sitePt[1];
+    lastAutoFrame = { lon, lat, zoom: map.getZoom?.() || 0 };
+  } catch {
+    lastAutoFrame = { lon: sitePt[0], lat: sitePt[1], zoom: 10.5 };
+  }
+}
+
+/**
+ * True when the camera has left the last site auto-frame.
+ * Opening a site frames the 25 km ring, then the analysis chunk may finish later.
+ * A zoom or pan in that gap is intentional; the late first frame must keep it.
+ */
+export function siteCameraMovedSinceFrame() {
+  const map = app.map;
+  if (!lastAutoFrame || !map?.getCenter) return false;
+  try {
+    const z = map.getZoom?.() || 0;
+    if (Math.abs(z - lastAutoFrame.zoom) > 0.15) return true;
+    const c = map.getCenter();
+    const lon = Number.isFinite(c?.lng) ? c.lng : c?.[0];
+    const lat = Number.isFinite(c?.lat) ? c.lat : c?.[1];
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+    return km([lastAutoFrame.lon, lastAutoFrame.lat], [lon, lat]) > 0.4;
+  } catch {
+    return false;
+  }
 }
 
 export function enterExploreMode() {
@@ -949,6 +980,7 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
 }
 
 export function exitSiteMode() {
+  lastAutoFrame = null;
   clearRings();
   clearSiteOverlays();
   clearNapierSite();
