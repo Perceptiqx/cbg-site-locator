@@ -25,15 +25,18 @@ test('the live five-screen shell keeps the site tools, source details and editab
  try{
   assert.match(e.innerHTML,/<div class="m88-shell">/);
   assert.match(e.innerHTML,/data-m88-tab="decision" aria-current="page"/);
-  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','todo','workings']);
+  assert.deepEqual([...e.innerHTML.matchAll(/data-analysis-view="(\w+)"/g)].map(x=>x[1]),['decision','ledger','money','site','supply','insights','checks','compare','workings']);
+  assert.doesNotMatch(e.innerHTML,/data-m88-tab="todo"/);
   const section=id=>e.innerHTML.split(`data-analysis-view="${id}"`)[1].split('data-analysis-view=')[0];
   assert.match(section('site'),/Supplier network fixture/);
   for(const key of ['feed','dung','mix','sources','farms','delivery','water','power','checks','land-intelligence'])assert.ok(section('site').includes(`data-sec="${key}"`),key);
   for(const feature of ['data-auto-reset','data-analysis-progress','data-score-proof','data-ai-box','data-sec="strategy"','data-sec="pricestack"','data-sec="evidence"'])assert.ok(section('workings').includes(feature),feature);
   assert.match(section('money'),/data-m88-sizes/);assert.match(section('money'),/data-k="interestPct"/);
+  assert.match(section('checks'),/data-feature="checks-evidence"/);
+  assert.match(section('checks'),/data-m88-todo=/);
   const t={dataset:{m88Todo:'verify:economics'},checked:true};
   e.onchange({target:t});
-  assert.match(section('todo'),/data-m88-todo="verify:economics"[^>]+checked/);
+  assert.match(section('checks'),/data-m88-todo="verify:economics"[^>]+checked/);
   assert.equal(e._scenario.inputs.evidence.todos['verify:economics'].done,true);
   assert.notEqual(e._scenario.inputs.manualOverrides.plantCapexCr,true);
   assert.equal(data.has('cbg-atlas:userSites'),false);
@@ -123,6 +126,33 @@ test('government industry leads appear with source precision and cannot auto-con
  globalThis.fetch=async url=>{const u=String(url);if(u.includes('/api/place?'))return Response.json({district:'Khammam',state:'Telangana'});if(u.includes('/api/industries?')&&!u.includes('kind=utilities'))return Response.json({records:[record],sources:[{id:'apiic',status:'updated',records:1}],summary:{mapped:1}});if(u.includes('/api/industry-utilities?')||u.includes('kind=utilities'))return Response.json({substations:[],lines:[],gas:[],water:[],sources:[]});throw Error('Fixture offline');};
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
  try{for(let i=0;i<60&&!e.innerHTML.includes('Fixture Dairy');i++)await new Promise(r=>setTimeout(r,20));assert.match(e.innerHTML,/Fixture Dairy/);assert.match(e.innerHTML,/industrial plot boundary point/);assert.match(e.innerHTML,/Procurable surplus: unquantified/);assert.match(e.innerHTML,/data-industry-category/);assert.equal(e._scenario.inputs.evidence.feedstock,undefined);}finally{e._dispose();}
+});
+test('Decision repaints after a pointer hold that overlapped a live source render',async()=>{
+ setup();
+ let onDown=null,onUp=null;
+ document.addEventListener=(type,fn)=>{if(type==='pointerup')onUp=fn;};
+ document.removeEventListener=()=>{};
+ const e={isConnected:true,innerHTML:'',addEventListener(type,fn){if(type==='pointerdown')onDown=fn;},removeEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[80.41,17.41],{analysis:{score:80}});
+ try{
+  assert.equal(typeof onDown,'function');
+  assert.equal(typeof onUp,'function');
+  // Let a source failure queue the 60 ms render, then hold the pointer across that timer.
+  await new Promise(r=>setTimeout(r,20));
+  onDown();
+  await new Promise(r=>setTimeout(r,120));
+  const held=e.innerHTML.split('data-analysis-view="decision"')[1].split('data-analysis-view=')[0];
+  assert.match(held,/Checking live sources/);
+  onUp();
+  let decision='';
+  for(let i=0;i<40;i++){
+    await new Promise(r=>setTimeout(r,50));
+    decision=e.innerHTML.split('data-analysis-view="decision"')[1].split('data-analysis-view=')[0];
+    if(!/Checking live sources/.test(decision)&&/data-feature="decision-gauge-score"/.test(decision))break;
+  }
+  assert.doesNotMatch(decision,/Checking live sources/);
+  assert.match(decision,/data-feature="decision-gauge-score"/);
+ }finally{e._dispose();}
 });
 test('live loads share one request across callers, honour per-caller aborts, and retry transient failures once',async()=>{
  setup();let calls=0,upstream=null,release;

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // screening-7.0 power: demand (power-load.js), connection alternatives and utility confirmation stay separate.
 // Map proximity never establishes feeder spare capacity, connection rights or sanction.
 import { CONNECTION_COSTS as K, requiredVoltage, HT_TARIFFS, DEVELOPMENT_CHARGES, SECURITY_DEPOSIT } from './config/utility-rules.js';

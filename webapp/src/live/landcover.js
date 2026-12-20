@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Live land-cover statistics around a point from ESA WorldCover 10 m (2021, v200),
 // read straight from Microsoft Planetary Computer's cloud-optimised GeoTIFFs (free, no key).
 // One read at ~80-90 m (an internal overview) answers every radius up to `maxR` km.

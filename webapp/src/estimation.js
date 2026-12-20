@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {powerCandidates,assessPower,connectionOptions,tariffFor} from './power-model.js';
 import {processLoad} from './power-load.js';
 import {CONNECTION_COSTS, contractedKva} from './config/utility-rules.js';

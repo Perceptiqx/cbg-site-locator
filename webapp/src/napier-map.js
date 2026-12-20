@@ -37,6 +37,9 @@ function classFilter() {
   return ['in', ['get', 'class'], ['literal', ['green', 'amber']]];
 }
 
+/** Napier H3 fill / cell / smooth layer ids (not the procurement zone outline). */
+export const NAPIER_HEX_LAYER_IDS = Object.freeze([FILL, LINE, SMOOTH, PLOTS]);
+
 function syncLayerVisibility() {
   const map = app.map;
   if (!map) return;
@@ -44,6 +47,7 @@ function syncLayerVisibility() {
   const on = landOn();
   const cells = on && z >= ZOOM_CELLS;
   const smooth = on && z < ZOOM_CELLS;
+  // Hex/grid stay layout visibility 'none' unless Supply "Napier land" is on.
   if (map.getLayer(FILL)) {
     map.setLayoutProperty(FILL, 'visibility', cells ? 'visible' : 'none');
     map.setPaintProperty(FILL, 'fill-opacity', 0.4);
@@ -59,14 +63,37 @@ function syncLayerVisibility() {
   if (map.getLayer(SMOOTH)) {
     map.setLayoutProperty(SMOOTH, 'visibility', smooth && map.getSource(SRC_SMOOTH) ? 'visible' : 'none');
   }
+  if (map.getLayer(PLOTS)) {
+    map.setLayoutProperty(PLOTS, 'visibility', on ? 'visible' : 'none');
+  }
   if (map.getLayer(ZONE_LINE)) {
     map.setLayoutProperty(ZONE_LINE, 'visibility', zoneOn() ? 'visible' : 'none');
+  }
+}
+
+/** Count rendered Napier hex/grid features in the current viewport (0 when land toggle off). */
+export function queryRenderedNapierHexCount(map = app.map) {
+  if (!map?.queryRenderedFeatures || !map.getLayer) return 0;
+  const layers = NAPIER_HEX_LAYER_IDS.filter((id) => {
+    if (!map.getLayer(id)) return false;
+    try {
+      return (map.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none';
+    } catch {
+      return false;
+    }
+  });
+  if (!layers.length) return 0;
+  try {
+    return map.queryRenderedFeatures({ layers }).length;
+  } catch {
+    return 0;
   }
 }
 
 async function paintSmoothRaster(geojson) {
   const map = app.map;
   if (!map) return;
+  if (typeof document === 'undefined') return; // Node unit tests — no canvas
   const job = ++smoothJob;
   const feats = (geojson?.features || []).filter(f => {
     const c = f.properties?.class;
@@ -146,6 +173,10 @@ async function paintSmoothRaster(geojson) {
 function ensureLayers() {
   const map = app.map;
   if (!map) return;
+  if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) {
+    map.once?.('load', () => { try { ensureLayers(); } catch { /* */ } });
+    return;
+  }
   if (!map.getSource(SRC)) {
     map.addSource(SRC, { type: 'geojson', data: EMPTY });
     map.addLayer({
@@ -172,8 +203,9 @@ function ensureLayers() {
       id: ZONE_LINE, type: 'line', source: SRC_ZONE,
       layout: { visibility: zoneOn() ? 'visible' : 'none' },
       paint: {
+        // Board 9: procurement-zone outline green 2.5 px.
         'line-color': '#0b8043',
-        'line-width': 2.0,
+        'line-width': 2.5,
         'line-opacity': 0.95,
       },
     });
@@ -243,29 +275,58 @@ export function setNapierShowExcluded(on) {
 export function setNapierLandVisible(on) {
   app.visible._napierLand = !!on;
   ensureLayers();
+  if (on) {
+    if (parkedGeo?.features?.length && !(lastGeo?.features?.length)) {
+      lastGeo = parkedGeo;
+      parkedGeo = null;
+      app.map?.getSource?.(SRC)?.setData?.(lastGeo);
+    }
+    paintSmoothRaster(lastGeo);
+  } else {
+    parkNapierHex();
+  }
   syncLayerVisibility();
-  if (on) paintSmoothRaster(lastGeo);
-  store.set('visible', app.visible);
+  // Never persist Napier land across reloads — strip before writing visible bag.
+  persistVisibleWithoutNapierLand();
 }
 
 export function setNapierZoneVisible(on) {
   app.visible._napierZone = !!on;
   ensureLayers();
   syncLayerVisibility();
-  store.set('visible', app.visible);
+  persistVisibleWithoutNapierLand();
+}
+
+function persistVisibleWithoutNapierLand() {
+  const bag = { ...(app.visible || {}) };
+  delete bag._napierLand;
+  store.set('visible', bag);
 }
 
 export function setNapierLandData(geojson, zoneGeoJSON) {
   ensureLayers();
   const map = app.map;
   if (!map) return;
-  lastGeo = geojson || EMPTY;
-  map.getSource(SRC)?.setData(lastGeo);
-  map.getSource(SRC_ZONE)?.setData(zoneGeoJSON || EMPTY);
-  // Procurement outline stays available with the pin; H3 fill follows the Napier land toggle (default off).
+  // Procurement outline stays available with the pin; H3 fill never hits the source until toggle on.
   if (app.visible._napierZone == null) app.visible._napierZone = true;
   if (app.visible._napierLand == null) app.visible._napierLand = false;
-  paintSmoothRaster(lastGeo);
+  const incoming = geojson || EMPTY;
+  map.getSource(SRC_ZONE)?.setData(zoneGeoJSON || EMPTY);
+  if (app.visible._napierLand) {
+    lastGeo = incoming;
+    parkedGeo = null;
+    map.getSource(SRC)?.setData(lastGeo);
+    paintSmoothRaster(lastGeo);
+  } else {
+    if (incoming.features?.length) parkedGeo = incoming;
+    lastGeo = EMPTY;
+    map.getSource(SRC)?.setData(EMPTY);
+    try {
+      if (typeof map.getLayer === 'function' && map.getLayer(SMOOTH) && typeof map.removeLayer === 'function') map.removeLayer(SMOOTH);
+      if (typeof map.getSource === 'function' && map.getSource(SRC_SMOOTH) && typeof map.removeSource === 'function') map.removeSource(SRC_SMOOTH);
+    } catch { /* test doubles */ }
+    if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
+  }
   syncLayerVisibility();
 }
 
@@ -279,10 +340,46 @@ export function clearNapierLand() {
   const map = app.map;
   if (!map) return;
   lastGeo = EMPTY;
+  parkedGeo = null;
   map.getSource(SRC)?.setData?.(EMPTY);
   map.getSource(SRC_ZONE)?.setData?.(EMPTY);
   map.getSource(SRC_PLOTS)?.setData?.(EMPTY);
   try { if (typeof map.getLayer === 'function' && map.getLayer(SMOOTH) && typeof map.removeLayer === 'function') map.removeLayer(SMOOTH); } catch { /* test doubles */ }
   try { if (typeof map.getSource === 'function' && map.getSource(SRC_SMOOTH) && typeof map.removeSource === 'function') map.removeSource(SRC_SMOOTH); } catch { /* test doubles */ }
   if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
+}
+
+/** Park hex geometry so Site mode renders 0 features; zone may remain. Prefer applyNapierLandVisibility. */
+let parkedGeo = null;
+export function parkNapierHex() {
+  const map = app.map;
+  if (lastGeo?.features?.length) parkedGeo = lastGeo;
+  lastGeo = EMPTY;
+  map?.getSource?.(SRC)?.setData?.(EMPTY);
+  try {
+    if (typeof map?.getLayer === 'function' && map.getLayer(SMOOTH) && typeof map.removeLayer === 'function') map.removeLayer(SMOOTH);
+    if (typeof map?.getSource === 'function' && map.getSource(SRC_SMOOTH) && typeof map.removeSource === 'function') map.removeSource(SRC_SMOOTH);
+  } catch { /* test doubles */ }
+  if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
+  // Force layout none on hex layers.
+  for (const lid of NAPIER_HEX_LAYER_IDS) {
+    if (map?.getLayer?.(lid)) {
+      try { map.setLayoutProperty(lid, 'visibility', 'none'); } catch { /* */ }
+    }
+  }
+  syncLayerVisibility();
+}
+
+export function restoreNapierHex() {
+  if (!parkedGeo) return;
+  lastGeo = parkedGeo;
+  parkedGeo = null;
+  app.map?.getSource?.(SRC)?.setData?.(lastGeo);
+  if (landOn()) paintSmoothRaster(lastGeo);
+  syncLayerVisibility();
+}
+
+/** Count of Napier hex features currently on the map source (0 when parked / cleared). */
+export function napierHexFeatureCount() {
+  return lastGeo?.features?.length || 0;
 }

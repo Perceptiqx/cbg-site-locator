@@ -12,10 +12,7 @@ html, body {
   overflow-x: clip;
   max-width: 100%;
 }
-#layers:not(.open) {
-  visibility: hidden;
-  pointer-events: none;
-}
+/* Width collapse for closed #layers lives in style.css (avoid translateX scrollWidth). */
 .m88-export-menu:not([open]) > .m88-menu,
 .m88-more-menu:not([open]) > .m88-menu {
   display: none;
@@ -93,6 +90,20 @@ html, body {
   display: none; align-items: center; gap: 10px; padding: 10px 14px;
   border: 1px solid var(--m88-line, #E2E5DF); border-radius: 12px; background: #fff;
 }
+.m88-peek[role="button"] { cursor: pointer; }
+.m88-peek-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.m88-peek-name {
+  font-weight: 700; font-size: 15px; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.m88-peek-metrics {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline;
+  font-size: 13px; color: var(--m88-muted, #56635B);
+}
+.m88-peek-score { font-size: 18px; font-weight: 700; color: var(--m88-fg, var(--m88-ink)); }
+.m88-peek-score small, .m88-peek-margin small { font-size: 11px; font-weight: 600; margin-left: 2px; }
+.m88-peek-margin { font-weight: 700; color: var(--m88-ink); }
+.m88-peek-bank, .m88-peek-evidence { font-weight: 600; }
 .m88-peek-verdict {
   flex: 1; min-width: 0; font-weight: 600; font-size: 14px; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -208,12 +219,35 @@ html, body {
   .m88-hint { font-size: 13px; }
 }
 
-/* Peek summary on phone and tablet portrait sheets. */
+/* Peek summary only at peek snap — hide when half/full so tabs/content show. */
 @media (max-width: 1023px) and (orientation: portrait), (max-width: 639px) {
-  .m88-peek { display: flex; }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek,
+  body.m88-sheet-mode #panel.open:not([data-sheet-snap]) .m88-peek {
+    display: flex;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-peek,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="full"] .m88-peek {
+    display: none !important;
+  }
 }
 
 @media (max-width: 639px) {
+  /* Peek stays inside 28dvh on 360–390 so the strip and grab stay on screen. */
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"]:has(.m88-shell) {
+    overflow: hidden;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek {
+    flex-wrap: nowrap;
+    padding: 8px 10px;
+    margin: 2px 8px 6px;
+    max-width: calc(100% - 16px);
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek-metrics {
+    flex-wrap: nowrap;
+    gap: 6px 8px;
+    font-size: 12px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek-score { font-size: 16px; }
   body.m88-subsheet-active .m88-subsheet-open {
     position: fixed; inset: var(--m88-safe-top) 0 0 0; z-index: 30;
     margin: 0; border-radius: 0; background: var(--m88-ground, #F4F5F2);
@@ -279,17 +313,22 @@ html, body {
   }
 }
 
-/* Tablet landscape / small laptop: side panel 58% (min 560, max 720) */
+/* Tablet / small laptop: side panel max 50% so the map stays usable (UI 9.4-S). */
 @media (min-width: 1024px) and (max-width: 1279px), (min-width: 640px) and (max-width: 1023px) and (orientation: landscape) {
   body:has(#panel.open .m88-shell) #panel.open {
     left: auto; right: 0; top: 80px; bottom: 0;
-    width: clamp(560px, 58vw, 720px); max-width: min(720px, 100vw);
+    width: min(420px, 50vw, calc(100vw - 24px));
+    max-width: min(50vw, calc(100vw - 24px));
     height: auto; border-radius: 0; margin: 0;
     padding-bottom: var(--m88-safe-bottom);
     transform: none;
   }
+  body:has(#panel.open .m88-shell) #panel.open.expanded {
+    width: min(50vw, calc(100vw - 24px));
+    max-width: min(50vw, calc(100vw - 24px));
+  }
   body:has(#panel.open .m88-shell) .maplibregl-ctrl-bottom-right {
-    margin-right: calc(clamp(560px, 58vw, 720px) + 12px);
+    margin-right: calc(min(50vw, 420px) + 12px);
   }
   body:has(#panel.open .m88-shell) #panel.open .grab { display: none; }
   /* Compact chrome so Decision verdict fits without scrolling. */

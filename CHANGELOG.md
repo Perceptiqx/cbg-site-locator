@@ -1,5 +1,35 @@
 # Changelog
 
+## 9.4-S1.3 — Entry paths a–m + d2 (2026-12-20)
+
+- **entry-paths:** counted paths are search-place Penuganchiprolu, coords, map-click-analyse, feature-card-analyse, saved-site, direct-url, drag-pin ~2 km, compare-open, leave-and-pick-another, back-forward A/B, basemap-change, radius 25→15, close-reopen, plus d2. Expand/collapse stays as uncounted ui-controls (skip below 1024).
+- **assertSiteState:** Decision + numeric score, pin ≤50 m, Napier hex 0 unless toggled, legend vs panel, header/tabs, document overflow, zero pageerror — every path × five viewports. No `isVisible` guards.
+- **History:** pin changes `pushState` so Back/Forward restore sites A then B. Opening analysis hides the welcome card.
+- **Pin drag:** mouseup after dragging the drop-pin no longer fires a map click that opens Leave analysis. Frame the site once so a later zoom-in for a ~2 km drag is kept. Style-idle overlay rebuild and panel restore no longer reframe the camera.
+- **Phone peek:** compact the peek strip so it stays inside the 28dvh snap on 360–390; grab tap raises the sheet. Re-opening the same analysis keeps the raised snap.
+- **Camera:** pin-drag re-score no longer auto-frames back to the 25 km ring. Route changes rebuild overlays without reframing.
+- **Pin drag:** a slow drop-pin drag no longer opens the 600 ms map long-press menu, which previously swallowed the drag. Pointer-move keeps the pin under the cursor when map mousemove is interrupted.
+- **Remount:** live GA / source remounts keep the open analysis tab and the expanded panel width. A remount no longer closes the layers drawer, so a basemap change cannot hang on a hidden Light button.
+- **Live render:** analysis HTML is not rewritten while a pointer is down on the panel, so a Napier land click is not lost or flipped by a mid-click re-render. Same-pin remounts keep the per-site Napier toggle; closing analysis still clears it. Site-mode layer registry no longer turns Napier land back off after the user toggles it on.
+- **Decision after Compare:** a live source render that lands while a tab click is held no longer leaves the render timer stuck. After pointerup, Decision repaints and shows the score once every source check has finished.
+- **Livestock 502 recovery:** `/api/osm?parts=livestock` now uses the same two retries as other live source checks. One retry left a second 502 unrecovered, so the cow-dung source settled unavailable even when a later attempt would have succeeded.
+- **Late public-data refresh:** `refreshOnStart` remounts the open site with the pin kept, so the refresh no longer auto-frames and undoes a zoom or pan. That remount was resetting drag-pin zoom, snapping leave-and-pick back to the first site, and moving the drop-pin out from under a drag.
+- **Livestock busy window:** a cold `/api/osm?parts=livestock` miss takes one more Overpass pass before returning 502, and the client keeps retrying that 502 until the livestock source check aborts. Two client retries ended while Overpass was still busy, which left the URL at 502.
+
+## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
+
+- **Item 0 (P0):** restore `isPhoneViewport()` (&lt;640) for `framePadding`; keep `isNarrowLegendViewport()` (&lt;1024) for legend only — fixes ReferenceError on every site open. ESLint flat `no-undef`/`no-unused-vars` + CI lint. Smoke/entry-paths fail on any `pageerror` and horizontal overflow.
+- **Cascade reach ring:** straight-line radius = `maxOneWayKm / DETOUR.base` (100 / 1.35 ≈ 74 km); label from config; drawn only for `cascade` / `blend-*`.
+- **Napier legend radius:** live `analysis.inputs.radius` (I.radius), not a hard-coded 25.
+- **entry-paths:** one test per path a–m × 5 viewports (13×5) + d2; shared `assertSiteState`; saved-site via `addInitScript`; FAIL or explicit SKIP table (no soft-pass `isVisible` guards).
+
+## 9.4-S — Map modes stabilisation (2026-12-15)
+
+- **Napier land visibility:** single `napierLandDesired(mode, tab, per-site toggle)` in `napier-visibility.js`. Toggle is session/per-site only — not persisted across sites or reloads. Async `napierGridForPin` callbacks ask that function (no revive from `app.visible._napierLand`).
+- **Legend &lt;1024:** floating map legend hidden; collapsible `#panel-map-legend` inside the panel/sheet. ≥1024 unchanged (floating bottom-right).
+- **Cascade reach ring:** dashed ring at `CASCADE_PRIORS_90.maxOneWayKm` (100 km, unchanged) labelled “Cascade delivery search reach ≈ N km”; legend also lists “Napier procurement radius 25 km”.
+- **Honest smoke:** `ui94-smoke.yml` resolves preview from `deployment_status` / PR-head SHA URL (15 min fail), every PR to `dev` touching `webapp/**`, no `BRANCH_ALIAS` / branch-name gate, bypass secret required. `smoke.spec.js` + `entry-paths.spec.js` use real clicks only (no `?site=` fallback, no synthetic events / forced DOM); console 5xx not filtered.
+
 ## 9.3.1 — Sculpted repayment fixed at close (2026-12-14)
 
 - **Sculpted principal** is set once on the **base** CFADS at financial close (weights ∝ CFADS / target cover), then **scaled** so the loan is fully repaid exactly at tenor end — no faster, no balloon.

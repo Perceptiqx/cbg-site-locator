@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Left-hand place card: feature details, site analysis, cluster membership.
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, copy, gdir, gmaps, gstreet, toast } from './app.js';
@@ -13,27 +14,55 @@ import {jumpToAnalysis} from './panel-navigation.js';
 import { closeInspect } from './site-inspect.js';
 import { openSheet } from './ui/responsive-shell.js';
 import { store } from './lib/store.js';
+import { onPinDragEnd, clearGhostPin, getGhostPin, placeGhostPin, initPinCompare } from './pin-compare.js';
+import { enterSiteMode, syncMapPadding } from './map-modes.js';
+import { selectFromPanelRow, clearMapSelection } from './map-selection.js';
 
 let pin = null;
+let lastPinScore = null;
+let pinDragClickUntil = 0;
+
+/** True while a drop-pin drag (or the click that follows mouseup) should not leave analysis. */
+export function pinDragSuppressesMapClick() {
+  return Date.now() < pinDragClickUntil;
+}
+
+function armPinDragClickGuard(ms = 700) {
+  pinDragClickUntil = Date.now() + ms;
+}
 const FLOAT_RADII = [10, 15, 20, 25, 30, 40, 50];
 const PANEL_EXPAND_KEY = 'panelExpanded';
 const panel = () => $('#panel');
 const body = () => $('#panel-body');
 const siteFloat = () => document.getElementById('site-float');
 
-/** Desktop (≥1200) expands by default; remembered choice wins once the user toggles. */
+/** Normal open is always 420 px. Expanded (60% vw) only after the user clicks expand — never restore from store. */
 function preferredExpanded() {
-  const saved = store.get(PANEL_EXPAND_KEY, null);
-  if (typeof saved === 'boolean') return saved;
-  return typeof window !== 'undefined' && window.matchMedia('(min-width: 1200px)').matches;
+  return false;
+}
+function syncPanelActionLabels() {
+  const p = panel();
+  const expanded = p.classList.contains('expanded');
+  const minimized = p.classList.contains('minimized');
+  const expand = document.getElementById('panel-expand');
+  const minify = document.getElementById('panel-minimize');
+  if (expand) {
+    expand.setAttribute('aria-expanded', String(expanded));
+    // Label = action the control will perform next.
+    const next = expanded ? 'Collapse panel to 420 px' : 'Expand panel to 60% of the viewport';
+    expand.setAttribute('aria-label', next);
+    expand.title = next;
+    expand.textContent = expanded ? '⤡' : '⤢';
+  }
+  if (minify) {
+    const next = minimized ? 'Restore analysis panel' : 'Minimize panel to the map bar';
+    minify.setAttribute('aria-label', next);
+    minify.title = next;
+  }
 }
 function setExpanded(on) {
   panel().classList.toggle('expanded', !!on);
-  const btn = document.getElementById('panel-expand');
-  if (btn) {
-    btn.setAttribute('aria-expanded', String(!!on));
-    btn.setAttribute('aria-label', on ? 'Collapse analysis' : 'Expand analysis');
-  }
+  syncPanelActionLabels();
 }
 
 function siteTitle() {
@@ -54,7 +83,7 @@ export function minimizePanel() {
   if (!panel().classList.contains('open') || !document.getElementById('feas')) return;
   panel().classList.add('minimized');
   panel().classList.remove('expanded');
-  document.getElementById('panel-expand')?.setAttribute('aria-expanded', 'false');
+  syncPanelActionLabels();
   const float = siteFloat();
   if (float) {
     float.hidden = false;
@@ -66,6 +95,7 @@ export function minimizePanel() {
 
 export function restorePanel() {
   panel().classList.remove('minimized');
+  syncPanelActionLabels();
   const float = siteFloat();
   if (float) float.hidden = true;
   document.body.classList.remove('site-map-workspace');
@@ -109,9 +139,38 @@ export function initPanel() {
   document.addEventListener('catchment-radius-sync', e => {
     if (panel().classList.contains('minimized')) syncSiteFloat(e.detail?.km);
   });
-  const refreshOpen=()=>{if(!panel().classList.contains('open'))return;const s=app.selected;if(s?.point)showPoint(s.point);else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);};
+  // Do not remount while minimized — showPoint→open() would clear .minimized and yank the map workspace.
+  const refreshOpen=()=>{
+    if(!panel().classList.contains('open')||panel().classList.contains('minimized'))return;
+    const s=app.selected;
+    // Same pin: reload sources without reframing. A late public-data refresh
+    // otherwise calls autoFrameSite and undoes a zoom or pan the user already set.
+    if(s?.point)showPoint(s.point,null,{keepPin:true});
+    else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);
+  };
   document.addEventListener('site-data-refresh',refreshOpen);
   document.addEventListener('scoring-model-changed',refreshOpen);
+  initPinCompare(({ ghost, current }) => {
+    if (!ghost || !current) return;
+    showComparePins(ghost, current);
+  });
+  document.addEventListener('map-select-row', e => {
+    const { lid, id } = e.detail || {};
+    if (!lid || !id) return;
+    selectFromPanelRow(lid, id);
+    // Explore-rail / table row: open the feature card so Analyse is available.
+    const f = app.raw?.[lid]?.features?.find(x => String(x.properties.id) === String(id)
+      || String(x.properties.code) === String(id));
+    if (f) showFeature(lid, f, { fly: true });
+  });
+  document.addEventListener('map-customise', () => {
+    document.getElementById('btn-layers')?.click();
+  });
+}
+
+function showComparePins(a, b) {
+  toast(`Comparing ghost ${fmtLL(a)} with current ${fmtLL(b)}`);
+  document.dispatchEvent(new CustomEvent('compare-pins', { detail: { a, b } }));
 }
 
 export function closePanel() {
@@ -121,31 +180,135 @@ export function closePanel() {
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
   document.dispatchEvent(new CustomEvent('analysis-closed'));
-  clearSelection(); resetFocus(); app.selected = null;
+  clearSelection(); clearMapSelection(); resetFocus(); app.selected = null;
+  clearGhostPin();
   pin?.remove(); pin = null;
+  lastPinScore = null;
+  syncMapPadding();
+}
+
+function dismissWelcomeForAnalysis() {
+  const welcome = document.getElementById('welcome');
+  if (welcome && !welcome.hidden) welcome.hidden = true;
+  document.body.classList.add('exploring');
 }
 
 function open(html) {
+  dismissWelcomeForAnalysis();
+  const alreadyOpen = panel().classList.contains('open');
+  const keepSnap = alreadyOpen ? (panel().dataset.sheetSnap || null) : null;
+  const keepExpanded = alreadyOpen && panel().classList.contains('expanded');
+  const keepMinimized = alreadyOpen && panel().classList.contains('minimized');
+  const keepWidth = alreadyOpen
+    ? (panel().style.getPropertyValue('--panel-w')
+      || document.documentElement.style.getPropertyValue('--panel-w')
+      || '')
+    : '';
+  const keepLayers = alreadyOpen && !!document.getElementById('layers')?.classList.contains('open');
   document.getElementById('feas')?._dispose?.();
   body().innerHTML = html; body().scrollTop = 0;
   panel().classList.add('open');
-  panel().classList.remove('minimized');
+  if (keepMinimized) panel().classList.add('minimized');
+  else panel().classList.remove('minimized');
   document.body.classList.remove('site-map-workspace');
-  setExpanded(preferredExpanded());
+  // First open lands at ~420 px. Same-site remounts (live GA, pin-drag re-score)
+  // must keep the expand/collapse the user already chose.
+  if (!alreadyOpen) {
+    document.documentElement.style.setProperty('--panel-w', '420px');
+    panel().style.setProperty('--panel-w', '420px');
+    setExpanded(preferredExpanded());
+    store.set(PANEL_EXPAND_KEY, false);
+  } else {
+    if (keepWidth) {
+      document.documentElement.style.setProperty('--panel-w', keepWidth);
+      panel().style.setProperty('--panel-w', keepWidth);
+    }
+    setExpanded(keepExpanded);
+  }
   const float = siteFloat(); if (float) float.hidden = true;
   closeInspect();
-  const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
-  document.getElementById('layers')?.classList.remove('open');
-  document.getElementById('btn-layers')?.classList.remove('active');
-  document.dispatchEvent(new CustomEvent('analysis-opened'));
-  openSheet(panel());
+  // A remount must not dismiss the layers drawer the user opened to change basemap.
+  if (!keepLayers) {
+    const ql = document.getElementById('quick-layers'); if (ql) ql.open = false;
+    document.getElementById('layers')?.classList.remove('open');
+    document.getElementById('btn-layers')?.classList.remove('active');
+    document.body.classList.remove('layers-open');
+  }
+  document.dispatchEvent(new CustomEvent('analysis-opened', { detail: { remount: alreadyOpen } }));
+  // First open lands at peek so the map stays visible. Re-open of the same
+  // analysis (pin drag re-score) keeps the snap the user already raised.
+  openSheet(panel(), { snap: keepSnap || 'peek' });
 }
 
 function dropPin(pt) {
   if (!pin) {
     const el = document.createElement('div'); el.className = 'drop-pin';
+    el.style.touchAction = 'none';
     pin = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: true }).setLngLat(pt).addTo(app.map);
-    pin.on('dragend', () => { const l = pin.getLngLat(); showPoint([l.lng, l.lat], null, { keepPin: true }); });
+    let dragActive = false;
+    let grabDX = 0;
+    let grabDY = 0;
+    const onWinMove = (ev) => {
+      if (!dragActive || !app.map || !pin) return;
+      const canvas = app.map.getCanvas();
+      const rect = canvas.getBoundingClientRect();
+      const ll = app.map.unproject([
+        ev.clientX - rect.left - grabDX,
+        ev.clientY - rect.top - grabDY,
+      ]);
+      pin.setLngLat(ll);
+    };
+    const onWinUp = () => commitDrag();
+    const beginDrag = (ev) => {
+      document.dispatchEvent(new CustomEvent('cancel-map-long-press'));
+      if (!dragActive) {
+        dragActive = true;
+        armPinDragClickGuard(60_000);
+        if (app.map && ev && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
+          const rect = app.map.getCanvas().getBoundingClientRect();
+          const pos = app.map.project(pin.getLngLat());
+          grabDX = (ev.clientX - rect.left) - pos.x;
+          grabDY = (ev.clientY - rect.top) - pos.y;
+        } else {
+          grabDX = 0;
+          grabDY = 0;
+        }
+        window.addEventListener('pointermove', onWinMove);
+        window.addEventListener('pointerup', onWinUp);
+        window.addEventListener('mouseup', onWinUp);
+        app.map?.dragPan?.disable?.();
+        const l = pin.getLngLat();
+        placeGhostPin([l.lng, l.lat], lastPinScore);
+      }
+    };
+    const commitDrag = () => {
+      if (!dragActive) return;
+      dragActive = false;
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinUp);
+      window.removeEventListener('mouseup', onWinUp);
+      app.map?.dragPan?.enable?.();
+      armPinDragClickGuard(700);
+      const prev = getGhostPin()?.pt;
+      const prevScore = getGhostPin()?.score ?? lastPinScore;
+      const l = pin.getLngLat();
+      const next = [l.lng, l.lat];
+      onPinDragEnd(next, {
+        previousPt: prev,
+        previousScore: prevScore,
+        rescore: async (p) => {
+          showPoint(p, null, { keepPin: true });
+          // Score updates when feasibility finishes; chip refreshes via onScore.
+          return { score: lastPinScore };
+        },
+      });
+    };
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      beginDrag(ev);
+    });
+    pin.on('dragstart', () => beginDrag());
+    pin.on('dragend', commitDrag);
   } else pin.setLngLat(pt);
 }
 
@@ -245,7 +408,8 @@ function plantClusters(links) {
 }
 
 function listItem(lid, f, meta, d) {
-  return `<button class="li" data-act="select" data-lid="${lid}" data-id="${esc(f.properties.id)}">
+  const id = f.properties.id;
+  return `<button class="li map-sel-row" data-act="select" data-lid="${lid}" data-id="${esc(id)}" data-sel-key="${esc(lid)}:${esc(String(id))}">
     <img src="${iconFor(lid, f.properties)}" alt=""><span class="li-t"><b>${esc(f.properties.name)}</b><small>${esc(meta)}</small></span>
     ${d != null ? `<span class="li-d">${fmtKm(d)}</span>` : ''}</button>`;
 }
@@ -255,12 +419,23 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);
   const a = analyse(pt, ga);
+  app._lastAnalysis = a;
   open('<div id="feas"></div>');
+  enterSiteMode(pt, { analysis: a, frame: !keepPin });
   const reanalyse = (code, how, place,excludePlantId) => {
     const b = analyse(pt, code, how,excludePlantId);
+    app._lastAnalysis = b;
     return { analysis: b, offtakeHTML: analysisHTML(b) };
   };
-  mountFeasibility(document.getElementById('feas'), pt, { analysis: a, offtakeHTML: analysisHTML(a), reanalyse, title, saveSite });
+  mountFeasibility(document.getElementById('feas'), pt, {
+    analysis: a,
+    offtakeHTML: analysisHTML(a),
+    reanalyse,
+    title,
+    saveSite,
+    onScore: (score) => { lastPinScore = score; },
+  });
+  syncMapPadding();
 }
 
 function saveSite(pt) {

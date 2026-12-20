@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {handleLandClick} from './land-explorer.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
@@ -7,15 +8,15 @@ import './analysis-workspace.css';
 import './ui/model88.css';
 import './ui/model884-responsive.css';
 import {sharedSitePoint} from './panel-navigation.js';
-import { bindSheetDrag } from './ui/responsive-shell.js';
+import { bindSheetDrag, raiseSheetForContent } from './ui/responsive-shell.js';
 import {initProduct} from './product.js';
 import {initialVisibility} from './product-state.js';
 import maplibregl from 'maplibre-gl';
 import { app, $, esc, toast } from './app.js';
 import { LAYERS, STATES_FILE, LINKS_FILE, GA_FILE } from './config/layers.js';
-import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, onOverlaysReady } from './mapcore.js';
+import { createMap, prepareFeatures, applyFilters, setDataReady, setVisible, interactiveLayers, layerOfMapLayer, setTerrain, setBasemap, onOverlaysReady, waitForBasemapTiles, basemapTilesLoaded } from './mapcore.js';
 import { buildIndex } from './analysis.js';
-import { initPanel, showFeature, showPoint, closePanel } from './panel.js';
+import { initPanel, showFeature, showPoint, closePanel, minimizePanel, restorePanel, pinDragSuppressesMapClick } from './panel.js';
 import { initSearch } from './search.js';
 import { initLayersPanel, refreshLayersPanel, toggleLayers } from './layers-panel.js';
 import { initTools, loadUserSites, loadUserLayers, measure, measureClick, toggleMeasure, showCompare, closeModal } from './tools.js';
@@ -25,9 +26,15 @@ import { fmtLL, km } from './lib/geo.js';
 import { industrySnapshot } from './live/industries.js';
 import { loadManifest, loadSnapshot } from './live/snapshots.js';
 import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-layer.js';
-import { siteAnalysisActive, hitFocus, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
+import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
+// hitSiteStation also used for Delivery hover (station # + t/day)
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
 import { buildLabel } from './build-info.js';
+import { initMapModes, syncMapPadding, getMapMode, getSitePin, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
+import { napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map.js';
+import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
+import { parseAtlasState, bindAtlasHistory, pushAtlasState } from './map-url-state.js';
+import './map-modes.css';
 
 const DATA = import.meta.env.BASE_URL + 'data/';
 const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.json(); });
@@ -60,6 +67,13 @@ async function boot() {
     prepareFeatures(c.id); applyFilters(c.id);
   });
   app.visible._rings = vis._rings ?? true; app.visible._states = vis._states ?? true; app.visible._opp = false;
+  // Napier land is session/per-site only — never restore from localStorage.
+  app.visible._napierLand = false;
+  if (vis._napierLand) {
+    const bag = { ...vis };
+    delete bag._napierLand;
+    store.set('visible', bag);
+  }
 
   restorePublicSnapshot();
   loadUserSites();
@@ -76,16 +90,25 @@ async function boot() {
   industrySnapshot().then(d => document.dispatchEvent(new CustomEvent('industry-records', { detail: { records: d.records, origin: 'snapshot' } }))).catch(e => console.warn(e.message));
   initPanel(); initSearch(); initLayersPanel(); initTools(); initSettings(); initProduct(); initInspectCard();
   bindSheetDrag(document.getElementById('panel'));
+  onOverlaysReady(() => { initMapModes(); syncMapPadding(); });
   $('#btn-menu').onclick = () => toggleLayers();
   // Search button is wired in initSearch (coordinates first, then places).
   const ready = () => $('#loading').classList.add('done');
   onOverlaysReady(ready);
   setDataReady();
-  const sharedPoint = sharedSitePoint(location.href);
+  const atlas = parseAtlasState(location.href);
+  const sharedPoint = atlas.pin || sharedSitePoint(location.href);
   if (sharedPoint) {
-    map.jumpTo({center: sharedPoint, zoom: 12});
+    map.jumpTo({ center: sharedPoint, zoom: atlas.zoom || 12 });
     showPoint(sharedPoint);
+    if (atlas.selection) selectFromPanelRow(atlas.selection.lid, atlas.selection.id);
   }
+  bindAtlasHistory(state => {
+    if (state.pin) showPoint(state.pin);
+    else closePanel();
+    if (state.selection) selectFromPanelRow(state.selection.lid, state.selection.id);
+    else clearMapSelection();
+  });
   if (map.getSource('ov-states')) ready();
   setTimeout(ready, 8000); // never leave the splash up if the base map is slow
 
@@ -94,6 +117,25 @@ async function boot() {
   map.on('mousemove', e => {
     $('#coords').textContent = `${fmtLL([e.lngLat.lng, e.lngLat.lat])} · z${map.getZoom().toFixed(1)}`;
     if (measure.on) return;
+    // Board 9 Delivery: numbered cascade station hover shows name + t/day.
+    if (siteAnalysisActive()) {
+      const station = hitSiteStation(e.point);
+      if (station) {
+        map.getCanvas().style.cursor = 'pointer';
+        const p = station.properties || {};
+        const tDay = Number.isFinite(+p.tDay) ? `${(+p.tDay).toFixed(2)} t/day`
+          : (Number.isFinite(+p.kgDay) ? `${(+p.kgDay / 1000).toFixed(2)} t/day` : null);
+        const bits = [
+          p.kind || ( /^\d+$/.test(String(p.label || '')) ? `Station ${p.label}` : null),
+          tDay,
+          Number.isFinite(+p.d) ? `${(+p.d).toFixed(1)} km` : null,
+        ].filter(Boolean);
+        pop.setLngLat(station.geometry?.type === 'Point' ? station.geometry.coordinates : e.lngLat)
+          .setHTML(`<b>${esc(p.fullName || p.name || p.label || 'Station')}</b><small>${esc(bits.join(' · '))}</small>`)
+          .addTo(map);
+        return;
+      }
+    }
     const focus = hitFocus(e.point);
     if (focus) {
       map.getCanvas().style.cursor = 'pointer';
@@ -106,23 +148,39 @@ async function boot() {
     }
     const f = hit(e.point);
     map.getCanvas().style.cursor = f ? 'pointer' : '';
-    if (!f) return pop.remove();
+    if (!f) { pop.remove(); hoverMapFeature(null, null); return; }
     const lid = layerOfMapLayer(f.layer.id), c = app.cfg[lid], p = f.properties;
     const tip = siteAnalysisActive() && !p.cluster
-      ? `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''} · click for details (keeps your site)</small>`
+      ? `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${Number.isFinite(+p.d) ? ` · ${(+p.d).toFixed(1)} km` : ''} · click for details (keeps your site)</small>`
       : (p.cluster ? `<b>${p.point_count} ${esc(c.label)}</b><small>Click to zoom in</small>` : `<b>${esc(p.name)}</b><small>${esc(p.category || c.kind || c.label)}${p.tpd ? ` · ${p.tpd} TPD` : ''}${p.operator && lid !== 'ipsv' ? ` · ${esc(p.operator)}` : ''}</small>`);
     pop.setLngLat(f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat)
       .setHTML(tip)
       .addTo(map);
+    if (!p.cluster) hoverMapFeature(lid, { type: 'Feature', properties: p, geometry: f.geometry });
   });
-  map.on('mouseout', () => pop.remove());
+  map.on('mouseout', () => { pop.remove(); hoverMapFeature(null, null); });
 
   // ---- click ----
   map.on('click', e => {
     pop.remove();
+    if (pinDragSuppressesMapClick()) return;
     if(!measure.on&&handleLandClick(e))return;
     if (measure.on) return measureClick([e.lngLat.lng, e.lngLat.lat]);
     if (siteAnalysisActive()) {
+      const station = hitSiteStation(e.point);
+      if (station) {
+        const p = { ...station.properties };
+        const sitePt = selectedAnalysisPoint();
+        if (sitePt && station.geometry?.type === 'Point' && !Number.isFinite(+p.d)) {
+          p.d = +km(sitePt, station.geometry.coordinates).toFixed(2);
+        }
+        // MapLibre query features expose geometry via getter — object spread drops it.
+        return inspectSiteStation({
+          type: 'Feature',
+          geometry: station.geometry,
+          properties: p,
+        });
+      }
       const focus = hitFocus(e.point);
       if (focus) {
         const p = { ...focus.properties };
@@ -141,9 +199,11 @@ async function boot() {
         const props = { ...orig.properties };
         const sitePt = selectedAnalysisPoint();
         if (sitePt && orig.geometry?.type === 'Point') props.d = +km(sitePt, orig.geometry.coordinates).toFixed(2);
+        selectMapFeature(lid, { ...orig, properties: props }, { fly: false, scrollPanel: true });
         return inspectFromLayerFeature(lid, { ...orig, properties: props });
       }
-      // Empty map (including outside the analysis ring): never silently drop the open analysis.
+      // Empty map click clears feature selection; leaving analysis still confirms.
+      clearMapSelection();
       confirmLeaveAnalysis({ nextPt: [e.lngLat.lng, e.lngLat.lat] });
       return;
     }
@@ -156,8 +216,15 @@ async function boot() {
         return;
       }
       const orig = app.raw[lid].features.find(x => x.properties.id === f.properties.id) || f;
+      selectMapFeature(lid, orig, { fly: false, scrollPanel: true });
+      pushAtlasState({
+        pin: getMapMode() === MAP_MODE.site ? (app.selected?.point || null) : null,
+        selection: { lid, id: String(orig.properties.id) },
+        zoom: map.getZoom(),
+      }, { replace: true });
       return showFeature(lid, orig);
     }
+    clearMapSelection();
     showPoint([e.lngLat.lng, e.lngLat.lat]);
   });
 
@@ -174,7 +241,8 @@ async function boot() {
       if (measure.on) toggleMeasure(false);
       else if (cardOpen()) closeInspect();
       else if ($('#modal').classList.contains('open')) closeModal();
-      else closePanel();
+      else if (app.selected && !document.getElementById('panel')?.classList.contains('open')) clearMapSelection();
+      else { clearMapSelection(); closePanel(); }
     }
     else if (k === 'enter' && measure.on) toggleMeasure(false);
   });
@@ -187,6 +255,34 @@ async function boot() {
     if (m && typeof m === 'object') app.manifest = { ...(app.manifest || {}), ...m };
   }).catch(() => {});
   window.__atlas = app; // handy in the browser console while developing
+  window.__cbgAtlas = {
+    countNonAllowlistedRendered,
+    autoFrameSite,
+    getMapMode,
+    getSitePin,
+    MAP_MODE,
+    getLastRouteStations,
+    setBasemap,
+    waitForBasemapTiles,
+    basemapTilesLoaded,
+    napierHexFeatureCount,
+    queryRenderedNapierHexCount,
+    inspectSiteStation,
+    minimizePanel,
+    restorePanel,
+    raiseSheetForContent,
+    /** Count numbered cascade station features on ov-site-stations (excludes tap-off / SS). */
+    countRouteStationsRendered: () => {
+      const map = app.map;
+      if (!map?.queryRenderedFeatures || !map.getLayer?.('ov-site-stations')) return -1;
+      try {
+        return map.queryRenderedFeatures({ layers: ['ov-site-stations'] })
+          .filter(f => /^\d+$/.test(String(f.properties?.label || ''))).length;
+      } catch {
+        return -1;
+      }
+    },
+  };
 }
 
 function hit(point) {

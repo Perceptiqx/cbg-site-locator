@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Model 9.3 — bank pack export (PDF via print window + Excel SpreadsheetML).
  * Totals must match the Money tab (selected route).

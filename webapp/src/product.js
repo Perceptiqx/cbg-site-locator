@@ -138,7 +138,12 @@ export function initProduct() {
     render();
   };
   $('#btn-start-search').onclick = () => { $('#q').focus(); };
-  $('#btn-explore-map').onclick = () => document.body.classList.add('exploring');
+  $('#btn-explore-map').onclick = () => {
+    document.body.classList.add('exploring');
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.hidden = true;
+    document.dispatchEvent(new CustomEvent('explore-started'));
+  };
   // #btn-layers is owned by layers-panel (opens the full drawer). Do not double-bind here.
   // Keep Map layers menu and site panel from fighting for the map.
   document.addEventListener('click', e => {
@@ -152,9 +157,12 @@ export function initProduct() {
   document.addEventListener('change', e => { if (e.target.closest('#layers')) render(); });
   document.addEventListener('map-visibility', render);
   document.addEventListener('focus-prefs-changed', render);
-  document.addEventListener('analysis-opened', () => {
-    $('#quick-layers').open = false;
-    toggleLayers(false);
+  document.addEventListener('analysis-opened', (e) => {
+    // Same-site remounts keep an open layers drawer so a basemap click is not stranded.
+    if (!e.detail?.remount) {
+      $('#quick-layers').open = false;
+      toggleLayers(false);
+    }
     render();
   });
   document.addEventListener('analysis-closed', render);

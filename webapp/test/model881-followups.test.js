@@ -103,7 +103,7 @@ test('8.8.1 workings factors: plain first line, grey scale second; wrap in cell'
   assert.match(css, /\.m88-build td:last-child\s*\{[^}]*overflow-wrap:\s*anywhere/);
 });
 
-test('Model 9.0: loading hides score/verdict and shows Checking sources n/N', () => {
+test('Model 9.0: loading hides score/verdict and shows Checking live sources', () => {
   const { A, live } = pinA();
   const progress = progressWithLoading(4, 0);
   progress.complete = false;
@@ -113,7 +113,9 @@ test('Model 9.0: loading hides score/verdict and shows Checking sources n/N', ()
   assert.equal(vm.decision.outcome, null);
   assert.ok(vm.shell.sourcesLoading >= 4);
   const html = decisionHTML(vm, A);
-  assert.match(html, /Checking sources/);
+  // Decision UI copy must not present source-check n/N as Evidence (proofs/11 only).
+  assert.match(html, /Checking live sources/);
+  assert.doesNotMatch(html, /data-feature="decision-gauge-evidence"/);
   assert.doesNotMatch(html, /out of 100/);
 });
 

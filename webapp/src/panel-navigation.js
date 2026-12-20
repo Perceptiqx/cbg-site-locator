@@ -1,9 +1,8 @@
+import { buildAtlasUrl } from './map-url-state.js';
+
 // Share the location, never the browser-local scenario or its evidence.
-export function siteLink(pt, href) {
- const url = new URL(href);
- url.search = ''; url.hash = '';
- url.searchParams.set('site', [pt[1], pt[0]].join(','));
- return url.href;
+export function siteLink(pt, href, extra = {}) {
+ return buildAtlasUrl({ href, pin: pt, ...extra });
 }
 export function sharedSitePoint(href) {
  const values = new URL(href).searchParams.get('site')?.split(',');
