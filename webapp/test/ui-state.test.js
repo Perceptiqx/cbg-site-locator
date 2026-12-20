@@ -127,6 +127,33 @@ test('government industry leads appear with source precision and cannot auto-con
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};ui.mountFeasibility(e,[80.3131,17.3131],{analysis:{score:80}});
  try{for(let i=0;i<60&&!e.innerHTML.includes('Fixture Dairy');i++)await new Promise(r=>setTimeout(r,20));assert.match(e.innerHTML,/Fixture Dairy/);assert.match(e.innerHTML,/industrial plot boundary point/);assert.match(e.innerHTML,/Procurable surplus: unquantified/);assert.match(e.innerHTML,/data-industry-category/);assert.equal(e._scenario.inputs.evidence.feedstock,undefined);}finally{e._dispose();}
 });
+test('Decision repaints after a pointer hold that overlapped a live source render',async()=>{
+ setup();
+ let onDown=null,onUp=null;
+ document.addEventListener=(type,fn)=>{if(type==='pointerup')onUp=fn;};
+ document.removeEventListener=()=>{};
+ const e={isConnected:true,innerHTML:'',addEventListener(type,fn){if(type==='pointerdown')onDown=fn;},removeEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[80.41,17.41],{analysis:{score:80}});
+ try{
+  assert.equal(typeof onDown,'function');
+  assert.equal(typeof onUp,'function');
+  // Let a source failure queue the 60 ms render, then hold the pointer across that timer.
+  await new Promise(r=>setTimeout(r,20));
+  onDown();
+  await new Promise(r=>setTimeout(r,120));
+  const held=e.innerHTML.split('data-analysis-view="decision"')[1].split('data-analysis-view=')[0];
+  assert.match(held,/Checking live sources/);
+  onUp();
+  let decision='';
+  for(let i=0;i<40;i++){
+    await new Promise(r=>setTimeout(r,50));
+    decision=e.innerHTML.split('data-analysis-view="decision"')[1].split('data-analysis-view=')[0];
+    if(!/Checking live sources/.test(decision)&&/data-feature="decision-gauge-score"/.test(decision))break;
+  }
+  assert.doesNotMatch(decision,/Checking live sources/);
+  assert.match(decision,/data-feature="decision-gauge-score"/);
+ }finally{e._dispose();}
+});
 test('live loads share one request across callers, honour per-caller aborts, and retry transient failures once',async()=>{
  setup();let calls=0,upstream=null,release;
  globalThis.fetch=async(url,opts)=>{if(!String(url).includes('/api/place?'))throw new Error('Fixture offline');calls++;upstream=opts.signal;await new Promise((r,j)=>{release=r;opts.signal.addEventListener('abort',()=>j(opts.signal.reason),{once:true});});return Response.json({district:'Khammam',state:'Telangana'});};

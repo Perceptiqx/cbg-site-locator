@@ -11,6 +11,7 @@
 - **Pin drag:** a slow drop-pin drag no longer opens the 600 ms map long-press menu, which previously swallowed the drag. Pointer-move keeps the pin under the cursor when map mousemove is interrupted.
 - **Remount:** live GA / source remounts keep the open analysis tab and the expanded panel width. A remount no longer closes the layers drawer, so a basemap change cannot hang on a hidden Light button.
 - **Live render:** analysis HTML is not rewritten while a pointer is down on the panel, so a Napier land click is not lost or flipped by a mid-click re-render. Same-pin remounts keep the per-site Napier toggle; closing analysis still clears it. Site-mode layer registry no longer turns Napier land back off after the user toggles it on.
+- **Decision after Compare:** a live source render that lands while a tab click is held no longer leaves the render timer stuck. After pointerup, Decision repaints and shows the score once every source check has finished.
 
 ## 9.4-S1.1 — Cascade ring / legend / entry-paths (2026-12-15)
 

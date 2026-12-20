@@ -176,7 +176,15 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (!isActive()) return;
     // Live source ticks rewrite the panel HTML. Holding that rewrite until
     // pointerup keeps a Napier / tab click from landing on a replaced button.
-    if (pointerHeld) { renderPending = true; return; }
+    if (pointerHeld) {
+      // The queued timer has already fired. Leaving renderTimer set would make
+      // every later queueRender a no-op, so Decision would stay on
+      // "Checking live sources" after the pointer is released.
+      renderPending = true;
+      clearTimeout(renderTimer);
+      renderTimer = null;
+      return;
+    }
     clearTimeout(renderTimer);renderTimer=null;
     estimateFarms();
     const reading=captureReadingPosition(el);
