@@ -13,7 +13,8 @@ import { setSubstationsCatalog as setSS } from '../../src/estimation.js';
 import { GET as osmGET } from '../../api/osm.js';
 import { snapshotAssessment } from './golden-parity-expect.js';
 import { setCropMixData } from '../../src/crop-mix.js';
-import { readManifestFromWebRoot, resolveCropMixDistrict } from '../../src/lib/crop-mix-district.js';
+import { resolveCropMixDistrict } from '../../src/lib/crop-mix-district.js';
+import { readManifestFromWebRoot } from '../../scripts/lib/crop-mix-district-node.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '../..');

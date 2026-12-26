@@ -10,7 +10,8 @@ import { setSubstationsCatalog as setSS } from '../src/estimation.js';
 import { setGwCategoryData, gwCategoryAt } from '../src/gw-category.js';
 import { setCropMixData } from '../src/crop-mix.js';
 import { partScores100, snapshotAssessment } from '../test/helpers/golden-parity-expect.js';
-import { districtKeyFromPlace, readManifestFromWebRoot, resolveCropMixDistrict } from '../src/lib/crop-mix-district.js';
+import { resolveCropMixDistrict } from '../src/lib/crop-mix-district.js';
+import { readManifestFromWebRoot } from './lib/crop-mix-district-node.js';
 import { GET as osmGET } from '../api/osm.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
