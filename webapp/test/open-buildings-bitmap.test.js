@@ -64,6 +64,12 @@ test('openBuildingsSetbackFromLayers: incomplete with distant building → pendi
   assert.equal(r.status, 'pending');
 });
 
+test('openBuildingsSetbackFromLayers: cluster <250 m fails despite incomplete coverage', () => {
+  const r = openBuildingsSetbackFromLayers(0.025, null, { pending: true, coverageComplete: false });
+  assert.equal(r.status, 'fail');
+  assert.equal(r.pending, false);
+});
+
 test('openBuildingsSetbackStatus legacy: null pending without coverageComplete', () => {
   assert.equal(openBuildingsSetbackStatus(null, {}), 'pending');
 });

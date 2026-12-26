@@ -42,7 +42,7 @@ function main() {
   let pinsWithMissingRequired = 0;
 
   for (const p of points) {
-    const ev = evaluateSetbackFromCounts(COUNTS, p.lon, p.lat, requiredSet, { tokensByteProven: byteProven });
+    const ev = evaluateSetbackFromCounts(COUNTS, p.lon, p.lat, requiredSet);
     if (ev.setback !== 'pending') continue;
     pendingTotal++;
     const truth300 = null; // filled below if audit merged
@@ -59,7 +59,7 @@ function main() {
   const truth = JSON.parse(fs.readFileSync(path.join(HERE, '../test/data/setback-sample-1540-truth.json'), 'utf8'));
   const tMap = new Map(truth.rows.map((r) => [r.id, r.hasBuildingWithin300m]));
   for (const p of points) {
-    const ev = evaluateSetbackFromCounts(COUNTS, p.lon, p.lat, requiredSet, { tokensByteProven: byteProven });
+    const ev = evaluateSetbackFromCounts(COUNTS, p.lon, p.lat, requiredSet);
     if (ev.setback === 'pending' && tMap.get(p.id)) pendingWith300++;
   }
 

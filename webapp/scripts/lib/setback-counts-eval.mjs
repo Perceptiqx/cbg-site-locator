@@ -10,7 +10,7 @@ import {
 import {
   nearestOccupiedCellKm, openBuildingsSetbackFromLayers, bitmapTileBounds,
 } from '../../shared/open-buildings-bitmap.js';
-import { tileIdsWithinKm } from '../../src/open-buildings-tiles.js';
+import { assessBuildingsCoverage, tileIdsWithinKm } from '../../src/open-buildings-tiles.js';
 
 export const MAX_KM = 2;
 export const SEARCH_KM = MAX_KM + 0.2;
@@ -33,13 +33,20 @@ export function loadCounts(countsDir, id) {
   return arr;
 }
 
+function countsTileStatus(arr) {
+  if (!arr) return 'empty';
+  for (let i = 0; i < arr.length; i++) if (arr[i] > 0) return 'present';
+  return 'empty';
+}
+
 /**
+ * Same setback pipeline as loadOpenBuildingsNear (coverage + dual-layer bands).
  * @param {string} countsDir
  * @param {number} lon
  * @param {number} lat
  * @param {Set<string>} requiredSet mandals+2 km tile ids (bitmap index universe)
  */
-export function evaluateSetbackFromCounts(countsDir, lon, lat, requiredSet, { tokensByteProven = false } = {}) {
+export function evaluateSetbackFromCounts(countsDir, lon, lat, requiredSet) {
   const pt = [lon, lat];
   const ids = tileIdsWithinKm(pt, MAX_KM);
   const cache = new Map();
@@ -50,47 +57,57 @@ export function evaluateSetbackFromCounts(countsDir, lon, lat, requiredSet, { to
 
   const missingCountsRequired = [];
   const windowOutsideRequired = [];
-  for (const id of ids) {
-    if (requiredSet.has(id)) {
-      if (!hasCountsFile(countsDir, id)) missingCountsRequired.push(id);
-    } else {
-      windowOutsideRequired.push(id);
-    }
-  }
-
-  // Only mandal+2 km tiles must have settled counts; farther hinterland tiles are implicit empty.
-  let coverageComplete = tokensByteProven;
-  if (missingCountsRequired.length) coverageComplete = false;
-
-  let primaryCause = null;
-  if (missingCountsRequired.length) primaryCause = 'missing_counts_required_tile';
-  else if (windowOutsideRequired.length) primaryCause = 'window_tile_outside_required_set';
-  else primaryCause = null;
-
+  const statusMap = new Map();
   const tiles = [];
+
   for (const id of ids) {
+    if (!requiredSet.has(id)) {
+      windowOutsideRequired.push(id);
+      continue;
+    }
+    if (!hasCountsFile(countsDir, id)) {
+      missingCountsRequired.push(id);
+      continue;
+    }
     const c = load(id);
-    if (!c) continue;
+    const st = countsTileStatus(c);
+    statusMap.set(id, st);
+    if (st === 'empty') {
+      tiles.push({ id, status: 'empty', nx: 0, ny: 0 });
+      continue;
+    }
     const bounds = bitmapTileBounds(id);
     const { nx, ny } = gridShapeForBounds(bounds);
     const { bits: ba } = anyBitsFromCounts(id, load);
     const { bits: bc } = clusterBitsFromCounts(id, load);
-    if (!ba.some(Boolean) && !bc.some(Boolean)) continue;
+    const anySet = ba.some(Boolean);
+    const clSet = bc.some(Boolean);
+    if (!anySet && !clSet) {
+      tiles.push({ id, status: 'empty', nx: 0, ny: 0 });
+      statusMap.set(id, 'empty');
+      continue;
+    }
     tiles.push({
       id, bounds, nx, ny, status: 'present',
       bitsAny: packBitsArray(nx, ny, ba),
-      bitsCluster: bc.some(Boolean) ? packBitsArray(nx, ny, bc) : null,
+      bitsCluster: clSet ? packBitsArray(nx, ny, bc) : null,
     });
+    statusMap.set(id, 'present');
   }
 
+  const coverageComplete = assessBuildingsCoverage(ids, statusMap, tiles, { requiredSet });
   const cluster = nearestOccupiedCellKm(pt, tiles, { layer: 'cluster', maxKm: SEARCH_KM });
   const any = nearestOccupiedCellKm(pt, tiles, { layer: 'any', maxKm: SEARCH_KM });
-  let cause = primaryCause;
-  if (!tokensByteProven && !cause) cause = 's2_stream_not_byte_proven';
-  if (!cause && (cluster.pending || any.pending)) cause = 'occupancy_search_pending_cross_tile';
-  const pending = cluster.pending || any.pending || !coverageComplete;
-  const setback = openBuildingsSetbackFromLayers(cluster.km, any.km, { pending, coverageComplete });
-  if (setback.status === 'pending' && !cause) cause = 'other';
+  const gatePending = cluster.pending || any.pending || !coverageComplete;
+  const setback = openBuildingsSetbackFromLayers(cluster.km, any.km, { pending: gatePending, coverageComplete });
+
+  let cause = null;
+  if (setback.status === 'pending') {
+    if (missingCountsRequired.length) cause = 'missing_counts_required_tile';
+    else if (cluster.pending || any.pending) cause = 'occupancy_search_pending_cross_tile';
+    else if (!coverageComplete) cause = 'missing_counts_required_tile';
+    else cause = 'other';
+  }
 
   return {
     ids,

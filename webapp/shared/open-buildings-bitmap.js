@@ -91,9 +91,7 @@ export function nearestOccupiedCellKm(pt, tiles, { layer = 'cluster', maxKm = 2.
  * @returns {{ status: string, km: number|null, pending: boolean, detail?: string }}
  */
 export function openBuildingsSetbackFromLayers(clusterKm, anyKm, { pending = true, coverageComplete = false } = {}) {
-  if (pending) {
-    return { status: 'pending', km: clusterKm ?? anyKm ?? null, pending: true };
-  }
+  // T1.2 item 3: density cluster distance is decisive fail/review even if other tiles are still loading.
   if (clusterKm != null) {
     const m = clusterKm * 1000;
     if (m < 250) {
@@ -102,6 +100,9 @@ export function openBuildingsSetbackFromLayers(clusterKm, anyKm, { pending = tru
     if (m < 350) {
       return { status: 'review', km: clusterKm, pending: false, detail: 'cluster' };
     }
+  }
+  if (pending) {
+    return { status: 'pending', km: clusterKm ?? anyKm ?? null, pending: true };
   }
   if (anyKm != null && anyKm * 1000 < 350) {
     const metres = Math.round(anyKm * 1000);
