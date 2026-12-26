@@ -1,21 +1,42 @@
 /**
- * Browser loader for precomputed Open Buildings neighbourhood tiles (Model 9.0.2 setback).
- * One pin loads at most nine 0.25° tiles (pad 1).
+ * Browser loader for statewide Open Buildings 50 m occupancy bitmap tiles.
+ * Pin tile first, then neighbours within pad; budget 100 KB per pin.
  */
-import { nearestOpenBuildings } from './open-buildings.js';
+import { bitmapTileId, nearestOccupiedCellKm, openBuildingsSetbackStatus } from '../shared/open-buildings-bitmap.js';
 import { siteFetch } from './lib/request-queue.js';
 
-const DEG = 0.25;
-const MAX_BYTES_PER_PIN = 150_000;
+const TILE_DEG = 0.05;
+const MAX_BYTES_PER_PIN = 100_000;
 
 let indexCache = null;
-/** @type {Set<string> | null} */
-let indexedTileIds = null;
+/** @type {Map<string, string>} id -> status */
+let tileStatus = null;
 const tileCache = new Map();
 
 function dataUrl(path) {
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+  const base = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
   return `${base}${path.replace(/^\//, '')}`;
+}
+
+/** All neighbourhood tiles indexed as present|empty with successful reads. */
+export function assessBuildingsCoverage(ids, statusMap, tiles) {
+  let coverageComplete = true;
+  const byId = new Map(tiles.map((t) => [t.id, t]));
+  for (const id of ids) {
+    const indexed = statusMap?.has(id);
+    const idxStatus = statusMap?.get(id);
+    if (!indexed || idxStatus === 'failed') {
+      coverageComplete = false;
+      continue;
+    }
+    const t = byId.get(id);
+    if (!t || t.status === 'failed' || t.status === 'missing' || t.parseError) {
+      coverageComplete = false;
+      continue;
+    }
+    if (idxStatus === 'present' && !t.bits) coverageComplete = false;
+  }
+  return coverageComplete;
 }
 
 export async function loadBuildingsIndex() {
@@ -24,59 +45,114 @@ export async function loadBuildingsIndex() {
   const res = await siteFetch(url, () => fetch(url));
   if (!res.ok) throw new Error(`Buildings index ${res.status}`);
   indexCache = await res.json();
-  indexedTileIds = new Set((indexCache.tiles || []).map((t) => t.id));
+  tileStatus = new Map((indexCache.tiles || []).map((t) => [t.id, t.status]));
   return indexCache;
+}
+
+function orderedTileIds(cx, cy, padTiles) {
+  const ids = [];
+  for (let d = 0; d <= padTiles; d++) {
+    for (let dx = -d; dx <= d; dx++) {
+      for (let dy = -d; dy <= d; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+        ids.push(`${cx + dx}_${cy + dy}`);
+      }
+    }
+  }
+  return ids;
 }
 
 async function readTile(id) {
   if (tileCache.has(id)) return tileCache.get(id);
-  if (indexedTileIds && !indexedTileIds.has(id)) {
-    tileCache.set(id, []);
-    return [];
+  const status = tileStatus?.get(id) ?? 'missing';
+  if (status === 'empty') {
+    const empty = { id, status: 'empty', nx: 0, ny: 0 };
+    tileCache.set(id, empty);
+    return empty;
+  }
+  if (status === 'failed' || status === 'missing') {
+    const fail = { id, status: 'failed', nx: 0, ny: 0 };
+    tileCache.set(id, fail);
+    return fail;
   }
   const url = dataUrl(`data/grids/buildings/${id}.json`);
   const res = await siteFetch(url, () => fetch(url));
   if (!res.ok) {
-    tileCache.set(id, []);
-    return [];
+    const fail = { id, status: 'failed', nx: 0, ny: 0 };
+    tileCache.set(id, fail);
+    return fail;
   }
-  const tile = await res.json();
-  const cells = tile.cells || [];
-  tileCache.set(id, cells);
-  return cells;
+  let tile;
+  try {
+    tile = await res.json();
+  } catch {
+    const fail = { id, status: 'failed', nx: 0, ny: 0, parseError: true };
+    tileCache.set(id, fail);
+    return fail;
+  }
+  tile.id = id;
+  tileCache.set(id, tile);
+  return tile;
 }
 
 /**
- * @returns {Promise<{ buildings: object[], bytesLoaded: number, tileIds: string[] }>}
+ * @returns {Promise<{ buildings: object[], bytesLoaded: number, tileIds: string[], setback?: object, pending?: boolean }>}
  */
 export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}) {
   const [lon, lat] = pt;
-  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return { buildings: [], bytesLoaded: 0, tileIds: [] };
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+    return { buildings: [], bytesLoaded: 0, tileIds: [], pending: true };
+  }
   try {
     await loadBuildingsIndex();
   } catch {
-    return { buildings: [], bytesLoaded: 0, tileIds: [], error: 'Buildings index unavailable' };
+    return { buildings: [], bytesLoaded: 0, tileIds: [], error: 'Buildings index unavailable', pending: true };
   }
-  const cx = Math.floor((lon + 180) / DEG);
-  const cy = Math.floor((lat + 90) / DEG);
-  const ids = [];
-  for (let dx = -padTiles; dx <= padTiles; dx++) {
-    for (let dy = -padTiles; dy <= padTiles; dy++) ids.push(`${cx + dx}_${cy + dy}`);
-  }
+  const cx = Math.floor((lon + 180) / TILE_DEG);
+  const cy = Math.floor((lat + 90) / TILE_DEG);
+  const ids = orderedTileIds(cx, cy, padTiles);
   let bytesLoaded = 0;
-  const cells = [];
+  const tiles = [];
   for (const id of ids) {
-    const list = await readTile(id);
-    bytesLoaded += JSON.stringify(list).length;
-    if (bytesLoaded > MAX_BYTES_PER_PIN * 1.2) break;
-    for (let i = 0; i < list.length; i++) cells.push(list[i]);
+    let t;
+    try {
+      t = await readTile(id);
+    } catch {
+      t = { id, status: 'failed', nx: 0, ny: 0, parseError: true };
+    }
+    tiles.push(t);
+    if (t.bits) bytesLoaded += t.bits.length;
+    else if (t.status) bytesLoaded += 48;
+    if (bytesLoaded > MAX_BYTES_PER_PIN) break;
   }
-  const buildings = nearestOpenBuildings(pt, cells, { maxKm, limit: 60 });
-  return { buildings, bytesLoaded, tileIds: ids };
+  const coverageComplete = assessBuildingsCoverage(ids, tileStatus, tiles);
+  const occ = nearestOccupiedCellKm(pt, tiles);
+  const gatePending = occ.pending || !coverageComplete;
+  const gate = openBuildingsSetbackStatus(occ.km, { pending: gatePending, coverageComplete });
+  const buildings = [];
+  if (Number.isFinite(occ.km)) {
+    buildings.push({
+      d: occ.km,
+      km: occ.km,
+      basis: 'open_buildings',
+      source: 'Google Open Buildings 50 m grid',
+      step: 'snapshot',
+      at: pt,
+    });
+  }
+  return {
+    buildings,
+    bytesLoaded,
+    tileIds: ids,
+    setback: { km: occ.km, status: gate, pending: gate === 'pending', coverageComplete },
+    pending: gate === 'pending',
+  };
 }
 
 export function resetOpenBuildingsTileCache() {
   indexCache = null;
-  indexedTileIds = null;
+  tileStatus = null;
   tileCache.clear();
 }
+
+export { bitmapTileId };
