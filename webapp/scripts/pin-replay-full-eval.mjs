@@ -21,14 +21,19 @@ const WEB = path.resolve(HERE, '..');
 const ROOT = path.resolve(WEB, '..');
 const REPLAY = path.join(WEB, 'test/golden/fixtures/api-replay');
 
-const [, , id = 'A', label = 'HEAD'] = process.argv;
+const noGwSnap = process.argv.includes('--no-gw-snap');
+const positional = process.argv.slice(2).filter((a) => a !== '--no-gw-snap');
+const [id = 'A', label = 'HEAD'] = positional;
 const replay = JSON.parse(fs.readFileSync(path.join(REPLAY, `${id}.json`), 'utf8'));
 const map = new Map(replay.entries.map((e) => [e.k, e.body]));
 const body = (sub) => map.get([...map.keys()].find((k) => k.includes(sub))) ?? null;
 
 const fix = loadFixture(id);
-const gwPack = normalizeGwWellsPack(JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/snapshots/gw_wells_ap_tg.json'), 'utf8')));
-setGwWellsSnapshot(gwPack);
+let gwPack = null;
+if (!noGwSnap) {
+  gwPack = normalizeGwWellsPack(JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/snapshots/gw_wells_ap_tg.json'), 'utf8')));
+  setGwWellsSnapshot(gwPack);
+}
 setSubstationsCatalog(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/substations_ap_tg.geojson'), 'utf8')));
 setSS(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/substations_ap_tg.geojson'), 'utf8')));
 setGwCategoryData(
@@ -75,9 +80,13 @@ globalThis.fetch = origFetch;
 live.osm = live.osm || await osmGET(new Request(`http://local/api/osm?lat=${fix.lat}&lon=${fix.lon}`)).then((res) => res.json());
 live.buildings = { settled: true, ready: !b.pending, setback: b.setback, openBuildings: b.buildings };
 live.openBuildings = b.buildings;
-const gwSnap = gwFromSnapshot(pt, gwPack);
-live.gwWellsSnap = gwSnap;
-live.gw = { ...(live.gw || {}), stations: gwSnap.stations, fromSnapshot: true, snapshotAsOf: gwSnap.snapshotAsOf };
+if (!noGwSnap && gwPack) {
+  const gwSnap = gwFromSnapshot(pt, gwPack);
+  live.gwWellsSnap = gwSnap;
+  live.gw = { ...(live.gw || {}), stations: gwSnap.stations, fromSnapshot: true, snapshotAsOf: gwSnap.snapshotAsOf };
+} else if (gwApi) {
+  live.gw = { ...gwApi, category: gwApi.category || live.gw?.category };
+}
 
 const A = evaluateSite({ tpd: 15, scoringModel: '9.3.1', pinLandClass: live.landcoverAtPin?.class }, live, fix.analysis, null, {});
 const snap = snapshotAssessment(A);
