@@ -164,6 +164,15 @@ export function tilesForCoverage(coverage) {
   return ids.sort();
 }
 
+/** Mandal +2 km tiles plus any tile in the same bbox that touches simplified AP/TG (closes inter-mandal gaps). */
+export function tilesForBuildCoverage(mandalCoverage) {
+  const stateGeoms = loadAptgStateSimplified(mandalCoverage.marginKm ?? 2).geoms;
+  const set = new Set(tilesForCoverage(mandalCoverage));
+  const stateSlice = { geoms: stateGeoms, bbox: mandalCoverage.bbox };
+  for (const id of tilesForCoverage(stateSlice)) set.add(id);
+  return [...set].sort();
+}
+
 export function gridShape(bounds, cellM = CELL_M) {
   const midLat = (bounds.south + bounds.north) / 2;
   const mPerDegLon = KM_PER_DEG_LAT * 1000 * Math.cos(midLat * Math.PI / 180);

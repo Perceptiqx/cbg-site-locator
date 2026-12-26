@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadAptgPolygon, tilesForCoverage } from './lib/aptg-coverage.mjs';
+import { loadAptgPolygon, tilesForBuildCoverage } from './lib/aptg-coverage.mjs';
 import { evaluateSetbackFromCounts } from './lib/setback-counts-eval.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +23,7 @@ function loadProgress() {
 function main() {
   const { points } = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
   const coverage = loadAptgPolygon(2);
-  const requiredList = tilesForCoverage(coverage);
+  const requiredList = tilesForBuildCoverage(coverage);
   const requiredSet = new Set(requiredList);
   const prog = loadProgress();
 

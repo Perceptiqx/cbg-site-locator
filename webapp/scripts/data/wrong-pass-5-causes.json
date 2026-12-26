@@ -1,0 +1,52 @@
+{
+  "builtAt": "2026-12-26T15:00:00.000Z",
+  "legacyDir": ".open-buildings-counts-legacy-contaminated",
+  "note": "Legacy counts contaminated (BUG A re-seed; partial streams). Audit used legacy before quarantine.",
+  "rows": [
+    {
+      "id": "S202",
+      "rawM": 125.1,
+      "audit": { "setback": "pass", "clusterKm": 1.191, "anyKm": 1.085 },
+      "buildingInMandal": true,
+      "legacyCellAtBuilding": 0,
+      "legacyTileSum": 543,
+      "cause": "Dual-layer: raw point ≤300 m but no cluster/any layer within 350 m (isolated vs density grid). Legacy tile has buildings elsewhere; building cell count 0 (not ingested at footprint)."
+    },
+    {
+      "id": "S890",
+      "rawM": 150.1,
+      "audit": { "setback": "pass", "clusterKm": null, "anyKm": null },
+      "buildingInMandal": true,
+      "legacyCellAtBuilding": 0,
+      "legacyTileSum": 75,
+      "cause": "Empty grid at pin: legacy counts have no any/cluster occupancy in 2 km window → pass; raw truth still has Open Buildings point ≤300 m (missing cell ingest / incomplete shard merge)."
+    },
+    {
+      "id": "S910",
+      "rawM": 213.5,
+      "audit": { "setback": "pass", "clusterKm": 2.131, "anyKm": 2.075 },
+      "buildingInMandal": true,
+      "legacyCellAtBuilding": 0,
+      "legacyTileSum": 234,
+      "cause": "Isolated raw ≤300 m; nearest mapped occupancy >2 km (dual-layer pass). Building cell 0 in legacy."
+    },
+    {
+      "id": "S1002",
+      "rawM": 17.4,
+      "audit": { "setback": "pass", "clusterKm": 0.983, "anyKm": 0.711 },
+      "buildingInMandal": true,
+      "legacyCellAtBuilding": 0,
+      "legacyTileSum": 50,
+      "cause": "Severe miss: raw ~17 m but no count at building cell (tileSum 50 elsewhere). Pass is false negative vs raw truth; clean full shard merge + no polygon drop should place building on any layer."
+    },
+    {
+      "id": "S1365",
+      "rawM": 275.8,
+      "audit": { "setback": "pass", "clusterKm": 1.352, "anyKm": 0.443 },
+      "buildingInMandal": true,
+      "legacyCellAtBuilding": 0,
+      "legacyTileSum": 400,
+      "cause": "anyKm 443 m >350 m review band; raw ≤300 m isolated. Building cell 0 in legacy."
+    }
+  ]
+}
