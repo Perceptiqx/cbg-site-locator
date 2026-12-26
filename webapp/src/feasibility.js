@@ -1229,6 +1229,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
     if(!isActive())return;
     live.buildings={
+      settled: true,
       ready: !b.pending,
       openBuildings: b.buildings,
       setback: b.setback,
@@ -1236,6 +1237,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       tileIds: b.tileIds,
       bytesLoaded: b.bytesLoaded,
       pending: b.pending,
+      error: b.error,
     };
     live.openBuildings = b.buildings;
     delete live.err.buildings;

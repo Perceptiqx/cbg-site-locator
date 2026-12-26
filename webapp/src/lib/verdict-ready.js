@@ -18,7 +18,7 @@ export function scoreInputsReady({ progress, live } = {}) {
   const land = !!(live?.land || live?.err?.land);
   const osm = !!(live?.osm || live?.err?.osm);
   const place = !!(live?.place || live?.err?.place);
-  const buildings = !!(live?.buildings?.ready || live?.err?.buildings);
+  const buildings = !!(live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings);
   const gwSnap = !!(live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap);
   if (progress?.tasks?.length) {
     return cat && napier && land && osm && place && buildings && gwSnap;
@@ -31,7 +31,7 @@ export function moneyInputsFinal({ progress, live } = {}) {
   if (!scoreInputsReady({ progress, live })) return false;
   const keys = ['rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'buildings', 'gwWellsSnap'];
   return keys.every(k => {
-    if (k === 'buildings') return live?.buildings?.ready || live?.err?.buildings;
+    if (k === 'buildings') return live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings;
     if (k === 'gwWellsSnap') return live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap;
     return live?.[k] || live?.err?.[k];
   });
@@ -39,26 +39,26 @@ export function moneyInputsFinal({ progress, live } = {}) {
 
 export function stillLoadingLabels(progress, live) {
   const labels = [];
-  const names = {
+  const scoreNames = {
     place: 'Location', land: 'Land cover', osm: 'Local map', buildings: 'Open Buildings',
     napierGrid: 'Napier tiles', gwWellsSnap: 'Groundwater wells snapshot',
-    rain: 'Climate', soil: 'Soil', flood: 'Flood screen', livestock: 'Cow dung sites',
-    utilities: 'Utility GIS', industries: 'Industries', routes: 'Road routes', gw: 'Groundwater wells',
   };
-  for (const [id, label] of Object.entries(names)) {
+  if (!(live?.gw?.category?.category || live?.gwCategory?.category || live?.err?.gwCategory)) {
+    labels.push('Groundwater');
+  }
+  for (const [id, label] of Object.entries(scoreNames)) {
     if (id === 'napierGrid') {
       if (!(live?.napierGrid || live?.err?.napierGrid)) labels.push(label);
       continue;
     }
     if (id === 'buildings') {
-      if (!(live?.buildings?.ready || live?.err?.buildings)) labels.push(label);
+      if (!(live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings)) labels.push(label);
       continue;
     }
     if (id === 'gwWellsSnap') {
       if (!(live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap)) labels.push(label);
       continue;
     }
-    if (id === 'gw') continue; // live India-WRIS updates the Water detail panel only
     if (!(live?.[id] || live?.err?.[id])) labels.push(label);
   }
   for (const t of progress?.tasks || []) {
