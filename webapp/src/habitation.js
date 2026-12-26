@@ -79,16 +79,29 @@ export function habitationDistance(pt, live = {}) {
     });
   }
 
-  for (const b of openBuildingsList(live)) {
-    const d = Number.isFinite(b.d) ? b.d : buildingEdgeKm(pt, b);
-    if (d != null && Number.isFinite(d)) {
+  const obSnap = live.buildings?.setback;
+  if (obSnap && (Number.isFinite(obSnap.km) || obSnap.pending)) {
+    if (Number.isFinite(obSnap.km)) {
       candidates.push({
-        km: +d.toFixed(3), basis: 'open_buildings',
-        name: b.name || 'Open Buildings footprint',
-        kind: 'open_buildings', step: b.step || 'snapshot',
-        source: 'Google Open Buildings',
-        confidence: b.confidence ?? b.conf ?? null,
+        km: +obSnap.km.toFixed(3), basis: 'open_buildings',
+        name: 'Open Buildings 50 m grid',
+        kind: 'open_buildings', step: 'snapshot',
+        source: 'Google Open Buildings 50 m occupancy',
+        confidence: BUILDINGS_MIN_CONFIDENCE ?? 0.75,
       });
+    }
+  } else {
+    for (const b of openBuildingsList(live)) {
+      const d = Number.isFinite(b.d) ? b.d : buildingEdgeKm(pt, b);
+      if (d != null && Number.isFinite(d)) {
+        candidates.push({
+          km: +d.toFixed(3), basis: 'open_buildings',
+          name: b.name || 'Open Buildings footprint',
+          kind: 'open_buildings', step: b.step || 'snapshot',
+          source: 'Google Open Buildings',
+          confidence: b.confidence ?? b.conf ?? null,
+        });
+      }
     }
   }
 
@@ -197,6 +210,22 @@ export function setbackGate(H, cfg = HABITATION_SETBACK, field, live = null) {
       basis, km: d,
       text: 'settlement marker nearby - check on the ground',
     };
+  }
+
+  if (basis === 'open_buildings' && Number.isFinite(d)) {
+    const m = d * 1000;
+    if (m < 250) {
+      return {
+        ok: false, kind: 'setback', status: 'fail', severity: 'critical', basis, km: d,
+        text: `Mapped habitation ${d.toFixed(2)} km (${basisNote}) — within 250 m Open Buildings setback (fail).`,
+      };
+    }
+    if (m < 350) {
+      return {
+        ok: null, kind: 'setback', status: 'review', severity: 'material', basis, km: d,
+        text: `Mapped habitation ${d.toFixed(3)} km (${basisNote}) — 250–350 m band; measure on site.`,
+      };
+    }
   }
 
   if (regulatory != null && d < regulatory && DWELLING_BASES.has(basis)) {

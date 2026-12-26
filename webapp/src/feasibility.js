@@ -1228,8 +1228,16 @@ export function mountFeasibility(el, pt, opts = {}) {
   }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
   tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
     if(!isActive())return;
-    live.buildings={ready:true,openBuildings:b.buildings,fetchedAt:new Date().toISOString(),tileIds:b.tileIds,bytesLoaded:b.bytesLoaded};
-    live.openBuildings=b.buildings;
+    live.buildings={
+      ready: !b.pending,
+      openBuildings: b.buildings,
+      setback: b.setback,
+      fetchedAt: new Date().toISOString(),
+      tileIds: b.tileIds,
+      bytesLoaded: b.bytesLoaded,
+      pending: b.pending,
+    };
+    live.openBuildings = b.buildings;
     delete live.err.buildings;
     queueRender();
   }).catch(e=>failed('buildings',e));

@@ -1,4 +1,5 @@
 node_modules
+.open-buildings-counts/
 dist
 .vercel
 .DS_Store
