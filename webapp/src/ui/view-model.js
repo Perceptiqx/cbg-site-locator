@@ -459,9 +459,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     band = { ...band, label: pendingVerdict, word: pendingVerdict, verdict: pendingVerdict };
   }
   const headline = !canScore ? checkingLabel
-    : provisional ? provisionalText
     : fails ? 'Not feasible'
     : pendingVerdict ? pendingVerdict
+    : provisional ? provisionalText
     : cannotDecide ? 'Not enough evidence to decide yet.'
     : (D.feasibility?.headline || band.verdict || band.label || 'Feasible with conditions');
   const gailKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;

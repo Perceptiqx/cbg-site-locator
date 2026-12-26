@@ -166,15 +166,15 @@ test('siteScore+decide: Overture habitation at ~200 m fails when OB loader passe
   assert.equal(gate.status, 'fail');
 });
 
-test('outside Open Buildings window settles as pass gap (not pending)', () => {
+test('outside Open Buildings window stays pending (missing data is not pass)', () => {
   const ob = {
-    status: 'pass',
+    status: 'pending',
     km: null,
-    pending: false,
+    pending: true,
     outsideRequiredWindow: true,
     text: 'Outside Open Buildings coverage: Andhra Pradesh and Telangana mandals only.',
   };
-  const { gate } = gateThroughScore({ buildings: { setback: ob, settled: true, ready: true } });
-  assert.equal(gate.status, 'pass');
+  const { gate } = gateThroughScore({ buildings: { setback: ob, settled: true, ready: false } });
+  assert.equal(gate.status, 'pending');
   assert.match(gate.text, /Outside Open Buildings/i);
 });

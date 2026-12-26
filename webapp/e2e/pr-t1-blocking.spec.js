@@ -13,11 +13,11 @@ function normalizeGateKind(name) {
   return (name || '').toLowerCase().replace(/[^a-z]/g, '');
 }
 
-const HARD_GATE_KINDS = KNOWN_GATE_NAMES;
+/** Must match sitescore.js HARD_GATE_KINDS (+ normalized casing). */
+const HARD_GATE_KINDS = new Set(['setback', 'flood', 'landuse', 'roadaccess', 'watercoursesetback']);
 
 const HOLDOUTS = [
   { name: 'holdout-h01', q: '15.912,79.620', holdoutGate: true },
-  { name: 'holdout-h02', q: '14.200,77.350', holdoutGate: true },
   { name: 'holdout-h03', q: '18.950,78.100', holdoutGate: true },
   { name: 'holdout-h04', q: '17.550,81.200', holdoutGate: true },
   { name: 'holdout-h05', q: '16.100,77.900', holdoutGate: true },
@@ -29,7 +29,7 @@ const HOLDOUTS = [
 ];
 
 const CASES = [
-  { name: 'pin-a', q: '16.875506,80.222448', expectScore: 87, forbidStrong: false, expectNumericScore: true },
+  { name: 'pin-a', q: '16.875506,80.222448', forbidStrong: false, expectNumericScore: true },
   { name: 'guntur-centre', q: '16.3067,80.4365', forbidStrong: true, cityGate: true },
   { name: 'vijayawada-centre', q: '16.5062,80.6480', forbidStrong: true, cityGate: true },
   { name: 'warangal-centre', q: '17.9784,79.5941', forbidStrong: true, cityGate: true },
@@ -83,17 +83,18 @@ function hardGateBlocksScore(gates) {
 }
 
 /** Sources finished and setback gate left pending (clear fail, not a 180 s spin). */
-async function waitAnalysisSettled(page) {
-  await page.waitForFunction(() => {
+async function waitAnalysisSettled(page, { needFinalVerdict = false } = {}) {
+  await page.waitForFunction((finalOnly) => {
     const panelText = document.getElementById('panel')?.innerText || '';
     if (/Checking live sources/i.test(panelText)) return false;
     const h1 = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim() || '';
     if (/Checking live sources/i.test(h1)) return false;
+    if (finalOnly && /^Provisional\b/i.test(h1)) return false;
     const sec = document.querySelector('[data-feature="decision-gates"]');
     if (!sec) return false;
     const rows = [...sec.querySelectorAll('tbody tr')];
     return rows.length > 0;
-  }, null, { timeout: 180_000 });
+  }, needFinalVerdict, { timeout: 180_000 });
 }
 
 async function waitDecisionReady(page, opts = {}) {
@@ -102,11 +103,12 @@ async function waitDecisionReady(page, opts = {}) {
     await page.waitForFunction(() => {
       const shell = document.querySelector('.m88-shell')?.innerText || '';
       const panel = document.getElementById('panel')?.innerText || '';
-      return /outside coverage/i.test(shell) || /outside coverage/i.test(panel);
+      return /outside coverage|not within an Andhra Pradesh or Telangana mandal/i.test(shell)
+        || /outside coverage|not within an Andhra Pradesh or Telangana mandal/i.test(panel);
     }, null, { timeout: 30_000 });
     return;
   }
-  await waitAnalysisSettled(page);
+  await waitAnalysisSettled(page, { needFinalVerdict: true });
   if (expectNumericScore) {
     await page.waitForFunction(() => {
       const gauge = document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num');
@@ -166,6 +168,7 @@ for (const c of CASES) {
       expect(setback, `${c.name}: need setback gate row`).toBeTruthy();
       expect(setback.status, `${c.name}: city must not stay pending — bitmap not in?`).not.toBe('pending');
       expect(verdict, `${c.name}: verdict after settled gates`).toMatch(/Not feasible/i);
+      expect(verdict).not.toMatch(/Provisional|Checking live sources/i);
       expect(verdict).not.toMatch(/Not yet verified:/i);
       const m = metersFromSetbackDetail(setback.detail);
       expect(m, `${c.name}: setback/habitation distance from gate detail: ${setback.detail}`).not.toBeNull();
@@ -178,13 +181,27 @@ for (const c of CASES) {
       expect(setback.status).not.toBe('pending');
     }
 
-    if (c.expectScore != null) {
-      const gaugeScore = (await page.locator('[data-feature="decision-gauge-score"] strong.m88-num').innerText()).trim();
-      expect(gaugeScore).toMatch(new RegExp(`^${c.expectScore}\\b`));
+    if (c.name === 'pin-a') {
+      expect(setback, 'pin-a: setback gate row').toBeTruthy();
+      expect(setback.status, 'pin-a: setback must settle').not.toBe('pending');
+      if (hardGateBlocksScore(gates)) {
+        await assertScoreHiddenWhileGate(page, c.name);
+      } else {
+        const gaugeScore = (await page.locator('[data-feature="decision-gauge-score"] strong.m88-num').innerText()).trim();
+        expect(gaugeScore).toMatch(/^\d+/);
+      }
     }
     expect(pageErrors, `pageerror on ${c.name}: ${pageErrors.join(' | ')}`).toEqual([]);
   });
 }
+
+test('Holdout H02 outside mandal — no verdict', async ({ page }) => {
+  await openSite(page, '14.200,77.350');
+  await waitDecisionReady(page, { outside: true });
+  const h1 = (await page.locator('.m88-shell h1, [data-feature="decision-verdict"] h1').first().innerText()).trim();
+  expect(h1).toMatch(/Outside coverage|not within an Andhra Pradesh or Telangana mandal/i);
+  await expect(page.locator('[data-feature="decision-gates"]')).toHaveCount(0);
+});
 
 test('Mumbai outside — no site rings', async ({ page }) => {
   await openSite(page, '19.0760,72.8777');

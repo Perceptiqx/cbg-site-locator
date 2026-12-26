@@ -2,6 +2,9 @@
  * AP + Telangana service boundary (WGS84). Pins outside this box or at sea skip live analysis.
  */
 import { APTG_GRID_BBOX } from '../config/boot-constants.js';
+import { pointInFeature } from './geo-poly.js';
+
+export const OUTSIDE_MANDAL_MESSAGE = 'Outside coverage: not within an Andhra Pradesh or Telangana mandal.';
 
 const [MIN_LON, MIN_LAT, MAX_LON, MAX_LAT] = APTG_GRID_BBOX;
 
@@ -26,7 +29,38 @@ export function coverageRejectReason(lon, lat) {
   return null;
 }
 
-/** After reverse-geocode: AP/TG states only (bbox alone admits neighbouring Karnataka/Maharashtra edge pins). */
-export function isAptgState(state) {
-  return /andhra\s+pradesh|telangana/i.test(String(state || '').trim());
+let _mandalsFc = null;
+let _mandalsLoad = null;
+
+function dataUrl(path) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  return `${base.replace(/\/?$/, '/')}${path.replace(/^\//, '')}`;
+}
+
+/** Load ADM3 mandal polygons (browser); cached for pin-in-mandal checks. */
+export function loadAptgMandalsGeojson(fetchImpl = fetch) {
+  if (_mandalsFc) return Promise.resolve(_mandalsFc);
+  if (!_mandalsLoad) {
+    _mandalsLoad = fetchImpl(dataUrl('data/mandals_ap_tg.geojson'))
+      .then((r) => r.json())
+      .then((fc) => { _mandalsFc = fc; return fc; })
+      .catch((e) => { _mandalsLoad = null; throw e; });
+  }
+  return _mandalsLoad;
+}
+
+export function pinInAptgMandal(lon, lat, mandalsFc = _mandalsFc) {
+  if (!mandalsFc?.features?.length || !Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+  for (const f of mandalsFc.features) {
+    const st = f.properties?.state;
+    if (st !== 'Andhra Pradesh' && st !== 'Telangana') continue;
+    if (pointInFeature(lon, lat, f)) return true;
+  }
+  return false;
+}
+
+export function mandalCoverageRejectReason(lon, lat, mandalsFc) {
+  if (coverageRejectReason(lon, lat)) return null;
+  if (!mandalsFc) return null;
+  return pinInAptgMandal(lon, lat, mandalsFc) ? null : OUTSIDE_MANDAL_MESSAGE;
 }

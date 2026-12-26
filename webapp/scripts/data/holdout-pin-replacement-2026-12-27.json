@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-26T17:26:18.563Z",
+  "seed": 42,
+  "minKmFromGoldenPins": 40,
+  "note": "All holdouts H01 and H03–H10 inside mandals_ap_tg.geojson. H02 (14.200, 77.350) is outside mandals — kept as outside-coverage e2e only, not a setback holdout.",
+  "holdouts": [
+    { "id": "H01", "lat": 15.912, "lon": 79.62, "insideMandal": true },
+    { "id": "H02", "lat": 14.2, "lon": 77.35, "insideMandal": false, "role": "outside-coverage-test" },
+    { "id": "H03", "lat": 18.95, "lon": 78.1, "insideMandal": true },
+    { "id": "H04", "lat": 17.55, "lon": 81.2, "insideMandal": true },
+    { "id": "H05", "lat": 16.1, "lon": 77.9, "insideMandal": true },
+    { "id": "H06", "lat": 19.2, "lon": 79.8, "insideMandal": true },
+    { "id": "H07", "lat": 13.1, "lon": 78.6, "insideMandal": true },
+    { "id": "H08", "lat": 17.208, "lon": 79.017, "insideMandal": true },
+    { "id": "H09", "lat": 15.4, "lon": 80.1, "insideMandal": true },
+    { "id": "H10", "lat": 14.224, "lon": 79.37, "insideMandal": true }
+  ],
+  "replacements": []
+}

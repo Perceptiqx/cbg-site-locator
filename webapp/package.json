@@ -26,7 +26,8 @@
     "golden:before": "node scripts/audit-golden-snapshot.mjs test/golden/before-snapshot.json --model 8.9",
     "golden:prefetch-ob": "node scripts/prefetch-open-buildings.mjs",
     "golden:pick": "node scripts/pick-golden-farmland-pins.mjs",
-    "lint": "eslint src api"
+    "lint": "eslint src api",
+    "verify:buildings": "node scripts/verify-buildings-index.mjs"
   },
   "dependencies": {
     "geotiff": "^2.1.3",

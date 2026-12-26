@@ -37,7 +37,7 @@ function pickSample(rows, n, seed) {
 }
 
 const HOLDOUT_Q = [
-  '15.912,79.620', '14.200,77.350', '18.950,78.100', '17.550,81.200', '16.100,77.900',
+  '15.912,79.620', '18.950,78.100', '17.550,81.200', '16.100,77.900',
   '19.200,79.800', '13.100,78.600', '17.208,79.017', '15.400,80.100', '14.224,79.370',
 ];
 
@@ -58,6 +58,15 @@ async function sleep(ms) {
   await new Promise((r) => setTimeout(r, ms));
 }
 
+function osmValid(osm) {
+  return !!(osm && !osm.error && osm.parts?.places);
+}
+
+function anyOsmBuildingWithin300m(osm) {
+  const rows = osm?.buildings || [];
+  return rows.some((b) => Number.isFinite(b.d) && b.d < 0.3);
+}
+
 async function osmWithBackoff(lat, lon) {
   let delay = PAUSE_MS;
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -67,6 +76,7 @@ async function osmWithBackoff(lat, lon) {
       delay = Math.min(delay * 2, 30_000);
       continue;
     }
+    if (!res.ok) return { error: `HTTP ${res.status}` };
     return res.json();
   }
   throw new Error(`OSM rate limited for ${lat},${lon}`);
@@ -91,7 +101,7 @@ async function main() {
   const sampleRows = pickSample(rows, SAMPLE_N, SAMPLE_SEED);
 
   const points = [];
-  for (const f of fs.readdirSync(FIXTURES).filter((x) => x.endsWith('.json'))) {
+  for (const f of fs.readdirSync(FIXTURES).filter((x) => x.endsWith('.json') && x !== 'index.json')) {
     const fix = JSON.parse(fs.readFileSync(path.join(FIXTURES, f), 'utf8'));
     points.push({
       id: `golden:${f.replace('.json', '')}`,
@@ -113,6 +123,8 @@ async function main() {
 
   let osmOnly = 0;
   let apiCalls = 0;
+  let osmValidCount = 0;
+  let osmBuildingWithin300m = 0;
   for (const p of points) {
     resetOpenBuildingsTileCache();
     const pt = [p.lon, p.lat];
@@ -124,7 +136,9 @@ async function main() {
       apiCalls++;
       await sleep(PAUSE_MS);
     }
-    if (osmOnlyFail(pt, liveOb, osm)) osmOnly++;
+    if (osmValid(osm)) osmValidCount++;
+    if (anyOsmBuildingWithin300m(osm)) osmBuildingWithin300m++;
+    if (osmValid(osm) && osmOnlyFail(pt, liveOb, osm)) osmOnly++;
   }
   globalThis.fetch = origFetch;
   const out = {
@@ -136,6 +150,8 @@ async function main() {
     holdouts: HOLDOUT_Q.length,
     cities: CITY_Q.length,
     osmApiCalls: apiCalls,
+    osmResponsesValid: osmValidCount,
+    pointsWithOsmBuildingUnder300m: osmBuildingWithin300m,
     osmBuildingOnlyFail: osmOnly,
   };
   console.log(JSON.stringify(out, null, 2));

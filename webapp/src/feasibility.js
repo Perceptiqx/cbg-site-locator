@@ -56,8 +56,8 @@ import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
-import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, SCORE_TASKS} from './lib/verdict-ready.js';
-import { coverageRejectReason, isAptgState } from './lib/aptg-coverage.js';
+import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
+import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason } from './lib/aptg-coverage.js';
 import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
@@ -1135,22 +1135,8 @@ export function mountFeasibility(el, pt, opts = {}) {
   const loadCensus=()=>loadSnapshot('livestock').then(e=>{if(!isActive())return;live.livestockCensus=censusFor(e?.data,live.place);queueRender();}).catch(()=>{});
   const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
   const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;queueRender();}}).catch(e=>failed('utilities',e));
-  const settleOutOfJurisdiction = (place) => {
-    const msg = place?.state
-      ? `Outside jurisdiction: ${place.state} (Andhra Pradesh and Telangana only).`
-      : 'Outside Andhra Pradesh and Telangana jurisdiction.';
-    cancelSources();
-    for (const id of SCORE_TASKS) failed(id, new Error(msg));
-    live.place = place;
-    delete live.err.place;
-    queueRender();
-  };
   const loadPlace=()=>tracked('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;
-    if (!isAptgState(p?.state)) {
-      settleOutOfJurisdiction(p);
-      return;
-    }
     live.place = p;delete live.err.place;loadCensus();
     loadIndustries();
     const g = opts.reanalyse && gaFromPlace(p, pt);
@@ -1239,6 +1225,40 @@ export function mountFeasibility(el, pt, opts = {}) {
   function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
+  function applyGoldenReplayBag() {
+    try {
+      if (typeof sessionStorage === 'undefined' || sessionStorage.getItem('__cbg_golden_replay') !== '1') return false;
+      const bag = JSON.parse(sessionStorage.getItem('__cbg_golden_live_bag') || '{}');
+      if (bag.live && typeof bag.live === 'object') {
+        for (const [k, v] of Object.entries(bag.live)) {
+          if (v != null) live[k] = v;
+        }
+      }
+      if (bag.buildings) {
+        live.buildings = { ...bag.buildings, settled: true, ready: bag.buildings.ready !== false };
+        live.openBuildings = bag.buildings.openBuildings || live.openBuildings;
+      }
+      if (live.gw?.category && !live.gwCategory) live.gwCategory = live.gw.category;
+      if (live.openBuildings?.length && !live.buildings?.settled) {
+        live.buildings = { ...(live.buildings || {}), settled: true, ready: true, openBuildings: live.openBuildings };
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function bootLiveSources() {
+  const goldenReplay = applyGoldenReplayBag();
+  if (goldenReplay) {
+    bindNapierSite(pt);
+    if (live.napierGrid?.geojson) {
+      setNapierLandData(live.napierGrid.geojson, live.napierGrid.zoneGeoJSON);
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
+    }
+    render();
+    return;
+  }
   // Start live lookups before the first full score render so a warm reopen is not
   // blocked behind evaluateSite + tab HTML. Score still waits for the same inputs.
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;queueRender();}}).catch(()=>{});
@@ -1263,23 +1283,25 @@ export function mountFeasibility(el, pt, opts = {}) {
     delete live.err.gwWellsSnap;
     queueRender();
   }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
-  tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
-    if(!isActive())return;
-    live.buildings={
-      settled: true,
-      ready: !b.pending,
-      openBuildings: b.buildings,
-      setback: b.setback,
-      fetchedAt: new Date().toISOString(),
-      tileIds: b.tileIds,
-      bytesLoaded: b.bytesLoaded,
-      pending: b.pending,
-      error: b.error,
-    };
-    live.openBuildings = b.buildings;
-    delete live.err.buildings;
-    queueRender();
-  }).catch(e=>failed('buildings',e));
+  if (!(live.buildings?.settled || live.buildings?.ready)) {
+    tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
+      if(!isActive())return;
+      live.buildings={
+        settled: true,
+        ready: !b.pending,
+        openBuildings: b.buildings,
+        setback: b.setback,
+        fetchedAt: new Date().toISOString(),
+        tileIds: b.tileIds,
+        bytesLoaded: b.bytesLoaded,
+        pending: b.pending,
+        error: b.error,
+      };
+      live.openBuildings = b.buildings;
+      delete live.err.buildings;
+      queueRender();
+    }).catch(e=>failed('buildings',e));
+  }
   // Prompt B: Napier tiles start at pin open and never wait in the live-API queue.
   bindNapierSite(pt);
   tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})
@@ -1303,6 +1325,22 @@ export function mountFeasibility(el, pt, opts = {}) {
   done('flood',tracked('flood',s=>flood(pt,{signal:s})));
   if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
   render();
+  }
+
+  loadAptgMandalsGeojson(fetch).then((fc) => {
+    if (!isActive()) return;
+    const mandalReject = mandalCoverageRejectReason(pt[0], pt[1], fc);
+    if (mandalReject) {
+      el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(mandalReject)}</h1><p class="hint">This atlas scores CBG sites inside Andhra Pradesh and Telangana mandals only.</p></div></div>`;
+      el._dispose = () => { controller.abort(); el._token = null; };
+      return;
+    }
+    bootLiveSources();
+  }).catch((e) => {
+    if (!isActive()) return;
+    el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>Mandal coverage map unavailable</h1><p class="hint">${esc(e.message || String(e))}</p></div></div>`;
+    el._dispose = () => { controller.abort(); el._token = null; };
+  });
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

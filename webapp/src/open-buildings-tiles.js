@@ -190,11 +190,11 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
   let gatePending = cluster.pending || any.pending || !coverageComplete;
   let setback = openBuildingsSetbackFromLayers(cluster.km, any.km, { pending: gatePending, coverageComplete });
   if (cov.outsideRequiredWindow) {
-    gatePending = false;
+    gatePending = true;
     setback = {
-      status: 'pass',
+      status: 'pending',
       km: null,
-      pending: false,
+      pending: true,
       outsideRequiredWindow: true,
       text: OUTSIDE_BITMAP_TEXT,
     };
