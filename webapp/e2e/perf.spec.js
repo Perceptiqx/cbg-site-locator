@@ -12,8 +12,15 @@ import { installSameOriginBypass } from './preview-bypass.js';
 const PREVIEW = process.env.PREVIEW_URL || '';
 const SHA = (process.env.M94_SHA || process.env.GITHUB_SHA || 'local').slice(0, 12);
 const OUT = process.env.P1_PERF_DIR || path.join(process.cwd(), 'test-results', 'p1-perf');
-const PIN = { lat: 16.883371, lon: 80.249547 };
+const PIN_A = { name: 'pin-a', lat: 16.883371, lon: 80.249547 };
+/** Extra perf gates: final verdict ≤ 10 s (median of 3 cold opens). */
+const PERF_PINS = [
+  PIN_A,
+  { name: 'tz-174312', lat: 17.4312, lon: 79.1123 },
+  { name: 'holdout-h05', lat: 16.1, lon: 77.9 },
+];
 const RUNS = 3;
+const FINAL_GATE_MS = 10_000;
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, mapMs: 3000 },
   { name: 'phone', width: 390, height: 844, mapMs: 5000 },
@@ -50,15 +57,15 @@ async function dismissWelcome(page) {
   await page.locator('#welcome').waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => {});
 }
 
-async function openPinA(page) {
-  await page.locator('#q').fill(`${PIN.lat}, ${PIN.lon}`);
+async function openPin(page, { lat, lon }) {
+  await page.locator('#q').fill(`${lat}, ${lon}`);
   await page.waitForSelector('#results.show .res', { timeout: 60_000 });
   await page.locator('#results.show .res').first().click();
   await page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first()
     .waitFor({ state: 'attached', timeout: 120_000 });
 }
 
-async function measureOpen(browser, vp, { warmContext } = {}) {
+async function measureOpen(browser, vp, pin, { warmContext } = {}) {
   const context = warmContext || await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await context.newPage();
   await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -100,7 +107,7 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
     waterfallReqs.push(req);
   });
 
-  await openPinA(page);
+  await openPin(page, pin);
 
   await page.waitForFunction(() => {
     const h = document.querySelector('[data-feature="decision-verdict"] h1, .m88-peek-verdict');
@@ -199,26 +206,28 @@ async function measureOpen(browser, vp, { warmContext } = {}) {
 test.describe('P1 site analysis speed', () => {
   test.setTimeout(900_000);
 
-  for (const vp of VIEWPORTS) {
-    test(`${vp.name} ${vp.width}x${vp.height}: 3-run medians`, async ({ browser }) => {
+  for (const pin of PERF_PINS) {
+    for (const vp of VIEWPORTS) {
+      test(`${pin.name} ${vp.name} ${vp.width}x${vp.height}: 3-run medians`, async ({ browser }) => {
       fs.mkdirSync(OUT, { recursive: true });
       const cold = [];
       const warm = [];
       let lastWaterfall = [];
       for (let i = 0; i < RUNS; i++) {
-        const c = await measureOpen(browser, vp);
+        const c = await measureOpen(browser, vp, pin);
         cold.push(c);
         lastWaterfall = c.waterfall;
         const warmCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
         // Prime HTTP cache with a first open, then measure the second open in the same context.
-        const primer = await measureOpen(browser, vp, { warmContext: warmCtx });
-        const w = await measureOpen(browser, vp, { warmContext: warmCtx });
+        const primer = await measureOpen(browser, vp, pin, { warmContext: warmCtx });
+        const w = await measureOpen(browser, vp, pin, { warmContext: warmCtx });
         warm.push(w);
         await warmCtx.close();
         void primer;
       }
       const report = {
         sha: SHA,
+        pin: pin.name,
         viewport: vp,
         cold: {
           mapInteractiveMs: median(cold.map(r => r.mapInteractiveMs)),
@@ -235,19 +244,25 @@ test.describe('P1 site analysis speed', () => {
         waterfall: lastWaterfall,
         runs: { cold, warm },
       };
-      fs.writeFileSync(path.join(OUT, `perf-${SHA}-${vp.name}.json`), JSON.stringify(report, null, 2));
+      fs.writeFileSync(path.join(OUT, `perf-${SHA}-${pin.name}-${vp.name}.json`), JSON.stringify(report, null, 2));
 
       expect(report.cold.mapInteractiveMs, 'map interactive cold').toBeLessThanOrEqual(vp.mapMs);
       expect(report.cold.provisionalMs, 'provisional cold ≤ 8 s').toBeLessThanOrEqual(8000);
       expect(report.warm.provisionalMs, 'provisional warm ≤ 4 s').toBeLessThanOrEqual(4000);
+      expect(report.cold.finalMs, `${pin.name} final cold median ≤ ${FINAL_GATE_MS} ms`).toBeLessThanOrEqual(FINAL_GATE_MS);
       expect(report.cold.finalP90Ms, 'final cold p90 ≤ 20 s').toBeLessThanOrEqual(20000);
       expect(cold.every(r => !r.gwBlocked), 'groundwater must not block the verdict').toBe(true);
       const sized = lastWaterfall.filter(e => e.status >= 200 && e.status < 400);
       expect(sized.length, 'cold waterfall recorded API and data requests').toBeGreaterThan(0);
       expect(sized.every(e => e.size > 0), 'cold waterfall sizes must be non-zero').toBe(true);
-      if (vp.name === 'desktop') {
+      if (vp.name === 'desktop' && pin.name === 'pin-a') {
         expect(report.cold.jsGz, 'initial JS transfer ≤ 350000 bytes').toBeLessThanOrEqual(350000);
       }
+      if (report.cold.finalMs > FINAL_GATE_MS) {
+        const slow = [...lastWaterfall].sort((a, b) => b.durationMs - a.durationMs).slice(0, 5);
+        console.error(`${pin.name} slow sources:`, slow.map(s => `${s.request} ${s.durationMs}ms`));
+      }
     });
+    }
   }
 });

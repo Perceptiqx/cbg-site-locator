@@ -5,13 +5,22 @@ import { test, expect } from '@playwright/test';
 import { gotoDirectSite } from './direct-site-entry.js';
 import { installGoldenFixtureRoutes, killLiveSourceRoutes, killBuildingsRoutes } from './helpers/golden-fixture-routes.js';
 
+/** Keep in sync with ENGINE_SOURCES in src/lib/source-trust.js */
 const SOURCES = [
   { errKey: 'place', label: 'Location' },
   { errKey: 'land', label: 'Land cover' },
   { errKey: 'osm', label: 'Local map' },
-  { errKey: 'gw', label: 'Groundwater wells snapshot' },
-  { errKey: 'flood', label: 'Flood screen' },
   { errKey: 'buildings', label: 'Open Buildings' },
+  { errKey: 'napierGrid', label: 'Napier tiles' },
+  { errKey: 'gwCategory', label: 'Groundwater category' },
+  { errKey: 'gwWellsSnap', label: 'Groundwater wells snapshot' },
+  { errKey: 'rain', label: 'Climate' },
+  { errKey: 'soil', label: 'Soil' },
+  { errKey: 'flood', label: 'Flood screen' },
+  { errKey: 'livestock', label: 'Cow dung sites' },
+  { errKey: 'utilities', label: 'Utility GIS' },
+  { errKey: 'industries', label: 'Industries' },
+  { errKey: 'routes', label: 'Road routes' },
 ];
 
 async function waitSettled(page) {
@@ -30,6 +39,6 @@ for (const src of SOURCES) {
     await waitSettled(page);
     const body = await page.locator('#panel.open').innerText();
     expect(body).not.toMatch(/Checking live sources/i);
-    expect(body).toMatch(/Not yet verified|Not feasible|Feasible|Strong|unavailable/i);
+    expect(body).toMatch(/Not yet verified|Not feasible|Feasible|Strong|unavailable|Outside coverage/i);
   });
 }

@@ -92,18 +92,30 @@ export async function installGoldenFixtureRoutes(page, fixtureId) {
 }
 
 export async function killLiveSourceRoutes(page, errKey) {
-  await page.route('**/api/**', async (route) => {
+  await page.route('**/*', async (route) => {
     const u = route.request().url();
     const kill = (
       (errKey === 'place' && u.includes('/api/place'))
-      || (errKey === 'gw' && u.includes('/api/groundwater'))
+      || ((errKey === 'gw' || errKey === 'gwCategory') && u.includes('/api/groundwater'))
+      || (errKey === 'gwWellsSnap' && u.includes('gw_wells_ap_tg.json'))
       || (errKey === 'land' && u.includes('/api/landcover') && !u.includes('kind=flood') && !u.includes('kind=rain'))
       || (errKey === 'osm' && u.includes('/api/osm'))
-      || (errKey === 'flood' && u.includes('kind=flood'))
+      || (errKey === 'flood' && (u.includes('kind=flood') || u.includes('/api/flood')))
       || (errKey === 'rain' && u.includes('kind=rain'))
+      || (errKey === 'soil' && u.includes('/api/soil'))
+      || (errKey === 'livestock' && u.includes('/api/livestock'))
+      || (errKey === 'utilities' && u.includes('/api/utilities'))
+      || (errKey === 'industries' && u.includes('/api/industries'))
+      || (errKey === 'routes' && u.includes('/api/routes'))
+      || (errKey === 'napierGrid' && /\/data\/napier\//.test(u))
     );
     if (kill) {
-      return route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: `${errKey} disabled for test` }) });
+      const isJson = !u.includes('napier') && !u.includes('.json');
+      return route.fulfill({
+        status: 502,
+        contentType: isJson ? 'application/json' : 'text/plain',
+        body: isJson ? JSON.stringify({ error: `${errKey} disabled for test` }) : 'disabled for test',
+      });
     }
     return route.continue();
   });
