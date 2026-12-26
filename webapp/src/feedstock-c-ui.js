@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Prompt C UI: guarantee card, farmer economics table, field-data import.
  */

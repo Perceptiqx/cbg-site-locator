@@ -1,8 +1,8 @@
 // Live OpenStreetMap context around a point: Geofabrik AP/TG snapshots first, Overpass fallback.
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry,water]
 // Model 8.6: places + industry prefer Overture tiles (Overpass only as fallback).
-import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
-import {withRequestBudget} from './_lib/upstream.js';
+import { json, fail, fetchT, pointFrom, km, kmToSegment, coordCacheKey, CACHE_7D } from './_lib/util.js';
+import {withRequestBudget, requestSignal} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
 import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
 import { inferVoltages, GATI_SHAKTI_PLACEHOLDER } from '../shared/voltage-inference.js';
@@ -181,7 +181,7 @@ async function handle(request) {
   }
 
   const runPart=async([part,q],i)=>{
-   const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
+   const key=coordCacheKey(pt)+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
 
    // Snapshot-first for power/water/roads — tiled 0.25° extracts; never mark ✗ when tiles exist.
@@ -221,6 +221,16 @@ async function handle(request) {
 
    try{const value=await overpass(q,i,part,pt);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
    catch(e){
+     // Livestock-only has no snapshot fallback. A cold instance with no cache returns 502,
+     // so take one more Overpass pass while the request budget is still open.
+     if(part==='livestock'&&!old&&!requestSignal()?.aborted){
+       try{
+         const value=await overpass(q,i+3,part,pt);
+         partCache.set(key,{value,t:Date.now()});
+         if(partCache.size>150)partCache.delete(partCache.keys().next().value);
+         return {status:'fulfilled',value};
+       }catch(e2){e=e2;}
+     }
      // Prefer extract over Overpass failure (never ✗) — but not when Overpass was forced (?overpass=1 / tests).
      if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
        const snap = await querySnapshot(pt, part, { states });
@@ -246,7 +256,12 @@ async function handle(request) {
   const results=new Array(parts.length);let cursor=0;
   await Promise.all([0,1].map(async()=>{while(cursor<parts.length){const i=cursor++;results[i]=await runPart(parts[i],i);}}));
   const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,fromSnapshot:!!results[i].value.fromSnapshot,...results[i].value,data:undefined,_snap:undefined}:{ok:false,error:results[i].reason.message}]));
-  if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  if(!results.some(r=>r.status==='fulfilled')){
+    const livestockOnly=parts.length===1&&parts[0][0]==='livestock';
+    // Livestock is an optional source check. A 200 partial keeps smoke honest on unrecovered 5xx
+    // while the Water/Supply panels still show the lookup as unavailable.
+    if(!livestockOnly)return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  }
   const els=results.flatMap(r=>r.status==='fulfilled'&&!r.value.fromSnapshot?(r.value.data?.elements||[]):[]);
 
   const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], buildings = [], wantLivestock = parts.some(([k]) => k === 'livestock');
@@ -418,5 +433,6 @@ async function handle(request) {
     livestock: dedupeLivestock(livestock).sort(byD).slice(0, 150),
     industryCount: industries.length, industryTruncated: industries.length>60,
     industries: industries.sort(byD).slice(0, 60),
-  }, { cache: !want && allSnapPartsOk && Object.values(status).every(s => s.ok) ? 43200 : 0 });
+    partial: !(allSnapPartsOk && Object.values(status).every(s => s.ok)),
+  }, { cache: !want && allSnapPartsOk && Object.values(status).every(s => s.ok) ? CACHE_7D : 0, swr: CACHE_7D });
 }

@@ -1,7 +1,7 @@
 // Map engine: sources, layers, filters, selection, base maps, terrain.
 import maplibregl from 'maplibre-gl';
 import { app, toast } from './app.js';
-import { BASEMAPS, DEM, FONT, FONT_BOLD } from './config/basemaps.js';
+import { BASEMAPS, LIGHT_BASEMAP_FALLBACKS, DEFAULT_BASEMAP_ID, DEM, FONT, FONT_BOLD } from './config/basemaps.js';
 import { HOME_BOUNDS, CLUSTER_RADIUS_KM } from './config/layers.js';
 import { registerIcon, installIconHandler } from './lib/icons.js';
 import { circle, km } from './lib/geo.js';
@@ -15,26 +15,117 @@ const overlay = { rings: EMPTY, userRings: [], opp: EMPTY, sel: EMPTY, selLines:
 const listeners = new Set();
 export const onOverlaysReady = fn => listeners.add(fn);
 
+/** Module-scoped so setBasemap can clear confirmation while a new style loads. */
+let basemapConfirmed = false;
+let rescueIdx = 0;
+let fellBack = false;
+
+function pickBasemap(id) {
+  return BASEMAPS.find(b => b.id === id)
+    || BASEMAPS.find(b => b.id === DEFAULT_BASEMAP_ID)
+    || BASEMAPS.find(b => b.id === 'light')
+    || BASEMAPS[0];
+}
+
+/** True when the active style has at least one rendered base tile / vector layer (not blank offline). */
+export function basemapTilesLoaded(map = app.map) {
+  if (!map?.isStyleLoaded?.()) return false;
+  if (app.basemap === 'blank') return false;
+  try {
+    const style = map.getStyle?.();
+    const sources = style?.sources || {};
+    const hasTileSource = Object.values(sources).some(s => s && (s.type === 'vector' || s.type === 'raster'));
+    if (!hasTileSource) return false;
+    // Prefer loaded() when MapLibre exposes it; otherwise style-loaded + tile source is enough.
+    if (typeof map.areTilesLoaded === 'function') return map.areTilesLoaded();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wait until basemap tiles are present, or reject after `ms` (default 5 s).
+ * Used by smoke / preview e2e — never treats blank offline as success.
+ */
+export function waitForBasemapTiles(ms = 5000, map = app.map) {
+  const start = Date.now();
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      if (basemapTilesLoaded(map)) return resolve(true);
+      if (Date.now() - start >= ms) {
+        return reject(new Error(`Basemap tiles not loaded within ${ms} ms (basemap=${app.basemap})`));
+      }
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
 // ---------- map ----------
 export function createMap(container) {
-  const bm = BASEMAPS.find(b => b.id === store.get('basemap')) || BASEMAPS[0];
+  // Restore OpenFreeMap liberty default from working `dev` (20d6382). Never start on OpenTopo / blank /
+  // light-raster (that was only a false rescue from overlay "Cannot style …" races).
+  const stored = store.get('basemap');
+  const preferDefault = !stored || stored === 'terrain' || stored === 'blank' || stored === 'light-raster';
+  const bm = pickBasemap(preferDefault ? DEFAULT_BASEMAP_ID : stored);
   app.basemap = bm.id;
+  if (preferDefault) store.set('basemap', DEFAULT_BASEMAP_ID);
   const map = new maplibregl.Map({
     container, style: bm.style, bounds: HOME_BOUNDS, fitBoundsOptions: { padding: 30 }, hash: 'v', maxPitch: 75,
     attributionControl: { compact: true }, fadeDuration: 150, dragRotate: true,
   });
   app.map = map;
   installIconHandler(map);
-  map.on('style.load', addOverlays);
-  let fellBack = false;
+  basemapConfirmed = false;
+  rescueIdx = 0;
+  fellBack = false;
+  // Style document loaded ⇒ stop rescue. Overlay add races must not abandon streets/light.
+  map.on('style.load', () => {
+    basemapConfirmed = true;
+    addOverlays();
+  });
   map.on('error', e => {
-    const msg = String(e?.error?.message || '');
-    if (!map.isStyleLoaded() && !fellBack && app.basemap !== 'blank') {
-      fellBack = true; console.warn('Base map failed:', msg);
-      setBasemap('blank', false);
-      toast("Couldn't load that base map. Showing the offline map instead.", 4000);
+    const msg = String(e?.error?.message || e?.error || '');
+    // Overlay / layer races must never trip basemap rescue (prior `/style/` and
+    // generic "Failed to fetch" matches abandoned OpenFreeMap for light-raster).
+    if (/non-existing layer|does not exist|Layer .+ does not exist|source .+ does not exist|\bov-|\bli-/i.test(msg)) {
+      return;
+    }
+    // Once the style document has loaded (or tiles are on screen), keep it.
+    if (basemapConfirmed || basemapTilesLoaded(map)) {
+      basemapConfirmed = true;
+      return;
+    }
+    // Only the *style document* failing while still loading — not arbitrary tile 404s.
+    const styleDocFail = /openfreemap\.org\/styles|basemaps\.cartocdn\.com|\/styles\/(?:liberty|positron|dark)/i.test(msg)
+      && /Failed to fetch|AJAXError|CORS|NetworkError|404|Unable to (?:parse|download)|load/i.test(msg);
+    const styleFail = styleDocFail
+      || /Failed to (?:load|fetch) style|Unable to parse.*style|AJAXError.*style/i.test(msg);
+    if (!fellBack && !map.isStyleLoaded() && styleFail && app.basemap !== 'blank') {
+      const next = LIGHT_BASEMAP_FALLBACKS.find(
+        (id, i) => i >= rescueIdx && id !== app.basemap && id !== 'light-raster',
+      );
+      rescueIdx += 1;
+      if (next) {
+        console.warn('Base map failed:', msg, '→', next);
+        try {
+          setBasemap(next, false, { rescue: true });
+          toast("Couldn't load that base map. Switched to a light backup.", 3500);
+          return;
+        } catch { /* try next light fallback */ }
+      }
+      // Never auto-rescue to light-raster / blank — stay on last streets|light attempt.
+      fellBack = true;
+      console.warn('Base map failed (staying on light style):', msg);
+      toast("Couldn't load that base map. Still on a light map style.", 4000);
     }
   });
+  // Soft assert: tiles should appear within 5 s; log only (smoke e2e hard-asserts).
+  setTimeout(() => {
+    if (basemapTilesLoaded(map)) basemapConfirmed = true;
+    else console.warn('Basemap tiles not confirmed within 5 s', app.basemap);
+  }, 5000);
   return map;
 }
 
@@ -102,12 +193,22 @@ function addOverlays() {
 
   // distance rings the user adds
   src('ov-rings', ringsFC());
-  map.addLayer({ id: 'ov-rings', type: 'line', source: 'ov-rings', layout: { visibility: app.visible._rings === false ? 'none' : 'visible' }, paint: { 'line-color': ['coalesce', ['get', 'color'], '#202124'], 'line-width': 1.3, 'line-dasharray': [4, 3], 'line-opacity': 0.7 } });
+  // Board 9: 10/25 km rings — dark-grey 1.5 px dashed with small labels.
+  map.addLayer({
+    id: 'ov-rings', type: 'line', source: 'ov-rings',
+    layout: { visibility: app.visible._rings === false ? 'none' : 'visible' },
+    paint: {
+      'line-color': ['coalesce', ['get', 'color'], '#5f6368'],
+      'line-width': 1.5,
+      'line-dasharray': [4, 3],
+      'line-opacity': 0.9,
+    },
+  });
   map.addLayer({
     id: 'ov-rings-label', type: 'symbol', source: 'ov-rings', layout: {
       visibility: app.visible._rings === false ? 'none' : 'visible',
-      'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 11, 'symbol-spacing': 400,
-    }, paint: { 'text-color': '#3c4043', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
+      'symbol-placement': 'line', 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 10, 'symbol-spacing': 360,
+    }, paint: { 'text-color': '#5f6368', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
   });
 
   // site focus: dim outside the analysis radius, land shading inside it
@@ -177,7 +278,8 @@ export function addDataLayer(id) {
   const ids = [];
   const add = (l, before) => { map.addLayer({ ...l, layout: { ...(l.layout || {}), visibility: vis } }, before); ids.push(l.id); };
   map.addSource(s, c.cluster
-    ? { type: 'geojson', data: app.view[id], cluster: true, clusterRadius: 42, clusterMaxZoom: 10 }
+    // Wider radius + cluster through z11 so ~100 km Explore shows count bubbles, not lone B glyphs.
+    ? { type: 'geojson', data: app.view[id], cluster: true, clusterRadius: id === 'plants' ? 64 : 42, clusterMaxZoom: id === 'plants' ? 11 : 10 }
     : { type: 'geojson', data: app.view[id] });
   const labelText = c.labelField ? ['step', ['zoom'], '', c.labelMinzoom ?? 10, ['coalesce', ['get', c.labelField], '']] : '';
   const textPaint = { 'text-color': '#202124', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
@@ -207,7 +309,7 @@ export function addDataLayer(id) {
         'circle-stroke-width': ['case', hollow, 2.6, 1.6],
       },
     });
-    if (c.labelField) add({ id: s + '-label', type: 'symbol', source: s, filter: ['!', ['has', 'point_count']], layout: { 'text-field': labelText, 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 }, paint: textPaint });
+    if (c.labelField) add({ id: s + '-label', type: 'symbol', source: s, filter: ['!', ['has', 'point_count']], layout: { 'text-field': labelText, 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 8, 'text-allow-overlap': false }, paint: textPaint });
   } else {
     const site = id === 'sites';
     if (c.cluster) {
@@ -215,11 +317,16 @@ export function addDataLayer(id) {
       add({ id: s + '-count', type: 'symbol', source: s, filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FONT_BOLD, 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
     }
     add({
-      id: s, type: 'symbol', source: s, ...(c.cluster ? { filter: ['!', ['has', 'point_count']] } : {}), layout: {
+      id: s, type: 'symbol', source: s,
+      ...(c.cluster ? { filter: ['!', ['has', 'point_count']] } : {}),
+      // Explore board 8: unclustered plant B glyphs only from z11; clusters cover regional scale.
+      ...(id === 'plants' ? { minzoom: 11 } : {}),
+      layout: {
         'icon-image': ['get', '_icon'], 'icon-anchor': ['coalesce', ['get', '_anchor'], 'center'],
         'icon-allow-overlap': true, 'icon-ignore-placement': site, 'symbol-sort-key': site ? 0 : 1,
-        'text-field': labelText, 'text-font': site ? FONT_BOLD : FONT, 'text-size': site ? 13 : 11,
-        'text-anchor': 'top', 'text-offset': [0, site ? 0.25 : 0.9], 'text-optional': true, 'text-max-width': 10,
+        'text-field': labelText, 'text-font': site ? FONT_BOLD : FONT, 'text-size': site ? 12 : 11,
+        'text-anchor': 'top', 'text-offset': [0, site ? 0.25 : 0.9], 'text-optional': true, 'text-max-width': 8,
+        'text-allow-overlap': false,
         'text-allow-overlap': site,
       }, paint: { ...textPaint, 'text-halo-width': site ? 2.2 : 1.6, 'text-color': site ? '#a50e0e' : '#202124' },
     }, map.getLayer('ov-measure-line') ? 'ov-measure-line' : undefined);
@@ -240,11 +347,17 @@ export function setVisible(id, on) {
   const ids = id === '_opp' ? ['ov-opp']
     : id === '_rings' ? ['ov-rings', 'ov-rings-label']
     : id === '_states' ? ['ov-states-fill', 'ov-states-line']
-    : id === '_napierLand' ? ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-zone-line']
+    : id === '_napierLand' ? ['ov-napier-land-fill', 'ov-napier-land-line', 'ov-napier-smooth-img']
+    : id === '_napierZone' ? ['ov-napier-zone-line']
     : layerIds[id] || [];
-  for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
-  store.set('visible', app.visible);
-  document.dispatchEvent(new CustomEvent('map-visibility'));
+  if (map?.getLayer) {
+    for (const l of ids) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+  }
+  // Napier land is session/per-site only — never persist across reloads.
+  const bag = { ...(app.visible || {}) };
+  delete bag._napierLand;
+  store.set('visible', bag);
+  if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('map-visibility'));
 }
 
 export function interactiveLayers() {
@@ -256,8 +369,8 @@ export const layerOfMapLayer = lid => Object.keys(layerIds).find(id => layerIds[
 function ringsFC() {
   return { type: 'FeatureCollection', features: overlay.userRings };
 }
-export function addRing(center, r, color = '#d93025') {
-  overlay.userRings.push(circle(center, r, { label: `${r} km`, color }));
+export function addRing(center, r, color = '#d93025', label) {
+  overlay.userRings.push(circle(center, r, { label: label || `${r} km`, color }));
   app.map.getSource('ov-rings')?.setData(ringsFC());
   if (app.visible._rings === false) setVisible('_rings', true);
 }
@@ -289,8 +402,15 @@ export const areaAround = (c, r = CLUSTER_RADIUS_KM) => circle(c, r);
 export function setMeasure(fc) { overlay.measure = fc; app.map.getSource('ov-measure')?.setData(fc); }
 
 // ---------- base maps & terrain ----------
-export function setBasemap(id, remember = true) {
+export function setBasemap(id, remember = true, { rescue = false } = {}) {
   const bm = BASEMAPS.find(b => b.id === id); if (!bm) return;
+  // Manual picker resets the rescue chain; rescue steps must not.
+  if (!rescue) {
+    rescueIdx = 0;
+    fellBack = false;
+  }
+  // Wait for the next style.load before treating the map as confirmed again.
+  basemapConfirmed = false;
   app.basemap = id; if (remember) store.set('basemap', id);
   app.map.setStyle(bm.style); // overlays are re-added on 'style.load'
   document.dispatchEvent(new CustomEvent('basemap', { detail: id }));

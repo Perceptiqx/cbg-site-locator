@@ -50,9 +50,9 @@ test('a confirmed zero buyer acceptance scores zero, independently of GA residua
  assert.equal(a.parts.offtake.v,0);assert.equal(a.parts.offtake.high,0);const b=siteScore({estimates:E,analysis:{score:100,ga:{residual:0}},offtakeCoverage:0,evidence:{offtake:true}});assert.equal(a.score,b.score);
 });
 test('legacy links open the new screens; both navigation bars track the sole visible view',()=>{
- for(const [id,view] of Object.entries({summary:'decision',overview:'decision',feed:'site',power:'site',sources:'site',score:'todo',workbench:'money',investment:'money',pricestack:'workings',strategy:'workings'}))assert.equal(viewFor(id),view);
+ for(const [id,view] of Object.entries({summary:'decision',overview:'decision',feed:'site',power:'site',sources:'site',score:'checks',todo:'checks',workbench:'money',investment:'money',pricestack:'workings',strategy:'workings'}))assert.equal(viewFor(id),view);
  const make=dataset=>({dataset,attrs:{},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];},classList:{toggle(){}}});
- const views=['decision','money','site','todo','workings'];
+ const views=['decision','money','site','checks','workings'];
  const nodes=views.map(analysisView=>make({analysisView})),tabs=views.map(m88Tab=>make({m88Tab})),outer=['overview','economics','feed','score','workings'].map(panelJump=>make({panelJump}));
  const el={querySelectorAll:s=>s.includes('m88')?tabs:nodes,closest:()=>({querySelectorAll:()=>outer})};
  for(const view of views){

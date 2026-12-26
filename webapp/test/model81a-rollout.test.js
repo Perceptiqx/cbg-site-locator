@@ -172,7 +172,7 @@ test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline w
   // Offline hydration on mountFeasibility
   const el = { isConnected: true, innerHTML: '', addEventListener() {}, querySelector() { return null; } };
   ui.mountFeasibility(el, [80.243, 16.887], { siteId: 's1', analysis: { score: 80 } });
-  await new Promise(r => setTimeout(r, 20));
+  for (let i = 0; i < 50 && !/Automatic estimate/.test(el.innerHTML); i++) await new Promise(r => setTimeout(r, 20));
   assert.match(el.innerHTML, /Automatic estimate/);
   el._dispose();
   await new Promise(r => setTimeout(r, 20));

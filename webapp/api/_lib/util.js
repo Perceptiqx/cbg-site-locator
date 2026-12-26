@@ -2,17 +2,45 @@
 import {upstream,requestSignal} from './upstream.js';
 export const UA = 'cbg-siting-atlas/1.0 (Harivi Agro CBG siting research)';
 
-export function json(data, { status = 200, cache = 0 } = {}) {
+export const CACHE_7D = 604800;
+export const CACHE_1D = 86400;
+
+/** CDN / memory cache key: coordinates rounded to 0.01°. Computation still uses the original point. */
+export function roundCoord(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+export function coordCacheKey(pt) {
+  const [lon, lat] = Array.isArray(pt) ? pt : [pt.lon, pt.lat];
+  return `${roundCoord(lon).toFixed(2)},${roundCoord(lat).toFixed(2)}`;
+}
+
+export function isPartialResponse(data) {
+  if (!data || typeof data !== 'object') return false;
+  if (data.partial === true || data.stale === true || data.error) return true;
+  if (Array.isArray(data.errors) && data.errors.length) return true;
+  if (data.ok === false) return true;
+  if (Array.isArray(data.providerFailures) && data.providerFailures.length) return true;
+  if (data.parts && Object.values(data.parts).some(p => p && p.ok === false)) return true;
+  if (Array.isArray(data.sources) && data.sources.some(s => s && ['unavailable', 'partial', 'stale', 'limited'].includes(s.status))) return true;
+  return false;
+}
+
+export function json(data, { status = 200, cache = 0, swr } = {}) {
+  const cacheable = status === 200 && cache > 0 && !isPartialResponse(data);
+  const ttl = cacheable ? cache : 0;
+  const revalidate = swr == null ? ttl : swr;
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'cache-control': cache ? `public, max-age=60, s-maxage=${cache}, stale-while-revalidate=${cache}` : 'no-store',
+      'cache-control': ttl
+        ? `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=${revalidate}`
+        : 'no-store',
     },
   });
 }
 
-export const fail = (message, status = 400) => json({ error: message }, { status });
+export const fail = (message, status = 400) => json({ error: message, partial: true }, { status });
 
 export async function fetchT(url, opts = {}, ms = 20000) {
   const ctl = new AbortController();

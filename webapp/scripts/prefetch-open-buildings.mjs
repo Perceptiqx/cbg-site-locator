@@ -30,8 +30,17 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 // Town centres for the golden set (exclude deliberate lake / use current pin as town for Kolleru skip).
-const towns = (PINS.pins || PINS).filter(p => p.id !== 'Kolleru' && p.id !== 'Guntur_centre')
-  .map(p => ({ id: p.id, lat: p.townLat ?? p.lat, lon: p.townLon ?? p.lon }));
+const CITY_CENTRES = [
+  { id: 'Vijayawada', lat: 16.5062, lon: 80.6480 },
+  { id: 'Guntur_centre', lat: 16.3067, lon: 80.4365 },
+  { id: 'Warangal', lat: 17.9784, lon: 79.5941 },
+  { id: 'Tirupati', lat: 13.6288, lon: 79.4192 },
+];
+const towns = [
+  ...CITY_CENTRES,
+  ...(PINS.pins || PINS).filter(p => p.id !== 'Kolleru' && p.id !== 'Guntur_centre')
+    .map(p => ({ id: p.id, lat: p.townLat ?? p.lat, lon: p.townLon ?? p.lon })),
+];
 
 async function streamTile(token, byTile) {
   const url = `${PREFIX}${token}_buildings.csv.gz`;

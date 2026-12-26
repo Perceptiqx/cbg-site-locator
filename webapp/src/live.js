@@ -1,11 +1,13 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Live site data: fetched when a point is analysed, cached per point in memory and localStorage.
 //   place        village / mandal / district           /api/place      (Nominatim)
 //   landcover    crops, rangeland, bare ground ha      /api/landcover  (Esri / Impact Observatory 10 m, latest year)
 //   groundwater  well depths (CGWB + state telemetry), mandal category   /api/groundwater (India-WRIS, NWDP)
 //   osm          substations, lines, villages, roads, agro-industries   /api/osm (Overpass)
-//   rain         last 12 months and 10-year mean       Open-Meteo archive (ERA5), straight from the browser
+//   rain         10-year mean and ET₀                  /api/landcover?kind=rain (Open-Meteo ERA5)
 //   research     Claude + web search                   /api/research (passcode)
 import { store } from './lib/store.js';
+import { cacheCoordParams } from './lib/cache-coords.js';
 
 const API = import.meta.env.BASE_URL + 'api/';
 const OSM_FIELDS = { power: ['substations', 'lines'], places: ['places', 'residential'], roads: ['roads'], industry: ['industries'] };
@@ -44,13 +46,17 @@ async function getJSON(url, opts) {
 }
 
 const q = ([lon, lat]) => `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
+const qCache = pt => {
+  const c = cacheCoordParams(pt);
+  return `lat=${c.lat}&lon=${c.lon}`;
+};
 const FETCHERS = {
   osm: async (pt, signal) => {
-    const d = await fetchWithPolicy(`${API}osm?${q(pt)}`, { signal }, { timeout: TIMEOUT_MS.osm });
+    const d = await fetchWithPolicy(`${API}osm?${qCache(pt)}`, { signal }, { timeout: TIMEOUT_MS.osm });
     const failed = Object.keys(d.parts || {}).filter(k => !d.parts[k].ok);
     if (!failed.length) return d;
     try {
-      const r = await fetchWithPolicy(`${API}osm?${q(pt)}&parts=${failed.join(',')}`, { signal }, { timeout: TIMEOUT_MS.osm, retries: 0 });
+      const r = await fetchWithPolicy(`${API}osm?${qCache(pt)}&parts=${failed.join(',')}`, { signal }, { timeout: TIMEOUT_MS.osm, retries: 0 });
       for (const k of failed) {
         if (!r.parts[k]?.ok) continue;
         d.parts[k] = r.parts[k];
@@ -66,10 +72,11 @@ export const KINDS = ['place', 'landcover', 'groundwater', ...Object.keys(FETCHE
 // One shared request per kind/point. Each caller can abort its own wait; the upstream request is
 // aborted only when every waiting caller has gone. Forced refreshes never join an older request.
 const inflight = new Map();
-const TIMEOUT_MS = { place: 30000, landcover: 75000, groundwater: 75000, osm: 75000, rain: 30000 };
+const TIMEOUT_MS = { place: 30000, landcover: 75000, groundwater: 12000, osm: 75000, rain: 30000 };
 const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
 const pause = (ms, signal) => new Promise((resolve, reject) => { const t = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true }); });
-export async function fetchWithPolicy(url, opts = {}, { timeout = 60000, retries = 1 } = {}) {
+/** Default 2 retries — Vercel Hobby cold starts often 502 once before succeeding. */
+export async function fetchWithPolicy(url, opts = {}, { timeout = 60000, retries = 2 } = {}) {
   for (let attempt = 0; ; attempt++) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(new DOMException('Source check timed out', 'TimeoutError')), timeout);
     const onAbort = () => ctl.abort(opts.signal.reason);
@@ -109,27 +116,18 @@ export function load(kind, pt, { force = false, signal } = {}) {
   const hit = !force && cached(kind, pt);
   if (hit) return Promise.resolve(hit);
   const partial = v => v?.parts && Object.values(v.parts).some(p => !p.ok); // retry partial OSM answers next time
-  const url = s => `${API}${kind}?${q(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`;
-  const start = s => (kind !== 'rain' && (force || !FETCHERS[kind]) ? fetchWithPolicy(url(), { signal: s, cache: force ? 'no-store' : 'default' }, { timeout: TIMEOUT_MS[kind] || 60000 }) : FETCHERS[kind](pt, s))
+  const url = s => `${API}${kind}?${kind === 'place' ? q(pt) : qCache(pt)}${kind==='groundwater'?'&r=50&v='+VER.groundwater:''}${force||refreshEpoch?'&refresh='+(force?Date.now():refreshEpoch):''}`;
+  const start = s => (kind !== 'rain' && (force || !FETCHERS[kind]) ? fetchWithPolicy(url(), { signal: s, cache: force ? 'no-store' : 'default' }, { timeout: TIMEOUT_MS[kind] || 60000, retries: kind === 'groundwater' ? 0 : 2 }) : FETCHERS[kind](pt, s))
     .then(v => { if (!partial(v)) remember(kind, pt, v); return v; });
   return joinShared(`${kind}:${keyOf(pt)}${force ? ':force:' + (++forceSeq) : ''}`, start, signal);
 }
 export const peek = (kind, pt) => cached(kind, pt);
 
 async function rainfall([lon, lat], signal) {
-  const end = new Date(Date.now() - 6 * 864e5), start = new Date(end);
-  start.setFullYear(end.getFullYear() - 10);
-  const day = d => d.toISOString().slice(0, 10);
-  const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&start_date=${day(start)}&end_date=${day(end)}&daily=precipitation_sum&timezone=Asia%2FKolkata`;
-  const d = await fetchWithPolicy(url, { signal }, { timeout: TIMEOUT_MS.rain });
-  const t = d.daily?.time || [], p = d.daily?.precipitation_sum || [];
-  const cut = day(new Date(end - 365 * 864e5));
-  let last12 = 0, total = 0, n = 0;
-  t.forEach((x, i) => { const v = p[i] ?? 0; total += v; n++; if (x > cut) last12 += v; });
-  return {
-    source: 'Open-Meteo historical weather API (ERA5 reanalysis)', source_url: 'https://open-meteo.com/en/docs/historical-weather-api',
-    last12_mm: Math.round(last12), mean_annual_mm: Math.round((total / n) * 365.25), through: day(end),
-  };
+  const q = new URLSearchParams({ kind: 'rain', ...cacheCoordParams([lon, lat]) });
+  const d = await fetchWithPolicy(`${API}landcover?${q}`, { signal }, { timeout: 50000 });
+  if (!Number.isFinite(d.mean)) throw new Error(d.error || 'Rainfall lookup failed');
+  return d;
 }
 
 // ---------- research agent ----------

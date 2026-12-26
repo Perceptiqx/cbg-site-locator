@@ -1,0 +1,66 @@
+/**
+ * AP + Telangana service boundary (WGS84). Pins outside this box or at sea skip live analysis.
+ */
+import { APTG_GRID_BBOX } from '../config/boot-constants.js';
+import { pointInFeature } from './geo-poly.js';
+
+export const OUTSIDE_MANDAL_MESSAGE = 'Outside coverage: not within an Andhra Pradesh or Telangana mandal.';
+
+const [MIN_LON, MIN_LAT, MAX_LON, MAX_LAT] = APTG_GRID_BBOX;
+
+export function inAptgCoverage(lon, lat) {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+  return lon >= MIN_LON && lon <= MAX_LON && lat >= MIN_LAT && lat <= MAX_LAT;
+}
+
+/** Conservative land mask: reject open ocean / far offshore (no mandal coverage expected). */
+export function isLikelySea(lon, lat) {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return true;
+  if (lat < 12.8 || lat > 19.9 || lon < 77.0 || lon > 84.8) return false;
+  // Bay of Bengal east of AP/TG coast rough envelope
+  if (lon > 84.2 && lat < 18.5) return true;
+  return false;
+}
+
+export function coverageRejectReason(lon, lat) {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return 'Invalid coordinates';
+  if (isLikelySea(lon, lat)) return 'Outside coverage: sea';
+  if (!inAptgCoverage(lon, lat)) return 'Outside coverage: Andhra Pradesh and Telangana only';
+  return null;
+}
+
+let _mandalsFc = null;
+let _mandalsLoad = null;
+
+function dataUrl(path) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  return `${base.replace(/\/?$/, '/')}${path.replace(/^\//, '')}`;
+}
+
+/** Load ADM3 mandal polygons (browser); cached for pin-in-mandal checks. */
+export function loadAptgMandalsGeojson(fetchImpl = fetch) {
+  if (_mandalsFc) return Promise.resolve(_mandalsFc);
+  if (!_mandalsLoad) {
+    _mandalsLoad = fetchImpl(dataUrl('data/mandals_ap_tg.geojson'))
+      .then((r) => r.json())
+      .then((fc) => { _mandalsFc = fc; return fc; })
+      .catch((e) => { _mandalsLoad = null; throw e; });
+  }
+  return _mandalsLoad;
+}
+
+export function pinInAptgMandal(lon, lat, mandalsFc = _mandalsFc) {
+  if (!mandalsFc?.features?.length || !Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+  for (const f of mandalsFc.features) {
+    const st = f.properties?.state;
+    if (st !== 'Andhra Pradesh' && st !== 'Telangana') continue;
+    if (pointInFeature(lon, lat, f)) return true;
+  }
+  return false;
+}
+
+export function mandalCoverageRejectReason(lon, lat, mandalsFc) {
+  if (coverageRejectReason(lon, lat)) return null;
+  if (!mandalsFc) return null;
+  return pinInAptgMandal(lon, lat, mandalsFc) ? null : OUTSIDE_MANDAL_MESSAGE;
+}

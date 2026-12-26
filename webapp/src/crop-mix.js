@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * UI 9.2 — crop mix within 10 / 25 km rings.
  * Allocates mandal season×crop acres by WorldCover cropland share of each mandal inside the ring.
@@ -20,9 +21,14 @@ let MIX = {
 let _rowsByMandal = null;
 let _loadPromise = null;
 
-const DATA_URL = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
-  ? `${import.meta.env.BASE_URL}data/crop_mix_ap_tg.json`
-  : 'data/crop_mix_ap_tg.json');
+function dataUrl(path) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  return `${base.replace(/\/?$/, '/')}${path.replace(/^\//, '')}`;
+}
+
+const MANIFEST_URL = () => dataUrl('data/crop_mix/manifest.json');
+const CORE_URL = () => dataUrl('data/crop_mix/core.json');
+const LEGACY_URL = () => dataUrl('data/crop_mix_ap_tg.json');
 
 /** Sync accessor for tests / golden harness that inject filesystem JSON. */
 export function setCropMixData(data) {
@@ -30,20 +36,50 @@ export function setCropMixData(data) {
   _rowsByMandal = null;
 }
 
-export async function loadCropMix(fetchImpl = fetch) {
-  if (MIX.rows?.length) return MIX;
-  if (_loadPromise) return _loadPromise;
-  _loadPromise = (async () => {
+function districtKey(state, district) {
+  const s = String(state || '').trim().toLowerCase();
+  const d = String(district || '').trim().toLowerCase().replace(/\s+/g, '_').replace(/[^\w]/g, '');
+  const st = /telangana/i.test(s) ? 'tg' : /andhra/i.test(s) ? 'ap' : 'ap';
+  return `${st}_${d || 'unknown'}`;
+}
+
+export async function loadCropMix(fetchImpl = fetch, place = null) {
+  if (MIX.rows?.length && (!place?.district || MIX._district === districtKey(place.state, place.district))) return MIX;
+  if (_loadPromise && !place?.district) return _loadPromise;
+  const run = async () => {
     try {
-      const r = await fetchImpl(DATA_URL);
+      let core = null;
+      try {
+        const mr = await fetchImpl(MANIFEST_URL());
+        if (mr.ok) {
+          const manifest = await mr.json();
+          const cr = await fetchImpl(CORE_URL());
+          if (!cr.ok) throw new Error(`crop_mix core ${cr.status}`);
+          core = await cr.json();
+          const key = districtKey(place?.state, place?.district);
+          const entry = (manifest.districts || []).find(d => d.key === key);
+          let rows = [];
+          if (entry?.file) {
+            const dr = await fetchImpl(dataUrl(`data/crop_mix/${entry.file}`));
+            if (dr.ok) rows = (await dr.json()).rows || [];
+          }
+          MIX = { ...core, rows, _district: key };
+          _rowsByMandal = null;
+          return MIX;
+        }
+      } catch { /* fall through to legacy monolith */ }
+      const r = await fetchImpl(LEGACY_URL());
       if (!r.ok) throw new Error(`crop_mix HTTP ${r.status}`);
       MIX = await r.json();
+      MIX._district = 'legacy';
       _rowsByMandal = null;
     } catch (e) {
       console.warn('crop mix load failed', e?.message || e);
     }
     return MIX;
-  })();
+  };
+  if (place?.district) return run();
+  if (!_loadPromise) _loadPromise = run();
   return _loadPromise;
 }
 

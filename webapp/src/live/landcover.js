@@ -1,7 +1,9 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Live land-cover statistics around a point from ESA WorldCover 10 m (2021, v200),
 // read straight from Microsoft Planetary Computer's cloud-optimised GeoTIFFs (free, no key).
 // One read at ~80-90 m (an internal overview) answers every radius up to `maxR` km.
 import { destination, km } from '../lib/geo.js';
+import { cacheCoordParams } from '../lib/cache-coords.js';
 
 export const WC_CLASSES = {
   10: ['Tree cover', '#006400'], 20: ['Shrubland', '#ffbb22'], 30: ['Grassland', '#ffff4c'], 40: ['Cropland', '#f096ff'],
@@ -83,7 +85,7 @@ export async function landStats(pt,{radii=[10,15,20,25,50],signal,force=false}={
   const saved=!force&&cache.get(key);if(saved&&Date.now()-saved.cachedAt<864e5)return saved;
   let firstError;
   try{
-    const q=new URLSearchParams({lat:pt[1],lon:pt[0],spatial:'1',...(force?{refresh:Date.now()}: {})});
+    const q=new URLSearchParams({...cacheCoordParams(pt),spatial:'1',...(force?{refresh:Date.now()}: {})});
     const r=await fetch(`${import.meta.env.BASE_URL}api/landcover?${q}`,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(55000)]):AbortSignal.timeout(55000)});
     const d=await r.json();if(!r.ok||!d.byRadius)throw new Error(d.error||`Land statistics HTTP ${r.status}`);
     const out={...d,radii,cachedAt:Date.now()};cache.set(key,out);return out;

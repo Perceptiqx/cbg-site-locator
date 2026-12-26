@@ -1,0 +1,44 @@
+name: Webapp lint
+
+# S1.1 Item 0: no-undef / no-unused-vars on every PR (catch rename crashes like isPhoneViewport).
+
+on:
+  pull_request:
+    paths:
+      - 'webapp/src/**'
+      - 'webapp/api/**'
+      - 'webapp/public/data/grids/buildings/**'
+      - 'webapp/scripts/verify-buildings-index.mjs'
+      - 'webapp/eslint.config.js'
+      - 'webapp/package.json'
+      - 'webapp/package-lock.json'
+      - '.github/workflows/webapp-lint.yml'
+
+concurrency:
+  group: webapp-lint-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: ESLint (no-undef + no-unused-vars)
+        run: npm run lint
+
+      - name: Open Buildings index + tile files (bitmap deploy gate)
+        run: node scripts/verify-buildings-index.mjs

@@ -1,8 +1,8 @@
 // Leave-site confirmation while analysis is open: never silently drop the pin.
 import { app, $ } from './app.js';
-import { getDraft } from './site-state.js';
-import { DEFAULTS } from './engine.js';
-import { addUserSite, modal, closeModal } from './tools.js';
+import { getDraft } from './site-drafts.js';
+import { addUserSite } from './saved-sites.js';
+import { modal, closeModal } from './modal.js';
 import { showPoint, closePanel } from './panel.js';
 import { closeInspect } from './site-inspect.js';
 import { isOutsideCatchment, resolveCatchmentRadiusKm } from './leave-analysis-core.js';
@@ -18,7 +18,7 @@ export function selectedAnalysisPoint() {
 export function currentCatchmentRadiusKm(point = selectedAnalysisPoint()) {
   const fromDom = +($('[data-float-custom]')?.value || $('input[data-rad-custom]')?.value);
   const draftR = point ? getDraft(point)?.inputs?.radius : null;
-  return resolveCatchmentRadiusKm({ draftRadius: draftR, domRadius: fromDom, fallback: DEFAULTS.radius || 25 });
+  return resolveCatchmentRadiusKm({ draftRadius: draftR, domRadius: fromDom, fallback: 25 });
 }
 
 /**

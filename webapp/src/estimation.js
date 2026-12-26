@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {powerCandidates,assessPower,connectionOptions,tariffFor} from './power-model.js';
 import {processLoad} from './power-load.js';
 import {CONNECTION_COSTS, contractedKva} from './config/utility-rules.js';
@@ -227,7 +228,11 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   }
   // Surface water lead within 2 km (OSM waterway) for need-vs-source.
   const surfaceLead=(live.osm?.water||[]).filter(w=>Number.isFinite(w.d)&&/canal|river|stream|drain/i.test(`${w.kind||''} ${w.name||''}`)).sort((a,b)=>a.d-b.d)[0];
-  const G=groundwaterEstimate(live.gw);
+  // T1: score uses dated wells snapshot only; live India-WRIS updates the Water panel, not money.
+  const gwScore = live.gwWellsSnap?.fromSnapshot
+    ? { ...(live.gw || {}), stations: live.gwWellsSnap.stations || [], fromSnapshot: true }
+    : live.gw;
+  const G=groundwaterEstimate(gwScore);
   I.surfaceWaterKm=surfaceLead?.d??null;
   put('pinWaterLevelM',G.depth,G.low,G.high,'m below ground',G.method,G.n?'groundwater':'assumptions',G.confidence);
   put('boreDepthM',G.bore,G.boreLow,G.boreHigh,'m','Bore/tubewell construction analogue where available; otherwise 120 m planning prior',G.boreAnalogueN?'groundwater':'assumptions');

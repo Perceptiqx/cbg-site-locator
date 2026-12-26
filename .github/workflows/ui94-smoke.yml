@@ -1,0 +1,364 @@
+name: UI 9.4-S smoke (preview)
+
+# Honest smoke: wait for the Vercel deployment_status (or PR-head SHA deployment)
+# success URL. No BRANCH_ALIAS. No branch-name gate. Bypass secret required.
+
+on:
+  deployment_status:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'webapp/**'
+      - '.github/workflows/ui94-smoke.yml'
+
+concurrency:
+  group: ui94-smoke-${{ github.event.pull_request.number || github.event.deployment.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    # Every PR to dev touching webapp/**, or a successful Preview deployment_status.
+    if: >
+      (github.event_name == 'pull_request') ||
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment.environment, 'Preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: webapp
+    env:
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.event.deployment.sha || github.sha }}
+
+      - name: Require bypass secret
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_AUTOMATION_BYPASS_SECRET:-}" ]; then
+            echo "::error::VERCEL_AUTOMATION_BYPASS_SECRET is missing. Add it as a repository Actions secret — honest smoke will not probe without the bypass header."
+            exit 1
+          fi
+          echo "Bypass secret present (${#VERCEL_AUTOMATION_BYPASS_SECRET} chars)."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Resolve preview URL (deployment_status or PR-head SHA)
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.event.deployment.sha || github.sha }}
+          DS_ENV_URL: ${{ github.event.deployment_status.environment_url || '' }}
+          DS_TARGET_URL: ${{ github.event.deployment_status.target_url || '' }}
+          DS_SHA: ${{ github.event.deployment.sha || '' }}
+        run: |
+          set -euo pipefail
+          BYPASS="${VERCEL_AUTOMATION_BYPASS_SECRET}"
+          CURL_AUTH=(-H "x-vercel-protection-bypass: $BYPASS" -H "x-vercel-set-bypass-cookie: true")
+
+          # Resolve Preview URL for the exact commit SHA. Prefer:
+          # 1) deployment_status environment_url (when Vercel posts Deployments)
+          # 2) GitHub Deployments API (any env) for that SHA
+          # 3) Commit status context=Vercel success → unique URL via VERCEL_TOKEN
+          #    or Preview link from the Vercel bot PR comment matching that dpl id
+          # Never soft-pass on branch alias alone without a successful SHA-matched deploy.
+          eval "$(python3 <<'PY'
+          import json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+          def gh_json(path):
+              r = subprocess.run(
+                  ["gh", "api", path],
+                  capture_output=True, text=True,
+              )
+              if r.returncode != 0:
+                  return None
+              try:
+                  return json.loads(r.stdout or "null")
+              except json.JSONDecodeError:
+                  return None
+
+          def shell_export(preview, sha, how):
+              # GITHUB_OUTPUT-safe values (no newlines)
+              preview = (preview or "").strip().rstrip("/")
+              sha = (sha or "").strip()
+              how = (how or "").strip()
+              print(f"PREVIEW={preview!r}")
+              print(f"SHA={sha!r}")
+              print(f"HOW={how!r}")
+
+          def is_app_url(url: str) -> bool:
+              if not url:
+                  return False
+              u = url.lower()
+              if "vercel.com/" in u and "/_logs" not in u:
+                  # dashboard / inspector — not the app
+                  if re.search(r"vercel\.com/[^/]+/[^/]+/[A-Za-z0-9]+", u) and ".vercel.app" not in u:
+                      return False
+              return bool(re.search(r"https?://", url)) and (
+                  ".vercel.app" in u or "perceptiqx.com" in u or u.startswith("http://127.")
+              )
+
+          def dpl_from_url(url: str) -> str:
+              if not url:
+                  return ""
+              m = re.search(r"/(dpl_[A-Za-z0-9]+)\b", url)
+              if m:
+                  return m.group(1)
+              # inspector path …/cbg-siting-atlas/<idWithoutPrefix>
+              m = re.search(r"vercel\.com/[^/]+/[^/]+/([A-Za-z0-9]{20,})\b", url)
+              if m and not m.group(1).startswith("http"):
+                  return "dpl_" + m.group(1) if not m.group(1).startswith("dpl_") else m.group(1)
+              return ""
+
+          def vercel_api_deployment(dpl_id: str):
+              token = (os.environ.get("VERCEL_TOKEN") or "").strip()
+              if not token or not dpl_id:
+                  return None
+              team = (os.environ.get("VERCEL_TEAM_ID") or "").strip()
+              q = f"?teamId={urllib.parse.quote(team)}" if team else ""
+              req = urllib.request.Request(
+                  f"https://api.vercel.com/v13/deployments/{urllib.parse.quote(dpl_id)}{q}",
+                  headers={"Authorization": f"Bearer {token}"},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      return json.load(resp)
+              except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError):
+                  return None
+
+          def preview_from_vercel_api(dpl_id: str, want_sha: str):
+              data = vercel_api_deployment(dpl_id)
+              if not data:
+                  return ""
+              meta = data.get("meta") or {}
+              got = meta.get("githubCommitSha") or ""
+              if got and want_sha and got != want_sha:
+                  print(f"vercel api sha mismatch dpl={dpl_id} got={got} want={want_sha}", file=sys.stderr)
+                  return ""
+              host = data.get("url") or ""
+              if host and not host.startswith("http"):
+                  host = "https://" + host
+              state = (data.get("readyState") or data.get("state") or "").upper()
+              if state and state not in ("READY", "SUCCESS"):
+                  print(f"vercel api not ready dpl={dpl_id} state={state}", file=sys.stderr)
+                  return ""
+              return host if is_app_url(host) else ""
+
+          def preview_from_pr_comment(pr: int, dpl_id: str):
+              if not pr or not dpl_id:
+                  return ""
+              comments = gh_json(f"repos/{os.environ['REPO']}/issues/{pr}/comments?per_page=100") or []
+              needle = dpl_id[4:] if dpl_id.startswith("dpl_") else dpl_id
+              for c in reversed(comments):
+                  login = ((c.get("user") or {}).get("login") or "").lower()
+                  body = c.get("body") or ""
+                  if "vercel" not in login and "vercel" not in body.lower():
+                      continue
+                  if needle not in body and dpl_id not in body:
+                      continue
+                  # Prefer explicit Preview markdown link next to this deployment.
+                  m = re.search(
+                      r"\[Preview\]\((https://[^)\s]+\.vercel\.app)\)",
+                      body,
+                      re.I,
+                  )
+                  if m:
+                      return m.group(1)
+                  # Absolute preview URLs in the same comment.
+                  for u in re.findall(r"https://[a-z0-9.-]+\.vercel\.app", body, re.I):
+                      if "vercel.com" not in u:
+                          return u
+              return ""
+
+          def from_deployments_api(sha: str):
+              deps = gh_json(f"repos/{os.environ['REPO']}/deployments?sha={sha}&per_page=30") or []
+              if not isinstance(deps, list):
+                  return ""
+              # Prefer preview/review/vercel envs, else any with a success status URL.
+              def rank(env: str) -> int:
+                  e = (env or "").lower()
+                  if "preview" in e or "review" in e:
+                      return 0
+                  if "vercel" in e:
+                      return 1
+                  return 2
+
+              for dep in sorted(deps, key=lambda d: rank(d.get("environment") or "")):
+                  did = dep.get("id")
+                  if not did:
+                      continue
+                  sts = gh_json(f"repos/{os.environ['REPO']}/deployments/{did}/statuses") or []
+                  if not isinstance(sts, list) or not sts:
+                      continue
+                  st = sts[0]
+                  if (st.get("state") or "") != "success":
+                      continue
+                  url = st.get("environment_url") or st.get("target_url") or ""
+                  if is_app_url(url):
+                      print(f"deployments api id={did} env={dep.get('environment')} url={url}", file=sys.stderr)
+                      return url
+                  # inspector → try token / comment
+                  dpl = dpl_from_url(url)
+                  if dpl:
+                      got = preview_from_vercel_api(dpl, sha) or preview_from_pr_comment(int(os.environ.get("PR_NUMBER") or 0), dpl)
+                      if got:
+                          return got
+              return ""
+
+          def from_commit_statuses(sha: str):
+              statuses = gh_json(f"repos/{os.environ['REPO']}/commits/{sha}/statuses") or []
+              if not isinstance(statuses, list):
+                  return "", ""
+              # statuses are newest-first; take first Vercel success
+              for s in statuses:
+                  ctx = (s.get("context") or "")
+                  if "vercel" not in ctx.lower():
+                      continue
+                  state = (s.get("state") or "")
+                  target = s.get("target_url") or ""
+                  print(f"commit status context={ctx} state={state} target={target}", file=sys.stderr)
+                  if state != "success":
+                      continue
+                  if is_app_url(target):
+                      return target, dpl_from_url(target)
+                  dpl = dpl_from_url(target)
+                  if not dpl:
+                      continue
+                  url = preview_from_vercel_api(dpl, sha)
+                  if url:
+                      return url, dpl
+                  url = preview_from_pr_comment(int(os.environ.get("PR_NUMBER") or 0), dpl)
+                  if url:
+                      return url, dpl
+                  print(f"Vercel success for {sha} dpl={dpl} but no app URL yet", file=sys.stderr)
+                  return "", dpl
+              return "", ""
+
+          event = os.environ.get("EVENT_NAME") or ""
+          sha = (os.environ.get("EVENT_SHA") or "").strip()
+          preview = ""
+          how = ""
+
+          if event == "deployment_status":
+              sha = (os.environ.get("DS_SHA") or sha).strip()
+              for cand in (os.environ.get("DS_ENV_URL") or "", os.environ.get("DS_TARGET_URL") or ""):
+                  cand = cand.strip()
+                  if is_app_url(cand):
+                      preview, how = cand, "deployment_status"
+                      break
+                  dpl = dpl_from_url(cand)
+                  if dpl:
+                      preview = preview_from_vercel_api(dpl, sha) or preview_from_pr_comment(int(os.environ.get("PR_NUMBER") or 0), dpl)
+                      if preview:
+                          how = "deployment_status+resolve"
+                          break
+              print(f"deployment_status sha={sha} preview={preview or '(pending resolve)'}", file=sys.stderr)
+
+          if not preview:
+              print(f"Waiting ≤15 min for successful Vercel Preview for SHA {sha}…", file=sys.stderr)
+              deadline = time.time() + 900
+              while time.time() < deadline:
+                  url = from_deployments_api(sha)
+                  if url:
+                      preview, how = url, "deployments_api"
+                      break
+                  url, dpl = from_commit_statuses(sha)
+                  if url:
+                      preview, how = url, "commit_status"
+                      break
+                  if dpl:
+                      print(f"have dpl={dpl} for {sha}; retrying URL resolve…", file=sys.stderr)
+                  else:
+                      print(f"no Vercel success status yet for {sha}", file=sys.stderr)
+                  time.sleep(15)
+
+          if not preview:
+              print(f"::error::No successful Vercel Preview deployment for SHA {sha} within 15 minutes.", file=sys.stderr)
+              shell_export("", sha, "fail")
+              sys.exit(0)  # bash checks PREVIEW empty
+
+          print(f"resolved via {how}: {preview} (sha={sha})", file=sys.stderr)
+          shell_export(preview, sha, how)
+          PY
+          )"
+
+          if [ -z "${PREVIEW:-}" ]; then
+            echo "::error::No successful Vercel Preview deployment for SHA ${SHA:-unknown} within 15 minutes."
+            exit 1
+          fi
+          echo "Resolved preview ($HOW) → $PREVIEW sha=$SHA"
+
+          PREVIEW="${PREVIEW%/}"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${CURL_AUTH[@]}" "$PREVIEW/" || true)
+          echo "HTTP probe → $code for $PREVIEW"
+          if [ "$code" != "200" ] && [ "$code" != "307" ] && [ "$code" != "308" ]; then
+            echo "::error::Preview not ready (HTTP $code) with bypass header. Refusing soft-pass."
+            exit 1
+          fi
+          echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Node blocking tests (PR T1 trust + P1 speed)
+        run: npm test -- test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js
+
+      - name: Run T1 blocking browser tests on preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          CI: '1'
+        run: npx playwright test e2e/pr-t1-blocking.spec.js --reporter=list
+
+      - name: Run smoke + entry-paths against preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          CI: '1'
+          M94_SHOT_DIR: ${{ github.workspace }}/webapp/test-results/ui94-media
+          M94_SHA: ${{ steps.preview.outputs.sha }}
+        run: |
+          mkdir -p "$M94_SHOT_DIR/smoke"
+          npx playwright test e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
+
+      - name: Run P1 site-analysis speed against preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          CI: '1'
+          M94_SHA: ${{ steps.preview.outputs.sha }}
+          P1_PERF_DIR: ${{ github.workspace }}/webapp/test-results/p1-perf
+        run: |
+          mkdir -p "$P1_PERF_DIR"
+          npx playwright test e2e/perf.spec.js --reporter=list
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui94-smoke-shots-${{ steps.preview.outputs.sha || github.sha }}
+          path: |
+            webapp/test-results/
+            webapp/playwright-report/
+          if-no-files-found: ignore
+
+      - name: Upload P1 perf waterfall
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-perf-${{ steps.preview.outputs.sha || github.sha }}
+          path: webapp/test-results/p1-perf/
+          if-no-files-found: ignore

@@ -1,0 +1,75 @@
+const SETTLED = new Set(['ready', 'partial', 'unavailable', 'skipped']);
+
+export const SCORE_TASKS = ['place', 'land', 'osm', 'buildings', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
+export const MONEY_TASKS = ['place', 'land', 'osm', 'buildings', 'rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
+
+function taskState(progress, id) {
+  return (progress?.tasks || []).find(t => t.id === id)?.state;
+}
+
+export function settled(progress, id) {
+  return SETTLED.has(taskState(progress, id));
+}
+
+/** Provisional site score once score-part inputs are settled (snapshot wells; live India-WRIS is panel-only). */
+export function scoreInputsReady({ progress, live } = {}) {
+  const cat = !!(live?.gw?.category?.category || live?.gwCategory?.category || live?.err?.gwCategory);
+  const napier = !!(live?.napierGrid || live?.err?.napierGrid);
+  const land = !!(live?.land || live?.err?.land);
+  const osm = !!(live?.osm || live?.err?.osm);
+  const place = !!(live?.place || live?.err?.place);
+  const buildings = !!(live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings);
+  const gwSnap = !!(live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap);
+  if (progress?.tasks?.length) {
+    return cat && napier && land && osm && place && buildings && gwSnap;
+  }
+  return cat && napier && land && osm && place && buildings && gwSnap;
+}
+
+/** Bankable verdict, loan tester and bank pack wait until money inputs are final. Live well trend is not a money input. */
+export function moneyInputsFinal({ progress, live } = {}) {
+  if (!scoreInputsReady({ progress, live })) return false;
+  const keys = ['rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'buildings', 'gwWellsSnap'];
+  return keys.every(k => {
+    if (k === 'buildings') return live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings;
+    if (k === 'gwWellsSnap') return live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap;
+    return live?.[k] || live?.err?.[k];
+  });
+}
+
+export function stillLoadingLabels(progress, live) {
+  const labels = [];
+  const scoreNames = {
+    place: 'Location', land: 'Land cover', osm: 'Local map', buildings: 'Open Buildings',
+    napierGrid: 'Napier tiles', gwWellsSnap: 'Groundwater wells snapshot',
+  };
+  if (!(live?.gw?.category?.category || live?.gwCategory?.category || live?.err?.gwCategory)) {
+    labels.push('Groundwater');
+  }
+  for (const [id, label] of Object.entries(scoreNames)) {
+    if (id === 'napierGrid') {
+      if (!(live?.napierGrid || live?.err?.napierGrid)) labels.push(label);
+      continue;
+    }
+    if (id === 'buildings') {
+      if (!(live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings)) labels.push(label);
+      continue;
+    }
+    if (id === 'gwWellsSnap') {
+      if (!(live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap)) labels.push(label);
+      continue;
+    }
+    if (!(live?.[id] || live?.err?.[id])) labels.push(label);
+  }
+  for (const t of progress?.tasks || []) {
+    if (['queued', 'loading'].includes(t.state) && t.id !== 'gw' && !labels.includes(t.label)) labels.push(t.label);
+  }
+  return labels;
+}
+
+export function provisionalLabel(n, list) {
+  const names = (list || []).join(', ');
+  return names
+    ? `Provisional — ${n} sources still loading: ${names}`
+    : `Provisional — ${n} sources still loading`;
+}

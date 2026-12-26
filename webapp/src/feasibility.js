@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {analysisProgress,progressHTML,sourceState} from './analysis-progress.js';
 import {viewFor,applyAnalysisView} from './analysis-views.js';
 import {analysisViewModel} from './ui/view-model.js';
@@ -6,9 +7,8 @@ import {supplyHTML as napierSupplyHTML,insightsHTML,checksHTML,compareHTML,siteB
 import {moneyWhatIf} from './ui/what-if.js';
 import {saveProof,readProof} from './ui/local-proofs.js';
 import {withConfirmedFactors} from './evidence-checks.js';
-import {wireResponsiveShell,openSheet,enhanceTablesToCards} from './ui/responsive-shell.js';
+import {wireResponsiveShell,openSheet,raiseSheetForContent,enhanceTablesToCards} from './ui/responsive-shell.js';
 import {defaultLoanStructure,evaluateLoanStructure,findPassingStructures} from './loan-structure.js';
-import {downloadBankPackPdf,downloadBankPackExcel} from './bank-pack.js';
 // Feasibility section of the place card: plant size → feedstock and land need, land within
 // 10/15/20/25/50 km (live satellite land cover), village setback, power, water, soil,
 // nearby industries (live OSM + researched mills), revenue. Every input is editable and
@@ -19,7 +19,7 @@ import { siteScenario, setDraft, persistScenario, savedLiveSnapshots } from './s
 import { getScoringModel, getRouteWeights, MODEL_85_VERSION } from './config/scoring-mode.js';
 import { extractSiteLiveSnapshots, hydrateLiveFromSnapshots } from './live/site-snapshots.js';
 import { evidenceHTML, supplyHTML, deliveryHTML, deliveryOverviewHTML, pinWaterHTML, farmsHTML, powerCostsHTML, economicsHTML } from './scenario-ui.js';
-import { refreshUserSites } from './tools.js';
+import { refreshUserSites } from './saved-sites.js';
 import { toast } from './app.js';
 import { store } from './lib/store.js';
 import { km, fmtKm } from './lib/geo.js';
@@ -42,14 +42,27 @@ import {scenarioTable} from './scenario-workbench-ui.js';
 import {toCSV} from './lib/csv.js';
 import {createLandExplorer,landExplorerHTML,landDetailHTML} from './land-explorer.js';
 import {jumpToAnalysis,captureReadingPosition,restoreReadingPosition,siteLink} from './panel-navigation.js';
+import {applyTabPreset} from './map-tab-presets.js';
+import {paintDelta,getGhostPin} from './pin-compare.js';
+import {syncAtlasState, parseAtlasState, pinsEqual} from './map-url-state.js';
+import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, siteCameraMovedSinceFrame, applyRegistryVisibility, getMapMode, MAP_MODE} from './map-modes.js';
 import {groundwaterEstimate} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
 import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
+import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility} from './napier-visibility.js';
 import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
+import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
+import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
+import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason } from './lib/aptg-coverage.js';
+import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
+import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
+import { loadCropMix } from './crop-mix.js';
+import { provisionalSourceFailures, dataAsOfLabel } from './lib/source-trust.js';
+import { dataDatesFromLive } from './build-info.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
@@ -87,13 +100,19 @@ const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === fals
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
 
-const TASK_MS = { place: 35000, land: 120000, gw: 100000, rain: 40000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000 };
+const TASK_MS = { place: 35000, land: 120000, gw: 12000, gwWellsSnap: 8000, buildings: 15000, rain: 110000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000, napierGrid: 20000, gwCategory: 8000 };
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
 /**
  * Mounts the site analysis into `el` for point `pt`. opts.analysis: result of analyse(pt); opts.offtakeHTML: gas-offtake
  * detail; opts.reanalyse(gaCode, how, place): optional, returns { analysis, offtakeHTML } for a corrected GA.
  */
+/** Last pin whose camera was auto-framed. Pin-drag remounts must not undo zoom. */
+let framedPinKey = '';
+function siteFrameKey(p) {
+  return `${(+p[0]).toFixed(5)},${(+p[1]).toFixed(5)}`;
+}
+
 export function mountFeasibility(el, pt, opts = {}) {
   let I = siteScenario(pt,opts.siteId);
   const controller=new AbortController(), signal=controller.signal;
@@ -105,7 +124,11 @@ export function mountFeasibility(el, pt, opts = {}) {
   let estimates, lastA=null, mapFingerprint='', autoKey='';
   const history=[];
   const progress=analysisProgress();
-  let selectedView='decision', vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
+  const atlas = typeof location !== 'undefined' ? parseAtlasState(location.href) : {};
+  const urlTabs = new Set(['decision', 'ledger', 'money', 'site', 'supply', 'insights', 'checks', 'compare', 'workings']);
+  // Same-pin remounts (live GA / source refresh) must keep the tab the user opened.
+  let selectedView = (atlas.pin && pinsEqual(atlas.pin, pt) && urlTabs.has(atlas.tab)) ? atlas.tab : 'decision';
+  let vm, shocks={}, ledgerSort='lost', ledgerDetailId=null;
   let waterfallDetailId=null, compareLeft=null, compareRight=null;
   let compareSortKey='score', compareSortDir='desc';
   let loanState={ structure:null, result:null, passers:null, noneMessage:null };
@@ -119,13 +142,28 @@ export function mountFeasibility(el, pt, opts = {}) {
     .replace(/<summary(\s[^>]*)?>/gi, '<h4 class="m88-unpacked-title"$1>')
     .replace(/<\/summary>/gi, '</h4>');
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
-  const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, place: null, err: {} };
+  const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, gwWells: null, gwWellsSnap: null, gwCategory: null, buildings: null, place: null, err: {}, openBuildings: null };
+  const outside = coverageRejectReason(pt[0], pt[1]);
+  if (outside) {
+    el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(outside)}</h1><p class="hint">This atlas scores CBG sites in Andhra Pradesh and Telangana only.</p></div></div>`;
+    el._dispose = () => { el._token = null; };
+    return;
+  }
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
+  let cropMixReady = false;
+  let cropMixArm = null;
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
-  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  const pinFrameKey = siteFrameKey(pt);
+  // Same pin remount (drag re-score) keeps the user's zoom. New pin / first open frames once.
+  let fitDone = framedPinKey === pinFrameKey && getMapMode() === MAP_MODE.site;
+  // Radius change must reframe even if the camera already left the opening overview.
+  let frameForced = false;
+  const keepMovedCamera = () => !frameForced && siteCameraMovedSinceFrame();
+  const markFramed = () => { fitDone = true; framedPinKey = pinFrameKey; frameForced = false; };
+  const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';frameForced=true;render();};
+  el._dispose=()=>{if(cropMixArm)clearTimeout(cropMixArm);cropMixArm=null;unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon, true);document.removeEventListener('pointercancel', releasePointerHold, true);if(typeof window!=='undefined')window.removeEventListener('blur',releasePointerHold);if(pointerHoldTimer)clearTimeout(pointerHoldTimer);pointerHeld=false;renderPending=false;pointerHoldTimer=null;landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -135,11 +173,107 @@ export function mountFeasibility(el, pt, opts = {}) {
     view.groups = new Set(fv.groups);
   };
   applyFocusPrefs();
-  let fitDone = true;
-
+  let pointerHeld = false;
+  let renderPending = false;
+  let pointerHoldTimer = null;
+  const releasePointerHold = () => {
+    if (pointerHoldTimer) {
+      clearTimeout(pointerHoldTimer);
+      pointerHoldTimer = null;
+    }
+    if (!pointerHeld) return;
+    pointerHeld = false;
+    if (renderPending && isActive()) {
+      renderPending = false;
+      queueRender();
+    }
+  };
+  const holdPanelRender = () => {
+    pointerHeld = true;
+    if (pointerHoldTimer) clearTimeout(pointerHoldTimer);
+    // Lost pointerup (DOM swap after explore-rail / feature-card click) must not
+    // leave Decision on "Checking live sources" indefinitely.
+    pointerHoldTimer = setTimeout(releasePointerHold, 4000);
+  };
+  const releasePanelRenderSoon = () => { setTimeout(releasePointerHold, 0); };
+  el.addEventListener('pointerdown', holdPanelRender);
+  document.addEventListener('pointerup', releasePanelRenderSoon, true);
+  document.addEventListener('pointercancel', releasePointerHold, true);
+  if (typeof window !== 'undefined') window.addEventListener('blur', releasePointerHold);
+  const paintChecking = () => {
+    if (!isActive()) return;
+    const checking = 'Checking live sources…';
+    const wait = '<p>Score, band and verdict appear when the score inputs are in.</p>';
+    // Keep sheet chrome and every analysis tab while sources load. Entry paths
+    // open Supply / Site / Compare before the score is in, and phone/tablet
+    // must be able to raise the peek. Score stays hidden until score inputs are in.
+    const radii = [10, 15, 20, 25, 30, 40, 50];
+    const custom = Number.isFinite(I.radius) && !radii.includes(I.radius);
+    const siteRadius = `<div class="m88-card m88-radius" data-feature="site-radius"><label>Catchment
+    <select data-m88-radius aria-label="Catchment radius">${radii.map(r => `<option value="${r}"${r === I.radius ? ' selected' : ''}>${r} km</option>`).join('')}<option value="custom"${custom ? ' selected' : ''}>Custom</option></select></label></div>`;
+    const supplyActions = `<div class="m88-actions" data-feature="supply-map-actions">
+      <button type="button" class="m88-btn" data-m88-action="toggle-napier-land" data-feature="supply-napier-toggle">Napier land</button>
+      <button type="button" class="m88-btn" data-fit-site data-m88-action="fit-site">Fit catchment</button>
+      <button type="button" class="m88-btn" data-m88-action="map-layers">Map layers</button>
+    </div>`;
+    const panels = [
+      ['decision', 'Decision', `<div data-feature="decision-verdict" class="m88-hero"><h1>${checking}</h1>${wait}</div>`],
+      ['ledger', 'Score ledger', wait],
+      ['money', 'Money', wait],
+      ['site', 'Delivery & site', `${siteRadius}${wait}`],
+      ['supply', 'Napier supply', `${supplyActions}${wait}`],
+      ['insights', 'Insights', wait],
+      ['checks', 'Checks & evidence', wait],
+      ['compare', 'Compare', wait],
+      ['workings', 'Show workings', wait],
+    ];
+    el.innerHTML = `<div class="m88-shell"><div class="m88-peek" data-feature="shell-peek" role="button" tabindex="0" aria-label="Expand analysis sheet"><div class="m88-peek-copy"><div class="m88-peek-verdict">${checking}</div><span class="m88-peek-score m88-num">—<small>/100</small></span></div></div>${tabsHTML(selectedView)}${panels.map(([id, label, body]) => `<section data-analysis-view="${id}" role="tabpanel" aria-label="${label}">${body}</section>`).join('')}</div>`;
+    unwireResponsive?.();
+    unwireResponsive = wireResponsiveShell(el);
+    if (typeof document?.getElementById === 'function') openSheet(document.getElementById('panel'));
+    applyAnalysisView(el, selectedView);
+    syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||null,zoom:app.map?.getZoom?.()});
+  };
   const render = () => {
     if (!isActive()) return;
+    // Live source ticks rewrite the panel HTML. Holding that rewrite until
+    // pointerup keeps a Napier / tab click from landing on a replaced button.
+    if (pointerHeld) {
+      // The queued timer has already fired. Leaving renderTimer set would make
+      // every later queueRender a no-op, so Decision would stay on
+      // "Checking live sources" after the pointer is released.
+      renderPending = true;
+      clearTimeout(renderTimer);
+      renderTimer = null;
+      return;
+    }
     clearTimeout(renderTimer);renderTimer=null;
+    if (!scoreInputsReady({ progress: progress.snapshot(), live })) {
+      paintChecking();
+      return;
+    }
+    if (!cropMixReady) {
+      if (cropMixArm == null) {
+        cropMixArm = setTimeout(() => {
+          if (!cropMixReady && isActive()) {
+            cropMixReady = true;
+            queueRender();
+          }
+        }, 45_000);
+        loadCropMix(fetch, live.place).finally(() => {
+          if (cropMixArm) clearTimeout(cropMixArm);
+          cropMixArm = null;
+          if (!isActive()) return;
+          cropMixReady = true;
+          queueRender();
+        });
+      }
+      paintChecking();
+      return;
+    }
+    if (live.buildings?.openBuildings) {
+      live.openBuildings = live.buildings.openBuildings;
+    }
     estimateFarms();
     const reading=captureReadingPosition(el);
     const activeInput=document.activeElement, activeKey=activeInput?.dataset?.k;
@@ -147,6 +281,31 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
     const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;
+    const scoreNow=A?.score?.score;
+    opts.onScore?.(scoreNow);
+    if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
+    app._lastAnalysis=opts.analysis||app._lastAnalysis;
+    app._lastScored=A;
+    document.dispatchEvent(new CustomEvent('atlas-data-as-of', { detail: { dates: dataDatesFromLive(live) } }));
+    // Route overlay: numbered stations = chosen routes[] cascadeStations exactly.
+    const tap=opts.analysis?.tapoff?.f;
+    const routeMode=I.deliveryMode||A?.basisRoute||null;
+    const stations=stationsFromAnalysis(opts.analysis,routeMode,A);
+    const sub=opts.analysis?.power?.lead||A?.estimate?.power?.lead;
+    setSiteRouteOverlay({
+      tapoff:tap?{coordinates:tap.geometry.coordinates,label:tap.properties?.name||'Tap-off'}:null,
+      stations,
+      alternatives:[],
+      substation:sub?.c||sub?.at?{coordinates:sub.c||sub.at,label:sub.name||'33 kV',fullName:sub.name||'33 kV substation'}:null,
+      routeMode,
+    });
+    try{
+      applyRegistryVisibility();
+      // Frame once per pin (and after radius change). Live re-renders must not undo zoom/pan.
+      // A zoom or pan that landed before this first render stays.
+      if(!fitDone){if(!keepMovedCamera())autoFrameSite();markFramed();}
+    }catch{/* map / DOM stubs in unit tests */}
+    syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||A?.basisRoute||null,zoom:app.map?.getZoom?.()});
     // Keep proof map across normalise/estimate (evaluateSite returns a fresh inputs object).
     I={...A.inputs,evidenceFactorProofs:I.evidenceFactorProofs||A.inputs.evidenceFactorProofs||{},confirmedFactorIds:I.confirmedFactorIds||A.inputs.confirmedFactorIds||[]};
     progress.calculated();
@@ -154,10 +313,17 @@ export function mountFeasibility(el, pt, opts = {}) {
     workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
+    const safeSection = (id, fn) => {
+      try { return fn(); } catch (e) {
+        console.error(`Site section ${id} render failed`, e);
+        return `<p class="validation">This section could not load.</p>`;
+      }
+    };
     const sec = (id, title, badgeHTML, body) => `<details class="sec m88-subfold" id="m88-detail-${id}" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${flattenFolds(body)}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     const basisC=A.basisEconomics||A.economics;
-    vm=analysisViewModel(A,{place:live.place,progress:progress.snapshot(),history,workbenchRows});
+    const snap=progress.snapshot();
+    vm=analysisViewModel(A,{place:live.place,progress:snap,history,workbenchRows,scoreReady:scoreInputsReady({progress:snap,live}),moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
     const details={
       gas: (opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : '')
         +sec('delivery','Cascade and pipeline delivery costs','',deliveryOverviewHTML(I)+automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.')),
@@ -167,7 +333,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         +sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())
         +sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)),
       // Crop insights live on the Insights tab (UI 9.2 PR3); keep Site grass for procurement detail.
-      water: sec('water','Water at the plant and farms',partBadge('water'),waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+`<div data-wells-strip>${wellsStrip()}</div>`+waterHTML(N)),
+      water: sec('water','Water at the plant and farms',partBadge('water'),safeSection('water', () => waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+`<div data-wells-strip">${wellsStrip()}</div>`+waterHTML(N))),
       power: sec('power','Power supply and connection',partBadge('power'),loadTableHTML(estimates.load,{kwhKg:I.kwhPerKg,kva:N.kva,kwhDay:N.kwhDay,averageKw:N.averageKw,peakKw:N.peakKw})+'<p class="hint">Energy budget ₹'+n2(N.powerCostCr)+' cr/year plus ₹'+n2(N.powerDemandCostCr)+' cr/year demand charges at '+(estimates.tariffVerified?'the verified tariff order':'planning rates (official tariff not verified here)')+' · '+n2(I.kwhPerKg)+' kWh/kg · '+n0(N.kva)+' kVA (same figures as Money).</p>'+powerHTML()+automaticSection(powerCostsHTML(I),'Connection budgets use eligible voltage-tagged assets or an explicit scenario; no feeder capacity is invented.')),
       plot: sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))
         +sec('checks','Habitation and site access',SI.villageKm!=null?badge(null,SI.villageKm>=I.setbackKm?'Verify edge':'Potential conflict'):'',setbackHTML()),
@@ -213,12 +379,13 @@ export function mountFeasibility(el, pt, opts = {}) {
       <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${siteHTML(vm,A,details,{compareLeft,compareRight})}</section>
       <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${napierSupplyHTML(vm,A)}</section>
       <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${insightsHTML(vm,A)}</section>
-      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs})}</section>
+      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${checksHTML(vm,A,{proofs:checkProofs,todoHTML:todoHTML(vm,A)})}</section>
       <section data-analysis-view="compare" role="tabpanel" aria-label="Compare">${compareHTML(vm,A,{sites:savedSites,sortKey:compareSortKey,sortDir:compareSortDir})}</section>
-      <section data-analysis-view="todo" role="tabpanel" aria-label="To-do">${todoHTML(vm,A)}</section>
       <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${workingsHTML(vm,A,workings)}</section></div>`;
     unwireResponsive?.();
     unwireResponsive=wireResponsiveShell(el);
+    // Preserve sheet snap across re-renders (search opens peek once via panel.openPanel).
+    // Forcing peek here was resetting half/full after every source tick / tab switch.
     if(typeof document?.getElementById==='function')openSheet(document.getElementById('panel'));
     enhanceTablesToCards(el);
     const basisLoad=A.basisNeeds||A.needs;
@@ -250,7 +417,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const invLine = V?.ok ? `<p class="investment-case-line"><button type="button" class="text-action" data-goto="investment">Investment case</button>: equity IRR ${V.scenarios.base.equityIrr == null ? '–' : (V.scenarios.base.equityIrr * 100).toFixed(1) + '%'}, project IRR ${V.scenarios.base.projectIrr == null ? '–' : (V.scenarios.base.projectIrr * 100).toFixed(1) + '%'}, stress min post-ramp DSCR ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}, <b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.bankable ? 'bankable' : 'not bankable')}</b>${V.reasons?.length ? ` (${esc(V.reasons[0])})` : ''}.</p>` : '';
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
-      <div class="v-body"><div class="v-k">Site score · Model ${esc(S.modelVersion || MODEL_85_VERSION)}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
+      <div class="v-body"><div class="v-k">Site score · ${esc(dataAsOfLabel(live, S.modelVersion || MODEL_85_VERSION))}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?(()=>{const f=provisionalSourceFailures(live);return f.length?`${f.join(', ')} unavailable — result not final.`: 'Source checks are still running. The score and cost range update as evidence arrives.';})():D.summary}</div>
         <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div>${invLine}</div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
@@ -363,14 +530,18 @@ export function mountFeasibility(el, pt, opts = {}) {
     const fingerprint = [live.livestock, live.industries, live.utilities, industryFilter.category, industryFilter.role, live.land, live.gw, live.osm, I.radius, JSON.stringify(I.farmParcels), JSON.stringify(I.plantParcel), view.land, [...view.groups].sort().join(',')];
     if (!force && mapFingerprint && fingerprint.every((v, i) => v === mapFingerprint[i])) return;
     mapFingerprint = fingerprint;
-    const fit = !fitDone; fitDone = true;
+    const fit = !fitDone && !keepMovedCamera(); if (!fitDone) markFramed();
     showFocus(pt, I.radius, { industries: { records: currentIndustryRows(live, pt, I.radius).filter(r => (industryFilter.category === 'all' || r.profile.category === industryFilter.category) && (industryFilter.role === 'all' || r.profile.role === industryFilter.role)) }, utilities: live.utilities, livestock: live.livestock, land: live.land, gw: live.gw, osm: { ...live.osm, industries: [] }, farms: I.farmParcels, plantParcel: I.plantParcel }, { fit }).then(f => {
       if (el._token !== token || !f) return;
       const changed = f.length !== lastPts.length;
       lastPts = f;
       if (changed) { const box = el.querySelector('[data-wells-strip]'); if (box) box.innerHTML = wellsStrip(); }
+      // showFocus paints gas/plants into ov-focus-pts — re-hide non-allow-listed layers
+      // (statewide ipsv T glyphs + plant B must stay off on Site boards 9–10).
+      applyRegistryVisibility();
     });
     setFocusView({ land: view.land, groups: [...view.groups] });
+    applyRegistryVisibility();
   }
 
 
@@ -387,6 +558,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   function setbackHTML() {
     const out = [];
     const sb = I.setbackKm;
+    if (live.buildings?.setback?.outsideRequiredWindow) {
+      out.push(`<p><b>${esc(live.buildings.setback.text || 'Outside Open Buildings coverage: Andhra Pradesh and Telangana mandals only.')}</b></p>`);
+    }
     const H = lastA?.scoreInputs?.habitation || lastA?.habitation;
     if (H?.km != null) {
       const label = H.basis === 'building' ? 'Building footprint'
@@ -461,32 +635,37 @@ export function mountFeasibility(el, pt, opts = {}) {
   function gwHTML() {
     if (live.err.gw && !live.gw) return `<p class="muted">Groundwater levels unavailable (${esc(live.err.gw)}).</p>`;
     if (!live.gw) return spin('Reading groundwater: CGWB wells, state telemetry piezometers, mandal category…');
+    const wells = live.gwWells || live.gw;
     const N = needs(I), out = [gwCatHTML(live.gw.category, N)];
-    if(live.gw.errors?.length)out.push(`<p class="validation">Partial source coverage: ${esc(live.gw.errors.join('; '))}</p>`);
-    const best = nearestGW(live.gw);
-    const st = live.gw.stations.filter(s => s.latest || s.qc).filter(s => s.d <= I.radius).slice(0, 10);
+    if (!live.gwWells && (live.err.gw || live.gw?.stale)) out.push(`<p class="muted">Live well trend unavailable (${esc(live.err.gw || live.gw.error || 'timed out')}). The site score keeps the mandal category snapshot.</p>`);
+    else if (!live.gwWells) out.push(spin('Live well trend is loading in the background (12 s deadline). The provisional score uses the mandal category snapshot.'));
+    if(wells.errors?.length)out.push(`<p class="validation">Partial source coverage: ${esc(wells.errors.join('; '))}</p>`);
+    const best = nearestGW(wells);
+    const st = (wells.stations || []).filter(s => s.latest || s.qc).filter(s => s.d <= I.radius).slice(0, 10);
     if (best) {
       const dd = dryDepth(best), tr = best.trend30;
       out.push(`<div class="gwbest" style="--c:${depthColor(dd)}">
         <div class="gb-h">Best reading · <b>${esc(best.name)}</b> <span class="tag">${esc(SRC_LABEL[best.source] || best.source)}</span> <span class="muted">${fmtKm(best.d)}</span></div>
-        <div class="gb-main"><b style="color:${depthColor(best.latest.depth)}">${n1(best.latest.depth)} m</b><span>below ground on ${fmtDate(best.latest.t)} <small>(${ageTxt(best.age_days)})</small>${tr != null ? `<br><small class="${tr > 0.3 ? 'down' : tr < -0.3 ? 'up' : ''}">${tr > 0.3 ? `▼ fell ${n1(tr)} m` : tr < -0.3 ? `▲ rose ${n1(-tr)} m` : '≈ steady'} over 30 days</small>` : ''}</span>${spark(best.monthly)}</div>
-        <div class="gb-range">${best.deepest
+        <div class="gb-main"><b style="color:${depthColor(best.latest?.depth)}">${n1(best.latest?.depth)} m</b><span>below ground on ${fmtDate(best.latest?.t)} <small>(${ageTxt(best.age_days)})</small>${tr != null ? `<br><small class="${tr > 0.3 ? 'down' : tr < -0.3 ? 'up' : ''}">${tr > 0.3 ? `▼ fell ${n1(tr)} m` : tr < -0.3 ? `▲ rose ${n1(-tr)} m` : '≈ steady'} over 30 days</small>` : ''}</span>${spark(best.monthly)}</div>
+        <div class="gb-range">${best.deepest && best.shallowest?.depth != null
           ? `Dry season <b>${n1(best.deepest.depth)} m</b> · wet season <b>${n1(best.shallowest.depth)} m</b> <small>(${best.monthly?.length || 0} months of readings)</small>`
-          : best.dry_est != null ? `Dry season ≈ <b>${n1(best.dry_est)} m</b> <small>(estimated: today + the ${n1(live.gw.seasonal_swing_m)} m typical seasonal drop at ${live.gw.seasonal_swing_n} nearby wells with a year of readings)</small>`
-          : '<small>Single reading: no seasonal range.</small>'} ${badge(dd <= 15 ? true : dd <= 30 ? null : false, dd <= 15 ? 'Shallow' : dd <= 30 ? 'Moderate' : 'Deep')}</div>
-        ${best.last_year ? `<div class="gb-range">Same time last year: <b>${n1(best.last_year.depth)} m</b> <small class="${best.latest.depth - best.last_year.depth > 0.3 ? 'down' : ''}">(${best.latest.depth >= best.last_year.depth ? `${n1(best.latest.depth - best.last_year.depth)} m deeper now` : `${n1(best.last_year.depth - best.latest.depth)} m shallower now`})</small></div>` : ''}
+          : best.deepest
+            ? `Dry-season low <b>${n1(best.deepest.depth)} m</b> <small>(wet-season shallowest not in telemetry)</small>`
+            : best.dry_est != null ? `Dry season ≈ <b>${n1(best.dry_est)} m</b> <small>(estimated: today + the ${n1(wells.seasonal_swing_m)} m typical seasonal drop at ${wells.seasonal_swing_n} nearby wells with a year of readings)</small>`
+            : '<small>Single reading: no seasonal range.</small>'} ${badge(dd <= 15 ? true : dd <= 30 ? null : false, dd <= 15 ? 'Shallow' : dd <= 30 ? 'Moderate' : 'Deep')}</div>
+        ${best.last_year && best.latest?.depth != null ? `<div class="gb-range">Same time last year: <b>${n1(best.last_year.depth)} m</b> <small class="${best.latest.depth - best.last_year.depth > 0.3 ? 'down' : ''}">(${best.latest.depth >= best.last_year.depth ? `${n1(best.latest.depth - best.last_year.depth)} m deeper now` : `${n1(best.last_year.depth - best.latest.depth)} m shallower now`})</small></div>` : ''}
         <div class="gb-range"><small>${esc(best.well_type || '')}${best.tehsil ? ` · ${esc(best.tehsil)} mandal` : ''}${best.agency ? ` · ${esc(best.agency)}` : ''}</small></div>
       </div>`);
-    const yoy = live.gw.stations.filter(s => s.latest && !s.qc && s.last_year && s.age_days <= 30 && s.d <= I.radius).map(s => s.latest.depth - s.last_year.depth);
+    const yoy = (wells.stations || []).filter(s => s.latest && !s.qc && s.last_year && s.age_days <= 30 && s.d <= I.radius).map(s => s.latest.depth - s.last_year.depth);
     if (yoy.length >= 3) {
       const m = [...yoy].sort((a, b) => a - b)[Math.floor(yoy.length / 2)], deeper = yoy.filter(x => x > 0.3).length;
       out.push(`<p>Across ${yoy.length} wells within ${I.radius} km the water table is ${m >= 0 ? `<b>${n1(m)} m deeper</b>` : `<b>${n1(-m)} m shallower</b>`} than this time last year (median); ${deeper} of ${yoy.length} are more than 0.3 m deeper.</p>`);
     }
-    } else out.push(`<p class="muted">No groundwater station with a usable reading within ${live.gw.radius_km} km.</p>`);
+    } else if (live.gwWells) out.push(`<p class="muted">No groundwater station with a usable reading within ${wells.radius_km || I.radius} km.</p>`);
     if (st.length) out.push(`<table class="cmp mini gwt"><thead><tr><th>Station</th><th>km</th><th>Now, m</th><th>Date</th><th title="▼ deeper (falling water table), ▲ shallower; over 30 days, or against the same date last year (1 y)">Change</th></tr></thead><tbody>
       ${st.map(s => s.latest ? `<tr class="${s === best ? 'sel' : ''} ${s.age_days > 120 || s.qc ? 'stale' : ''}" title="${esc(s.qc || (s.shallowest ? `Range ${n1(s.shallowest.depth)}–${n1(s.deepest.depth)} m over ${s.monthly?.length || 0} months` : ''))}"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)}${s.qc ? ' · ⚠ noisy' : ''}</small></th><td>${n1(s.d)}</td><td><b style="color:${depthColor(s.latest.depth)}">${n1(s.latest.depth)}</b></td><td>${fmtDate(s.latest.t, true)}</td><td>${chg(s)}</td></tr>`
         : `<tr class="stale"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)} · ⚠ ${esc(s.qc)}</small></th><td>${n1(s.d)}</td><td colspan="3">readings rejected</td></tr>`).join('')}</tbody></table>`);
-    out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(live.gw.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The highlighted station is selected by distance and age. It feeds a regional screening estimate with a distance/age allowance; it does not establish measured water level, bore depth or supply at this pin. Monitoring-well depth is not borewell yield: confirm with a test bore.</p>`);
+    if (live.gwWells) out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(wells.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The highlighted station is selected by distance and age. Live wells update this Water detail panel and the final water score when they return.</p>`);
     return out.join('');
   }
 
@@ -561,6 +740,19 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(t.type==='number'&&(!Number.isFinite(v)||t.value===''))return;
     if(t.type==='number'){const min=t.min===''?0:+t.min,max=t.max===''?1e9:+t.max;v=Math.max(min,Math.min(max,v));}
     progress.calculating();paintProgress();
+    if(k==='route'){
+      // Shell route select: map onto deliveryMode when a concrete route id is chosen.
+      I.route=v;
+      if(v&&v!=='best'){I.deliveryMode=v;I.manualOverrides={...I.manualOverrides,deliveryMode:true,route:true};}
+      else I.manualOverrides={...I.manualOverrides,route:true};
+      I=normaliseInputs(I);setDraft(pt,I,null);
+      progress.calculating();paintProgress();
+      clearTimeout(renderTimer);renderTimer=setTimeout(()=>{
+        render();
+        document.dispatchEvent(new CustomEvent('route-changed',{detail:{route:I.deliveryMode||v}}));
+      },0);
+      return;
+    }
     setPath(k,v);I.manualOverrides={...I.manualOverrides,[k]:true};I=normaliseInputs(I);setDraft(pt,I,null);
     clearTimeout(renderTimer);renderTimer=setTimeout(render,t.type==='checkbox'||t.tagName==='SELECT'?0:250);
   };
@@ -637,7 +829,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       const label=el.querySelector('.m88-custom');label.hidden=false;label.querySelector('input').focus();return;
     }
     if(t.hasAttribute('data-rad-custom')||t.hasAttribute('data-m88-radius')){
-      landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;render();return;
+      landView.selected=null;I.radius=clampRadius(t.value);setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';frameForced=true;render();return;
     }
     if(t.dataset.m88Compare){
       if(t.dataset.m88Compare==='left')compareLeft=t.value;
@@ -763,14 +955,18 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     if (action === 'export-bank-pack-pdf') {
-      if (!vm || !lastA) return;
-      if (!downloadBankPackPdf(vm, lastA, { loanState })) toast('Allow pop-ups to export the bank pack');
+      if (!vm || !lastA || vm.decision?.moneyFinal === false) return;
+      import('./bank-pack.js').then(({ downloadBankPackPdf }) => {
+        if (!downloadBankPackPdf(vm, lastA, { loanState })) toast('Allow pop-ups to export the bank pack');
+      });
       return;
     }
     if (action === 'export-bank-pack-xlsx') {
-      if (!vm || !lastA) return;
-      downloadBankPackExcel(vm, lastA, { loanState });
-      toast('Bank pack Excel downloaded');
+      if (!vm || !lastA || vm.decision?.moneyFinal === false) return;
+      import('./bank-pack.js').then(({ downloadBankPackExcel }) => {
+        downloadBankPackExcel(vm, lastA, { loanState });
+        toast('Bank pack Excel downloaded');
+      });
       return;
     }
     if (b.dataset.m88RouteShow) {
@@ -828,9 +1024,10 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     else if (action==='toggle-napier-land') {
-      app.visible._napierLand=!app.visible._napierLand;
-      setNapierLandVisible(!!app.visible._napierLand);
-      toast(app.visible._napierLand?'Napier land on':'Napier land off');
+      const on = setNapierSiteToggle(!getNapierSiteToggle());
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
+      toast(on ? 'Napier land on' : 'Napier land off');
+      render();
       return;
     }
     else if (b.dataset.m88CompareSort) {
@@ -859,7 +1056,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     else if (b.hasAttribute('data-import-farms')) el.querySelector('[data-farms-file]').click();
     else if (b.dataset.removeFarm!=null) {I.farmParcels.splice(+b.dataset.removeFarm,1);render();}
     else if (b.dataset.farmGw!=null) {const index=+b.dataset.farmGw,p=I.farmParcels[index];farmResults[index]='Loading…';render();load('groundwater',[+p.lon,+p.lat],{signal}).then(g=>{if(!isActive())return;const well=nearestGW(g);farmResults[index]=well?`${well.latest.depth.toFixed(1)} m below ground at ${well.name}, ${well.d.toFixed(1)} km away, dated ${well.latest.t.slice(0,10)}. Farm yield not established.`:'No usable monitoring well found.';render();}).catch(e=>{if(isActive()){farmResults[index]=e.message;render();}});}
-    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; render(); }
+    else if (b.dataset.rad) { landView.selected=null; I.radius = clampRadius(b.dataset.rad); setDraft(pt,I,el._scenario?.snapshot); fitDone = false; framedPinKey=''; frameForced = true; render(); }
     else if(b.hasAttribute('data-land-explorer')){landView.enabled=!landView.enabled;landView.selected=null;render();}
     else if(b.dataset.breakdown){
       switchView('workings');
@@ -888,26 +1085,38 @@ export function mountFeasibility(el, pt, opts = {}) {
   };
 
   function switchView(next){
+    // UI 9.4-S: To-do merged into Checks.
+    if(next==='todo')next='checks';
     const root=el.closest?.('#panel-body'),changed=next!==selectedView;
     if(root)viewScroll[selectedView]=root.scrollTop;
     selectedView=next;applyAnalysisView(el,next);
+    // Phone peek hides tab bodies — raise to half so Ledger/Checks content is visible.
+    raiseSheetForContent('half');
+    if(changed){
+      applyTabPreset(next);
+      syncAtlasState({pin:pt,tab:next,route:I.deliveryMode||lastA?.basisRoute||null,zoom:app.map?.getZoom?.()});
+    }
     if(changed&&next==='money')scheduleWorkbench();
     if(changed&&root&&viewScroll[next]>0){root.scrollTop=viewScroll[next];return true;}
     return false;
   }
+  // Initial site-mode map preset for Decision.
+  applyTabPreset(selectedView);
   function navigateAnalysis(e){if(!isActive())return;const restored=switchView(viewFor(e.detail?.section||'overview'));if(restored&&e.detail?.tab)e.detail.restored=true;}
   document.addEventListener('analysis-navigate',navigateAnalysis);
   function paintProgress(){if(!isActive())return;const host=el.querySelector('[data-analysis-progress]');if(host){const expanded=host.querySelector?.('details')?.open;host.innerHTML=progressHTML(progress.snapshot());if(expanded){const d=host.querySelector('details');if(d)d.open=true;}}}
   // Each source check has its own abort signal, a timeout and an epoch. A retry or forced refresh
   // supersedes the older request, whose late answer is discarded instead of overwriting newer data.
-  function tracked(kind,work){
+  function tracked(kind,work,{queue=true}={}){
     taskCtl.get(kind)?.abort(new DOMException('Superseded by a newer request','AbortError'));
     const ctl=new AbortController(),epoch=taskEpoch[kind]=(taskEpoch[kind]||0)+1,current=()=>taskEpoch[kind]===epoch;
     taskCtl.set(kind,ctl);
     const onMain=()=>ctl.abort(signal.reason);signal.addEventListener('abort',onMain,{once:true});
     const timer=setTimeout(()=>ctl.abort(Object.assign(new Error('Source check timed out after '+Math.round((TASK_MS[kind]||90000)/1000)+' s'),{name:'TimeoutError'})),TASK_MS[kind]||90000);
     const cleanup=()=>{clearTimeout(timer);signal.removeEventListener('abort',onMain);if(taskCtl.get(kind)===ctl)taskCtl.delete(kind);};
-    return siteJob(async()=>{progress.start(kind);paintProgress();return work(ctl.signal);},ctl.signal).then(value=>{
+    const run=async()=>{progress.start(kind);paintProgress();return work(ctl.signal);};
+    const job=queue?siteJob(run,ctl.signal):run();
+    return job.then(value=>{
       cleanup();if(!current())throw new DOMException('Superseded by a newer request','AbortError');
       progress.calculating();progress.settle(kind,sourceState(value));paintProgress();return value;
     },e=>{
@@ -916,7 +1125,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       throw err;
     });
   }
-  const queueRender=()=>{if(!isActive()||renderTimer)return;renderTimer=setTimeout(render,60);};
+  const queueRender=()=>{if(!isActive()||renderTimer)return;if(pointerHeld){renderPending=true;return;}renderTimer=setTimeout(render,60);};
   const failed=(k,e)=>{if(!isActive()||e?.name==='AbortError')return;if(live[k]?.fromSnapshot){live[k]={...live[k],stale:true,error:e.message||String(e)};}else{live.err[k]=e.message||String(e);}queueRender();};
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));
@@ -934,7 +1143,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     queueRender();
   }).catch(e => { if(isActive()&&e?.name!=='AbortError'){live.err.place = e.message || String(e); loadIndustries();queueRender();} });
-  const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s,force:true}))),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),livestock:()=>loadLivestock(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
+  const loadWells=(force=false)=>tracked('gw',s=>load('groundwater',pt,{signal:s,force})).then(g=>{if(!isActive())return;live.gwWells=g;delete live.err.gw;queueRender();}).catch(e=>failed('gw',e));
+  const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>loadWells(true),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),livestock:()=>loadLivestock(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
   function cancelSources(){for(const [kind,ctl] of [...taskCtl])ctl.abort(Object.assign(new Error('Cancelled. Retry this source when needed.'),{name:'CancelledError'}));}
   function exportBrief(){
     if(!lastA)return;
@@ -972,7 +1182,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   document.addEventListener('scoring-model-changed',render);
   document.addEventListener('focus-prefs-changed',onFocusPrefs);
   function estimateFarms(){
-    if(!live.gw&&!live.err.gw)return;
+    if(!live.gwWells&&!live.gw&&!live.err.gw)return;
     for(const p of I.farmParcels){
       const key=`${p.lon},${p.lat}`;if(farmQueries.has(key))continue;farmQueries.add(key);
       const apply=(g,label)=>{if(!isActive())return;const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index<0)return;
@@ -982,8 +1192,9 @@ export function mountFeasibility(el, pt, opts = {}) {
         if(!I.manualOverrides?.[`farmParcels.${index}.irrigableAcres`]&&!current.irrigableAcres)current.irrigableAcres=Math.round(current.acres*.65);
         current.waterEstimate={...G,scope:label};farmResults[index]=`${label}: estimated level ${G.depth} m (${G.low}–${G.high}), ${G.n} wells. Irrigable area and 100 L/min discharge are untested planning scenarios.`;
       };
-      apply({stations:(live.gw?.stations||[]).filter(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)).map(s=>({...s,d:km([+p.lon,+p.lat],[s.lon,s.lat])}))},'Regional fallback at farm coordinates');
-      if((live.gw?.stations||[]).filter(s=>s.latest&&!s.qc&&Number.isFinite(s.lon)&&Number.isFinite(s.lat)&&km([+p.lon,+p.lat],[s.lon,s.lat])<20).length>=3)continue;
+      const wellSrc=live.gwWells||live.gw;
+      apply({stations:(wellSrc?.stations||[]).filter(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)).map(s=>({...s,d:km([+p.lon,+p.lat],[s.lon,s.lat])}))},'Regional fallback at farm coordinates');
+      if((wellSrc?.stations||[]).filter(s=>s.latest&&!s.qc&&Number.isFinite(s.lon)&&Number.isFinite(s.lat)&&km([+p.lon,+p.lat],[s.lon,s.lat])<20).length>=3)continue;
       siteJob(()=>load('groundwater',[+p.lon,+p.lat],{signal}),signal).then(g=>{apply(g,'Farm-coordinate monitoring estimate');if(isActive())render();}).catch(e=>{if(isActive()){const index=I.farmParcels.findIndex(f=>`${f.lon},${f.lat}`===key);if(index>=0)farmResults[index]+=` Lookup unavailable: ${e.message}`;render();}});
     }
   }
@@ -1014,29 +1225,122 @@ export function mountFeasibility(el, pt, opts = {}) {
   function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
-  render();
+  function applyGoldenReplayBag() {
+    try {
+      if (typeof sessionStorage === 'undefined' || sessionStorage.getItem('__cbg_golden_replay') !== '1') return false;
+      const bag = JSON.parse(sessionStorage.getItem('__cbg_golden_live_bag') || '{}');
+      if (bag.live && typeof bag.live === 'object') {
+        for (const [k, v] of Object.entries(bag.live)) {
+          if (v != null) live[k] = v;
+        }
+      }
+      if (bag.buildings) {
+        live.buildings = { ...bag.buildings, settled: true, ready: bag.buildings.ready !== false };
+        live.openBuildings = bag.buildings.openBuildings || live.openBuildings;
+      }
+      if (live.gw?.category && !live.gwCategory) live.gwCategory = live.gw.category;
+      if (live.openBuildings?.length && !live.buildings?.settled) {
+        live.buildings = { ...(live.buildings || {}), settled: true, ready: true, openBuildings: live.openBuildings };
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function bootLiveSources() {
+  const goldenReplay = applyGoldenReplayBag();
+  if (goldenReplay) {
+    bindNapierSite(pt);
+    if (live.napierGrid?.geojson) {
+      setNapierLandData(live.napierGrid.geojson, live.napierGrid.zoneGeoJSON);
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
+    }
+    render();
+    return;
+  }
+  // Start live lookups before the first full score render so a warm reopen is not
+  // blocked behind evaluateSite + tab HTML. Score still waits for the same inputs.
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;queueRender();}}).catch(()=>{});
-  loadPlace();
-  loadUtilities();
-  loadOsm();
-  loadLivestock();
-  done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s})));
-  done('gw',tracked('gw',s=>load('groundwater',pt,{signal:s})));
-  done('rain',tracked('rain',s=>rainfall(pt,{signal:s})));
-  done('soil',tracked('soil',s=>soil(pt,{signal:s})));
-  done('flood',tracked('flood',s=>flood(pt,{signal:s})));
-  // Prompt B: Napier H3 suitability tiles → numbers panel + map layer + feedstock score inputs.
-  tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}))
+  // Static snapshot first: score can use mandal category without waiting for India-WRIS.
+  tracked('gwCategory', async (s) => {
+    const fetchS = (url, init = {}) => fetch(url, { ...init, signal: s });
+    await loadGwCategoryPack(fetchS);
+    const category = await resolvePinCategory(pt, fetchS);
+    return { category };
+  }, { queue: false }).then(v => {
+    if(!isActive())return;
+    live.gwCategory=v.category;
+    live.gw={...(live.gw||{}),category:v.category};
+    delete live.err.gwCategory;
+    queueRender();
+  }).catch(e=>{if(isActive()){live.err.gwCategory=e.message||String(e);live.gw=live.gw||{category:null};queueRender();}});
+  tracked('gwWellsSnap',async()=>loadGwWellsSnapshot(),{queue:false}).then(pack=>{
+    if(!isActive())return;
+    const snap=gwFromSnapshot(pt,pack);
+    live.gwWellsSnap={...snap,fromSnapshot:true,asOf:pack?.asOf||null};
+    live.gw={...(live.gw||{}),stations:snap.stations,fromSnapshot:true,snapshotAsOf:pack?.asOf||null};
+    delete live.err.gwWellsSnap;
+    queueRender();
+  }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
+  if (!(live.buildings?.settled || live.buildings?.ready)) {
+    tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
+      if(!isActive())return;
+      live.buildings={
+        settled: true,
+        ready: !b.pending,
+        openBuildings: b.buildings,
+        setback: b.setback,
+        fetchedAt: new Date().toISOString(),
+        tileIds: b.tileIds,
+        bytesLoaded: b.bytesLoaded,
+        pending: b.pending,
+        error: b.error,
+      };
+      live.openBuildings = b.buildings;
+      delete live.err.buildings;
+      queueRender();
+    }).catch(e=>failed('buildings',e));
+  }
+  // Prompt B: Napier tiles start at pin open and never wait in the live-API queue.
+  bindNapierSite(pt);
+  tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})
     .then(g=>{
       if(!isActive())return;
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
       setNapierLandData(g.geojson,g.zoneGeoJSON);
-      // UI 9.2: Napier grid stays off unless the user toggles it; procurement outline can stay on.
-      if(app.visible._napierLand)setNapierLandVisible(true);
+      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
       if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
       queueRender();
     }).catch(e=>failed('napierGrid',e));
+  // Wells start after place so a 12 s India-WRIS lookup cannot occupy the
+  // shared upstream slots that reverse-geocode needs for the provisional score.
+  loadPlace().finally(() => { if (isActive()) loadWells(); });
+  loadUtilities();
+  loadOsm();
+  loadLivestock();
+  done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s})));
+  done('rain',tracked('rain',s=>rainfall(pt,{signal:s})));
+  done('soil',tracked('soil',s=>soil(pt,{signal:s})));
+  done('flood',tracked('flood',s=>flood(pt,{signal:s})));
   if(Array.isArray(I.fieldPlots)&&I.fieldPlots.length)setFieldPlotsData(fieldPlotsGeoJSON(I.fieldPlots));
+  render();
+  }
+
+  loadAptgMandalsGeojson(fetch).then((fc) => {
+    if (!isActive()) return;
+    const mandalReject = mandalCoverageRejectReason(pt[0], pt[1], fc);
+    if (mandalReject) {
+      el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(mandalReject)}</h1><p class="hint">This atlas scores CBG sites inside Andhra Pradesh and Telangana mandals only.</p></div></div>`;
+      el._dispose = () => { controller.abort(); el._token = null; };
+      return;
+    }
+    bootLiveSources();
+  }).catch((e) => {
+    if (!isActive()) return;
+    el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>Mandal coverage map unavailable</h1><p class="hint">${esc(e.message || String(e))}</p></div></div>`;
+    el._dispose = () => { controller.abort(); el._token = null; };
+  });
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

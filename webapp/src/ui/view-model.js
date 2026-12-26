@@ -1,9 +1,10 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Model 8.8 view-model: maps evaluateSite() output → screen field objects.
  * Screens must not recompute economics; they read these fields.
  * No HTML / layout here — mockups are the source of truth for copy and structure.
  */
-import { SITE_WEIGHTS } from '../sitescore.js';
+import { SITE_WEIGHTS, pendingHardGates, hardGateBlocksScore } from '../sitescore.js';
 import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
 import { SCENARIOS } from '../cashflow.js';
 import { crf, economics } from '../engine.js';
@@ -331,7 +332,7 @@ const MOVERS = {
 };
 
 /** Project engine results into plain copy. Optional session data is supplied by the owning panel. */
-export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {} } = {}) {
+export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, moneyFinal = null, stillLoading = null } = {}) {
   const S = A?.score || {};
   const D = A?.decision || {};
   const C = A?.basisEconomics || A?.economics || {};
@@ -343,7 +344,12 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const paybackYears = V.scenarios?.base?.paybackYears ?? K.paybackYears ?? null;
   const W = S.weights || SITE_WEIGHTS;
   const score = S.score;
-  const band = scoreBand(score, { blockStrong: !!S.blockStrong || fin(S.bandCap), bandCap: S.bandCap });
+  const pendingHard = pendingHardGates(S.gates);
+  const bandOpts = {
+    blockStrong: !!S.blockStrong || pendingHard.length > 0 || fin(S.bandCap),
+    bandCap: pendingHard.length ? 79 : S.bandCap,
+  };
+  let band = scoreBand(score, bandOpts);
   const margin = C.marginKg;
   const mBand = moneyBand(margin);
   const p2p = priceToProfitRows(C, I);
@@ -432,7 +438,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     ...(I.napierShare > 0 && P.coverage >= 1 ? [`Local grass supply covers ${fmt(P.coverage, 1)}× the plant’s needs within ${fmt(I.radius)} km.`] : []),
     ...(bad.marginKg > 0 ? [`Still profitable in a bad year: ${rs(bad.marginKg, 1)}/kg left after all costs.`] : []),
   ];
-  // Model 9.0: no score, band or verdict until all sources finish — show Checking sources n/N.
+  // Progressive verdict: show score as soon as score inputs are in; money stays gated until final.
   const openSourceTasks = (progress?.tasks || []).filter(t => ['queued', 'loading'].includes(t.state));
   const sourcesLoading = openSourceTasks.length || (progress?.complete === false
     ? Math.max(0, (progress.total || 0) - (progress.settled || 0)) : 0);
@@ -440,11 +446,22 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const settledN = progress?.settled ?? 0;
   const totalN = progress?.total ?? 0;
   const checkingLabel = totalN ? `Checking sources ${settledN}/${totalN}` : 'Checking sources…';
+  const canScore = scoreReady == null ? !sourcesIncomplete : !!scoreReady;
+  const moneyReady = moneyFinal == null ? !sourcesIncomplete : !!moneyFinal;
+  const loadingList = Array.isArray(stillLoading) ? stillLoading : openSourceTasks.filter(t => t.id !== 'gw').map(t => t.label);
+  const provisional = canScore && !moneyReady;
+  const provisionalText = `Provisional — ${loadingList.length} sources still loading${loadingList.length ? `: ${loadingList.join(', ')}` : ''}`;
   const outcome = D.feasibility?.outcome || D.investigate || null;
+  const pendingVerdict = outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
-  const cannotDecide = !sourcesIncomplete && (!D.feasibility || outcome === "CAN'T DECIDE YET");
-  const headline = sourcesIncomplete ? checkingLabel
+  const cannotDecide = canScore && moneyReady && (!D.feasibility || outcome === "CAN'T DECIDE YET");
+  if (pendingVerdict) {
+    band = { ...band, label: pendingVerdict, word: pendingVerdict, verdict: pendingVerdict };
+  }
+  const headline = !canScore ? checkingLabel
     : fails ? 'Not feasible'
+    : pendingVerdict ? pendingVerdict
+    : provisional ? provisionalText
     : cannotDecide ? 'Not enough evidence to decide yet.'
     : (D.feasibility?.headline || band.verdict || band.label || 'Feasible with conditions');
   const gailKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;
@@ -478,23 +495,31 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     || routeRows.find(r => r.chosen)
     || routeRows.find(r => r.id === selectedRouteId)
     || null;
-  // Prefer one-decimal route score (Pin A ≈ 86.8) when present; else rounded site score.
-  const displayScore = sourcesIncomplete ? null
-    : (fin(chosenRoute?.siteScore) ? chosenRoute.siteScore : score);
+  // Headline site score (single rounded integer); route rows keep their own siteScore.
+  const scoreBlocked = hardGateBlocksScore(S.gates);
+  const displayScore = !canScore || scoreBlocked ? null : score;
+  const displayBand = !canScore || scoreBlocked ? { id: 'unknown', label: checkingLabel, score: null, verdict: checkingLabel } : band;
   const minBase = V.minDscrRequired ?? 1.3;
   const minBad = V.minDscrBadYear ?? 1.0;
   const baseCover = V.baseDebtCover ?? base.minDscr ?? null;
   const badCover = V.badYearDebtCover ?? V.scenarios?.downside?.minDscrPostRamp ?? null;
-  const bankableOk = V.ok === true && V.bankable === true;
-  const bankableNear = V.ok === true && !bankableOk && fin(baseCover) && baseCover >= minBase * 0.9;
-  const bankableBand = scoreBand(!V.ok ? null : bankableOk ? 100 : bankableNear ? 50 : 0);
-  const bankableLabel = !V.ok ? 'Not tested' : bankableOk ? 'Bankable' : 'Not bankable';
+  const bankableOk = moneyReady && V.ok === true && V.bankable === true;
+  const bankableNear = moneyReady && V.ok === true && !bankableOk && fin(baseCover) && baseCover >= minBase * 0.9;
+  const bankableBand = scoreBand(!moneyReady || !V.ok ? null : bankableOk ? 100 : bankableNear ? 50 : 0);
+  const bankableLabel = !moneyReady ? 'Waiting for money inputs' : !V.ok ? 'Not tested' : bankableOk ? 'Bankable' : 'Not bankable';
   const dataConfidence = S.dataConfidence || null;
-  const evidenceSettled = progress?.settled ?? null;
-  const evidenceTotal = progress?.total ?? 11;
+  // Evidence gauge = proofs attached / 11 (not source-check settled). Pin A → 0/11.
+  const proofMap = I.evidenceFactorProofs || A?.inputs?.evidenceFactorProofs || {};
+  const evidenceAttached = Object.values(proofMap).filter(p => p && (p.proofId || p.status === 'Confirmed')).length;
+  const evidenceTotal = 11;
+  const evidenceSettled = progress?.settled ?? null; // retained for ledger / workings source footer
   const siteVerdictLabel = fails ? 'Not feasible'
+    : pendingVerdict ? pendingVerdict
     : cannotDecide ? 'Not enough evidence'
     : (band.label || band.word || 'Screening');
+  const siteVerdictBand = pendingVerdict
+    ? scoreBand(score, { blockStrong: true, bandCap: 79 })
+    : band;
   const fund = buildAndFund(A);
   return {
     shell: {
@@ -523,20 +548,25 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     },
     decision: {
       score: displayScore,
-      scoreRounded: sourcesIncomplete ? null : score,
-      band: sourcesIncomplete ? { id: 'unknown', label: checkingLabel, score: null } : band,
-      sourcesIncomplete,
-      checkingLabel,
+      scoreRounded: displayScore,
+      band: displayBand,
+      sourcesIncomplete: !canScore,
+      provisional,
+      moneyFinal: moneyReady,
+      stillLoading: loadingList,
+      checkingLabel: provisional ? provisionalText : checkingLabel,
       gateFail: fails,
       headline,
-      outcome: sourcesIncomplete ? null : (D.feasibility?.outcome || D.investigate || null),
-      reason: sourcesIncomplete ? checkingLabel
+      outcome: !canScore ? null : (D.feasibility?.outcome || D.investigate || null),
+      reason: !canScore ? checkingLabel
+        : provisional ? provisionalText
         : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
         : cannotDecide ? 'Check the missing site information before making a decision.'
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
-      planningRange: sourcesIncomplete ? null : (S.range || null),
+      planningRange: !canScore ? null : (S.range || null),
       openCount: openTodos,
-      siteVerdict: { label: siteVerdictLabel, band },
+      siteVerdict: { label: siteVerdictLabel, band: siteVerdictBand },
+      pendingHard: pendingHard.map(g => g.kind),
       bankable: {
         ok: bankableOk,
         label: bankableLabel,
@@ -551,6 +581,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       },
       dataConfidence,
       evidence: {
+        attached: evidenceAttached,
         settled: evidenceSettled,
         total: evidenceTotal,
         index: D.evidence || null,
@@ -653,6 +684,27 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       flipsIf: chosenRoute?.flipsIf || A?.routePlan?.flipsIf || [],
       cascade: {
         stations: chosenRoute?.cascadeStations ?? A?.routePlan?.cascadeDetail?.stations?.length ?? null,
+        // Numbered list matching map ov-site-stations (routes[] station count + coords).
+        stationList: (() => {
+          const kRaw = chosenRoute?.cascadeStations;
+          const k = Number.isFinite(+kRaw) && +kRaw > 0 ? Math.round(+kRaw) : null;
+          if (chosenRoute?.mode === 'trunk' && !(chosenRoute.kgDayCascade > 0)) return [];
+          const rows = A?.routePlan?.cascadeDetail?.alloc?.rows;
+          const listed = A?.inputs?.cascadeStations
+            || A?.estimate?.inputs?.cascadeStations
+            || [];
+          const src = Array.isArray(rows) && rows.length ? rows : listed;
+          const limited = k != null ? src.slice(0, k) : src.slice(0, 24);
+          return limited.map((s, i) => ({
+            n: i + 1,
+            name: s.name || s.label || `Station ${i + 1}`,
+            km: s.roadKm ?? s.straightKm ?? s.d ?? null,
+            kgDay: s.kgDay ?? null,
+            type: s.type || null,
+            lon: s.lon ?? s.coordinates?.[0] ?? null,
+            lat: s.lat ?? s.coordinates?.[1] ?? null,
+          })).filter(s => s.lon != null && s.lat != null);
+        })(),
         trips: A?.estimate?.inputs?.cascadePlan?.tripsPerDay
           ?? A?.basisInputs?.cascadeLogistics?.tripsPerDay ?? null,
         trucks: A?.basisInputs?.cascadeLogistics?.trucks

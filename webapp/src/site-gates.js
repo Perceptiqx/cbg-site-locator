@@ -20,6 +20,14 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null
   const habBasis = habitation?.basis || I.habitationBasis || null;
   const nearHabitation = fin(habKm) && habKm < 0.5;
   const builtUp = cls === 50;
+  const dwellingBases = new Set(['building', 'residential', 'open_buildings', 'habitation_grid', 'building_cluster']);
+  // Built-up screening is review (class 50); CPCB/dwelling clearance is the setback gate only.
+  if (builtUp && field !== 'pass' && (habKm == null || !dwellingBases.has(habBasis))) {
+    return {
+      ok: null, kind: 'landUse', status: 'pending', classCode: cls,
+      text: 'Built-up land at pin: land-cover known; dwelling setback loads separately.',
+    };
+  }
   // Distant residential polygon edge (>0.5 km) does not override cropland pass.
   const residentialNear = builtUp || (habBasis === 'residential' && nearHabitation);
   if (field === 'pass' || field === 'fail') {

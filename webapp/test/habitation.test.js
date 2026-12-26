@@ -50,8 +50,15 @@ test('Model 9.0.2: place node alone within 300 m is amber, not fail', () => {
   assert.equal(g.status, 'review');
   assert.equal(g.ok, null);
   assert.match(g.text, /settlement marker nearby - check on the ground/);
-  const open = setbackGate({ km: 0.15, basis: 'open_buildings' }, HABITATION_SETBACK);
-  assert.equal(open.status, 'fail');
+  const openLegacy = setbackGate({ km: 0.15, basis: 'open_buildings' }, HABITATION_SETBACK);
+  assert.equal(openLegacy.status, 'fail');
+  const loaderReview = setbackGate(
+    { km: 0.1, basis: 'open_buildings' },
+    HABITATION_SETBACK,
+    null,
+    { buildings: { setback: { status: 'review', km: 0.1, text: 'Building mapped at 100 m.' } } },
+  );
+  assert.equal(loaderReview.status, 'review');
 });
 
 test('Phase 6: unknown distance is pending', () => {

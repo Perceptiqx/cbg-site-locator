@@ -1,8 +1,11 @@
 // Village / mandal / district / state for a point (Nominatim reverse geocoding).
 // GET /api/place?lat=..&lon=..
+// GET /api/place?kind=mandal&lat=..&lon=..  — CGWB mandal PIP + GW category (Hobby: no extra function).
 import { json, fail, fetchJSON, pointFrom } from './_lib/util.js';
+import { mandalGET } from './_lib/mandal-lookup.js';
 
 export async function GET(request) {
+  if (new URL(request.url).searchParams.get('kind') === 'mandal') return mandalGET(request);
   const pt = pointFrom(request.url);
   if (!pt) return fail('lat and lon are required');
   const q = new URLSearchParams({ lat: pt[1], lon: pt[0], format: 'jsonv2', zoom: '14', addressdetails: '1', 'accept-language': 'en' });
