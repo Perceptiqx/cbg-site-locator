@@ -26,6 +26,7 @@ const HOLDOUTS = [
   { name: 'holdout-h08', q: '17.208,79.017', holdoutGate: true },
   { name: 'holdout-h09', q: '15.400,80.100', holdoutGate: true },
   { name: 'holdout-h10', q: '14.224,79.370', holdoutGate: true },
+  { name: 'holdout-h11', q: '17.903950,80.132822', holdoutGate: true },
 ];
 
 const CASES = [

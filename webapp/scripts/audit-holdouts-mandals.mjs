@@ -86,18 +86,65 @@ function pickCandidates(feats, golden, used, startIdx) {
 const mand = JSON.parse(fs.readFileSync(MANDALS, 'utf8'));
 const feats = mand.features;
 const golden = goldenPins();
-const report = { checkedAt: new Date().toISOString(), seed: SEED, minKmFromGoldenPins: MIN_KM, holdouts: [], replacements: [] };
+function mandalName(lon, lat, feats) {
+  for (const f of feats) {
+    if (f.properties?.state !== 'Andhra Pradesh' && f.properties?.state !== 'Telangana') continue;
+    if (pointInGeometry(lon, lat, f.geometry)) {
+      return f.properties?.mandal || f.properties?.name || null;
+    }
+  }
+  return null;
+}
+
+function nearestGoldenKm(lon, lat, golden) {
+  let best = Infinity;
+  let label = null;
+  for (const [gLon, gLat] of golden) {
+    const d = haversineKm(lon, lat, gLon, gLat);
+    if (d < best) {
+      best = d;
+      label = `${gLat},${gLon}`;
+    }
+  }
+  return { km: best, nearestGoldenPin: label };
+}
+
+const report = { checkedAt: new Date().toISOString(), seed: SEED, minKmFromGoldenPins: MIN_KM, holdouts: [], replacements: [], holdoutH11: null };
 let streamIdx = 0;
+const usedCoords = new Set(HOLDOUTS.map((x) => `${x.lat},${x.lon}`));
 for (const h of HOLDOUTS) {
   const inside = inMandal(h.lon, h.lat, feats);
-  report.holdouts.push({ ...h, insideMandal: inside });
+  const dist = nearestGoldenKm(h.lon, h.lat, golden);
+  report.holdouts.push({
+    ...h,
+    insideMandal: inside,
+    mandal: mandalName(h.lon, h.lat, feats),
+    nearestGoldenKm: Math.round(dist.km * 10) / 10,
+  });
   if (!inside && h.id !== 'H02') {
-    const cands = pickCandidates(feats, golden, new Set(HOLDOUTS.map((x) => `${x.lat},${x.lon}`)), streamIdx);
+    const cands = pickCandidates(feats, golden, usedCoords, streamIdx);
     const pick = cands[0];
     if (pick) {
       streamIdx = pick.idx + 1;
       report.replacements.push({ id: h.id, old: { lat: h.lat, lon: h.lon }, new: { lat: pick.lat, lon: pick.lon } });
     }
+  }
+}
+// H02 is outside-coverage only; add H11 as the tenth inside holdout (seed 42 stream continues).
+{
+  const cands = pickCandidates(feats, golden, usedCoords, streamIdx);
+  const pick = cands[0];
+  if (pick) {
+    const dist = nearestGoldenKm(pick.lon, pick.lat, golden);
+    report.holdoutH11 = {
+      id: 'H11',
+      lat: pick.lat,
+      lon: pick.lon,
+      insideMandal: true,
+      mandal: mandalName(pick.lon, pick.lat, feats),
+      nearestGoldenKm: Math.round(dist.km * 10) / 10,
+      streamIndex: pick.idx,
+    };
   }
 }
 const outPath = path.join(HERE, 'data/holdout-pin-replacement-2026-12-27.json');
