@@ -50,7 +50,7 @@ test('edge: all APIs fail ≡ empty responses (same score)', () => {
 test('edge: no analysis object still scores with estimates / CAN\'T DECIDE', () => {
   const A = evaluateSite({ tpd: 15 }, baseLive(), null, null, {});
   assert.ok(Number.isFinite(A.score.score));
-  assert.ok(/CAN'T DECIDE|Can't decide|WITH CONDITIONS|NOT FEASIBLE|FEASIBLE|Not feasible|Strong|Possible but weak|Not recommended/i.test(A.decision?.feasibility?.outcome || A.decision?.investigate || ''));
+  assert.ok(/CAN'T DECIDE|Can't decide|WITH CONDITIONS|NOT FEASIBLE|FEASIBLE|Not feasible|Not yet verified|Strong|Possible but weak|Not recommended/i.test(A.decision?.feasibility?.outcome || A.decision?.investigate || ''));
 });
 
 test('edge: TPD 2, 5, 10, 11, 25, 50 — 10 vs 11 trunk standalone boundary', () => {

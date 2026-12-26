@@ -9,7 +9,8 @@ test('land-use gate: water/forest fail; built-up review; cropland pass', () => {
   assert.equal(landUseGate({ pinLandClass: 80 }).status, 'fail');
   assert.equal(landUseGate({ pinLandClass: 10 }).status, 'fail');
   assert.equal(landUseGate({ pinLandClass: 90 }).status, 'fail');
-  assert.equal(landUseGate({ pinLandClass: 50 }).status, 'review');
+  assert.equal(landUseGate({ pinLandClass: 50 }).status, 'pending');
+  assert.equal(landUseGate({ pinLandClass: 50 }, null, undefined, { km: 0.6, basis: 'open_buildings' }).status, 'review');
   assert.equal(landUseGate({ pinLandClass: 40 }).status, 'pass');
   assert.equal(landUseGate({}).status, 'pending');
 });

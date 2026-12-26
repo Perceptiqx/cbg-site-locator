@@ -20,6 +20,24 @@ export function landUseGate(I, land = null, G = LAND_USE_GATE, habitation = null
   const habBasis = habitation?.basis || I.habitationBasis || null;
   const nearHabitation = fin(habKm) && habKm < 0.5;
   const builtUp = cls === 50;
+  const dwellingProofKm = 0.3;
+  const dwellingBases = new Set(['building', 'residential', 'open_buildings', 'habitation_grid', 'building_cluster']);
+  const dwellingClear = fin(habKm) && habKm >= dwellingProofKm && dwellingBases.has(habBasis);
+  // Built-up at pin fails unless building data proves ≥300 m clear to a dwelling footprint.
+  if (builtUp && !dwellingClear && field !== 'pass') {
+    if (habKm == null || !dwellingBases.has(habBasis)) {
+      return {
+        ok: null, kind: 'landUse', status: 'pending', classCode: cls,
+        text: 'Built-up land at pin: setback pending until Open Buildings or OSM footprints load.',
+      };
+    }
+    if (habKm < dwellingProofKm) {
+      return {
+        ok: false, kind: 'landUse', status: 'fail', classCode: cls, habitationKm: habKm,
+        text: `Built-up land at pin with dwelling ${habKm.toFixed(2)} km away — below 300 m clearance.`,
+      };
+    }
+  }
   // Distant residential polygon edge (>0.5 km) does not override cropland pass.
   const residentialNear = builtUp || (habBasis === 'residential' && nearHabitation);
   if (field === 'pass' || field === 'fail') {

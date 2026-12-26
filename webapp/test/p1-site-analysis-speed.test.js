@@ -118,8 +118,14 @@ test('provisional label appears then disappears when money inputs are final', ()
   });
   assert.doesNotMatch(done.decision.headline, /Provisional/);
   assert.equal(done.decision.moneyFinal, true);
-  assert.ok(scoreInputsReady({ live: { gw: { category: { category: 'Safe' } }, napierGrid: {}, land: {}, osm: {}, place: {} } }));
-  assert.equal(moneyInputsFinal({ live: { gw: { category: { category: 'Safe' } }, napierGrid: {}, land: {}, osm: {}, place: {} } }), false);
+  const scoreLive = {
+    gw: { category: { category: 'Safe' } },
+    gwWellsSnap: { fromSnapshot: true, stations: [] },
+    buildings: { ready: true, openBuildings: [] },
+    napierGrid: {}, land: {}, osm: {}, place: {},
+  };
+  assert.ok(scoreInputsReady({ live: scoreLive }));
+  assert.equal(moneyInputsFinal({ live: scoreLive }), false);
   assert.match(provisionalLabel(2, ['Soil', 'Flood screen']), /Provisional — 2 sources still loading: Soil, Flood screen/);
   assert.ok(stillLoadingLabels(loading, { land: {}, osm: {}, place: {}, napierGrid: {} }).includes('Soil'));
 });

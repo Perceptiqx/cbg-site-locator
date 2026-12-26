@@ -754,6 +754,8 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const gateFail = gates.some(g => g.ok === false || g.status === 'fail')
     || (fin(C?.marginKg) && C.marginKg <= 0)
     || (coverageKnown && coverage != null && coverage < 1);
+  const hardKinds = new Set(['setback', 'flood', 'landUse', 'roadAccess', 'watercourseSetback']);
+  const pendingHard = gates.filter(g => hardKinds.has(g.kind) && g.status === 'pending');
   const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
   const powerKm = I.estimates?.power?.lead?.d ?? I.connectionKm;
   const powerFar = fin(powerKm) && powerKm > 10;
@@ -764,13 +766,27 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const stressDscr = extra.stressMinDscr ?? I.investment?.minDscrPostRampStress ?? I.investment?.minDscrP90 ?? null;
   const stressDscrFail = false; // combined stress is informational only (Model 9.0)
 
-  const band = scoreBand(S.score, { blockStrong: S.blockStrong, bandCap: S.bandCap });
+  const band = scoreBand(S.score, {
+    blockStrong: S.blockStrong || pendingHard.length > 0,
+    bandCap: pendingHard.length ? 79 : S.bandCap,
+  });
   let outcome = band.verdict || band.label || 'Feasible with conditions';
   let tone = band.id === 'strong' ? 'green' : band.id === 'problem' ? 'red' : 'amber';
   let headline = outcome;
 
   if (gateFail) {
     outcome = 'Not feasible'; headline = 'Not feasible'; tone = 'red';
+  } else if (pendingHard.length) {
+    const g0 = pendingHard[0];
+    const gateName = g0.kind === 'setback' ? 'setback'
+      : g0.kind === 'flood' ? 'flood'
+        : g0.kind === 'landUse' ? 'land use'
+          : g0.kind === 'roadAccess' ? 'road access'
+            : g0.kind === 'watercourseSetback' ? 'well / water course'
+              : g0.kind || 'site check';
+    outcome = `Not yet verified: ${gateName}`;
+    headline = outcome;
+    tone = 'amber';
   } else if (missing.length) {
     const undecided = cantDecideVerdict(missing);
     outcome = undecided.outcome; tone = undecided.tone; headline = undecided.headline;

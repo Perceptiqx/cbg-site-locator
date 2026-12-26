@@ -11,7 +11,7 @@ test('offtake and feedstock have equal weight; no renormalisation of missing dat
  assert.equal(SITE_WEIGHTS.offtake,SITE_WEIGHTS.feedstock);
  const s=siteScore({scoringModel:'8.5',analysis:{score:100},tpd:15});assert.equal(s.score,null);assert.equal(s.provisional,35);
  // Incomplete decisive inputs get an explicit non-decision headline (score stays null for ranking).
- assert.match(decide(s,{}).title,/CAN'T DECIDE YET|Feasible|Not feasible/i);
+ assert.match(decide(s,{}).title,/CAN'T DECIDE YET|Feasible|Not feasible|Not yet verified/i);
 });
 test('GA residual has no effect on score, decision or readiness',()=>{
  const low={...base,analysis:{score:80,ga:{residual_tpd:0}}},high={...base,analysis:{score:80,ga:{residual_tpd:200}}};

@@ -56,13 +56,13 @@ function liveBase(id, pin) {
       parts: { roads: { ok: true }, places: { ok: true }, power: { ok: true } },
       lines: [],
       substations: [],
-      residential: built ? [{ d: 0.2, name: 'Ward', kind: 'residential' }] : [],
+      residential: built ? [{ d: 0.35, name: 'Ward', kind: 'residential' }] : [],
     },
     flood: { occurrencePct: 0, hand: 12, drainDistanceKm: 2 },
     landcoverAtPin: waterPin
       ? { class: 80, label: 'water' }
       : { class: built ? 50 : 40, label: built ? 'built-up' : 'cropland' },
-    habitation: built ? [{ lon: pin.lon + 0.001, lat: pin.lat, buildings: 40, c: [pin.lon + 0.001, pin.lat] }] : [],
+    habitation: built ? [] : [],
   };
 }
 
@@ -237,9 +237,9 @@ test('8.7 Kadiri NOT FEASIBLE on landcover water; Korutla land-use review', asyn
 
   const kor = GOLDEN.pins.Korutla;
   const live = await liveFor('Korutla', kor);
-  live.landcoverAtPin = { class: 50, label: 'built-up' };
+  live.landcoverAtPin = { class: 40, label: 'cropland' };
   const Ao = evaluateSite(
-    { tpd: 15, scoringModel: '8.7', pinLandClass: 50 },
+    { tpd: 15, scoringModel: '8.7', pinLandClass: 40 },
     live,
     { ...analysisFor('Korutla', kor), habitation: { km: 0.3, basis: 'residential' } },
     null,

@@ -1,0 +1,68 @@
+/**
+ * PR T1 evidence shots — deployed preview only.
+ * PREVIEW_URL='https://….vercel.app' npx playwright test e2e/pr-t1-preview-shots.spec.js
+ */
+import { test, expect } from '@playwright/test';
+import path from 'node:path';
+import fs from 'node:fs';
+import { installSameOriginBypass } from './preview-bypass.js';
+
+const PREVIEW = process.env.PREVIEW_URL || '';
+const SHA = (process.env.GITHUB_SHA || 'local').slice(0, 12);
+const SHOT_DIR = process.env.PR_T1_SHOT_DIR
+  || '/cursor/stores/bc-791e37ff-a460-429b-ad9f-8a32caa09585/media/pr-t1';
+
+const SITES = [
+  { name: 'pin-a', q: '16.883371,80.249547' },
+  { name: 'vijayawada-centre', q: '16.5062,80.6480' },
+  { name: 'guntur-centre', q: '16.3067,80.4365' },
+  { name: 'mumbai-outside', q: '19.0760,72.8777' },
+];
+
+function ensureDirs() {
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+}
+
+async function dismissWelcome(page) {
+  const explore = page.locator('#btn-explore-map');
+  if (await explore.isVisible().catch(() => false)) await explore.click();
+  await page.locator('#welcome').waitFor({ state: 'hidden', timeout: 20_000 }).catch(() => {});
+}
+
+async function waitVerdict(page, timeoutMs = 90_000) {
+  await page.waitForFunction(() => {
+    const t = document.querySelector('#verdict-title, #decision-title, [data-testid="verdict-title"]')?.textContent?.trim() || '';
+    if (!t) return false;
+    if (/checking live sources/i.test(t)) return false;
+    return true;
+  }, null, { timeout: timeoutMs });
+}
+
+for (const site of SITES) {
+  test(`T1 shot ${site.name}`, async ({ page }) => {
+    test.skip(!PREVIEW, 'PREVIEW_URL required');
+    ensureDirs();
+    await installSameOriginBypass(page);
+    const url = new URL(PREVIEW);
+    url.searchParams.set('site', site.q);
+    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await dismissWelcome(page);
+    const maxWait = site.name === 'mumbai-outside' ? 8_000 : 90_000;
+    try {
+      await waitVerdict(page, maxWait);
+    } catch {
+      /* capture hang / outside coverage as-is */
+    }
+    const file = `pr-t1-${SHA}-${site.name}.png`;
+    const dest = path.join(SHOT_DIR, file);
+    await page.screenshot({ path: dest, fullPage: false });
+    if (site.name === 'vijayawada-centre' || site.name === 'guntur-centre') {
+      const title = await page.locator('#verdict-title, #decision-title').first().textContent().catch(() => '');
+      expect(title || '').not.toMatch(/^Strong$/i);
+    } else if (site.name === 'mumbai-outside') {
+      const body = await page.locator('#panel, #feasibility-panel, body').innerText().catch(() => '');
+      expect(body).toMatch(/outside coverage|Andhra Pradesh and Telangana/i);
+    }
+  });
+}

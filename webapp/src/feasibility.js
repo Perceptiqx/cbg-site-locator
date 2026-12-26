@@ -57,6 +57,11 @@ import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
 import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
+import { coverageRejectReason } from './lib/aptg-coverage.js';
+import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
+import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
+import { loadCropMix } from './crop-mix.js';
+import { provisionalSourceFailures, dataAsOfLabel } from './lib/source-trust.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
@@ -94,7 +99,7 @@ const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === fals
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
 
-const TASK_MS = { place: 35000, land: 120000, gw: 12000, rain: 110000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000, napierGrid: 20000, gwCategory: 8000 };
+const TASK_MS = { place: 35000, land: 120000, gw: 12000, gwWellsSnap: 8000, buildings: 15000, rain: 110000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000, napierGrid: 20000, gwCategory: 8000 };
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
 /**
@@ -136,8 +141,15 @@ export function mountFeasibility(el, pt, opts = {}) {
     .replace(/<summary(\s[^>]*)?>/gi, '<h4 class="m88-unpacked-title"$1>')
     .replace(/<\/summary>/gi, '</h4>');
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
-  const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, gwWells: null, gwCategory: null, place: null, err: {} };
+  const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, gwWells: null, gwWellsSnap: null, gwCategory: null, buildings: null, place: null, err: {}, openBuildings: null };
+  const outside = coverageRejectReason(pt[0], pt[1]);
+  if (outside) {
+    el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(outside)}</h1><p class="hint">This atlas scores CBG sites in Andhra Pradesh and Telangana only.</p></div></div>`;
+    el._dispose = () => { el._token = null; };
+    return;
+  }
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
+  let cropMixReady = false;
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
@@ -227,6 +239,18 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (!scoreInputsReady({ progress: progress.snapshot(), live })) {
       paintChecking();
       return;
+    }
+    if (!cropMixReady) {
+      loadCropMix(fetch, live.place).then(() => {
+        if (!isActive()) return;
+        cropMixReady = true;
+        queueRender();
+      }).catch(() => { cropMixReady = true; queueRender(); });
+      paintChecking();
+      return;
+    }
+    if (live.buildings?.openBuildings) {
+      live.openBuildings = live.buildings.openBuildings;
     }
     estimateFarms();
     const reading=captureReadingPosition(el);
@@ -364,7 +388,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const invLine = V?.ok ? `<p class="investment-case-line"><button type="button" class="text-action" data-goto="investment">Investment case</button>: equity IRR ${V.scenarios.base.equityIrr == null ? '–' : (V.scenarios.base.equityIrr * 100).toFixed(1) + '%'}, project IRR ${V.scenarios.base.projectIrr == null ? '–' : (V.scenarios.base.projectIrr * 100).toFixed(1) + '%'}, stress min post-ramp DSCR ${stress?.minDscrPostRamp == null ? '–' : stress.minDscrPostRamp.toFixed(2)}, <b class="${V.bankable ? 'pos' : 'neg'}">${esc(V.bankable ? 'bankable' : 'not bankable')}</b>${V.reasons?.length ? ` (${esc(V.reasons[0])})` : ''}.</p>` : '';
     return `<div class="verdict" style="--c:${c}">
       <button class="gauge big score-trigger" data-breakdown="all" aria-label="Explain site score ${S.score ?? 'pending'} out of 100" style="--v:${S.score ?? 0};--c:${c}"><span>${S.score ?? '–'}</span><small>/100 · explain</small></button>
-      <div class="v-body"><div class="v-k">Site score · Model ${esc(S.modelVersion || MODEL_85_VERSION)}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?'Source checks are still running. The score and cost range update as evidence arrives.':D.summary}</div>
+      <div class="v-body"><div class="v-k">Site score · ${esc(dataAsOfLabel(live, S.modelVersion || MODEL_85_VERSION))}</div><div class="v-title">${pending?'Provisional site estimate':D.title}</div><div class="v-sub">${pending?(()=>{const f=provisionalSourceFailures(live);return f.length?`${f.join(', ')} unavailable — result not final.`: 'Source checks are still running. The score and cost range update as evidence arrives.';})():D.summary}</div>
         <div class="v-meta">${S.raw != null && S.raw !== S.score ? `<span class="pill warn">${S.have}/${S.of} parts available</span>` : ''}<span class="pill ${D.confidence === 'High' ? 'ok' : D.confidence === 'Medium' ? 'warn' : 'bad'}" title="${esc((D.evidence?.basis||'')+' '+D.gaps.join('; '))}">${D.evidence?'Evidence '+D.evidence.value+'/100 · ':''}${D.confidence} confidence</span><span class="muted">${S.range?`range ${S.range.join('–')} · `:''}${S.have}/${S.of} modelled parts · ${S.score==null?'score pending':'screening estimate'}</span></div>${invLine}</div>
     </div>
     ${S.caps.filter(c => c.cap < S.raw).length ? `<div class="blockers">${S.caps.filter(c => c.cap < S.raw).map(c => `<div>⚠ ${esc(c.text)}</div>`).join('')}</div>` : ''}
@@ -1085,7 +1109,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     queueRender();
   }).catch(e => { if(isActive()&&e?.name!=='AbortError'){live.err.place = e.message || String(e); loadIndustries();queueRender();} });
-  const loadWells=(force=false)=>tracked('gw',s=>load('groundwater',pt,{signal:s,force})).then(g=>{if(!isActive())return;live.gwWells=g;live.gw={...g,category:live.gwCategory||live.gw?.category||g.category};delete live.err.gw;queueRender();}).catch(e=>failed('gw',e));
+  const loadWells=(force=false)=>tracked('gw',s=>load('groundwater',pt,{signal:s,force})).then(g=>{if(!isActive())return;live.gwWells=g;delete live.err.gw;queueRender();}).catch(e=>failed('gw',e));
   const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>loadWells(true),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),livestock:()=>loadLivestock(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
   function cancelSources(){for(const [kind,ctl] of [...taskCtl])ctl.abort(Object.assign(new Error('Cancelled. Retry this source when needed.'),{name:'CancelledError'}));}
   function exportBrief(){
@@ -1178,10 +1202,25 @@ export function mountFeasibility(el, pt, opts = {}) {
   },{queue:false}).then(v=>{
     if(!isActive())return;
     live.gwCategory=v.category;
-    live.gw={stations:[],category:v.category,fromSnapshot:true};
+    live.gw={...(live.gw||{}),category:v.category};
     delete live.err.gwCategory;
     queueRender();
-  }).catch(e=>{if(isActive()){live.err.gwCategory=e.message||String(e);live.gw=live.gw||{stations:[],category:null,fromSnapshot:true};queueRender();}});
+  }).catch(e=>{if(isActive()){live.err.gwCategory=e.message||String(e);live.gw=live.gw||{category:null};queueRender();}});
+  tracked('gwWellsSnap',async()=>loadGwWellsSnapshot(),{queue:false}).then(pack=>{
+    if(!isActive())return;
+    const snap=gwFromSnapshot(pt,pack);
+    live.gwWellsSnap={...snap,fromSnapshot:true,asOf:pack?.asOf||null};
+    live.gw={...(live.gw||{}),stations:snap.stations,fromSnapshot:true,snapshotAsOf:pack?.asOf||null};
+    delete live.err.gwWellsSnap;
+    queueRender();
+  }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
+  tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
+    if(!isActive())return;
+    live.buildings={ready:true,openBuildings:b.buildings,fetchedAt:new Date().toISOString(),tileIds:b.tileIds,bytesLoaded:b.bytesLoaded};
+    live.openBuildings=b.buildings;
+    delete live.err.buildings;
+    queueRender();
+  }).catch(e=>failed('buildings',e));
   // Prompt B: Napier tiles start at pin open and never wait in the live-API queue.
   bindNapierSite(pt);
   tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})

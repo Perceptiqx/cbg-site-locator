@@ -12,10 +12,15 @@ const wells = Array.from({ length: 8 }, (_, i) => ({
   monthly: Array.from({ length: 8 }, () => ({ depth: 8 })),
   last_year: { depth: 7.0 }, age_days: 4,
 }));
+const ob = [{ d: 1.35, lat: 16.884, lon: 80.251, at: [80.251, 16.884], confidence: 0.9, areaM2: 120, source: 'Google Open Buildings' }];
 const live = {
   place: { state: 'Andhra Pradesh', district: 'NTR' },
   land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * 0.5 }])) },
-  gw: { stations: wells, category: { category: 'safe' } },
+  gw: { stations: wells, category: { category: 'safe' }, fromSnapshot: true },
+  gwWellsSnap: { fromSnapshot: true, stations: wells },
+  buildings: { ready: true, openBuildings: ob },
+  openBuildings: ob,
+  flood: { occurrencePct: 0, hand: 12, drainBasis: 'mapped-water' },
 };
 const nearAnalysis = (tap = 0.8) => ({
   pt: [80.249547, 16.883371], score: 80,
@@ -99,7 +104,8 @@ test('8.5 plain-language feasibility verdict with Why / Next checks / key number
   const A = evaluateSite({ tpd: 15, scoringModel: '8.5' }, live, nearAnalysis(0.8), null, {});
   const FV = A.decision.feasibility;
   assert.ok(FV, 'feasibility block');
-  assert.ok(['Strong', 'Feasible with conditions', 'Possible but weak', 'Not recommended', 'Not feasible', 'FEASIBLE', 'FEASIBLE WITH CONDITIONS', 'NOT FEASIBLE', "CAN'T DECIDE YET"].includes(FV.outcome), FV.outcome);
+  assert.ok(['Strong', 'Feasible with conditions', 'Possible but weak', 'Not recommended', 'Not feasible', 'FEASIBLE', 'FEASIBLE WITH CONDITIONS', 'NOT FEASIBLE', "CAN'T DECIDE YET"].includes(FV.outcome)
+    || /^Not yet verified:/.test(FV.outcome), FV.outcome);
   assert.ok(FV.why.length >= 1 && FV.why.length <= 5);
   assert.ok(FV.nextChecks.some(t => /GAIL/i.test(t)));
   assert.ok(Number.isFinite(FV.keyNumbers.profitBase));

@@ -51,20 +51,20 @@ test('livestockAround recovers when the first two /api/osm livestock replies are
   }
 });
 
-test('livestockAround keeps retrying past two 502s until Overpass recovers', async () => {
+test('livestockAround retries at most three times then gives up or succeeds', async () => {
   livestock.clearLivestockCache();
   const urls = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (url) => {
     urls.push(String(url));
-    if (urls.length < 5) {
+    if (urls.length < 3) {
       return Response.json({ error: 'All OSM parts unavailable: provider busy, retry' }, { status: 502 });
     }
     return Response.json(okBody);
   };
   try {
     const out = await livestock.livestockAround([80.24327, 16.88711]);
-    assert.equal(urls.length, 5, 'a busy Overpass window longer than two retries must still recover');
+    assert.equal(urls.length, 3, 'T1 caps livestock retries at 3');
     assert.equal(out.parts.livestock.ok, true);
   } finally {
     globalThis.fetch = original;

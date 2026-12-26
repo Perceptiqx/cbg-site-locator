@@ -1,241 +1,249 @@
 {
-  "source": "Google Open Buildings v3 points → 250 m aggregate",
+  "source": "Google Open Buildings v3 points",
   "minConfidence": 0.75,
-  "cellM": 250,
   "radiusKm": 12,
-  "fetchedAt": "2026-12-11T22:12:04.883Z",
+  "fetchedAt": "2026-12-26T07:54:32.829Z",
   "tiles": [
     {
       "id": "1029_418",
       "file": "1029_418.json",
-      "count": 35
+      "count": 377
     },
     {
       "id": "1029_428",
       "file": "1029_428.json",
-      "count": 39
+      "count": 510
     },
     {
       "id": "1029_429",
       "file": "1029_429.json",
-      "count": 79
+      "count": 1481
     },
     {
       "id": "1030_418",
       "file": "1030_418.json",
-      "count": 2656
+      "count": 102691
     },
     {
       "id": "1030_419",
       "file": "1030_419.json",
-      "count": 210
+      "count": 2735
     },
     {
       "id": "1030_428",
       "file": "1030_428.json",
-      "count": 666
+      "count": 11717
     },
     {
       "id": "1030_429",
       "file": "1030_429.json",
-      "count": 1051
+      "count": 22757
     },
     {
       "id": "1032_416",
       "file": "1032_416.json",
-      "count": 1082
+      "count": 24546
     },
     {
       "id": "1032_417",
       "file": "1032_417.json",
-      "count": 89
-    },
-    {
-      "id": "1032_428",
-      "file": "1032_428.json",
-      "count": 560
-    },
-    {
-      "id": "1032_429",
-      "file": "1032_429.json",
-      "count": 3238
+      "count": 1224
     },
     {
       "id": "1033_416",
       "file": "1033_416.json",
-      "count": 130
-    },
-    {
-      "id": "1033_428",
-      "file": "1033_428.json",
-      "count": 2353
-    },
-    {
-      "id": "1033_429",
-      "file": "1033_429.json",
-      "count": 3061
+      "count": 1943
     },
     {
       "id": "1033_438",
       "file": "1033_438.json",
-      "count": 511
+      "count": 10028
     },
     {
       "id": "1033_439",
       "file": "1033_439.json",
-      "count": 3
-    },
-    {
-      "id": "1034_428",
-      "file": "1034_428.json",
-      "count": 79
-    },
-    {
-      "id": "1034_429",
-      "file": "1034_429.json",
-      "count": 131
+      "count": 5
     },
     {
       "id": "1034_434",
       "file": "1034_434.json",
-      "count": 184
+      "count": 6319
     },
     {
       "id": "1034_435",
       "file": "1034_435.json",
-      "count": 1432
+      "count": 52816
     },
     {
       "id": "1034_438",
       "file": "1034_438.json",
-      "count": 1175
+      "count": 42021
     },
     {
       "id": "1034_439",
       "file": "1034_439.json",
-      "count": 47
+      "count": 790
     },
     {
       "id": "1035_434",
       "file": "1035_434.json",
-      "count": 29
+      "count": 237
     },
     {
       "id": "1035_435",
       "file": "1035_435.json",
-      "count": 471
+      "count": 12640
+    },
+    {
+      "id": "1037_414",
+      "file": "1037_414.json",
+      "count": 113625
     },
     {
       "id": "1037_428",
       "file": "1037_428.json",
-      "count": 773
+      "count": 8473
     },
     {
       "id": "1037_429",
       "file": "1037_429.json",
-      "count": 1166
+      "count": 18973
+    },
+    {
+      "id": "1037_431",
+      "file": "1037_431.json",
+      "count": 3361
+    },
+    {
+      "id": "1037_432",
+      "file": "1037_432.json",
+      "count": 876
+    },
+    {
+      "id": "1038_414",
+      "file": "1038_414.json",
+      "count": 14392
     },
     {
       "id": "1038_428",
       "file": "1038_428.json",
-      "count": 1802
+      "count": 32379
     },
     {
       "id": "1038_429",
       "file": "1038_429.json",
-      "count": 36
+      "count": 282
+    },
+    {
+      "id": "1038_431",
+      "file": "1038_431.json",
+      "count": 102005
+    },
+    {
+      "id": "1038_432",
+      "file": "1038_432.json",
+      "count": 60492
     },
     {
       "id": "1039_417",
       "file": "1039_417.json",
-      "count": 1596
+      "count": 95079
     },
     {
       "id": "1039_418",
       "file": "1039_418.json",
-      "count": 338
+      "count": 10707
     },
     {
       "id": "1040_417",
       "file": "1040_417.json",
-      "count": 1202
+      "count": 44080
     },
     {
       "id": "1040_418",
       "file": "1040_418.json",
-      "count": 195
+      "count": 4868
     },
     {
       "id": "1040_427",
       "file": "1040_427.json",
-      "count": 829
+      "count": 23019
     },
     {
       "id": "1040_428",
       "file": "1040_428.json",
-      "count": 1530
+      "count": 55123
     },
     {
       "id": "1040_429",
       "file": "1040_429.json",
-      "count": 1440
+      "count": 47322
     },
     {
       "id": "1041_424",
       "file": "1041_424.json",
-      "count": 282
+      "count": 5948
     },
     {
       "id": "1041_425",
       "file": "1041_425.json",
-      "count": 2602
+      "count": 132169
     },
     {
       "id": "1041_426",
       "file": "1041_426.json",
-      "count": 475
+      "count": 8582
     },
     {
       "id": "1041_427",
       "file": "1041_427.json",
-      "count": 1604
+      "count": 41313
     },
     {
       "id": "1041_428",
       "file": "1041_428.json",
-      "count": 216
+      "count": 4582
     },
     {
       "id": "1041_429",
       "file": "1041_429.json",
-      "count": 22
+      "count": 420
     },
     {
       "id": "1042_424",
       "file": "1042_424.json",
-      "count": 38
+      "count": 942
     },
     {
       "id": "1042_425",
       "file": "1042_425.json",
-      "count": 449
+      "count": 107282
     },
     {
       "id": "1042_426",
       "file": "1042_426.json",
-      "count": 1892
+      "count": 169756
     },
     {
       "id": "1042_427",
       "file": "1042_427.json",
-      "count": 26
+      "count": 475
     },
     {
       "id": "1042_428",
       "file": "1042_428.json",
-      "count": 1623
+      "count": 36942
+    },
+    {
+      "id": "1043_425",
+      "file": "1043_425.json",
+      "count": 486
+    },
+    {
+      "id": "1043_426",
+      "file": "1043_426.json",
+      "count": 420
     }
   ],
-  "buildings": 39447,
-  "note": "Neighbourhood tiles around Model 9.0.2 golden towns; conf ≥ 0.75"
+  "buildings": 1439210
 }

@@ -12,15 +12,24 @@ const pause = (ms, signal) => new Promise((resolve, reject) => {
   signal?.addEventListener('abort', onAbort, { once: true });
 });
 
+const RETRY_MS = [1000, 3000, 8000];
+const MAX_ATTEMPTS = 3;
+
+function retryAfterMs(res) {
+  const ra = res?.headers?.get?.('retry-after');
+  if (!ra) return null;
+  const n = Number(ra);
+  if (Number.isFinite(n) && n > 0) return n * 1000;
+  const t = Date.parse(ra);
+  if (Number.isFinite(t)) return Math.max(0, t - Date.now());
+  return null;
+}
+
 export async function livestockAround(pt, { signal, force = false } = {}) {
   const key = `${pt}`;
   if (!force && cache.has(key) && Date.now() - cache.get(key).t < 300000) return cache.get(key).v;
   const q = new URLSearchParams({ ...cacheCoordParams(pt), parts: 'livestock', ...(force ? { refresh: Date.now() } : {}) });
   const url = `${import.meta.env.BASE_URL}api/osm?${q}`;
-  // A livestock-only /api/osm call returns 502 when Overpass misses and this instance has no cache.
-  // Keep retrying that miss until the source-check abort (100 s). Two retries only cover a few seconds,
-  // and a later 200 is what clears the unrecovered-5xx tracker.
-  // A 200 partial (ok: false) is a settled miss: the panel shows the source as unavailable.
   let attempt = 0;
   for (;;) {
     try {
@@ -35,7 +44,13 @@ export async function livestockAround(pt, { signal, force = false } = {}) {
     } catch (e) {
       if (signal?.aborted || !transient(e)) throw e;
       attempt++;
-      await pause(Math.min(4000, 700 * attempt), signal);
+      if (attempt >= MAX_ATTEMPTS) throw e;
+      let wait = RETRY_MS[attempt - 1] ?? 8000;
+      if (e?.response) {
+        const ra = retryAfterMs(e.response);
+        if (ra != null) wait = Math.max(wait, ra);
+      }
+      await pause(wait, signal);
     }
   }
 }
