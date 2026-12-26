@@ -1,6 +1,6 @@
 /**
  * 50 m occupancy bitmap tiles (0.05°) for Google Open Buildings setback.
- * Distance = haversine to centre of nearest occupied cell.
+ * Distance = haversine to centre of nearest occupied cell (per layer).
  */
 import { km as haversineKm } from '../src/lib/geo.js';
 
@@ -25,7 +25,6 @@ export function decodeBits(b64, nx, ny) {
   const buf = typeof Buffer !== 'undefined'
     ? Buffer.from(b64, 'base64')
     : Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-  const bits = (nx * ny + 7) >> 3;
   const out = new Uint8Array(nx * ny);
   for (let i = 0; i < nx * ny; i++) {
     const byte = buf[i >> 3];
@@ -42,13 +41,28 @@ export function cellCenter(bounds, nx, ny, idx) {
   return [lon, lat];
 }
 
+function resolveOcc(tile, layer) {
+  const { nx, ny } = tile;
+  if (layer === 'any' && tile.bitsAny) {
+    const bits = tile._decodedAny || decodeBits(tile.bitsAny, nx, ny);
+    tile._decodedAny = bits;
+    return (i) => bits[i] === 1;
+  }
+  if (layer === 'cluster' && (tile.bitsCluster || tile.bits)) {
+    const b64 = tile.bitsCluster || tile.bits;
+    const bits = tile._decodedCluster || decodeBits(b64, nx, ny);
+    tile._decodedCluster = bits;
+    return (i) => bits[i] === 1;
+  }
+  return null;
+}
+
 /**
  * @param {[number,number]} pt [lon, lat]
- * @param {Array<{ bits?: string, nx: number, ny: number, bounds?: object, status?: string }>} tiles
- * @param {object} opts
- * @returns {{ km: number|null, pending: boolean, basis: string }}
+ * @param {Array} tiles
+ * @param {'any'|'cluster'} layer
  */
-export function nearestOccupiedCellKm(pt, tiles, { minOccupied = 1, counts, maxKm = 2.2 } = {}) {
+export function nearestOccupiedCellKm(pt, tiles, { layer = 'cluster', maxKm = 2.2 } = {}) {
   if (!pt || !tiles?.length) return { km: null, pending: true, basis: 'open_buildings' };
   let best = null;
   let anyPending = false;
@@ -57,15 +71,8 @@ export function nearestOccupiedCellKm(pt, tiles, { minOccupied = 1, counts, maxK
     if (tile.status === 'empty') continue;
     const bounds = tile.bounds || bitmapTileBounds(tile.id);
     const { nx, ny } = tile;
-    let occ = null;
-    if (counts?.[tile.id]) {
-      const arr = counts[tile.id];
-      occ = (i) => (arr[i] || 0) >= minOccupied;
-    } else if (tile.bits) {
-      const bits = tile._decoded || decodeBits(tile.bits, nx, ny);
-      tile._decoded = bits;
-      occ = (i) => bits[i] === 1;
-    } else continue;
+    const occ = resolveOcc(tile, layer);
+    if (!occ) continue;
     for (let i = 0; i < nx * ny; i++) {
       if (!occ(i)) continue;
       const c = cellCenter(bounds, nx, ny, i);
@@ -80,16 +87,43 @@ export function nearestOccupiedCellKm(pt, tiles, { minOccupied = 1, counts, maxK
 }
 
 /**
- * T1.1 setback bands (metres).
- * @param {number|null} km nearest habitation cluster distance
- * @param {{ pending?: boolean, coverageComplete?: boolean }} opts
- * pending defaults true when absent; null km passes only when coverageComplete.
+ * T1.2 dual-layer setback from cluster and any distances.
+ * @returns {{ status: string, km: number|null, pending: boolean, detail?: string }}
+ */
+export function openBuildingsSetbackFromLayers(clusterKm, anyKm, { pending = true, coverageComplete = false } = {}) {
+  if (pending) {
+    return { status: 'pending', km: clusterKm ?? anyKm ?? null, pending: true };
+  }
+  if (clusterKm != null) {
+    const m = clusterKm * 1000;
+    if (m < 250) {
+      return { status: 'fail', km: clusterKm, pending: false, detail: 'cluster' };
+    }
+    if (m < 350) {
+      return { status: 'review', km: clusterKm, pending: false, detail: 'cluster' };
+    }
+  }
+  if (anyKm != null && anyKm * 1000 < 350) {
+    const metres = Math.round(anyKm * 1000);
+    return {
+      status: 'review', km: anyKm, pending: false, detail: 'any',
+      text: `Building mapped at ${metres} m. Check whether it is lived in.`,
+    };
+  }
+  if (!coverageComplete) {
+    if (anyKm != null || clusterKm != null) {
+      return { status: 'pending', km: clusterKm ?? anyKm ?? null, pending: true };
+    }
+    return { status: 'pending', km: null, pending: true };
+  }
+  return { status: 'pass', km: null, pending: false };
+}
+
+/**
+ * Legacy single-layer banding (cluster distance only).
+ * @deprecated prefer openBuildingsSetbackFromLayers
  */
 export function openBuildingsSetbackStatus(km, { pending = true, coverageComplete = false } = {}) {
-  if (pending) return 'pending';
-  if (km == null) return coverageComplete ? 'pass' : 'pending';
-  const m = km * 1000;
-  if (m < 250) return 'fail';
-  if (m < 350) return 'review';
-  return 'pass';
+  const r = openBuildingsSetbackFromLayers(km, null, { pending, coverageComplete });
+  return r.status;
 }

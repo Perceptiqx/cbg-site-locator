@@ -13,6 +13,10 @@ const CASES = [
   { name: 'vijayawada-centre', q: '16.5062,80.6480', forbidStrong: true },
   { name: 'kolleru', q: '16.62,81.2', forbidStrong: false },
   { name: 'kondapalli', q: '16.668135,80.544983', forbidStrong: false },
+  // T1.2 item 2: GW panel crash sites (must settle with zero page errors).
+  { name: 'tz-gw-178900', q: '17.6500,78.9000', forbidStrong: false },
+  { name: 'tz-gw-174312', q: '17.4312,79.1123', forbidStrong: false },
+  { name: 'tz-gw-188271', q: '18.8210,78.7110', forbidStrong: false },
 ];
 
 async function waitDecisionReady(page) {
@@ -37,6 +41,8 @@ async function openSite(page, q) {
 for (const c of CASES) {
   test(`T1 blocking ${c.name}`, async ({ page }) => {
     test.skip(!PREVIEW, 'PREVIEW_URL required');
+    const pageErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(String(e?.message || e)));
     await openSite(page, c.q);
     await waitDecisionReady(page);
     await page.waitForFunction(
@@ -54,6 +60,7 @@ for (const c of CASES) {
     if (c.expectScore != null) {
       expect(body).toMatch(new RegExp(`\\b${c.expectScore}\\b`));
     }
+    expect(pageErrors, `pageerror on ${c.name}: ${pageErrors.join(' | ')}`).toEqual([]);
   });
 }
 

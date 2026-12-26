@@ -4,7 +4,7 @@
  * Screens must not recompute economics; they read these fields.
  * No HTML / layout here — mockups are the source of truth for copy and structure.
  */
-import { SITE_WEIGHTS, pendingHardGates } from '../sitescore.js';
+import { SITE_WEIGHTS, pendingHardGates, hardGateBlocksScore } from '../sitescore.js';
 import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
 import { SCENARIOS } from '../cashflow.js';
 import { crf, economics } from '../engine.js';
@@ -496,7 +496,9 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     || routeRows.find(r => r.id === selectedRouteId)
     || null;
   // Headline site score (single rounded integer); route rows keep their own siteScore.
-  const displayScore = !canScore ? null : score;
+  const scoreBlocked = hardGateBlocksScore(S.gates);
+  const displayScore = !canScore || scoreBlocked ? null : score;
+  const displayBand = !canScore || scoreBlocked ? { id: 'unknown', label: checkingLabel, score: null, verdict: checkingLabel } : band;
   const minBase = V.minDscrRequired ?? 1.3;
   const minBad = V.minDscrBadYear ?? 1.0;
   const baseCover = V.baseDebtCover ?? base.minDscr ?? null;
@@ -546,8 +548,8 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     },
     decision: {
       score: displayScore,
-      scoreRounded: !canScore ? null : score,
-      band: !canScore ? { id: 'unknown', label: checkingLabel, score: null } : band,
+      scoreRounded: displayScore,
+      band: displayBand,
       sourcesIncomplete: !canScore,
       provisional,
       moneyFinal: moneyReady,

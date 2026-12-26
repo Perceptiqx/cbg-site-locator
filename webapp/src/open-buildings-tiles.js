@@ -2,7 +2,10 @@
  * Browser loader for statewide Open Buildings 50 m occupancy bitmap tiles.
  * Pin tile first, then neighbours within pad; budget 100 KB per pin.
  */
-import { bitmapTileId, bitmapTileBounds, nearestOccupiedCellKm, openBuildingsSetbackStatus } from '../shared/open-buildings-bitmap.js';
+import {
+  bitmapTileId, bitmapTileBounds, nearestOccupiedCellKm,
+  openBuildingsSetbackFromLayers,
+} from '../shared/open-buildings-bitmap.js';
 import { siteFetch } from './lib/request-queue.js';
 import { km as haversineKm } from './lib/geo.js';
 
@@ -35,7 +38,7 @@ export function assessBuildingsCoverage(ids, statusMap, tiles) {
       coverageComplete = false;
       continue;
     }
-    if (idxStatus === 'present' && !t.bits) coverageComplete = false;
+    if (idxStatus === 'present' && !t.bits && !t.bitsAny && !t.bitsCluster) coverageComplete = false;
   }
   return coverageComplete;
 }
@@ -145,14 +148,17 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
     if (bytesLoaded > MAX_BYTES_PER_PIN) break;
   }
   const coverageComplete = assessBuildingsCoverage(ids, tileStatus, tiles);
-  const occ = nearestOccupiedCellKm(pt, tiles, { maxKm: maxKm + 0.2 });
-  const gatePending = occ.pending || !coverageComplete;
-  const gate = openBuildingsSetbackStatus(occ.km, { pending: gatePending, coverageComplete });
+  const cluster = nearestOccupiedCellKm(pt, tiles, { layer: 'cluster', maxKm: maxKm + 0.2 });
+  const any = nearestOccupiedCellKm(pt, tiles, { layer: 'any', maxKm: maxKm + 0.2 });
+  const gatePending = cluster.pending || any.pending || !coverageComplete;
+  const setback = openBuildingsSetbackFromLayers(cluster.km, any.km, { pending: gatePending, coverageComplete });
+  const gate = setback.status;
+  const displayKm = setback.km ?? cluster.km ?? any.km ?? null;
   const buildings = [];
-  if (Number.isFinite(occ.km)) {
+  if (Number.isFinite(displayKm)) {
     buildings.push({
-      d: occ.km,
-      km: occ.km,
+      d: displayKm,
+      km: displayKm,
       basis: 'open_buildings',
       source: 'Google Open Buildings 50 m grid',
       step: 'snapshot',
@@ -163,8 +169,16 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
     buildings,
     bytesLoaded,
     tileIds: ids,
-    setback: { km: occ.km, status: gate, pending: gate === 'pending', coverageComplete },
-    pending: gate === 'pending',
+    setback: {
+      km: displayKm,
+      clusterKm: cluster.km,
+      anyKm: any.km,
+      status: gate,
+      pending: setback.pending,
+      coverageComplete,
+      text: setback.text,
+    },
+    pending: setback.pending,
   };
 }
 

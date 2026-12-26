@@ -1,5 +1,6 @@
 /**
  * Open Buildings habitation density: 50 m cells, 250 m window, ≥10 buildings (Model 8.6 scale).
+ * T1.2: two bit layers per tile — "any" (≥1 building/cell) and "cluster" (density rule).
  */
 import { bitmapTileId, bitmapTileBounds } from './open-buildings-bitmap.js';
 
@@ -45,10 +46,25 @@ export function windowSumAtCell(tileId, ix, iy, loadCounts) {
   return sum;
 }
 
+/** ≥1 building in the 50 m cell. */
+export function anyBitsFromCounts(tileId, loadCounts) {
+  const bounds = bitmapTileBounds(tileId);
+  const { nx, ny } = gridShapeForBounds(bounds);
+  const counts = loadCounts(tileId);
+  const bits = new Uint8Array(nx * ny);
+  if (!counts) return { bounds, nx, ny, bits };
+  for (let iy = 0; iy < ny; iy++) {
+    for (let ix = 0; ix < nx; ix++) {
+      if ((counts[iy * nx + ix] || 0) >= 1) bits[iy * nx + ix] = 1;
+    }
+  }
+  return { bounds, nx, ny, bits };
+}
+
 /**
- * Build occupancy bits: cell set only if it has ≥1 building and 250 m window has ≥10.
+ * Cluster occupancy: cell set only if ≥1 building in cell and 250 m window has ≥10.
  */
-export function densityBitsFromCounts(tileId, loadCounts) {
+export function clusterBitsFromCounts(tileId, loadCounts) {
   const bounds = bitmapTileBounds(tileId);
   const { nx, ny } = gridShapeForBounds(bounds);
   const counts = loadCounts(tileId);
@@ -63,6 +79,9 @@ export function densityBitsFromCounts(tileId, loadCounts) {
   }
   return { bounds, nx, ny, bits };
 }
+
+/** @deprecated use clusterBitsFromCounts */
+export const densityBitsFromCounts = clusterBitsFromCounts;
 
 export function packBitsArray(nx, ny, bits) {
   const n = nx * ny;

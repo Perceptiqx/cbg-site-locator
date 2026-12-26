@@ -213,6 +213,7 @@ export function setbackGate(H, cfg = HABITATION_SETBACK, field, live = null) {
   }
 
   if (basis === 'open_buildings' && Number.isFinite(d)) {
+    const obNote = live?.buildings?.setback?.text;
     const m = d * 1000;
     if (m < 250) {
       return {
@@ -223,7 +224,7 @@ export function setbackGate(H, cfg = HABITATION_SETBACK, field, live = null) {
     if (m < 350) {
       return {
         ok: null, kind: 'setback', status: 'review', severity: 'material', basis, km: d,
-        text: `Mapped habitation ${d.toFixed(3)} km (${basisNote}) — 250–350 m band; measure on site.`,
+        text: obNote || `Mapped habitation ${d.toFixed(3)} km (${basisNote}) — 250–350 m band; measure on site.`,
       };
     }
   }

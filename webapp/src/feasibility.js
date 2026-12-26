@@ -302,6 +302,12 @@ export function mountFeasibility(el, pt, opts = {}) {
     workbenchRows=null;workbenchEpoch++;
     const reason=Object.entries(estimates.coverage).map(([k,v])=>`${k}: ${v}`).join(', ');
     if(history.at(-1)?.score!==S.score||history.at(-1)?.reason!==reason){history.push({score:S.score,reason,at:new Date().toISOString()});if(history.length>20)history.shift();}
+    const safeSection = (id, fn) => {
+      try { return fn(); } catch (e) {
+        console.error(`Site section ${id} render failed`, e);
+        return `<p class="validation">This section could not load.</p>`;
+      }
+    };
     const sec = (id, title, badgeHTML, body) => `<details class="sec m88-subfold" id="m88-detail-${id}" data-sec="${id}" ${open.has(id) ? 'open' : ''}><summary><span class="sec-t">${title}</span>${badgeHTML || ''}</summary><div class="sec-b">${flattenFolds(body)}</div></details>`;
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     const basisC=A.basisEconomics||A.economics;
@@ -316,7 +322,7 @@ export function mountFeasibility(el, pt, opts = {}) {
         +sec('sources','Industries, residues and buyers','',sourcesHTML()+industryPanel())
         +sec('farms','Survey parcels and owner records','',farmsHTML(I,farmResults)),
       // Crop insights live on the Insights tab (UI 9.2 PR3); keep Site grass for procurement detail.
-      water: sec('water','Water at the plant and farms',partBadge('water'),waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+`<div data-wells-strip>${wellsStrip()}</div>`+waterHTML(N)),
+      water: sec('water','Water at the plant and farms',partBadge('water'),safeSection('water', () => waterFactorsHTML(estimates.water)+automaticSection(pinWaterHTML(I,estimates.weather),'Plant demand, drilling budget and Napier irrigation are calculated separately.')+`<div data-wells-strip">${wellsStrip()}</div>`+waterHTML(N))),
       power: sec('power','Power supply and connection',partBadge('power'),loadTableHTML(estimates.load,{kwhKg:I.kwhPerKg,kva:N.kva,kwhDay:N.kwhDay,averageKw:N.averageKw,peakKw:N.peakKw})+'<p class="hint">Energy budget ₹'+n2(N.powerCostCr)+' cr/year plus ₹'+n2(N.powerDemandCostCr)+' cr/year demand charges at '+(estimates.tariffVerified?'the verified tariff order':'planning rates (official tariff not verified here)')+' · '+n2(I.kwhPerKg)+' kWh/kg · '+n0(N.kva)+' kVA (same figures as Money).</p>'+powerHTML()+automaticSection(powerCostsHTML(I),'Connection budgets use eligible voltage-tagged assets or an explicit scenario; no feeder capacity is invented.')),
       plot: sec('land-intelligence','Land intelligence · spatial evidence','',landExplorerHTML(landView,live,landView.lastCounts||{},I.radius))
         +sec('checks','Habitation and site access',SI.villageKm!=null?badge(null,SI.villageKm>=I.setbackKm?'Verify edge':'Potential conflict'):'',setbackHTML()),
@@ -626,12 +632,14 @@ export function mountFeasibility(el, pt, opts = {}) {
       const dd = dryDepth(best), tr = best.trend30;
       out.push(`<div class="gwbest" style="--c:${depthColor(dd)}">
         <div class="gb-h">Best reading · <b>${esc(best.name)}</b> <span class="tag">${esc(SRC_LABEL[best.source] || best.source)}</span> <span class="muted">${fmtKm(best.d)}</span></div>
-        <div class="gb-main"><b style="color:${depthColor(best.latest.depth)}">${n1(best.latest.depth)} m</b><span>below ground on ${fmtDate(best.latest.t)} <small>(${ageTxt(best.age_days)})</small>${tr != null ? `<br><small class="${tr > 0.3 ? 'down' : tr < -0.3 ? 'up' : ''}">${tr > 0.3 ? `▼ fell ${n1(tr)} m` : tr < -0.3 ? `▲ rose ${n1(-tr)} m` : '≈ steady'} over 30 days</small>` : ''}</span>${spark(best.monthly)}</div>
-        <div class="gb-range">${best.deepest
+        <div class="gb-main"><b style="color:${depthColor(best.latest?.depth)}">${n1(best.latest?.depth)} m</b><span>below ground on ${fmtDate(best.latest?.t)} <small>(${ageTxt(best.age_days)})</small>${tr != null ? `<br><small class="${tr > 0.3 ? 'down' : tr < -0.3 ? 'up' : ''}">${tr > 0.3 ? `▼ fell ${n1(tr)} m` : tr < -0.3 ? `▲ rose ${n1(-tr)} m` : '≈ steady'} over 30 days</small>` : ''}</span>${spark(best.monthly)}</div>
+        <div class="gb-range">${best.deepest && best.shallowest?.depth != null
           ? `Dry season <b>${n1(best.deepest.depth)} m</b> · wet season <b>${n1(best.shallowest.depth)} m</b> <small>(${best.monthly?.length || 0} months of readings)</small>`
-          : best.dry_est != null ? `Dry season ≈ <b>${n1(best.dry_est)} m</b> <small>(estimated: today + the ${n1(wells.seasonal_swing_m)} m typical seasonal drop at ${wells.seasonal_swing_n} nearby wells with a year of readings)</small>`
-          : '<small>Single reading: no seasonal range.</small>'} ${badge(dd <= 15 ? true : dd <= 30 ? null : false, dd <= 15 ? 'Shallow' : dd <= 30 ? 'Moderate' : 'Deep')}</div>
-        ${best.last_year ? `<div class="gb-range">Same time last year: <b>${n1(best.last_year.depth)} m</b> <small class="${best.latest.depth - best.last_year.depth > 0.3 ? 'down' : ''}">(${best.latest.depth >= best.last_year.depth ? `${n1(best.latest.depth - best.last_year.depth)} m deeper now` : `${n1(best.last_year.depth - best.latest.depth)} m shallower now`})</small></div>` : ''}
+          : best.deepest
+            ? `Dry-season low <b>${n1(best.deepest.depth)} m</b> <small>(wet-season shallowest not in telemetry)</small>`
+            : best.dry_est != null ? `Dry season ≈ <b>${n1(best.dry_est)} m</b> <small>(estimated: today + the ${n1(wells.seasonal_swing_m)} m typical seasonal drop at ${wells.seasonal_swing_n} nearby wells with a year of readings)</small>`
+            : '<small>Single reading: no seasonal range.</small>'} ${badge(dd <= 15 ? true : dd <= 30 ? null : false, dd <= 15 ? 'Shallow' : dd <= 30 ? 'Moderate' : 'Deep')}</div>
+        ${best.last_year && best.latest?.depth != null ? `<div class="gb-range">Same time last year: <b>${n1(best.last_year.depth)} m</b> <small class="${best.latest.depth - best.last_year.depth > 0.3 ? 'down' : ''}">(${best.latest.depth >= best.last_year.depth ? `${n1(best.latest.depth - best.last_year.depth)} m deeper now` : `${n1(best.last_year.depth - best.latest.depth)} m shallower now`})</small></div>` : ''}
         <div class="gb-range"><small>${esc(best.well_type || '')}${best.tehsil ? ` · ${esc(best.tehsil)} mandal` : ''}${best.agency ? ` · ${esc(best.agency)}` : ''}</small></div>
       </div>`);
     const yoy = (wells.stations || []).filter(s => s.latest && !s.qc && s.last_year && s.age_days <= 30 && s.d <= I.radius).map(s => s.latest.depth - s.last_year.depth);

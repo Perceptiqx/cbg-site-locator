@@ -502,6 +502,12 @@ export function pendingHardGates(gates = []) {
   return (gates || []).filter(g => HARD_GATE_KINDS.has(g.kind) && g.status === 'pending');
 }
 
+/** T1.2: hide numeric score / badge while any hard gate is pending or failed. */
+export function hardGateBlocksScore(gates = []) {
+  return (gates || []).some(g => HARD_GATE_KINDS.has(g.kind)
+    && (g.status === 'pending' || g.status === 'fail' || g.ok === false));
+}
+
 export function siteScore(I) {
   const parts = {}, gates = [], caps = [], E = I.evidence || {}, X = I.estimates;
   const weights = X ? SITE_WEIGHTS : LEGACY_WEIGHTS;

@@ -12,6 +12,7 @@ import { setSubstationsCatalog as setSS } from '../src/estimation.js';
 import { setGwCategoryData, gwCategoryAt } from '../src/gw-category.js';
 import { feasibilityVerdict } from '../src/sitescore.js';
 import { analysisViewModel } from '../src/ui/view-model.js';
+import { hardGateBlocksScore } from '../src/sitescore.js';
 import { decisionHTML } from '../src/ui/screens.js';
 import { engineSourceGaps, ENGINE_SOURCES } from '../src/lib/source-trust.js';
 import { habitationDistance, setbackGate } from '../src/habitation.js';
@@ -101,7 +102,11 @@ test('live-parity: golden pins match Node evaluateSite with fixtures', () => {
     assert.ok(A.decision?.feasibility?.outcome || A.decision?.title, `${id} verdict`);
     assert.ok(A.basisEconomics?.marginKg != null, `${id} margin`);
     const vm = analysisViewModel(A, { scoreReady: true, moneyFinal: true });
-    assert.equal(vm.decision.score, A.score.score, `${id} vm display score`);
+    if (hardGateBlocksScore(A.score?.gates)) {
+      assert.equal(vm.decision.score, null, `${id} vm hides score while hard gate pending/fail`);
+    } else {
+      assert.equal(vm.decision.score, A.score.score, `${id} vm display score`);
+    }
   }
 });
 

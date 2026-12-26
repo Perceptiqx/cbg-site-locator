@@ -38,7 +38,10 @@ function pinA() {
     ga: { code: '5.06', residual_tpd: 27, name: 'Krishna District (EAAA)' }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({
+    tpd: 15, scoringModel: '9.0', pinLandClass: 40,
+    habitation: { km: 2.1, basis: 'building' }, habitationKm: 2.1, habitationBasis: 'building', villageKm: 2.1,
+  }, live, an, null, {});
   return { A, live, an };
 }
 

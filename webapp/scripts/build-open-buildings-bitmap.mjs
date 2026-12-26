@@ -17,7 +17,7 @@ import {
 } from './lib/aptg-coverage.mjs';
 import {
   DENSITY_CELL_M, DENSITY_WINDOW_M, DENSITY_MIN_BUILDINGS,
-  densityBitsFromCounts, packBitsArray, gridShapeForBounds,
+  anyBitsFromCounts, clusterBitsFromCounts, packBitsArray, gridShapeForBounds,
 } from '../shared/open-buildings-density.js';
 
 function cellIndex(bounds, lon, lat, shape) {
@@ -34,7 +34,8 @@ const COUNTS_DIR = path.resolve(WEB, '.open-buildings-counts');
 const PROGRESS = path.join(COUNTS_DIR, '.bitmap-progress.json');
 const PREFIX = 'https://storage.googleapis.com/open-buildings-data/v3/points_s2_level_4_gzip/';
 
-const S2_TOKENS = ['3a3', '3a5', '3b9', '3bb', '3bd', '3a1', '3b1', '3b3', '3bf'];
+// AP+TG mandals +2 km: only these L4 shards overlap (T1.2 item 5 audit).
+const S2_TOKENS = ['3a3', '3a5', '3bb', '3bd'];
 const S2_TOKENS_UNAVAILABLE = ['3a7', '3bc', '3cb'];
 
 function loadProgress() {
@@ -212,7 +213,7 @@ function finalizeBitmap(required, requiredSet, prog) {
   const loadCountsForTile = makeLoader(requiredSet);
   const index = {
     source: 'Google Open Buildings v3 points',
-    format: 'bitmap50-density',
+    format: 'bitmap50-dual-layer',
     tileDeg: TILE_DEG,
     cellM: DENSITY_CELL_M,
     densityWindowM: DENSITY_WINDOW_M,
@@ -240,25 +241,30 @@ function finalizeBitmap(required, requiredSet, prog) {
     if (raw) for (let i = 0; i < raw.length; i++) rawTotal += raw[i];
 
     let status = 'empty';
-    let bitsB64 = null;
-    let setCells = 0;
-    const { nx, ny, bits } = densityBitsFromCounts(id, loadCountsForTile);
-    for (let i = 0; i < bits.length; i++) if (bits[i]) setCells++;
-    if (setCells > 0) {
-      status = 'present';
-      bitsB64 = packBitsArray(nx, ny, bits);
-      habitationCells += setCells;
-    }
+    let anyCells = 0; let clusterCells = 0;
+    const { nx, ny, bits: bitsAny } = anyBitsFromCounts(id, loadCountsForTile);
+    const { bits: bitsCluster } = clusterBitsFromCounts(id, loadCountsForTile);
+    for (let i = 0; i < bitsAny.length; i++) if (bitsAny[i]) anyCells++;
+    for (let i = 0; i < bitsCluster.length; i++) if (bitsCluster[i]) clusterCells++;
     const file = `${id}.json`;
-    if (bitsB64) {
+    if (rawTotal > 0 || anyCells > 0) {
+      status = 'present';
+      const bitsAnyB64 = anyCells ? packBitsArray(nx, ny, bitsAny) : null;
+      const bitsClusterB64 = clusterCells ? packBitsArray(nx, ny, bitsCluster) : null;
+      habitationCells += clusterCells;
       fs.writeFileSync(path.join(OUT, file), JSON.stringify({
-        tileId: id, bounds, nx, ny, cellM: DENSITY_CELL_M, status: 'present', bits: bitsB64,
+        tileId: id, bounds, nx, ny, cellM: DENSITY_CELL_M, status: 'present',
+        bitsAny: bitsAnyB64, bitsCluster: bitsClusterB64,
+        bits: bitsClusterB64,
       }));
     } else {
       try { fs.unlinkSync(path.join(OUT, file)); } catch { /* */ }
       empty++;
     }
-    index.tiles.push({ id, status, nx: shape.nx, ny: shape.ny, rawBuildings: rawTotal, habitationCells: setCells });
+    index.tiles.push({
+      id, status, nx: shape.nx, ny: shape.ny, rawBuildings: rawTotal,
+      anyCells, habitationCells: clusterCells,
+    });
   }
 
   index.stats = {
@@ -339,7 +345,11 @@ async function main() {
   }
 
   printEvidence(prog, requiredCount);
-  finalizeBitmap(required, requiredSet, prog);
+  if (process.argv.includes('--finalize')) {
+    finalizeBitmap(required, requiredSet, prog);
+  } else {
+    console.error('Stream complete; counts cached. Re-run with --finalize-only (after proofs) or --finalize to write bitmap tiles.');
+  }
 
   for (const f of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) {
     if (f.endsWith('.json') && f !== 'index.json' && !requiredSet.has(f.replace('.json', ''))) {
