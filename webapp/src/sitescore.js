@@ -584,7 +584,9 @@ export function siteScore(I) {
       watercourseKm: HABITATION_SETBACK.watercourseKm ?? 0.1,
     };
     const H = I.habitation || { km: I.villageKm, basis: I.setbackBasis || null };
-    gates.push(setbackGate(H, cfg, E.setback, { osm: I.osm, water: I.osm?.water, wells: I.osm?.wells }));
+    gates.push(setbackGate(H, cfg, E.setback, {
+      osm: I.osm, water: I.osm?.water, wells: I.osm?.wells, buildings: I.buildings,
+    }));
   }
   if (I.mixValid === false) gates.push({ ok: false, text: 'Feedstock gas shares must total 100% before comparing feasibility or profit.' });
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });

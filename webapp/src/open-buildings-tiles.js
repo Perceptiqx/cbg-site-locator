@@ -37,8 +37,12 @@ function dataUrl(path) {
  * All neighbourhood tiles within coverage window are settled.
  * @param {Set<string>|null} [opts.requiredSet] mandals+2 km ids from finalized index; null → fail closed on unknown ids
  */
-export function assessBuildingsCoverage(ids, statusMap, tiles, { requiredSet = null } = {}) {
+const OUTSIDE_BITMAP_TEXT = 'Outside Open Buildings coverage: Andhra Pradesh and Telangana mandals only.';
+
+/** @returns {{ coverageComplete: boolean, settledInRequiredWindow: number, outsideRequiredWindow: boolean }} */
+export function assessBuildingsCoverageDetail(ids, statusMap, tiles, { requiredSet = null } = {}) {
   let coverageComplete = true;
+  let settledInRequiredWindow = 0;
   const byId = new Map(tiles.map((t) => [t.id, t]));
   for (const id of ids) {
     const indexed = statusMap?.has(id);
@@ -48,6 +52,7 @@ export function assessBuildingsCoverage(ids, statusMap, tiles, { requiredSet = n
       coverageComplete = false;
       continue;
     }
+    if (requiredSet == null || requiredSet.has(id)) settledInRequiredWindow++;
     if (idxStatus === 'failed') {
       coverageComplete = false;
       continue;
@@ -57,9 +62,15 @@ export function assessBuildingsCoverage(ids, statusMap, tiles, { requiredSet = n
       coverageComplete = false;
       continue;
     }
-    if (idxStatus === 'present' && !t.bits && !t.bitsAny && !t.bitsCluster) coverageComplete = false;
+    if (idxStatus === 'present' && !t.bitsAny && !t.bitsCluster) coverageComplete = false;
   }
-  return coverageComplete;
+  const outsideRequiredWindow = requiredSet != null && settledInRequiredWindow === 0;
+  if (outsideRequiredWindow) coverageComplete = false;
+  return { coverageComplete, settledInRequiredWindow, outsideRequiredWindow };
+}
+
+export function assessBuildingsCoverage(ids, statusMap, tiles, opts = {}) {
+  return assessBuildingsCoverageDetail(ids, statusMap, tiles, opts).coverageComplete;
 }
 
 export async function loadBuildingsIndex() {
@@ -167,15 +178,26 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
       t = { id, status: 'failed', nx: 0, ny: 0, parseError: true };
     }
     tiles.push(t);
-    if (t.bits) bytesLoaded += t.bits.length;
+    if (t.bitsAny) bytesLoaded += t.bitsAny.length;
+    else if (t.bitsCluster) bytesLoaded += t.bitsCluster.length;
     else if (t.status) bytesLoaded += 48;
     if (bytesLoaded > MAX_BYTES_PER_PIN) break;
   }
-  const coverageComplete = assessBuildingsCoverage(ids, tileStatus, tiles, { requiredSet: requiredTileSet });
+  const cov = assessBuildingsCoverageDetail(ids, tileStatus, tiles, { requiredSet: requiredTileSet });
+  const coverageComplete = cov.coverageComplete;
   const cluster = nearestOccupiedCellKm(pt, tiles, { layer: 'cluster', maxKm: maxKm + 0.2 });
   const any = nearestOccupiedCellKm(pt, tiles, { layer: 'any', maxKm: maxKm + 0.2 });
-  const gatePending = cluster.pending || any.pending || !coverageComplete;
-  const setback = openBuildingsSetbackFromLayers(cluster.km, any.km, { pending: gatePending, coverageComplete });
+  let gatePending = cluster.pending || any.pending || !coverageComplete;
+  let setback = openBuildingsSetbackFromLayers(cluster.km, any.km, { pending: gatePending, coverageComplete });
+  if (cov.outsideRequiredWindow) {
+    gatePending = true;
+    setback = {
+      status: 'pending',
+      km: null,
+      pending: true,
+      text: OUTSIDE_BITMAP_TEXT,
+    };
+  }
   const gate = setback.status;
   const displayKm = setback.km ?? cluster.km ?? any.km ?? null;
   const buildings = [];
@@ -200,6 +222,7 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
       status: gate,
       pending: setback.pending,
       coverageComplete,
+      outsideRequiredWindow: cov.outsideRequiredWindow,
       text: setback.text,
     },
     pending: setback.pending,

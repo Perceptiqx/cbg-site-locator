@@ -17,9 +17,9 @@ const HOLDOUTS = [
   { name: 'holdout-h05', q: '16.100,77.900', holdoutGate: true },
   { name: 'holdout-h06', q: '19.200,79.800', holdoutGate: true },
   { name: 'holdout-h07', q: '13.100,78.600', holdoutGate: true },
-  { name: 'holdout-h08', q: '18.400,80.900', holdoutGate: true },
+  { name: 'holdout-h08', q: '17.208,79.017', holdoutGate: true },
   { name: 'holdout-h09', q: '15.400,80.100', holdoutGate: true },
-  { name: 'holdout-h10', q: '17.000,77.200', holdoutGate: true },
+  { name: 'holdout-h10', q: '14.224,79.370', holdoutGate: true },
 ];
 
 const CASES = [

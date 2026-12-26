@@ -7,6 +7,18 @@ import { habitationFromGrid, habitationFromOverture } from '../shared/overture-h
 
 const DWELLING_BASES = new Set(['building', 'residential', 'open_buildings', 'habitation_grid', 'building_cluster']);
 
+const STATUS_STRICTNESS = { fail: 0, pending: 1, review: 2, pass: 3 };
+
+/** Strictest gate wins (fail over pending over review over pass). */
+export function mergeSetbackGates(...gates) {
+  const list = gates.filter(Boolean);
+  if (!list.length) {
+    return { ok: null, kind: 'setback', status: 'pending', severity: null, text: 'Habitation / setback verification pending.' };
+  }
+  list.sort((a, b) => (STATUS_STRICTNESS[a.status] ?? 9) - (STATUS_STRICTNESS[b.status] ?? 9));
+  return list[0];
+}
+
 /** Approximate distance from pin to a building cell/footprint centre, less half sqrt(area) as edge proxy. */
 function buildingEdgeKm(pt, b) {
   const c = b.at || b.c || (Number.isFinite(b.lon) && Number.isFinite(b.lat) ? [b.lon, b.lat] : null);
@@ -32,7 +44,6 @@ function openBuildingsList(live = {}) {
     ...asList(live.openBuildings),
     ...asList(live.buildings?.openBuildings),
     ...asList(live.osm?.openBuildings),
-    // buildings.nearest / cells only when tagged as Open Buildings (confidence or source).
     ...asList(live.buildings?.nearest).filter(b => (b.confidence ?? b.conf) != null || /open.?build/i.test(b.source || '')),
     ...asList(live.buildings?.cells).filter(b => (b.confidence ?? b.conf) != null || /open.?build/i.test(b.source || '') || b.footprintAreaM2 != null),
   ];
@@ -44,6 +55,127 @@ function openBuildingsList(live = {}) {
 }
 
 /**
+ * Gate from loadOpenBuildingsNear / dual-layer snapshot (authoritative for Open Buildings).
+ */
+export function gateFromOpenBuildingsSetback(ob) {
+  if (!ob) return null;
+  const status = ob.pending === true || ob.status === 'pending' ? 'pending' : (ob.status || null);
+  if (!status) return null;
+  const d = Number.isFinite(ob.km) ? ob.km : null;
+  const basisNote = 'Google Open Buildings 50 m grid';
+  let text = ob.text;
+  if (!text) {
+    if (status === 'pass' && d == null) text = `Open Buildings: no mapped occupancy within 2 km (${basisNote}).`;
+    else if (status === 'pending') text = 'Open Buildings setback verification pending.';
+    else if (d != null) text = `Open Buildings setback ${status} at ${d.toFixed(3)} km (${basisNote}).`;
+    else text = `Open Buildings setback: ${status}.`;
+  }
+  const ok = status === 'pass' ? true : status === 'fail' ? false : null;
+  return {
+    ok,
+    kind: 'setback',
+    status,
+    severity: status === 'fail' ? 'critical' : status === 'review' ? 'material' : null,
+    basis: 'open_buildings',
+    km: d,
+    text,
+    source: 'open_buildings_loader',
+  };
+}
+
+/** OSM / Overture / place dwelling rules (not Open Buildings — loader owns OB). */
+function gateFromDwellingH(H, cfg = HABITATION_SETBACK) {
+  if (!H || H.basis === 'open_buildings') return null;
+  const advisory = cfg.advisoryKm ?? cfg.km ?? 1.5;
+  const regulatory = cfg.regulatoryKm ?? 0.3;
+  const d = H?.km;
+  const basis = H?.basis;
+  if (d == null) return null;
+  const basisNote = basis === 'habitation_grid' || basis === 'building_cluster'
+    ? 'Overture 100 m habitation cell (≥10 buildings)'
+    : basis === 'building' ? 'OSM building footprint edge'
+      : basis === 'residential' ? 'OSM residential polygon edge'
+        : basis === 'place' ? 'OSM place node'
+          : 'unknown basis';
+
+  if (basis === 'place' && regulatory != null && d < regulatory) {
+    return {
+      ok: null, kind: 'setback', status: 'review', severity: 'material',
+      basis, km: d,
+      text: 'settlement marker nearby - check on the ground',
+    };
+  }
+
+  if (regulatory != null && d < regulatory && DWELLING_BASES.has(basis)) {
+    return {
+      ok: false, kind: 'setback', status: 'fail', severity: 'critical',
+      basis, km: d,
+      text: `Mapped dwelling ${d.toFixed(2)} km (${basisNote}) below CPCB March 2022 fail line of ${Math.round(regulatory * 1000)} m.`,
+    };
+  }
+  if (regulatory != null && d < regulatory) {
+    return {
+      ok: false, kind: 'setback', status: 'fail', severity: 'critical',
+      basis, km: d,
+      text: `Mapped dwelling ${d.toFixed(2)} km (${basisNote}) below CPCB March 2022 fail line of ${Math.round(regulatory * 1000)} m.`,
+    };
+  }
+
+  if (d < advisory) {
+    return {
+      ok: true, kind: 'setback', status: 'pass', severity: null, advisory: true, basis, km: d,
+      text: `Mapped habitation ${d.toFixed(2)} km (${basisNote}). CPCB dwelling fail line ${Math.round(regulatory * 1000)} m clear. Advisory: prefer ≥${advisory} km from the village edge.`,
+    };
+  }
+  return {
+    ok: true, kind: 'setback', status: 'pass', severity: null, basis, km: d,
+    text: `Mapped habitation ${d.toFixed(2)} km (${basisNote}); beyond ${advisory} km advisory and CPCB ${Math.round(regulatory * 1000)} m dwelling fail line.`,
+  };
+}
+
+/** Nearest OSM building=* under CPCB 300 m (independent of H when OB is nearer). */
+export function gateFromOsmBuildingsOnly(live, cfg = HABITATION_SETBACK) {
+  const regulatory = cfg.regulatoryKm ?? 0.3;
+  let best = null;
+  for (const b of asList(live?.osm?.buildings).concat(asList(live?.buildings?.osm))) {
+    const d = Number.isFinite(b.d) ? b.d : null;
+    if (d == null || !Number.isFinite(d)) continue;
+    if (best == null || d < best) best = d;
+  }
+  if (best == null || best >= regulatory) return null;
+  return {
+    ok: false,
+    kind: 'setback',
+    status: 'fail',
+    severity: 'critical',
+    basis: 'building',
+    km: best,
+    text: `OSM building=* ${best.toFixed(3)} km — below CPCB March 2022 fail line of ${Math.round(regulatory * 1000)} m.`,
+    source: 'osm_building',
+  };
+}
+
+/** Legacy single-layer Open Buildings banding when loader snapshot is absent. */
+function gateFromLegacyOpenBuildingsH(H) {
+  if (H?.basis !== 'open_buildings' || !Number.isFinite(H.km)) return null;
+  const d = H.km;
+  const m = d * 1000;
+  if (m < 250) {
+    return {
+      ok: false, kind: 'setback', status: 'fail', severity: 'critical', basis: 'open_buildings', km: d,
+      text: `Mapped habitation ${d.toFixed(2)} km (Google Open Buildings footprint) — within 250 m Open Buildings setback (fail).`,
+    };
+  }
+  if (m < 350) {
+    return {
+      ok: null, kind: 'setback', status: 'review', severity: 'material', basis: 'open_buildings', km: d,
+      text: `Mapped habitation ${d.toFixed(3)} km (Google Open Buildings footprint) — 250–350 m band; measure on site.`,
+    };
+  }
+  return null;
+}
+
+/**
  * Pick nearest habitation distance with basis label.
  * Dwelling bases: OSM building, OSM residential, Google Open Buildings.
  * Place nodes are last resort (amber under 300 m, not fail).
@@ -52,11 +184,30 @@ function openBuildingsList(live = {}) {
 export function habitationDistance(pt, live = {}) {
   if (!pt) return { km: null, basis: null };
 
+  const obSnap = live.buildings?.setback;
+  if (obSnap?.pending === true || obSnap?.status === 'pending') {
+    return {
+      km: Number.isFinite(obSnap.km) ? +obSnap.km.toFixed(3) : null,
+      basis: 'open_buildings',
+      name: 'Open Buildings 50 m grid',
+      pending: true,
+      source: 'Google Open Buildings 50 m occupancy',
+    };
+  }
+  if (obSnap?.status === 'pass' && !Number.isFinite(obSnap.km) && obSnap.pending !== true) {
+    return {
+      km: null,
+      basis: 'open_buildings',
+      name: 'Open Buildings 50 m grid',
+      openBuildingsClear: true,
+      source: 'Google Open Buildings 50 m occupancy',
+    };
+  }
+
   const candidates = [];
 
   const osmBuildings = asList(live.osm?.buildings)
     .concat(asList(live.buildings?.osm))
-    // Legacy: buildings.nearest without Open Buildings confidence = OSM/generic footprints.
     .concat(asList(live.buildings?.nearest).filter(b => (b.confidence ?? b.conf) == null && !/open.?build/i.test(b.source || '')));
   for (const b of osmBuildings) {
     const d = Number.isFinite(b.d) ? b.d : buildingEdgeKm(pt, b);
@@ -69,7 +220,6 @@ export function habitationDistance(pt, live = {}) {
   }
 
   for (const r of asList(live.osm?.residential)) {
-    // Ignore Overture habitation_grid rows that were historically stuffed into residential.
     if (r.basis === 'habitation_grid' || r.basis === 'building_cluster') continue;
     if (!Number.isFinite(r.d) && !Number.isFinite(r.km)) continue;
     const d = Number.isFinite(r.d) ? r.d : r.km;
@@ -79,17 +229,14 @@ export function habitationDistance(pt, live = {}) {
     });
   }
 
-  const obSnap = live.buildings?.setback;
-  if (obSnap && (Number.isFinite(obSnap.km) || obSnap.pending)) {
-    if (Number.isFinite(obSnap.km)) {
-      candidates.push({
-        km: +obSnap.km.toFixed(3), basis: 'open_buildings',
-        name: 'Open Buildings 50 m grid',
-        kind: 'open_buildings', step: 'snapshot',
-        source: 'Google Open Buildings 50 m occupancy',
-        confidence: BUILDINGS_MIN_CONFIDENCE ?? 0.75,
-      });
-    }
+  if (obSnap && Number.isFinite(obSnap.km)) {
+    candidates.push({
+      km: +obSnap.km.toFixed(3), basis: 'open_buildings',
+      name: 'Open Buildings 50 m grid',
+      kind: 'open_buildings', step: 'snapshot',
+      source: 'Google Open Buildings 50 m occupancy',
+      confidence: BUILDINGS_MIN_CONFIDENCE ?? 0.75,
+    });
   } else {
     for (const b of openBuildingsList(live)) {
       const d = Number.isFinite(b.d) ? b.d : buildingEdgeKm(pt, b);
@@ -105,7 +252,6 @@ export function habitationDistance(pt, live = {}) {
     }
   }
 
-  // Optional Overture 100 m habitation grid (≥10 buildings) as dwelling evidence.
   const cells = live.habitation
     || live.overture?.habitation
     || live.settlements
@@ -145,6 +291,9 @@ export function habitationDistance(pt, live = {}) {
     };
   }
   if (live.osm?.parts?.places?.ok === false || live.err?.osm) return { km: null, basis: null, step: 'missing' };
+  if (obSnap?.status === 'pass') {
+    return { km: null, basis: 'open_buildings', openBuildingsClear: true, source: 'Google Open Buildings 50 m occupancy' };
+  }
   return { km: null, basis: null, step: 'missing' };
 }
 
@@ -168,15 +317,14 @@ export function nearestWellOrWatercourseKm(live = {}) {
 
 /**
  * Gate for habitation / CPCB setback (Model 9.0.2).
- * CPCB March 2022 fail line: 300 m to nearest dwelling, 100 m to any well or water course.
- * Place node alone within 300 m → amber review, not fail.
- * 1.5 km is advisory only.
+ * Open Buildings: use loader snapshot when present. OSM / watercourse may only make stricter.
  */
 export function setbackGate(H, cfg = HABITATION_SETBACK, field, live = null) {
   const advisory = cfg.advisoryKm ?? cfg.km ?? 1.5;
   const regulatory = cfg.regulatoryKm ?? 0.3;
   const waterKm = cfg.watercourseKm ?? 0.1;
-  const d = H?.km, basis = H?.basis;
+  const d = H?.km;
+  const basis = H?.basis;
   const basisNote = basis === 'habitation_grid' || basis === 'building_cluster'
     ? 'Overture 100 m habitation cell (≥10 buildings)'
     : basis === 'building' ? 'OSM building footprint edge'
@@ -189,72 +337,32 @@ export function setbackGate(H, cfg = HABITATION_SETBACK, field, live = null) {
     return { ok: field === 'pass', kind: 'setback', status: field, severity: field === 'fail' ? 'critical' : null, text: `Habitation setback: field check ${field} (${d == null ? 'distance pending' : `${d.toFixed(2)} km on ${basisNote}`}; CPCB dwelling ${regulatory} km).` };
   }
 
-  // Well / water-course CPCB fail line (100 m).
-  const ww = live ? nearestWellOrWatercourseKm(live) : (Number.isFinite(H?.watercourseKm) ? H.watercourseKm : null);
-  if (Number.isFinite(ww) && ww < waterKm) {
-    return {
+  const liveBag = live && typeof live === 'object' ? live : {};
+  const ww = liveBag.osm || liveBag.water || liveBag.wells
+    ? nearestWellOrWatercourseKm(liveBag)
+    : (Number.isFinite(H?.watercourseKm) ? H.watercourseKm : null);
+  const waterGate = Number.isFinite(ww) && ww < waterKm
+    ? {
       ok: false, kind: 'setback', status: 'fail', severity: 'critical',
       watercourseKm: ww,
       text: `Well / water course ${ww.toFixed(2)} km — below CPCB March 2022 fail line of ${Math.round(waterKm * 1000)} m.`,
-    };
-  }
+    }
+    : null;
+
+  const obGate = gateFromOpenBuildingsSetback(liveBag.buildings?.setback);
+  const osmBuildingGate = gateFromOsmBuildingsOnly(liveBag, cfg);
+  const dwellGate = gateFromDwellingH(H, cfg);
+  const legacyObGate = obGate ? null : gateFromLegacyOpenBuildingsH(H);
+
+  const merged = mergeSetbackGates(waterGate, osmBuildingGate, obGate, dwellGate, legacyObGate);
+
+  if (merged.status !== 'pending' || obGate || dwellGate || legacyObGate) return merged;
 
   if (d == null) {
     return { ok: null, kind: 'setback', status: 'pending', severity: null, text: 'Habitation / setback verification pending.', advisoryKm: advisory };
   }
 
-  // Model 9.0.2: place marker alone within 300 m is amber, not a dwelling fail.
-  if (basis === 'place' && regulatory != null && d < regulatory) {
-    return {
-      ok: null, kind: 'setback', status: 'review', severity: 'material',
-      basis, km: d,
-      text: 'settlement marker nearby - check on the ground',
-    };
-  }
-
-  if (basis === 'open_buildings' && Number.isFinite(d)) {
-    const obNote = live?.buildings?.setback?.text;
-    const m = d * 1000;
-    if (m < 250) {
-      return {
-        ok: false, kind: 'setback', status: 'fail', severity: 'critical', basis, km: d,
-        text: `Mapped habitation ${d.toFixed(2)} km (${basisNote}) — within 250 m Open Buildings setback (fail).`,
-      };
-    }
-    if (m < 350) {
-      return {
-        ok: null, kind: 'setback', status: 'review', severity: 'material', basis, km: d,
-        text: obNote || `Mapped habitation ${d.toFixed(3)} km (${basisNote}) — 250–350 m band; measure on site.`,
-      };
-    }
-  }
-
-  if (regulatory != null && d < regulatory && DWELLING_BASES.has(basis)) {
-    return {
-      ok: false, kind: 'setback', status: 'fail', severity: 'critical',
-      basis, km: d,
-      text: `Mapped dwelling ${d.toFixed(2)} km (${basisNote}) below CPCB March 2022 fail line of ${Math.round(regulatory * 1000)} m.`,
-    };
-  }
-  // Unknown basis under 300 m: treat as dwelling fail (conservative).
-  if (regulatory != null && d < regulatory) {
-    return {
-      ok: false, kind: 'setback', status: 'fail', severity: 'critical',
-      basis, km: d,
-      text: `Mapped dwelling ${d.toFixed(2)} km (${basisNote}) below CPCB March 2022 fail line of ${Math.round(regulatory * 1000)} m.`,
-    };
-  }
-
-  if (d < advisory) {
-    return {
-      ok: true, kind: 'setback', status: 'pass', severity: null, advisory: true, basis, km: d,
-      text: `Mapped habitation ${d.toFixed(2)} km (${basisNote}). CPCB dwelling fail line ${Math.round(regulatory * 1000)} m clear. Advisory: prefer ≥${advisory} km from the village edge.`,
-    };
-  }
-  return {
-    ok: true, kind: 'setback', status: 'pass', severity: null, basis, km: d,
-    text: `Mapped habitation ${d.toFixed(2)} km (${basisNote}); beyond ${advisory} km advisory and CPCB ${Math.round(regulatory * 1000)} m dwelling fail line.`,
-  };
+  return merged;
 }
 
 /**
@@ -272,15 +380,9 @@ export function watercourseSetbackGate(live, cfg = HABITATION_SETBACK, field) {
   }
   if (ww < waterKm) {
     return {
-      ok: false, kind: 'watercourseSetback', status: 'fail', severity: 'critical',
-      km: ww,
+      ok: false, kind: 'watercourseSetback', status: 'fail',
       text: `Well / water course ${ww.toFixed(2)} km — below CPCB March 2022 fail line of ${Math.round(waterKm * 1000)} m.`,
     };
   }
-  return {
-    ok: true, kind: 'watercourseSetback', status: 'pass', km: ww,
-    text: `Nearest well / water course ${ww.toFixed(2)} km (≥ ${Math.round(waterKm * 1000)} m CPCB fail line).`,
-  };
+  return { ok: true, kind: 'watercourseSetback', status: 'pass', text: `Well / water course ${ww.toFixed(2)} km (clear of ${Math.round(waterKm * 1000)} m line).` };
 }
-
-export { DWELLING_BASES };

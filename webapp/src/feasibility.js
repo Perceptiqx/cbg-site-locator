@@ -547,6 +547,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   function setbackHTML() {
     const out = [];
     const sb = I.setbackKm;
+    if (live.buildings?.setback?.outsideRequiredWindow) {
+      out.push(`<p><b>${esc(live.buildings.setback.text || 'Outside Open Buildings coverage: Andhra Pradesh and Telangana mandals only.')}</b></p>`);
+    }
     const H = lastA?.scoreInputs?.habitation || lastA?.habitation;
     if (H?.km != null) {
       const label = H.basis === 'building' ? 'Building footprint'
