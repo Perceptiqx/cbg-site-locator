@@ -2,7 +2,8 @@
 /**
  * Record raw /api/* responses from a live Vercel preview (?site=) into api-replay JSON.
  * Usage:
- *   PREVIEW_URL='https://…vercel.app/?_vercel_share=…' node scripts/record-golden-api-preview.mjs A Kondapalli
+ *   PREVIEW_URL='https://…vercel.app' node scripts/record-golden-api-preview.mjs A Kondapalli
+ *   (Use VERCEL_AUTOMATION_BYPASS_SECRET via preview-bypass; never commit share URLs.)
  *
  * One-off capture; commit the JSON. CI does not refresh these files.
  */
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { installSameOriginBypass } from '../e2e/preview-bypass.js';
+import { compactReplayBody, previewOriginFromEnv } from './compact-api-replay-body.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(HERE, '../test/golden/fixtures');
@@ -36,9 +38,8 @@ function requestKey(method, url) {
 
 async function recordPin(id) {
   const fix = JSON.parse(fs.readFileSync(path.join(FIXTURES, `${id}.json`), 'utf8'));
-  const base = preview.replace(/\/?$/, '').split('?')[0];
-  const shareQs = preview.includes('?') ? preview.slice(preview.indexOf('?')) : '';
-  const url = `${base}${shareQs}${shareQs ? '&' : '?'}site=${fix.lat},${fix.lon}`;
+  const base = previewOriginFromEnv(preview) || preview.replace(/\/?$/, '').split('?')[0];
+  const url = `${base}/?site=${fix.lat},${fix.lon}`;
   const entries = new Map();
 
   const browser = await chromium.launch();
@@ -48,14 +49,15 @@ async function recordPin(id) {
     const req = res.request();
     if (!req.url().includes('/api/')) return;
     if (req.url().includes('/api/research')) return;
-    let body;
+    let raw;
     try {
-      body = await res.json();
+      raw = await res.json();
     } catch {
       return;
     }
     const k = requestKey(req.method(), req.url());
-    entries.set(k, { k, status: res.status(), body });
+    const body = compactReplayBody(k, raw);
+    if (body != null) entries.set(k, { k, status: res.status(), body });
   });
 
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180_000 });
@@ -66,7 +68,8 @@ async function recordPin(id) {
   const osmRes = await page.request.get(`${base}/api/osm?${osmQs}`);
   if (osmRes.ok()) {
     const k = requestKey('GET', `${base}/api/osm?${osmQs}`);
-    entries.set(k, { k, status: osmRes.status(), body: await osmRes.json() });
+    const ob = compactReplayBody(k, await osmRes.json());
+    if (ob) entries.set(k, { k, status: osmRes.status(), body: ob });
   }
   await browser.close();
 
@@ -75,13 +78,13 @@ async function recordPin(id) {
     id,
     lat: fix.lat,
     lon: fix.lon,
-    previewUrl: preview,
+    previewOrigin: base,
     recordedAt,
     entries: [...entries.values()].sort((a, b) => a.k.localeCompare(b.k)),
   };
   fs.mkdirSync(OUT, { recursive: true });
   const dest = path.join(OUT, `${id}.json`);
-  fs.writeFileSync(dest, JSON.stringify(out, null, 2));
+  fs.writeFileSync(dest, `${JSON.stringify(out)}\n`);
   console.log(`Wrote ${id} → ${dest} (${out.entries.length} api entries, ${recordedAt})`);
 }
 
