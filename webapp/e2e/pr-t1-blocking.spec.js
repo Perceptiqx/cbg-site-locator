@@ -46,7 +46,7 @@ for (const c of CASES) {
     );
     const napierHex = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
     expect(napierHex).toBe(0);
-    const body = await page.locator('.m88-shell, [data-analysis-view="decision"]').innerText();
+    const body = await page.locator('#panel.open').innerText();
     if (c.forbidStrong) {
       expect(body).not.toMatch(/Site · Strong/i);
       expect(body).toMatch(/Not yet verified:|Not feasible/i);
