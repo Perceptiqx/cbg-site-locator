@@ -32,6 +32,9 @@ export function coverageRejectReason(lon, lat) {
 let _mandalsFc = null;
 let _mandalsLoad = null;
 
+/** Static mandal polygon download; hung fetches must not leave the panel on “Confirming location…” forever. */
+export const MANDAL_GEOJSON_TIMEOUT_MS = 30_000;
+
 function dataUrl(path) {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
   return `${base.replace(/\/?$/, '/')}${path.replace(/^\//, '')}`;
@@ -41,8 +44,13 @@ function dataUrl(path) {
 export function loadAptgMandalsGeojson(fetchImpl = fetch) {
   if (_mandalsFc) return Promise.resolve(_mandalsFc);
   if (!_mandalsLoad) {
-    _mandalsLoad = fetchImpl(dataUrl('data/mandals_ap_tg.geojson'))
-      .then((r) => r.json())
+    _mandalsLoad = fetchImpl(dataUrl('data/mandals_ap_tg.geojson'), {
+      signal: AbortSignal.timeout(MANDAL_GEOJSON_TIMEOUT_MS),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`Mandal map HTTP ${r.status}`);
+        return r.json();
+      })
       .then((fc) => { _mandalsFc = fc; return fc; })
       .catch((e) => { _mandalsLoad = null; throw e; });
   }
