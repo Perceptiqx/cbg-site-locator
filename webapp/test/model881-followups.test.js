@@ -127,7 +127,11 @@ test('Model 9.0: settled sources (including unavailable) show band verdict', () 
   const progress = progressWithLoading(0, 1);
   progress.complete = true; // settled including unavailable
   const vm = analysisViewModel(A, { place: live.place, progress });
-  assert.ok(vm.decision.score != null);
-  assert.ok(vm.decision.headline);
+  // Before (e7dbc6c, no habitationKm on evaluateSite): vmScore null, headline "Not yet verified: setback".
+  // After: pinA() passes habitationKm 2.1 (setback pass) → score 77, "Feasible with conditions".
+  assert.equal(A.score.score, 77);
+  assert.equal(vm.decision.score, 77);
+  assert.equal(vm.decision.outcome, 'Feasible with conditions');
+  assert.equal(vm.decision.headline, 'Feasible with conditions');
   assert.doesNotMatch(vm.decision.headline, /Checking sources/);
 });
