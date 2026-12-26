@@ -179,8 +179,8 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
     }
     tiles.push(t);
     if (t.bitsAny) bytesLoaded += t.bitsAny.length;
-    else if (t.bitsCluster) bytesLoaded += t.bitsCluster.length;
-    else if (t.status) bytesLoaded += 48;
+    if (t.bitsCluster) bytesLoaded += t.bitsCluster.length;
+    if (!t.bitsAny && !t.bitsCluster && t.status) bytesLoaded += 48;
     if (bytesLoaded > MAX_BYTES_PER_PIN) break;
   }
   const cov = assessBuildingsCoverageDetail(ids, tileStatus, tiles, { requiredSet: requiredTileSet });

@@ -11,8 +11,8 @@ const TRUTH = path.join(HERE, '../test/data/setback-sample-1540-truth.json');
 const OUT = path.join(HERE, '../test/data/setback-sample-1540-gate-audit.json');
 
 function gateStatusForLoad(r) {
-  const live = { buildings: { setback: r.setback } };
-  const pt = [r.lon, r.lat];
+  const live = { pt: [r.lon, r.lat], buildings: { setback: r.setback } };
+  const pt = live.pt;
   const H = habitationDistance(pt, live);
   const gate = setbackGate(H, undefined, null, live);
   const loader = r.setback?.status ?? (r.pending ? 'pending' : 'pass');

@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-26T15:59:57.162Z",
+  "builtAt": "2026-12-26T16:15:05.695Z",
   "rows": [
     {
       "id": "A",
@@ -15,7 +15,7 @@
       "nearestClusterKm": 1.973,
       "nearestAnyKm": 1.445,
       "tilesLoaded": 1,
-      "kbLoaded": 2,
+      "kbLoaded": 4,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -34,7 +34,7 @@
       "nearestClusterKm": 0.941,
       "nearestAnyKm": 0.68,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -53,7 +53,7 @@
       "nearestClusterKm": 1.04,
       "nearestAnyKm": 0.586,
       "tilesLoaded": 2,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -72,7 +72,7 @@
       "nearestClusterKm": 1.178,
       "nearestAnyKm": 0.7,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -91,7 +91,7 @@
       "nearestClusterKm": 0.644,
       "nearestAnyKm": 0.607,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -110,7 +110,7 @@
       "nearestClusterKm": 1.008,
       "nearestAnyKm": 0.911,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 16,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -129,7 +129,7 @@
       "nearestClusterKm": 1.07,
       "nearestAnyKm": 0.883,
       "tilesLoaded": 1,
-      "kbLoaded": 2,
+      "kbLoaded": 4,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -148,7 +148,7 @@
       "nearestClusterKm": 0.909,
       "nearestAnyKm": 0.686,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -167,7 +167,7 @@
       "nearestClusterKm": 1.24,
       "nearestAnyKm": 1.24,
       "tilesLoaded": 2,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -186,7 +186,7 @@
       "nearestClusterKm": 0.882,
       "nearestAnyKm": 0.781,
       "tilesLoaded": 2,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -205,7 +205,7 @@
       "nearestClusterKm": 1.24,
       "nearestAnyKm": 0.861,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -224,7 +224,7 @@
       "nearestClusterKm": 0.598,
       "nearestAnyKm": 0.598,
       "tilesLoaded": 1,
-      "kbLoaded": 2,
+      "kbLoaded": 4,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -243,7 +243,7 @@
       "nearestClusterKm": 1.107,
       "nearestAnyKm": 0.732,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 16,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -262,7 +262,7 @@
       "nearestClusterKm": 1.154,
       "nearestAnyKm": 1.02,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -281,7 +281,7 @@
       "nearestClusterKm": 1.864,
       "nearestAnyKm": 0.33,
       "tilesLoaded": 2,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -300,7 +300,7 @@
       "nearestClusterKm": 0.027,
       "nearestAnyKm": 0.027,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -319,7 +319,7 @@
       "nearestClusterKm": 0.017,
       "nearestAnyKm": 0.017,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -338,7 +338,7 @@
       "nearestClusterKm": 0.027,
       "nearestAnyKm": 0.027,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -357,7 +357,7 @@
       "nearestClusterKm": 0.023,
       "nearestAnyKm": 0.023,
       "tilesLoaded": 2,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -376,7 +376,7 @@
       "nearestClusterKm": 0.022,
       "nearestAnyKm": 0.022,
       "tilesLoaded": 2,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -395,7 +395,7 @@
       "nearestClusterKm": 1.845,
       "nearestAnyKm": 1.534,
       "tilesLoaded": 3,
-      "kbLoaded": 6,
+      "kbLoaded": 12,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -414,7 +414,7 @@
       "nearestClusterKm": 1.496,
       "nearestAnyKm": 0.65,
       "tilesLoaded": 4,
-      "kbLoaded": 4,
+      "kbLoaded": 8,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -433,7 +433,7 @@
       "nearestClusterKm": 1.718,
       "nearestAnyKm": 0.432,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -452,7 +452,7 @@
       "nearestClusterKm": 0.035,
       "nearestAnyKm": 0.035,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -471,7 +471,7 @@
       "nearestClusterKm": 0.637,
       "nearestAnyKm": 0.302,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -490,7 +490,7 @@
       "nearestClusterKm": 0.935,
       "nearestAnyKm": 0.46,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -509,7 +509,7 @@
       "nearestClusterKm": 0.581,
       "nearestAnyKm": 0.128,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 16,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -528,7 +528,7 @@
       "nearestClusterKm": 0.03,
       "nearestAnyKm": 0.03,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -547,7 +547,7 @@
       "nearestClusterKm": null,
       "nearestAnyKm": 0.709,
       "tilesLoaded": 4,
-      "kbLoaded": 8,
+      "kbLoaded": 15,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false
@@ -566,7 +566,7 @@
       "nearestClusterKm": 1.983,
       "nearestAnyKm": 0.264,
       "tilesLoaded": 1,
-      "kbLoaded": 2,
+      "kbLoaded": 4,
       "pending": false,
       "coverageComplete": true,
       "outsideRequiredWindow": false

@@ -73,8 +73,8 @@ async function main() {
     resetOpenBuildingsTileCache();
     const r = await loadOpenBuildingsNear([p.lon, p.lat], { maxKm: 2 });
     const sb = r.setback || {};
-    const live = { buildings: { setback: sb } };
-    const H = habitationDistance([p.lon, p.lat], live);
+    const live = { pt: [p.lon, p.lat], buildings: { setback: sb } };
+    const H = habitationDistance(live.pt, live);
     const gate = setbackGate(H, undefined, null, live);
   const loaderStatus = sb.status ?? (r.pending ? 'pending' : 'pass');
     rows.push({

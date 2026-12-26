@@ -83,6 +83,28 @@ export function gateFromOpenBuildingsSetback(ob) {
   };
 }
 
+/** Pending when the buildings loader did not produce a setback snapshot. */
+function gateFromOpenBuildingsLoadState(live) {
+  const snap = live?.buildings?.setback;
+  if (snap) return gateFromOpenBuildingsSetback(snap);
+  const b = live?.buildings;
+  if (b?.pending === true || b?.error) {
+    return {
+      ok: null,
+      kind: 'setback',
+      status: 'pending',
+      severity: null,
+      basis: 'open_buildings',
+      km: null,
+      text: b.error
+        ? `Open Buildings setback verification pending (${b.error}).`
+        : 'Open Buildings setback verification pending.',
+      source: 'open_buildings_loader',
+    };
+  }
+  return null;
+}
+
 /** OSM / Overture / place dwelling rules (not Open Buildings — loader owns OB). */
 function gateFromDwellingH(H, cfg = HABITATION_SETBACK) {
   if (!H || H.basis === 'open_buildings') return null;
@@ -172,39 +194,20 @@ function gateFromLegacyOpenBuildingsH(H) {
       text: `Mapped habitation ${d.toFixed(3)} km (Google Open Buildings footprint) — 250–350 m band; measure on site.`,
     };
   }
-  return null;
+  return {
+    ok: true, kind: 'setback', status: 'pass', severity: null, basis: 'open_buildings', km: d,
+    text: `Mapped habitation ${d.toFixed(2)} km (Google Open Buildings footprint); beyond 350 m Open Buildings band and CPCB dwelling lines.`,
+  };
 }
 
 /**
- * Pick nearest habitation distance with basis label.
- * Dwelling bases: OSM building, OSM residential, Google Open Buildings.
- * Place nodes are last resort (amber under 300 m, not fail).
- * @returns {{ km: number|null, basis: string|null, name?: string, kind?: string, source?: string }}
+ * All habitation distance candidates (nearest-first after sort). Does not early-return on Open Buildings clear/pending.
  */
-export function habitationDistance(pt, live = {}) {
-  if (!pt) return { km: null, basis: null };
-
-  const obSnap = live.buildings?.setback;
-  if (obSnap?.pending === true || obSnap?.status === 'pending') {
-    return {
-      km: Number.isFinite(obSnap.km) ? +obSnap.km.toFixed(3) : null,
-      basis: 'open_buildings',
-      name: 'Open Buildings 50 m grid',
-      pending: true,
-      source: 'Google Open Buildings 50 m occupancy',
-    };
-  }
-  if (obSnap?.status === 'pass' && !Number.isFinite(obSnap.km) && obSnap.pending !== true) {
-    return {
-      km: null,
-      basis: 'open_buildings',
-      name: 'Open Buildings 50 m grid',
-      openBuildingsClear: true,
-      source: 'Google Open Buildings 50 m occupancy',
-    };
-  }
-
+export function gatherHabitationCandidates(pt, live = {}) {
+  if (!pt) return [];
   const candidates = [];
+  const obSnap = live.buildings?.setback;
+  const loaderSnapPresent = obSnap != null;
 
   const osmBuildings = asList(live.osm?.buildings)
     .concat(asList(live.buildings?.osm))
@@ -229,7 +232,7 @@ export function habitationDistance(pt, live = {}) {
     });
   }
 
-  if (obSnap && Number.isFinite(obSnap.km)) {
+  if (loaderSnapPresent && Number.isFinite(obSnap.km)) {
     candidates.push({
       km: +obSnap.km.toFixed(3), basis: 'open_buildings',
       name: 'Open Buildings 50 m grid',
@@ -237,7 +240,7 @@ export function habitationDistance(pt, live = {}) {
       source: 'Google Open Buildings 50 m occupancy',
       confidence: BUILDINGS_MIN_CONFIDENCE ?? 0.75,
     });
-  } else {
+  } else if (!loaderSnapPresent) {
     for (const b of openBuildingsList(live)) {
       const d = Number.isFinite(b.d) ? b.d : buildingEdgeKm(pt, b);
       if (d != null && Number.isFinite(d)) {
@@ -271,28 +274,71 @@ export function habitationDistance(pt, live = {}) {
     });
   }
 
-  if (candidates.length) {
-    candidates.sort((a, b) => a.km - b.km);
-    return candidates[0];
-  }
-
   const placeTags = /^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$/;
   const placeRows = [
     ...asList(live.osm?.villages),
     ...asList(live.osm?.places),
   ].filter(p => Number.isFinite(p.d) && placeTags.test(p.kind || p.place || ''));
-  placeRows.sort((a, b) => a.d - b.d);
-  const place = placeRows[0];
-  if (place) {
-    return {
+  for (const place of placeRows) {
+    candidates.push({
       km: +place.d.toFixed(3), basis: 'place', name: place.name || 'Settlement',
       kind: place.kind || place.place || 'place', step: place.step || 'live',
       source: 'OSM place node',
+    });
+  }
+
+  candidates.sort((a, b) => a.km - b.km);
+  return candidates;
+}
+
+function dwellingGatesFromLive(pt, live, cfg, { skipOpenBuildings = false } = {}) {
+  if (!pt) return [];
+  const gates = [];
+  for (const c of gatherHabitationCandidates(pt, live)) {
+    if (skipOpenBuildings && c.basis === 'open_buildings') continue;
+    if (c.basis === 'open_buildings') {
+      const g = gateFromLegacyOpenBuildingsH(c);
+      if (g) gates.push(g);
+    } else {
+      const g = gateFromDwellingH(c, cfg);
+      if (g) gates.push(g);
+    }
+  }
+  return gates;
+}
+
+/**
+ * Pick nearest habitation distance with basis label.
+ * Dwelling bases: OSM building, OSM residential, Google Open Buildings.
+ * Place nodes are last resort (amber under 300 m, not fail).
+ * @returns {{ km: number|null, basis: string|null, name?: string, kind?: string, source?: string }}
+ */
+export function habitationDistance(pt, live = {}) {
+  if (!pt) return { km: null, basis: null };
+
+  const candidates = gatherHabitationCandidates(pt, live);
+  if (candidates.length) return candidates[0];
+
+  const obSnap = live.buildings?.setback;
+  if (obSnap?.pending === true || obSnap?.status === 'pending') {
+    return {
+      km: Number.isFinite(obSnap.km) ? +obSnap.km.toFixed(3) : null,
+      basis: 'open_buildings',
+      name: 'Open Buildings 50 m grid',
+      pending: true,
+      source: 'Google Open Buildings 50 m occupancy',
     };
   }
   if (live.osm?.parts?.places?.ok === false || live.err?.osm) return { km: null, basis: null, step: 'missing' };
-  if (obSnap?.status === 'pass') {
-    return { km: null, basis: 'open_buildings', openBuildingsClear: true, source: 'Google Open Buildings 50 m occupancy' };
+  if (obSnap?.status === 'pass' || live.buildings?.pending === true) {
+    return {
+      km: null,
+      basis: 'open_buildings',
+      name: 'Open Buildings 50 m grid',
+      openBuildingsClear: obSnap?.status === 'pass',
+      pending: live.buildings?.pending === true && !obSnap,
+      source: 'Google Open Buildings 50 m occupancy',
+    };
   }
   return { km: null, basis: null, step: 'missing' };
 }
@@ -338,29 +384,34 @@ export function setbackGate(H, cfg = HABITATION_SETBACK, field, live = null) {
   }
 
   const liveBag = live && typeof live === 'object' ? live : {};
+  const pt = liveBag.pt || null;
   const ww = liveBag.osm || liveBag.water || liveBag.wells
     ? nearestWellOrWatercourseKm(liveBag)
     : (Number.isFinite(H?.watercourseKm) ? H.watercourseKm : null);
   const waterGate = Number.isFinite(ww) && ww < waterKm
     ? {
       ok: false, kind: 'setback', status: 'fail', severity: 'critical',
-      watercourseKm: ww,
+      watercourseKm: ww, km: ww,
       text: `Well / water course ${ww.toFixed(2)} km — below CPCB March 2022 fail line of ${Math.round(waterKm * 1000)} m.`,
     }
     : null;
 
-  const obGate = gateFromOpenBuildingsSetback(liveBag.buildings?.setback);
+  const obGate = gateFromOpenBuildingsLoadState(liveBag);
+  const hasLoaderSnap = liveBag.buildings?.setback != null;
   const osmBuildingGate = gateFromOsmBuildingsOnly(liveBag, cfg);
-  const dwellGate = gateFromDwellingH(H, cfg);
-  const legacyObGate = obGate ? null : gateFromLegacyOpenBuildingsH(H);
+  const sourceGates = dwellingGatesFromLive(pt, liveBag, cfg, { skipOpenBuildings: hasLoaderSnap });
+  const legacyObGate = !hasLoaderSnap && !pt ? gateFromLegacyOpenBuildingsH(H) : null;
 
-  const merged = mergeSetbackGates(waterGate, osmBuildingGate, obGate, dwellGate, legacyObGate);
+  const merged = mergeSetbackGates(waterGate, osmBuildingGate, obGate, ...sourceGates, legacyObGate);
 
-  if (merged.status !== 'pending' || obGate || dwellGate || legacyObGate) return merged;
+  if (merged.status !== 'pending' || obGate || sourceGates.length || legacyObGate) return merged;
 
   if (d == null) {
     return { ok: null, kind: 'setback', status: 'pending', severity: null, text: 'Habitation / setback verification pending.', advisoryKm: advisory };
   }
+
+  const dwellOnly = gateFromDwellingH(H, cfg);
+  if (dwellOnly) return dwellOnly;
 
   return merged;
 }
@@ -380,9 +431,15 @@ export function watercourseSetbackGate(live, cfg = HABITATION_SETBACK, field) {
   }
   if (ww < waterKm) {
     return {
-      ok: false, kind: 'watercourseSetback', status: 'fail',
+      ok: false, kind: 'watercourseSetback', status: 'fail', severity: 'critical',
+      km: ww,
       text: `Well / water course ${ww.toFixed(2)} km — below CPCB March 2022 fail line of ${Math.round(waterKm * 1000)} m.`,
     };
   }
-  return { ok: true, kind: 'watercourseSetback', status: 'pass', text: `Well / water course ${ww.toFixed(2)} km (clear of ${Math.round(waterKm * 1000)} m line).` };
+  return {
+    ok: true, kind: 'watercourseSetback', status: 'pass', km: ww,
+    text: `Nearest well / water course ${ww.toFixed(2)} km (≥ ${Math.round(waterKm * 1000)} m CPCB fail line).`,
+  };
 }
+
+export { DWELLING_BASES };

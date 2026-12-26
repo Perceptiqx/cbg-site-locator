@@ -585,6 +585,7 @@ export function siteScore(I) {
     };
     const H = I.habitation || { km: I.villageKm, basis: I.setbackBasis || null };
     gates.push(setbackGate(H, cfg, E.setback, {
+      pt: I.analysis?.pt,
       osm: I.osm, water: I.osm?.water, wells: I.osm?.wells, buildings: I.buildings,
     }));
   }

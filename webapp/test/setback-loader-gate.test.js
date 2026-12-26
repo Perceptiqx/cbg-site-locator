@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openBuildingsSetbackFromLayers } from '../shared/open-buildings-bitmap.js';
-import { habitationDistance, setbackGate } from '../src/habitation.js';
+import {
+  habitationDistance, setbackGate, watercourseSetbackGate, DWELLING_BASES,
+} from '../src/habitation.js';
 import { siteScore, decide } from '../src/sitescore.js';
 import { HABITATION_SETBACK } from '../src/config/model-config.js';
 import { assessBuildingsCoverage } from '../src/open-buildings-tiles.js';
@@ -84,6 +86,56 @@ test('OSM building <300 m fails even when Open Buildings passes', () => {
     },
   });
   assert.equal(gate.status, 'fail');
+});
+
+test('DWELLING_BASES export restored', () => {
+  assert.ok(DWELLING_BASES.has('residential'));
+});
+
+test('watercourseSetbackGate fail carries severity and km', () => {
+  const g = watercourseSetbackGate({ osm: { water: [{ d: 0.05, kind: 'river' }] } });
+  assert.equal(g.status, 'fail');
+  assert.equal(g.severity, 'critical');
+  assert.equal(g.km, 0.05);
+});
+
+test('multi-source: OB clear cannot hide OSM residential under 300 m', () => {
+  const live = {
+    ...liveWithObSnapshot(null, null, { pending: false, coverageComplete: true }),
+    osm: { residential: [{ d: 0.1, name: 'Layout' }] },
+  };
+  const H = habitationDistance(pt, live);
+  const gate = setbackGate(H, HABITATION_SETBACK, null, { pt, ...live, osm: live.osm });
+  assert.equal(gate.status, 'fail');
+});
+
+test('multi-source: OB any-layer review + residential 200 m → fail not review', () => {
+  const live = {
+    ...liveWithObSnapshot(null, 0.1, { pending: false, coverageComplete: true }),
+    osm: { residential: [{ d: 0.2, name: 'Layout' }] },
+  };
+  const H = habitationDistance(pt, live);
+  assert.equal(H.basis, 'open_buildings');
+  const gate = setbackGate(H, HABITATION_SETBACK, null, { pt, osm: live.osm, buildings: live.buildings });
+  assert.equal(gate.status, 'fail');
+});
+
+test('buildings load pending blocks pass from distant residential', () => {
+  const live = {
+    buildings: { pending: true },
+    osm: { residential: [{ d: 1.0, name: 'Far' }] },
+  };
+  const H = habitationDistance(pt, live);
+  const gate = setbackGate(H, HABITATION_SETBACK, null, { pt, ...live });
+  assert.equal(gate.status, 'pending');
+});
+
+test('legacy Open Buildings ≥350 m passes without loader snapshot', () => {
+  const live = { openBuildings: [{ d: 1.35, confidence: 0.9, source: 'Google Open Buildings' }] };
+  const H = habitationDistance(pt, live);
+  assert.equal(H.basis, 'open_buildings');
+  const gate = setbackGate(H, HABITATION_SETBACK, null, { pt, ...live });
+  assert.equal(gate.status, 'pass');
 });
 
 test('assessBuildingsCoverage: no required tile in window → not complete', () => {
