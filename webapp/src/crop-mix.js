@@ -5,6 +5,7 @@
  * JSON lives at public/data/crop_mix_ap_tg.json (fetched in browser; injected in Node tests).
  */
 import { km } from './lib/geo.js';
+import { districtKeyFromPlace, resolveCropMixDistrict } from './lib/crop-mix-district.js';
 
 const fin = Number.isFinite;
 const num = (v, d = 0) => (fin(+v) ? +v : d);
@@ -36,15 +37,10 @@ export function setCropMixData(data) {
   _rowsByMandal = null;
 }
 
-function districtKey(state, district) {
-  const s = String(state || '').trim().toLowerCase();
-  const d = String(district || '').trim().toLowerCase().replace(/\s+/g, '_').replace(/[^\w]/g, '');
-  const st = /telangana/i.test(s) ? 'tg' : /andhra/i.test(s) ? 'ap' : 'ap';
-  return `${st}_${d || 'unknown'}`;
-}
-
 export async function loadCropMix(fetchImpl = fetch, place = null) {
-  if (MIX.rows?.length && (!place?.district || MIX._district === districtKey(place.state, place.district))) return MIX;
+  const wantKey = place?.district ? districtKeyFromPlace(place.state, place.district) : null;
+  if (MIX.rows?.length && (!wantKey || MIX._district === wantKey)) return MIX;
+  if (MIX._missingDistrictFile && wantKey && MIX._district === wantKey) return MIX;
   if (_loadPromise && !place?.district) return _loadPromise;
   const run = async () => {
     try {
@@ -56,14 +52,22 @@ export async function loadCropMix(fetchImpl = fetch, place = null) {
           const cr = await fetchImpl(CORE_URL());
           if (!cr.ok) throw new Error(`crop_mix core ${cr.status}`);
           core = await cr.json();
-          const key = districtKey(place?.state, place?.district);
-          const entry = (manifest.districts || []).find(d => d.key === key);
+          const { key, entry, missing } = resolveCropMixDistrict(place?.state, place?.district, manifest);
           let rows = [];
-          if (entry?.file) {
+          if (!missing && entry?.file) {
             const dr = await fetchImpl(dataUrl(`data/crop_mix/${entry.file}`));
             if (dr.ok) rows = (await dr.json()).rows || [];
+            else console.warn(`crop mix district file missing on disk: ${entry.file}`);
+          } else if (missing && place?.district) {
+            console.warn(`crop mix: no manifest entry for district key ${key} (${place.district})`);
           }
-          MIX = { ...core, rows, _district: key };
+          MIX = {
+            ...core,
+            rows,
+            _district: key,
+            _missingDistrictFile: missing,
+            ...(missing ? { method: `No crop mix file for ${key} (district ${place?.district || 'unknown'})` } : {}),
+          };
           _rowsByMandal = null;
           return MIX;
         }
