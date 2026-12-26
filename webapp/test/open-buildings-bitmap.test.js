@@ -68,11 +68,21 @@ test('openBuildingsSetbackStatus legacy: null pending without coverageComplete',
   assert.equal(openBuildingsSetbackStatus(null, {}), 'pending');
 });
 
-test('assessBuildingsCoverage: missing index entry → not complete', () => {
+test('assessBuildingsCoverage: required tile missing from index → not complete', () => {
   const ids = ['1_1', '1_2'];
   const status = new Map([['1_1', 'empty']]);
   const tiles = [{ id: '1_1', status: 'empty', nx: 0, ny: 0 }];
+  const requiredSet = new Set(['1_1', '1_2']);
+  assert.equal(assessBuildingsCoverage(ids, status, tiles, { requiredSet }), false);
   assert.equal(assessBuildingsCoverage(ids, status, tiles), false);
+});
+
+test('assessBuildingsCoverage: window tile outside required AP/TG extent → ignored', () => {
+  const ids = ['1_1', '1_2'];
+  const status = new Map([['1_1', 'empty']]);
+  const tiles = [{ id: '1_1', status: 'empty', nx: 0, ny: 0 }];
+  const requiredSet = new Set(['1_1']);
+  assert.equal(assessBuildingsCoverage(ids, status, tiles, { requiredSet }), true);
 });
 
 test('cluster of 10+ buildings at ~100 m → fail', () => {

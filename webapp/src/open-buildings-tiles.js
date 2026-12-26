@@ -15,22 +15,37 @@ const MAX_BYTES_PER_PIN = 100_000;
 let indexCache = null;
 /** @type {Map<string, string>} id -> status */
 let tileStatus = null;
+/** Full mandal+2 km tile universe when index lists every required tile. */
+let requiredTileSet = null;
 const tileCache = new Map();
+
+function syncRequiredSetFromIndex(index) {
+  const tiles = index?.tiles || [];
+  if (index?.requiredTileCount != null && tiles.length === index.requiredTileCount) {
+    requiredTileSet = new Set(tiles.map((t) => t.id));
+    return;
+  }
+  requiredTileSet = null;
+}
 
 function dataUrl(path) {
   const base = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
   return `${base}${path.replace(/^\//, '')}`;
 }
 
-/** All neighbourhood tiles indexed as present|empty with successful reads. */
-export function assessBuildingsCoverage(ids, statusMap, tiles) {
+/**
+ * All neighbourhood tiles within coverage window are settled.
+ * @param {Set<string>|null} [opts.requiredSet] mandals+2 km ids from finalized index; null → fail closed on unknown ids
+ */
+export function assessBuildingsCoverage(ids, statusMap, tiles, { requiredSet = null } = {}) {
   let coverageComplete = true;
   const byId = new Map(tiles.map((t) => [t.id, t]));
   for (const id of ids) {
     const indexed = statusMap?.has(id);
     const idxStatus = statusMap?.get(id);
     if (!indexed) {
-      // Tile outside published index is treated as empty hinterland (mandals+2 km margin already applied at build).
+      if (requiredSet != null && !requiredSet.has(id)) continue;
+      coverageComplete = false;
       continue;
     }
     if (idxStatus === 'failed') {
@@ -53,7 +68,8 @@ export async function loadBuildingsIndex() {
   const res = await siteFetch(url, () => fetch(url));
   if (!res.ok) throw new Error(`Buildings index ${res.status}`);
   indexCache = await res.json();
-  tileStatus = new Map((indexCache.tiles || []).map((t) => [t.id, t.status]));
+  tileStatus = new Map((indexCache.tiles || []).map((t) => [t.id, t.status ?? (t.file ? 'present' : 'empty')]));
+  syncRequiredSetFromIndex(indexCache);
   return indexCache;
 }
 
@@ -155,7 +171,7 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
     else if (t.status) bytesLoaded += 48;
     if (bytesLoaded > MAX_BYTES_PER_PIN) break;
   }
-  const coverageComplete = assessBuildingsCoverage(ids, tileStatus, tiles);
+  const coverageComplete = assessBuildingsCoverage(ids, tileStatus, tiles, { requiredSet: requiredTileSet });
   const cluster = nearestOccupiedCellKm(pt, tiles, { layer: 'cluster', maxKm: maxKm + 0.2 });
   const any = nearestOccupiedCellKm(pt, tiles, { layer: 'any', maxKm: maxKm + 0.2 });
   const gatePending = cluster.pending || any.pending || !coverageComplete;
@@ -193,6 +209,7 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
 export function resetOpenBuildingsTileCache() {
   indexCache = null;
   tileStatus = null;
+  requiredTileSet = null;
   tileCache.clear();
 }
 
