@@ -3,16 +3,17 @@
  * Density: ≥10 buildings in 250 m window (5×5 cells), cross-tile. Counts kept outside repo.
  *
  * Usage: node scripts/build-open-buildings-bitmap.mjs [--dry-coverage] [--finalize-only]
+ *        node scripts/build-open-buildings-bitmap.mjs --evidence  (print token proofs, no finalize)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
   loadAptgPolygon, tilesForCoverage, tileBounds, tileId, pointInGeometry,
-  TILE_DEG, MIN_CONFIDENCE,
+  TILE_DEG, MIN_CONFIDENCE, COVERAGE_SOURCE,
 } from './lib/aptg-coverage.mjs';
 import {
   DENSITY_CELL_M, DENSITY_WINDOW_M, DENSITY_MIN_BUILDINGS,
@@ -37,13 +38,18 @@ const S2_TOKENS = ['3a3', '3a5', '3b9', '3bb', '3bd', '3a1', '3b1', '3b3', '3bf'
 const S2_TOKENS_UNAVAILABLE = ['3a7', '3bc', '3cb'];
 
 function loadProgress() {
-  if (!fs.existsSync(PROGRESS)) return { tokensDone: [], touchedTiles: {} };
-  return JSON.parse(fs.readFileSync(PROGRESS, 'utf8'));
+  if (!fs.existsSync(PROGRESS)) {
+    return { tokenProof: {}, touchedTiles: {}, requiredTileCount: null };
+  }
+  const p = JSON.parse(fs.readFileSync(PROGRESS, 'utf8'));
+  p.tokenProof = p.tokenProof || {};
+  p.touchedTiles = p.touchedTiles || {};
+  return p;
 }
 
 function saveProgress(prog) {
   fs.mkdirSync(COUNTS_DIR, { recursive: true });
-  fs.writeFileSync(PROGRESS, JSON.stringify(prog));
+  fs.writeFileSync(PROGRESS, JSON.stringify(prog, null, 2));
 }
 
 function countsPath(id) {
@@ -78,23 +84,51 @@ function makeLoader(requiredSet) {
   };
 }
 
-async function headOk(token) {
-  const res = await fetch(`${PREFIX}${token}_buildings.csv.gz`, { method: 'HEAD' });
-  return res.ok;
+async function headMeta(token) {
+  const url = `${PREFIX}${token}_buildings.csv.gz`;
+  const res = await fetch(url, { method: 'HEAD' });
+  if (!res.ok) return { ok: false, status: res.status, url };
+  const cl = res.headers.get('content-length');
+  return {
+    ok: true, url, contentLength: cl != null && cl !== '' ? Number(cl) : null,
+  };
 }
 
-async function streamToken(token, coverage, requiredSet, prog) {
-  const url = `${PREFIX}${token}_buildings.csv.gz`;
-  console.error(`Streaming ${token}…`);
+function tokenProven(prog, token, requiredCount) {
+  const p = prog.tokenProof?.[token];
+  return Boolean(p?.byteMatch && p.requiredTileCount === requiredCount && p.coverageSource === COVERAGE_SOURCE);
+}
+
+function allTokensProven(prog, requiredCount) {
+  return S2_TOKENS.every((t) => tokenProven(prog, t, requiredCount));
+}
+
+/**
+ * Stream one S2 gzip CSV to completion; record byte proof before marking done.
+ */
+async function streamToken(token, coverage, requiredSet, prog, { mode = 'stream' } = {}) {
+  const meta = await headMeta(token);
+  if (!meta.ok) throw new Error(`${token}: upstream missing (HEAD ${meta.status}) — not marking done`);
+  const url = meta.url;
+  const contentLength = meta.contentLength;
+  console.error(`Streaming ${token} (${mode}) ${url}${contentLength != null ? ` Content-Length=${contentLength}` : ''}`);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${token} HTTP ${res.status}`);
-  const nodeStream = Readable.fromWeb(res.body).pipe(zlib.createGunzip());
+  let compressedBytes = 0;
+  const countTransform = new Transform({
+    transform(chunk, _enc, cb) {
+      compressedBytes += chunk.length;
+      cb(null, chunk);
+    },
+  });
+  const nodeStream = Readable.fromWeb(res.body).pipe(countTransform).pipe(zlib.createGunzip());
   const rl = readline.createInterface({ input: nodeStream, crlfDelay: Infinity });
   let iLat = 0; let iLon = 1; let iConf = 3; let n = 0; let kept = 0;
   const tileCache = new Map();
+  const requiredTileCount = requiredSet.size;
   for await (const line of rl) {
     if (!n++) {
-      const h = line.split(',').map(s => s.trim().toLowerCase());
+      const h = line.split(',').map((s) => s.trim().toLowerCase());
       iLat = h.indexOf('latitude'); iLon = h.indexOf('longitude'); iConf = h.indexOf('confidence');
       continue;
     }
@@ -123,10 +157,58 @@ async function streamToken(token, coverage, requiredSet, prog) {
     saveCounts(id, arr);
     prog.touchedTiles[id] = (prog.touchedTiles[id] || 0) + 1;
   }
-  console.error(`  ${token}: done, kept ${kept}`);
+  const rowsRead = Math.max(0, n - 1);
+  const byteMatch = contentLength == null || compressedBytes === contentLength;
+  const proof = {
+    mode,
+    finishedAt: new Date().toISOString(),
+    rowsRead,
+    kept,
+    compressedBytesRead: compressedBytes,
+    contentLength,
+    byteMatch,
+    requiredTileCount,
+    coverageBBox: coverage.bbox,
+    coverageSource: COVERAGE_SOURCE,
+  };
+  console.error(`  ${token}: done rows=${rowsRead} kept=${kept} bytes=${compressedBytes}/${contentLength ?? 'unknown'} match=${byteMatch}`);
+  if (!byteMatch) {
+    throw new Error(`${token}: incomplete stream (${compressedBytes} !== ${contentLength}); not recording proof`);
+  }
+  prog.tokenProof[token] = proof;
+  return proof;
+}
+
+function printEvidence(prog, requiredCount) {
+  const rows = S2_TOKENS.map((token) => {
+    const p = prog.tokenProof?.[token];
+    return {
+      token,
+      proven: tokenProven(prog, token, requiredCount),
+      rowsRead: p?.rowsRead ?? null,
+      kept: p?.kept ?? null,
+      compressedBytesRead: p?.compressedBytesRead ?? null,
+      contentLength: p?.contentLength ?? null,
+      byteMatch: p?.byteMatch ?? false,
+      requiredTileCount: p?.requiredTileCount ?? null,
+      coverageSource: p?.coverageSource ?? null,
+      finishedAt: p?.finishedAt ?? null,
+    };
+  });
+  const unavailable = S2_TOKENS_UNAVAILABLE.map((token) => ({ token, upstream: '404/unavailable per HEAD' }));
+  console.log(JSON.stringify({
+    requiredTileCount: requiredCount,
+    allProven: allTokensProven(prog, requiredCount),
+    tokens: rows,
+    unavailable,
+  }, null, 2));
 }
 
 function finalizeBitmap(required, requiredSet, prog) {
+  const requiredCount = required.length;
+  if (!allTokensProven(prog, requiredCount)) {
+    throw new Error('Refusing finalize: not all S2 tokens have byte-matched proofs for current tile list');
+  }
   const loadCountsForTile = makeLoader(requiredSet);
   const index = {
     source: 'Google Open Buildings v3 points',
@@ -139,14 +221,16 @@ function finalizeBitmap(required, requiredSet, prog) {
     countsPath: '.open-buildings-counts/ (gitignored, local/CI build cache)',
     coverageMarginKm: 2,
     coverage: 'Andhra Pradesh + Telangana mandals (geoBoundaries ADM3)',
+    coverageSource: COVERAGE_SOURCE,
+    requiredTileCount: requiredCount,
+    tokenProof: prog.tokenProof,
     s2Tokens: S2_TOKENS,
     s2TokensUnavailable: S2_TOKENS_UNAVAILABLE,
     builtAt: new Date().toISOString(),
     tiles: [],
   };
 
-  let habitationCells = 0; let empty = 0; let failed = 0;
-  const allTokensDone = prog.tokensDone.length === S2_TOKENS.length;
+  let habitationCells = 0; let empty = 0;
 
   for (const id of required) {
     const bounds = tileBounds(id);
@@ -155,32 +239,25 @@ function finalizeBitmap(required, requiredSet, prog) {
     let rawTotal = 0;
     if (raw) for (let i = 0; i < raw.length; i++) rawTotal += raw[i];
 
-    let status;
-    if (!allTokensDone) status = 'failed';
-    else status = 'empty';
-
+    let status = 'empty';
     let bitsB64 = null;
     let setCells = 0;
-    if (allTokensDone) {
-      const { nx, ny, bits } = densityBitsFromCounts(id, loadCountsForTile);
-      for (let i = 0; i < bits.length; i++) if (bits[i]) setCells++;
-      if (setCells > 0) {
-        status = 'present';
-        bitsB64 = packBitsArray(nx, ny, bits);
-        habitationCells += setCells;
-      }
-      const file = `${id}.json`;
-      if (bitsB64) {
-        fs.writeFileSync(path.join(OUT, file), JSON.stringify({
-          tileId: id, bounds, nx, ny, cellM: DENSITY_CELL_M, status: 'present', bits: bitsB64,
-        }));
-      } else {
-        try { fs.unlinkSync(path.join(OUT, file)); } catch { /* */ }
-        empty++;
-      }
-    } else failed++;
-
-    if (status === 'present') { /* counted */ }
+    const { nx, ny, bits } = densityBitsFromCounts(id, loadCountsForTile);
+    for (let i = 0; i < bits.length; i++) if (bits[i]) setCells++;
+    if (setCells > 0) {
+      status = 'present';
+      bitsB64 = packBitsArray(nx, ny, bits);
+      habitationCells += setCells;
+    }
+    const file = `${id}.json`;
+    if (bitsB64) {
+      fs.writeFileSync(path.join(OUT, file), JSON.stringify({
+        tileId: id, bounds, nx, ny, cellM: DENSITY_CELL_M, status: 'present', bits: bitsB64,
+      }));
+    } else {
+      try { fs.unlinkSync(path.join(OUT, file)); } catch { /* */ }
+      empty++;
+    }
     index.tiles.push({ id, status, nx: shape.nx, ny: shape.ny, rawBuildings: rawTotal, habitationCells: setCells });
   }
 
@@ -188,26 +265,27 @@ function finalizeBitmap(required, requiredSet, prog) {
     required: required.length,
     present: index.tiles.filter((t) => t.status === 'present').length,
     empty,
-    failed,
+    failed: 0,
     habitationCells,
   };
 
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
-  if (fs.existsSync(PROGRESS)) fs.unlinkSync(PROGRESS);
-  console.error(`Index: required=${required.length} present=${index.stats.present} empty=${empty} failed=${failed}`);
+  fs.unlinkSync(PROGRESS);
+  console.error(`Index: required=${required.length} present=${index.stats.present} empty=${empty}`);
 }
 
 async function main() {
   const dry = process.argv.includes('--dry-coverage');
   const finalizeOnly = process.argv.includes('--finalize-only');
+  const evidenceOnly = process.argv.includes('--evidence');
   const coverage = loadAptgPolygon(2);
   const required = tilesForCoverage(coverage);
   const requiredSet = new Set(required);
-  console.error(`Coverage tiles: ${required.length}, bbox`, coverage.bbox);
+  const requiredCount = required.length;
+  console.error(`Coverage tiles: ${requiredCount}, bbox`, coverage.bbox);
   fs.mkdirSync(COUNTS_DIR, { recursive: true });
 
-  // Migrate in-progress counts from public/ if present
   for (const f of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) {
     if (f.endsWith('.counts.gz')) {
       fs.renameSync(path.join(OUT, f), path.join(COUNTS_DIR, f));
@@ -217,43 +295,50 @@ async function main() {
   if (fs.existsSync(oldProg) && !fs.existsSync(PROGRESS)) fs.renameSync(oldProg, PROGRESS);
 
   if (dry) {
-    console.log(JSON.stringify({ tiles: required.length, bbox: coverage.bbox, tokens: S2_TOKENS }, null, 2));
+    console.log(JSON.stringify({ tiles: requiredCount, bbox: coverage.bbox, tokens: S2_TOKENS }, null, 2));
     return;
   }
 
   const prog = loadProgress();
+  if (prog.requiredTileCount !== requiredCount) {
+    console.error(`Tile list changed (${prog.requiredTileCount} → ${requiredCount}); invalidating token proofs`);
+    prog.tokenProof = {};
+    prog.requiredTileCount = requiredCount;
+    saveProgress(prog);
+  }
+
+  if (evidenceOnly) {
+    printEvidence(prog, requiredCount);
+    return;
+  }
 
   if (finalizeOnly) {
+    printEvidence(prog, requiredCount);
     finalizeBitmap(required, requiredSet, prog);
     return;
   }
 
+  for (const t of S2_TOKENS_UNAVAILABLE) {
+    const m = await headMeta(t);
+    if (m.ok) console.error(`Warning: ${t} exists upstream but is listed unavailable`);
+  }
   const bad = [];
-  for (const t of S2_TOKENS) if (!(await headOk(t))) bad.push(t);
+  for (const t of S2_TOKENS) {
+    const m = await headMeta(t);
+    if (!m.ok) bad.push(`${t}(${m.status})`);
+  }
   if (bad.length) throw new Error(`Missing S2 tokens: ${bad.join(', ')}`);
 
   for (const token of S2_TOKENS) {
-    if (prog.tokensDone.includes(token)) {
-      console.error(`Skip completed token ${token}`);
+    if (tokenProven(prog, token, requiredCount)) {
+      console.error(`Skip proven token ${token}`);
       continue;
     }
-    await streamToken(token, coverage, requiredSet, prog);
-    prog.tokensDone.push(token);
+    await streamToken(token, coverage, requiredSet, prog, { mode: 'full' });
     saveProgress(prog);
   }
 
-  const prevRequired = prog.requiredTileCount;
-  if (prevRequired && prevRequired !== required.length) {
-    console.error(`Coverage grew ${prevRequired} → ${required.length} tiles; supplementing all S2 tokens…`);
-  }
-  prog.requiredTileCount = required.length;
-  saveProgress(prog);
-  if (prog.tokensDone.length === S2_TOKENS.length) {
-    console.error('Supplement pass (fills tiles added after earlier tokens)…');
-    for (const token of S2_TOKENS) await streamToken(token, coverage, requiredSet, prog);
-    saveProgress(prog);
-  }
-
+  printEvidence(prog, requiredCount);
   finalizeBitmap(required, requiredSet, prog);
 
   for (const f of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) {
@@ -263,4 +348,4 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(e); process.exit(1); });

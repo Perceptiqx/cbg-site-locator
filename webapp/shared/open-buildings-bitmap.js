@@ -48,7 +48,7 @@ export function cellCenter(bounds, nx, ny, idx) {
  * @param {object} opts
  * @returns {{ km: number|null, pending: boolean, basis: string }}
  */
-export function nearestOccupiedCellKm(pt, tiles, { minOccupied = 1, counts } = {}) {
+export function nearestOccupiedCellKm(pt, tiles, { minOccupied = 1, counts, maxKm = 2.2 } = {}) {
   if (!pt || !tiles?.length) return { km: null, pending: true, basis: 'open_buildings' };
   let best = null;
   let anyPending = false;
@@ -70,7 +70,7 @@ export function nearestOccupiedCellKm(pt, tiles, { minOccupied = 1, counts } = {
       if (!occ(i)) continue;
       const c = cellCenter(bounds, nx, ny, i);
       const d = haversineKm(pt, c);
-      if (d > 2.2) continue;
+      if (d > maxKm) continue;
       if (best == null || d < best) best = d;
     }
   }

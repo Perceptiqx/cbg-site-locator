@@ -2,8 +2,9 @@
  * Browser loader for statewide Open Buildings 50 m occupancy bitmap tiles.
  * Pin tile first, then neighbours within pad; budget 100 KB per pin.
  */
-import { bitmapTileId, nearestOccupiedCellKm, openBuildingsSetbackStatus } from '../shared/open-buildings-bitmap.js';
+import { bitmapTileId, bitmapTileBounds, nearestOccupiedCellKm, openBuildingsSetbackStatus } from '../shared/open-buildings-bitmap.js';
 import { siteFetch } from './lib/request-queue.js';
+import { km as haversineKm } from './lib/geo.js';
 
 const TILE_DEG = 0.05;
 const MAX_BYTES_PER_PIN = 100_000;
@@ -49,17 +50,36 @@ export async function loadBuildingsIndex() {
   return indexCache;
 }
 
-function orderedTileIds(cx, cy, padTiles) {
+/** Tile ids whose bounds come within maxKm of the pin (setback coverage window). */
+export function tileIdsWithinKm(pt, maxKm, tileDeg = TILE_DEG) {
+  const [lon, lat] = pt;
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || !Number.isFinite(maxKm)) return [];
+  const pad = Math.ceil(maxKm / (tileDeg * 111.32 * 0.92)) + 1;
+  const cx = Math.floor((lon + 180) / tileDeg);
+  const cy = Math.floor((lat + 90) / tileDeg);
   const ids = [];
-  for (let d = 0; d <= padTiles; d++) {
-    for (let dx = -d; dx <= d; dx++) {
-      for (let dy = -d; dy <= d; dy++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
-        ids.push(`${cx + dx}_${cy + dy}`);
-      }
+  for (let dx = -pad; dx <= pad; dx++) {
+    for (let dy = -pad; dy <= pad; dy++) {
+      const id = `${cx + dx}_${cy + dy}`;
+      const b = bitmapTileBounds(id, tileDeg);
+      const probes = [
+        [(b.west + b.east) / 2, (b.south + b.north) / 2],
+        [b.west, b.south], [b.east, b.north], [b.west, b.north], [b.east, b.south],
+      ];
+      if (probes.some(([lo, la]) => haversineKm(pt, [lo, la]) <= maxKm + 0.15)) ids.push(id);
     }
   }
-  return ids;
+  const pinId = `${cx}_${cy}`;
+  ids.sort((a, b) => {
+    if (a === pinId) return -1;
+    if (b === pinId) return 1;
+    const ba = bitmapTileBounds(a, tileDeg);
+    const bb = bitmapTileBounds(b, tileDeg);
+    const da = haversineKm(pt, [(ba.west + ba.east) / 2, (ba.south + ba.north) / 2]);
+    const db = haversineKm(pt, [(bb.west + bb.east) / 2, (bb.south + bb.north) / 2]);
+    return da - db;
+  });
+  return [...new Set(ids)];
 }
 
 async function readTile(id) {
@@ -108,9 +128,8 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
   } catch {
     return { buildings: [], bytesLoaded: 0, tileIds: [], error: 'Buildings index unavailable', pending: true };
   }
-  const cx = Math.floor((lon + 180) / TILE_DEG);
-  const cy = Math.floor((lat + 90) / TILE_DEG);
-  const ids = orderedTileIds(cx, cy, padTiles);
+  const ids = tileIdsWithinKm(pt, maxKm);
+  void padTiles;
   let bytesLoaded = 0;
   const tiles = [];
   for (const id of ids) {
@@ -126,7 +145,7 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
     if (bytesLoaded > MAX_BYTES_PER_PIN) break;
   }
   const coverageComplete = assessBuildingsCoverage(ids, tileStatus, tiles);
-  const occ = nearestOccupiedCellKm(pt, tiles);
+  const occ = nearestOccupiedCellKm(pt, tiles, { maxKm: maxKm + 0.2 });
   const gatePending = occ.pending || !coverageComplete;
   const gate = openBuildingsSetbackStatus(occ.km, { pending: gatePending, coverageComplete });
   const buildings = [];
