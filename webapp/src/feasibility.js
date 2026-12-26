@@ -699,6 +699,9 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (st.length) out.push(`<table class="cmp mini gwt"><thead><tr><th>Station</th><th>km</th><th>Now, m</th><th>Date</th><th title="▼ deeper (falling water table), ▲ shallower; over 30 days, or against the same date last year (1 y)">Change</th></tr></thead><tbody>
       ${st.map(s => s.latest ? `<tr class="${s === best ? 'sel' : ''} ${s.age_days > 120 || s.qc ? 'stale' : ''}" title="${esc(s.qc || (s.shallowest ? `Range ${n1(s.shallowest.depth)}–${n1(s.deepest.depth)} m over ${s.monthly?.length || 0} months` : ''))}"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)}${s.qc ? ' · ⚠ noisy' : ''}</small></th><td>${n1(s.d)}</td><td><b style="color:${depthColor(s.latest.depth)}">${n1(s.latest.depth)}</b></td><td>${fmtDate(s.latest.t, true)}</td><td>${chg(s)}</td></tr>`
         : `<tr class="stale"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)} · ⚠ ${esc(s.qc)}</small></th><td>${n1(s.d)}</td><td colspan="3">readings rejected</td></tr>`).join('')}</tbody></table>`);
+    if (live.gwWellsSnap?.snapshotStale) {
+      out.push(`<p class="validation">Groundwater wells snapshot is ${live.gwWellsSnap.snapshotAgeDays ?? '60+'} days old (as of ${esc(String(live.gwWellsSnap.asOf || '').slice(0, 10))}). Scores use that dated pack, not today’s telemetry.</p>`);
+    }
     if (live.gwWells) out.push(`<p class="hint">Depth to water at government monitoring wells within ${I.radius} km: ${(wells.sources || []).map(s => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(' · ')}. Telemetry readings are cleaned (spikes and sign errors removed; “now” is the median of the last 3 days). The highlighted station is selected by distance and age. Live wells update this Water detail panel and the final water score when they return.</p>`);
     return out.join('');
   }
@@ -1279,7 +1282,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   tracked('gwWellsSnap',async()=>loadGwWellsSnapshot(),{queue:false}).then(pack=>{
     if(!isActive())return;
     const snap=gwFromSnapshot(pt,pack);
-    live.gwWellsSnap={...snap,fromSnapshot:true,asOf:pack?.asOf||null};
+    live.gwWellsSnap={...snap,fromSnapshot:true,asOf:pack?.asOf||null,snapshotStale:snap.snapshotStale,snapshotAgeDays:snap.snapshotAgeDays};
     live.gw={...(live.gw||{}),stations:snap.stations,fromSnapshot:true,snapshotAsOf:pack?.asOf||null};
     delete live.err.gwWellsSnap;
     queueRender();

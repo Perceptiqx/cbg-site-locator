@@ -2,9 +2,13 @@
  * Dated India-WRIS / CGWB well readings snapshot for scoring (not live API).
  */
 import { km } from './geo.js';
+import {
+  normalizeGwWellsPack,
+  stationsForScoringAtPin,
+} from './gw-snapshot-normalize.js';
 
 const SNAPSHOT_URL = () => {
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+  const base = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
   return `${base}data/snapshots/gw_wells_ap_tg.json`;
 };
 
@@ -12,7 +16,7 @@ let pack = null;
 let loadPromise = null;
 
 export function setGwWellsSnapshot(data) {
-  pack = data;
+  pack = data?._normalized ? data : normalizeGwWellsPack(data || { stations: [] });
   loadPromise = null;
 }
 
@@ -23,7 +27,7 @@ export async function loadGwWellsSnapshot(fetchImpl = fetch) {
     try {
       const r = await fetchImpl(SNAPSHOT_URL());
       if (!r.ok) throw new Error(`gw wells snapshot HTTP ${r.status}`);
-      pack = await r.json();
+      pack = normalizeGwWellsPack(await r.json());
     } catch (e) {
       pack = pack || { asOf: null, stations: [], error: e?.message || String(e) };
     }
@@ -49,13 +53,21 @@ export function wellsNearPin(pt, stations = [], radiusKm = GW_SCORE_RADIUS_KM, l
 }
 
 export function gwFromSnapshot(pt, snapshot) {
-  const stations = wellsNearPin(pt, snapshot?.stations || [], GW_SCORE_RADIUS_KM, 24);
+  const pack = snapshot?._normalized ? snapshot : normalizeGwWellsPack(snapshot || { stations: [] });
+  const stations = stationsForScoringAtPin(
+    pt,
+    pack.stations || [],
+    GW_SCORE_RADIUS_KM,
+    pack.asOf,
+  );
   return {
     stations,
     radius_km: GW_SCORE_RADIUS_KM,
     sources: [{ name: 'GW wells snapshot', url: SNAPSHOT_URL() }],
     category: null,
     fromSnapshot: true,
-    snapshotAsOf: snapshot?.asOf || null,
+    snapshotAsOf: pack.asOf || null,
+    snapshotStale: pack._snapshotStale === true,
+    snapshotAgeDays: pack._snapshotAgeDays ?? null,
   };
 }

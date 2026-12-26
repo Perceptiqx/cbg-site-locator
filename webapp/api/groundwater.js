@@ -12,6 +12,7 @@ import { json, fail, pointFrom, km, UA, CACHE_7D } from './_lib/util.js';
 import DISTRICTS from './_lib/districts.js';
 import WRIS_CA from './_lib/wris-ca.js';
 import { NWDP_RES, nwdpStations, apwrimsStations, summarise, gwCategory, median } from './_lib/gwsources.js';
+import { applyDryEstFromSwing, ageDaysFromLatest } from '../src/lib/gw-snapshot-normalize.js';
 
 const API = 'https://indiawris.gov.in/Dataset/Ground%20Water%20Level';
 const PAGE = 5000, MAX_PAGES = 5, WINDOW_DAYS = 240;
@@ -106,16 +107,16 @@ async function groundwater(request) {
     const k = s.source === 'CGWB' ? norm(s) : s.code, o = best.get(k);
     if (!o || (s.latest?.t || '') > (o.latest?.t || '')) best.set(k, s);
   }
-  const stations = [...best.values()]
-    .map(s => ({ ...s, d: +km(pt, [s.lon, s.lat]).toFixed(2), age_days: s.latest ? Math.round((end - Date.parse(s.latest.t)) / 864e5) : null }))
-    .filter(s => s.d <= r)
+  const endMs = end.getTime();
+  let stations = [...best.values()]
+    .map((s) => ({
+      ...s,
+      d: +km(pt, [s.lon, s.lat]).toFixed(2),
+      age_days: ageDaysFromLatest(s.latest?.t, endMs),
+    }))
+    .filter((s) => s.d <= r)
     .sort((a, b) => a.d - b.d);
-
-  // Seasonal swing (dry-season depth minus today's) at fresh wells with a year of readings within 40 km. Wells with
-  // only today's reading get dry_est = today + swing, so every site is judged at its dry-season level.
-  const swings = stations.filter(s => s.latest && !s.qc && s.age_days <= 30 && s.d <= 40 && (s.monthly?.length ?? 0) >= 6).map(s => Math.max(0, s.deepest.depth - s.latest.depth));
-  const swing = swings.length >= 2 ? +median(swings).toFixed(2) : null;
-  if (swing != null) for (const s of stations) if (s.latest && !s.monthly && s.age_days <= 30) s.dry_est = +(s.latest.depth + swing).toFixed(2);
+  stations = applyDryEstFromSwing(stations, endMs);
 
   const newest = list => list.map(s => s.latest?.t).filter(Boolean).sort().at(-1) || null;
   const countBy = pred => stations.filter(pred).length;

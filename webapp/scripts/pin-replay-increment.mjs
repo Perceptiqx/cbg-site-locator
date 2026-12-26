@@ -13,6 +13,8 @@ import { partScores100, snapshotAssessment } from '../test/helpers/golden-parity
 import { resolveCropMixDistrict } from '../src/lib/crop-mix-district.js';
 import { readManifestFromWebRoot } from './lib/crop-mix-district-node.js';
 import { GET as osmGET } from '../api/osm.js';
+import { gwFromSnapshot, setGwWellsSnapshot } from '../src/lib/gw-wells-snapshot.js';
+import { normalizeGwWellsPack } from '../src/lib/gw-snapshot-normalize.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '..');
@@ -20,6 +22,9 @@ const ROOT = path.resolve(WEB, '..');
 const REPLAY = path.join(WEB, 'test/golden/fixtures/api-replay');
 
 const [, , id = 'A'] = process.argv;
+const SNAP_FILE = path.join(WEB, 'public/data/snapshots/gw_wells_ap_tg.json');
+const gwPack = normalizeGwWellsPack(JSON.parse(fs.readFileSync(SNAP_FILE, 'utf8')));
+setGwWellsSnapshot(gwPack);
 const replay = JSON.parse(fs.readFileSync(path.join(REPLAY, `${id}.json`), 'utf8'));
 const map = new Map(replay.entries.map((e) => [e.k, e.body]));
 const find = (sub) => [...map.keys()].find((k) => k.includes(sub));
@@ -86,11 +91,14 @@ async function evalLive(liveGolden) {
   const b = await tiles.loadOpenBuildingsNear(pt, { padTiles: 1 });
   globalThis.fetch = origFetch;
   const liveOsm = liveGolden.osm || await osmGET(new Request(`http://local/api/osm?lat=${fix.lat}&lon=${fix.lon}`)).then((r) => r.json());
+  const gwSnap = gwFromSnapshot(pt, gwPack);
   const liveBag = {
     ...liveGolden,
     osm: liveOsm,
     buildings: { settled: true, ready: !b.pending, setback: b.setback, openBuildings: b.buildings },
     openBuildings: b.buildings,
+    gwWellsSnap: gwSnap,
+    gw: { ...(liveGolden.gw || {}), stations: gwSnap.stations, fromSnapshot: true, snapshotAsOf: gwSnap.snapshotAsOf },
   };
   const A = evaluateSite(
     { tpd: 15, scoringModel: '9.3.1', pinLandClass: liveGolden.landcoverAtPin?.class },

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import DISTRICTS from '../api/_lib/districts.js';
 import WRIS_CA from '../api/_lib/wris-ca.js';
 import { NWDP_RES, nwdpStations, apwrimsStations, summarise } from '../api/_lib/gwsources.js';
+import { newestReadingIso, stampAgeDaysOnStation } from '../src/lib/gw-snapshot-normalize.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '..');
