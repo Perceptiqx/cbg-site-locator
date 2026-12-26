@@ -228,10 +228,15 @@ export function decisionHTML(vm, A) {
   const checking = 'Checking live sources…';
   if (loading) {
     const sp = s.sourceProgress;
+    const mandalWait = /could not be confirmed|Confirming location in Andhra Pradesh/i.test(d.headline || '');
+    const title = mandalWait ? d.headline : checking;
     const srcHint = sp
       ? `Live sources ${num(sp.settled)} of ${num(sp.total)} finished${sp.gaps ? ` · ${many(sp.gaps, 'gap')}` : ''}. Evidence stays proofs attached / 11 (0 until you upload).`
       : 'Evidence is proofs attached / 11 — not the live-source counter.';
-    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when the score inputs are in.</p>${hint(srcHint)}</div>`, 'm88-hero'));
+    const waitCopy = mandalWait
+      ? `<p>${esc(d.reason || d.headline)}</p>`
+      : '<p>Score, band and verdict appear when the score inputs are in.</p>';
+    return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(title)}</h1>${waitCopy}${hint(srcHint)}</div>`, 'm88-hero'));
   }
   const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
   const pendingV = d.outcome?.startsWith?.('Not yet verified') ? d.outcome : null;

@@ -29,23 +29,56 @@ const COUNTS_DIR = path.resolve(WEB, '.open-buildings-counts');
 const STREAM_ROOT = path.resolve(WEB, '.open-buildings-counts-stream');
 const LEGACY_DIR = path.resolve(WEB, '.open-buildings-counts-legacy-contaminated');
 const PROGRESS = path.join(COUNTS_DIR, '.bitmap-progress.json');
+const REQUIRED_META = path.join(COUNTS_DIR, 'required-tile-meta.json');
+const TOKEN_PROOF_BASENAME = 'token-proof.json';
 const PREFIX = 'https://storage.googleapis.com/open-buildings-data/v3/points_s2_level_4_gzip/';
 
 const S2_TOKENS = ['3a3', '3a5', '3bb', '3bd'];
 const S2_TOKENS_UNAVAILABLE = ['3a7', '3bc', '3cb'];
 
-function loadProgress() {
-  if (!fs.existsSync(PROGRESS)) {
-    return { tokenProof: {}, requiredTileCount: null };
-  }
-  const p = JSON.parse(fs.readFileSync(PROGRESS, 'utf8'));
-  p.tokenProof = p.tokenProof || {};
-  return p;
+function tokenProofPath(token) {
+  return path.join(tokenStreamDir(token), TOKEN_PROOF_BASENAME);
 }
 
-function saveProgress(prog) {
+function readTokenProof(token) {
+  const p = tokenProofPath(token);
+  if (!fs.existsSync(p)) return null;
+  return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+
+/** Each parallel --token= run writes only its own token-proof.json (atomic). */
+function writeTokenProof(token, proof) {
+  const dest = tokenProofPath(token);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.tmp.${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(proof, null, 2));
+  fs.renameSync(tmp, dest);
+}
+
+function loadAggregatedProofs(requiredCount) {
+  const tokenProof = {};
+  for (const t of S2_TOKENS) {
+    const pr = readTokenProof(t);
+    if (pr) tokenProof[t] = pr;
+  }
+  return { tokenProof, requiredTileCount: requiredCount };
+}
+
+function loadProgress(requiredCount) {
+  const count = requiredCount
+    ?? (fs.existsSync(REQUIRED_META) ? JSON.parse(fs.readFileSync(REQUIRED_META, 'utf8')).requiredTileCount : null);
+  return loadAggregatedProofs(count);
+}
+
+/** Single-process snapshot for humans/CI; never required for correctness. */
+function saveProgressSummary(requiredCount) {
   fs.mkdirSync(COUNTS_DIR, { recursive: true });
-  fs.writeFileSync(PROGRESS, JSON.stringify(prog, null, 2));
+  fs.writeFileSync(PROGRESS, JSON.stringify(loadAggregatedProofs(requiredCount), null, 2));
+}
+
+function saveRequiredMeta(requiredCount, bbox) {
+  fs.mkdirSync(COUNTS_DIR, { recursive: true });
+  fs.writeFileSync(REQUIRED_META, JSON.stringify({ requiredTileCount: requiredCount, bbox, at: new Date().toISOString() }, null, 2));
 }
 
 function tokenStreamDir(token) {
@@ -121,7 +154,7 @@ async function streamToken(token, requiredSet, prog, coverage) {
   if (!byteMatch) {
     throw new Error(`${token}: byte proof failed (compressed=${stats.compressedBytesRead} contentLength=${contentLength})`);
   }
-  prog.tokenProof[token] = proof;
+  writeTokenProof(token, proof);
   return proof;
 }
 
@@ -206,7 +239,6 @@ function finalizeBitmap(required, requiredSet, prog) {
       fs.writeFileSync(path.join(OUT, file), JSON.stringify({
         tileId: id, bounds, nx, ny, cellM: DENSITY_CELL_M, status: 'present',
         bitsAny: bitsAnyB64, bitsCluster: bitsClusterB64,
-        bits: bitsClusterB64,
       }));
     } else {
       try { fs.unlinkSync(path.join(OUT, file)); } catch { /* */ }
@@ -228,8 +260,39 @@ function finalizeBitmap(required, requiredSet, prog) {
 
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
-  fs.unlinkSync(PROGRESS);
+  pruneStaleBuildingTiles(requiredSet);
+  try { fs.unlinkSync(PROGRESS); } catch { /* */ }
   console.error(`Index: required=${required.length} present=${index.stats.present} empty=${empty}`);
+}
+
+/** T1.1: drop raw-footprint prefetch tiles; keep only dual-layer required JSON. */
+export function pruneStaleBuildingTiles(requiredSet, outDir = OUT) {
+  if (!fs.existsSync(outDir)) return { removed: 0 };
+  let removed = 0;
+  for (const f of fs.readdirSync(outDir)) {
+    if (f === 'index.json') continue;
+    if (!f.endsWith('.json')) continue;
+    const id = f.replace(/\.json$/, '');
+    const fp = path.join(outDir, f);
+    if (!requiredSet.has(id)) {
+      fs.unlinkSync(fp);
+      removed++;
+      continue;
+    }
+    try {
+      const j = JSON.parse(fs.readFileSync(fp, 'utf8'));
+      const dual = j.format === 'bitmap50-dual-layer' || (j.bitsAny != null || j.bitsCluster != null);
+      const legacyPoint = j.count != null && !j.bitsAny && !j.bitsCluster;
+      if (legacyPoint || (j.bits && !j.bitsCluster && !j.bitsAny && j.cellM !== DENSITY_CELL_M)) {
+        fs.unlinkSync(fp);
+        removed++;
+      }
+    } catch {
+      fs.unlinkSync(fp);
+      removed++;
+    }
+  }
+  return { removed };
 }
 
 async function main() {
@@ -263,12 +326,21 @@ async function main() {
   fs.mkdirSync(COUNTS_DIR, { recursive: true });
   fs.mkdirSync(STREAM_ROOT, { recursive: true });
 
-  const prog = loadProgress();
-  if (prog.requiredTileCount !== requiredCount) {
-    console.error(`Tile list changed (${prog.requiredTileCount} → ${requiredCount}); invalidating token proofs`);
-    prog.tokenProof = {};
-    prog.requiredTileCount = requiredCount;
-    saveProgress(prog);
+  saveRequiredMeta(requiredCount, coverage.bbox);
+  let prog = loadProgress(requiredCount);
+  const syncLogs = process.argv.includes('--sync-proofs-from-logs');
+  if (syncLogs) {
+    const { syncTokenProofsFromLogs } = await import('./sync-token-proofs-from-logs.mjs');
+    syncTokenProofsFromLogs({ requiredCount, coverage });
+    prog = loadProgress(requiredCount);
+  }
+  const prevCount = prog.requiredTileCount;
+  if (prevCount != null && prevCount !== requiredCount) {
+    console.error(`Tile list changed (${prevCount} → ${requiredCount}); clearing shard proofs`);
+    for (const t of S2_TOKENS) {
+      try { fs.unlinkSync(tokenProofPath(t)); } catch { /* */ }
+    }
+    prog = loadProgress(requiredCount);
   }
 
   if (compareLegacy && fs.existsSync(LEGACY_DIR)) {
@@ -305,8 +377,10 @@ async function main() {
       continue;
     }
     await streamToken(token, requiredSet, prog, coverage);
-    saveProgress(prog);
+    prog = loadProgress(requiredCount);
   }
+
+  if (!onlyToken) saveProgressSummary(requiredCount);
 
   if (allTokensProven(prog, requiredCount)) {
     mergeAllShards(required, prog);
@@ -330,4 +404,7 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+const isCli = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isCli) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

@@ -57,7 +57,7 @@ import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
 import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
-import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason } from './lib/aptg-coverage.js';
+import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
@@ -143,6 +143,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     .replace(/<\/summary>/gi, '</h4>');
   let rawOsm=null;const taskCtl=new Map(),taskEpoch={},viewScroll={};
   const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, gwWells: null, gwWellsSnap: null, gwCategory: null, buildings: null, place: null, err: {}, openBuildings: null };
+  /** @type {{ status: 'pending'|'inside'|'outside'|'unconfirmed', message?: string, error?: string }} */
+  let mandalCoverage = { status: 'pending' };
   const outside = coverageRejectReason(pt[0], pt[1]);
   if (outside) {
     el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(outside)}</h1><p class="hint">This atlas scores CBG sites in Andhra Pradesh and Telangana only.</p></div></div>`;
@@ -200,9 +202,14 @@ export function mountFeasibility(el, pt, opts = {}) {
   document.addEventListener('pointerup', releasePanelRenderSoon, true);
   document.addEventListener('pointercancel', releasePointerHold, true);
   if (typeof window !== 'undefined') window.addEventListener('blur', releasePointerHold);
-  const paintChecking = () => {
+  const paintOutsideMandal = () => {
     if (!isActive()) return;
-    const checking = 'Checking live sources…';
+    const msg = mandalCoverage.message || OUTSIDE_MANDAL_MESSAGE;
+    el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(msg)}</h1><p class="hint">This atlas scores CBG sites inside Andhra Pradesh and Telangana mandals only.</p></div></div>`;
+  };
+  const paintChecking = (peekVerdict = 'Checking live sources…') => {
+    if (!isActive()) return;
+    const checking = peekVerdict;
     const wait = '<p>Score, band and verdict appear when the score inputs are in.</p>';
     // Keep sheet chrome and every analysis tab while sources load. Entry paths
     // open Supply / Site / Compare before the score is in, and phone/tablet
@@ -248,6 +255,16 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     clearTimeout(renderTimer);renderTimer=null;
+    if (mandalCoverage.status === 'outside') {
+      paintOutsideMandal();
+      return;
+    }
+    const mandalPendingMsg = 'Confirming location in Andhra Pradesh and Telangana mandal coverage…';
+    if (mandalCoverage.status === 'pending') {
+      const sourcesReady = scoreInputsReady({ progress: progress.snapshot(), live });
+      paintChecking(sourcesReady ? mandalPendingMsg : 'Checking live sources…');
+      return;
+    }
     if (!scoreInputsReady({ progress: progress.snapshot(), live })) {
       paintChecking();
       return;
@@ -323,7 +340,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     const basisC=A.basisEconomics||A.economics;
     const snap=progress.snapshot();
-    vm=analysisViewModel(A,{place:live.place,progress:snap,history,workbenchRows,scoreReady:scoreInputsReady({progress:snap,live}),moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
+    const scoreLiveReady = scoreInputsReady({ progress: snap, live });
+    vm=analysisViewModel(A,{place:live.place,progress:snap,history,workbenchRows,scoreReady:scoreLiveReady && mandalCoverage.status === 'inside',mandalGate:mandalCoverage.status,moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
     const details={
       gas: (opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : '')
         +sec('delivery','Cascade and pipeline delivery costs','',deliveryOverviewHTML(I)+automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.')),
@@ -1225,40 +1243,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});
 
-  function applyGoldenReplayBag() {
-    try {
-      if (typeof sessionStorage === 'undefined' || sessionStorage.getItem('__cbg_golden_replay') !== '1') return false;
-      const bag = JSON.parse(sessionStorage.getItem('__cbg_golden_live_bag') || '{}');
-      if (bag.live && typeof bag.live === 'object') {
-        for (const [k, v] of Object.entries(bag.live)) {
-          if (v != null) live[k] = v;
-        }
-      }
-      if (bag.buildings) {
-        live.buildings = { ...bag.buildings, settled: true, ready: bag.buildings.ready !== false };
-        live.openBuildings = bag.buildings.openBuildings || live.openBuildings;
-      }
-      if (live.gw?.category && !live.gwCategory) live.gwCategory = live.gw.category;
-      if (live.openBuildings?.length && !live.buildings?.settled) {
-        live.buildings = { ...(live.buildings || {}), settled: true, ready: true, openBuildings: live.openBuildings };
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   function bootLiveSources() {
-  const goldenReplay = applyGoldenReplayBag();
-  if (goldenReplay) {
-    bindNapierSite(pt);
-    if (live.napierGrid?.geojson) {
-      setNapierLandData(live.napierGrid.geojson, live.napierGrid.zoneGeoJSON);
-      applyNapierLandVisibility((desired) => setNapierLandVisible(desired));
-    }
-    render();
-    return;
-  }
   // Start live lookups before the first full score render so a warm reopen is not
   // blocked behind evaluateSite + tab HTML. Score still waits for the same inputs.
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;queueRender();}}).catch(()=>{});
@@ -1283,8 +1268,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     delete live.err.gwWellsSnap;
     queueRender();
   }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
-  if (!(live.buildings?.settled || live.buildings?.ready)) {
-    tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
+  tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
       if(!isActive())return;
       live.buildings={
         settled: true,
@@ -1301,7 +1285,6 @@ export function mountFeasibility(el, pt, opts = {}) {
       delete live.err.buildings;
       queueRender();
     }).catch(e=>failed('buildings',e));
-  }
   // Prompt B: Napier tiles start at pin open and never wait in the live-API queue.
   bindNapierSite(pt);
   tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})
@@ -1327,19 +1310,22 @@ export function mountFeasibility(el, pt, opts = {}) {
   render();
   }
 
+  bootLiveSources();
   loadAptgMandalsGeojson(fetch).then((fc) => {
     if (!isActive()) return;
     const mandalReject = mandalCoverageRejectReason(pt[0], pt[1], fc);
     if (mandalReject) {
-      el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(mandalReject)}</h1><p class="hint">This atlas scores CBG sites inside Andhra Pradesh and Telangana mandals only.</p></div></div>`;
-      el._dispose = () => { controller.abort(); el._token = null; };
+      mandalCoverage = { status: 'outside', message: mandalReject };
+      controller.abort();
+      queueRender();
       return;
     }
-    bootLiveSources();
+    mandalCoverage = { status: 'inside' };
+    queueRender();
   }).catch((e) => {
     if (!isActive()) return;
-    el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>Mandal coverage map unavailable</h1><p class="hint">${esc(e.message || String(e))}</p></div></div>`;
-    el._dispose = () => { controller.abort(); el._token = null; };
+    mandalCoverage = { status: 'unconfirmed', error: e.message || String(e) };
+    queueRender();
   });
 }
 

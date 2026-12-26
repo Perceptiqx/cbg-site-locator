@@ -64,3 +64,9 @@ export function mandalCoverageRejectReason(lon, lat, mandalsFc) {
   if (!mandalsFc) return null;
   return pinInAptgMandal(lon, lat, mandalsFc) ? null : OUTSIDE_MANDAL_MESSAGE;
 }
+
+/** Test isolation: in-flight mandal fetch must not leak across mountFeasibility cases. */
+export function resetAptgMandalsCacheForTests() {
+  _mandalsFc = null;
+  _mandalsLoad = null;
+}

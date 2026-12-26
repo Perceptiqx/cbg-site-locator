@@ -10,6 +10,7 @@ const data = new Map();
 const events = [];
 
 function setup() {
+  ui.resetAptgMandalsCacheForTests();
   data.clear();
   events.length = 0;
   globalThis.localStorage = {

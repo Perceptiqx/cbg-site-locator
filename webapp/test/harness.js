@@ -1,4 +1,5 @@
 export {mountFeasibility} from '../src/feasibility.js';
+export {resetAptgMandalsCacheForTests} from '../src/lib/aptg-coverage.js';
 export {app} from '../src/app.js';
 export {applyPublicSnapshot,renderDataSourcesHTML,showSettings} from '../src/settings.js';
 export {setDraft,siteScenario,persistScenario} from '../src/site-state.js';

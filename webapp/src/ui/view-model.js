@@ -332,7 +332,10 @@ const MOVERS = {
 };
 
 /** Project engine results into plain copy. Optional session data is supplied by the owning panel. */
-export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, moneyFinal = null, stillLoading = null } = {}) {
+const MANDAL_UNCONFIRMED_MSG = 'Location could not be confirmed in Andhra Pradesh or Telangana mandal coverage.';
+const MANDAL_PENDING_MSG = 'Confirming location in Andhra Pradesh and Telangana mandal coverage…';
+
+export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, mandalGate = 'inside', moneyFinal = null, stillLoading = null } = {}) {
   const S = A?.score || {};
   const D = A?.decision || {};
   const C = A?.basisEconomics || A?.economics || {};
@@ -454,11 +457,14 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const outcome = D.feasibility?.outcome || D.investigate || null;
   const pendingVerdict = outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
+  const failedGateText = (S.gates || []).find((g) => g.status === 'fail')?.text || null;
   const cannotDecide = canScore && moneyReady && (!D.feasibility || outcome === "CAN'T DECIDE YET");
   if (pendingVerdict) {
     band = { ...band, label: pendingVerdict, word: pendingVerdict, verdict: pendingVerdict };
   }
-  const headline = !canScore ? checkingLabel
+  const headline = mandalGate === 'unconfirmed' ? MANDAL_UNCONFIRMED_MSG
+    : mandalGate === 'pending' && !canScore ? MANDAL_PENDING_MSG
+    : !canScore ? checkingLabel
     : fails ? 'Not feasible'
     : pendingVerdict ? pendingVerdict
     : provisional ? provisionalText
@@ -558,9 +564,11 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       gateFail: fails,
       headline,
       outcome: !canScore ? null : (D.feasibility?.outcome || D.investigate || null),
-      reason: !canScore ? checkingLabel
+      reason: mandalGate === 'unconfirmed' ? `${MANDAL_UNCONFIRMED_MSG} Reopen this site to retry.`
+        : mandalGate === 'pending' && !canScore ? MANDAL_PENDING_MSG
+        : !canScore ? checkingLabel
+        : fails ? (failedGateText || (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.')
         : provisional ? provisionalText
-        : fails ? (risks.find(r => r.stops && r.tag !== 'BANK') || risks.find(r => r.stops))?.text || 'At least one check rules out building here.'
         : cannotDecide ? 'Check the missing site information before making a decision.'
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
       planningRange: !canScore ? null : (S.range || null),
