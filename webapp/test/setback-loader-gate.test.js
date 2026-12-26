@@ -145,3 +145,36 @@ test('assessBuildingsCoverage: no required tile in window → not complete', () 
   const tiles = [{ id: '2000_2000', status: 'empty', nx: 0, ny: 0 }];
   assert.equal(assessBuildingsCoverage(ids, statusMap, tiles, { requiredSet }), false);
 });
+
+test('siteScore+decide: Overture habitation at ~200 m fails when OB loader passes (cells not on osm)', () => {
+  const live = liveWithObSnapshot(null, null, { pending: false, coverageComplete: true });
+  const nearLat = pt[1] + 0.0018;
+  const nearCell = {
+    lon: pt[0],
+    lat: nearLat,
+    buildingCount: 12,
+    cellM: 100,
+    step: 'snapshot',
+    source: 'Overture buildings 100 m grid',
+    geometry: { type: 'Point', coordinates: [pt[0], nearLat] },
+  };
+  const { gate } = gateThroughScore(live, {
+    habitationCells: [nearCell],
+    overture: { habitation: [nearCell] },
+    osm: { parts: { places: { ok: true } }, roads: [{ d: 0.5, class: 'primary' }] },
+  });
+  assert.equal(gate.status, 'fail');
+});
+
+test('outside Open Buildings window settles as pass gap (not pending)', () => {
+  const ob = {
+    status: 'pass',
+    km: null,
+    pending: false,
+    outsideRequiredWindow: true,
+    text: 'Outside Open Buildings coverage: Andhra Pradesh and Telangana mandals only.',
+  };
+  const { gate } = gateThroughScore({ buildings: { setback: ob, settled: true, ready: true } });
+  assert.equal(gate.status, 'pass');
+  assert.match(gate.text, /Outside Open Buildings/i);
+});

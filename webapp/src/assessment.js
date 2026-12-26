@@ -230,7 +230,7 @@ export function evaluateSite(raw,live={},analysis={},research=null,{withSensitiv
   villageKm:Number.isFinite(habitat)?habitat:null,setbackKm:I.setbackKm,setbackBasis:habitatInfo.basis,habitation:habitatInfo,habitationKm:I.habitationKm,habitationBasis:I.habitationBasis,tapRoadKm:I.tapRoadKm,mixValid:F.valid,economics:C,routes:legacyRoutes,routePlan,deliveryCostKg:delivery(basisSeed).selected,priceKg:C.priceKg,powerOptions,powerConfirmed:I.powerConfirmed,evidence:I.evidence,
   evidenceFactorProofs:I.evidenceFactorProofs||null,confirmedFactorIds:I.confirmedFactorIds||null,
   feedCoverage:F.coverage==null?null:(I.farmParcels.length&&N.acres>0?Math.min(F.coverage,Wplan.farmAcres/N.acres):F.coverage),offtakeCoverage:I.acceptedTpd>0||I.evidence.offtake?I.acceptedTpd/I.tpd:null,offtakeArrangement:I.offtakeArrangement,utilisationPct:I.utilisationPct,floodMitigation:I.floodMitigation===true,
-  flood,land:live.land||null,osm:live.osm||null,buildings:live.buildings||null,roadAccessKm,pinLandClass,hflSafe:raw?.hflSafe===true,interestPct:I.interestPct,years:I.years,siteWorksKg:worksForPlan.inrPerKg,route:I.route};
+  flood,land:live.land||null,osm:live.osm||null,buildings:live.buildings||null,habitationCells:live.osm?.habitation||live.habitation||live.overture?.habitation||null,overture:live.overture||null,roadAccessKm,pinLandClass,hflSafe:raw?.hflSafe===true,interestPct:I.interestPct,years:I.years,siteWorksKg:worksForPlan.inrPerKg,route:I.route};
 
  const score=siteScore(scoreInputsBase);
  // Attach route option id so basis helpers keep blends (not trunk fallback).

@@ -7,7 +7,13 @@ import { gotoDirectSite } from './direct-site-entry.js';
 
 const PREVIEW = process.env.PREVIEW_URL || '';
 
-const HARD_GATE_KINDS = new Set(['setback', 'flood', 'landuse', 'roadaccess', 'watercoursesetback']);
+const KNOWN_GATE_NAMES = new Set(['setback', 'flood', 'landuse', 'roadaccess', 'watercoursesetback', 'title']);
+
+function normalizeGateKind(name) {
+  return (name || '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+const HARD_GATE_KINDS = KNOWN_GATE_NAMES;
 
 const HOLDOUTS = [
   { name: 'holdout-h01', q: '15.912,79.620', holdoutGate: true },
@@ -41,14 +47,19 @@ async function readGateTable(page) {
     const sec = document.querySelector('[data-feature="decision-gates"]');
     if (!sec) return [];
     return [...sec.querySelectorAll('tbody tr')].map((tr) => {
+      const th = tr.querySelector('th[scope="row"]');
       const tds = [...tr.querySelectorAll('td')].map((td) => td.textContent.trim());
-      return { kind: (tds[0] || '').toLowerCase(), status: (tds[1] || '').toLowerCase(), detail: tds[2] || '' };
+      return {
+        kind: (th?.textContent || '').trim(),
+        status: (tds[0] || '').toLowerCase(),
+        detail: tds[1] || '',
+      };
     });
   });
 }
 
 function setbackGateRow(gates) {
-  return gates.find((g) => g.kind === 'setback') || null;
+  return gates.find((g) => normalizeGateKind(g.kind) === 'setback') || null;
 }
 
 /** Meters from setback/habitation gate detail only (not road/power elsewhere). */
@@ -64,8 +75,11 @@ function metersFromSetbackDetail(detail) {
 }
 
 function hardGateBlocksScore(gates) {
-  return gates.some((g) => HARD_GATE_KINDS.has(g.kind)
-    && (g.status === 'pending' || g.status === 'fail'));
+  return gates.some((g) => {
+    const kind = normalizeGateKind(g.kind);
+    return HARD_GATE_KINDS.has(kind)
+      && (g.status === 'pending' || g.status === 'fail');
+  });
 }
 
 /** Sources finished and setback gate left pending (clear fail, not a 180 s spin). */
@@ -131,6 +145,12 @@ for (const c of CASES) {
     expect(napierHex).toBe(0);
 
     const gates = await readGateTable(page);
+    for (const g of gates) {
+      expect(
+        KNOWN_GATE_NAMES.has(normalizeGateKind(g.kind)),
+        `${c.name}: unknown gate row label "${g.kind}"`,
+      ).toBe(true);
+    }
     const setback = setbackGateRow(gates);
     const verdict = (await page.locator('[data-feature="decision-verdict"] h1').innerText()).trim();
 

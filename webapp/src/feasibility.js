@@ -56,8 +56,8 @@ import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
-import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
-import { coverageRejectReason } from './lib/aptg-coverage.js';
+import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, SCORE_TASKS} from './lib/verdict-ready.js';
+import { coverageRejectReason, isAptgState } from './lib/aptg-coverage.js';
 import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
@@ -151,6 +151,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
   let cropMixReady = false;
+  let cropMixArm = null;
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
@@ -162,7 +163,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const keepMovedCamera = () => !frameForced && siteCameraMovedSinceFrame();
   const markFramed = () => { fitDone = true; framedPinKey = pinFrameKey; frameForced = false; };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';frameForced=true;render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon, true);document.removeEventListener('pointercancel', releasePointerHold, true);if(typeof window!=='undefined')window.removeEventListener('blur',releasePointerHold);if(pointerHoldTimer)clearTimeout(pointerHoldTimer);pointerHeld=false;renderPending=false;pointerHoldTimer=null;landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{if(cropMixArm)clearTimeout(cropMixArm);cropMixArm=null;unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon, true);document.removeEventListener('pointercancel', releasePointerHold, true);if(typeof window!=='undefined')window.removeEventListener('blur',releasePointerHold);if(pointerHoldTimer)clearTimeout(pointerHoldTimer);pointerHeld=false;renderPending=false;pointerHoldTimer=null;landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -252,11 +253,21 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     if (!cropMixReady) {
-      loadCropMix(fetch, live.place).then(() => {
-        if (!isActive()) return;
-        cropMixReady = true;
-        queueRender();
-      }).catch(() => { cropMixReady = true; queueRender(); });
+      if (cropMixArm == null) {
+        cropMixArm = setTimeout(() => {
+          if (!cropMixReady && isActive()) {
+            cropMixReady = true;
+            queueRender();
+          }
+        }, 45_000);
+        loadCropMix(fetch, live.place).finally(() => {
+          if (cropMixArm) clearTimeout(cropMixArm);
+          cropMixArm = null;
+          if (!isActive()) return;
+          cropMixReady = true;
+          queueRender();
+        });
+      }
       paintChecking();
       return;
     }
@@ -1124,8 +1135,22 @@ export function mountFeasibility(el, pt, opts = {}) {
   const loadCensus=()=>loadSnapshot('livestock').then(e=>{if(!isActive())return;live.livestockCensus=censusFor(e?.data,live.place);queueRender();}).catch(()=>{});
   const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
   const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;queueRender();}}).catch(e=>failed('utilities',e));
+  const settleOutOfJurisdiction = (place) => {
+    const msg = place?.state
+      ? `Outside jurisdiction: ${place.state} (Andhra Pradesh and Telangana only).`
+      : 'Outside Andhra Pradesh and Telangana jurisdiction.';
+    cancelSources();
+    for (const id of SCORE_TASKS) failed(id, new Error(msg));
+    live.place = place;
+    delete live.err.place;
+    queueRender();
+  };
   const loadPlace=()=>tracked('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;
+    if (!isAptgState(p?.state)) {
+      settleOutOfJurisdiction(p);
+      return;
+    }
     live.place = p;delete live.err.place;loadCensus();
     loadIndustries();
     const g = opts.reanalyse && gaFromPlace(p, pt);
@@ -1218,11 +1243,12 @@ export function mountFeasibility(el, pt, opts = {}) {
   // blocked behind evaluateSite + tab HTML. Score still waits for the same inputs.
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;queueRender();}}).catch(()=>{});
   // Static snapshot first: score can use mandal category without waiting for India-WRIS.
-  tracked('gwCategory',async()=>{
-    await loadGwCategoryPack();
-    const category=await resolvePinCategory(pt);
-    return {category};
-  },{queue:false}).then(v=>{
+  tracked('gwCategory', async (s) => {
+    const fetchS = (url, init = {}) => fetch(url, { ...init, signal: s });
+    await loadGwCategoryPack(fetchS);
+    const category = await resolvePinCategory(pt, fetchS);
+    return { category };
+  }, { queue: false }).then(v => {
     if(!isActive())return;
     live.gwCategory=v.category;
     live.gw={...(live.gw||{}),category:v.category};

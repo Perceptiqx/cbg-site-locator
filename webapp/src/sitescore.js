@@ -586,7 +586,13 @@ export function siteScore(I) {
     const H = I.habitation || { km: I.villageKm, basis: I.setbackBasis || null };
     gates.push(setbackGate(H, cfg, E.setback, {
       pt: I.analysis?.pt,
-      osm: I.osm, water: I.osm?.water, wells: I.osm?.wells, buildings: I.buildings,
+      osm: I.osm,
+      habitation: I.habitationCells || I.osm?.habitation || null,
+      overture: I.overture || null,
+      settlements: I.overture?.settlements || I.osm?.settlements || null,
+      water: I.osm?.water,
+      wells: I.osm?.wells,
+      buildings: I.buildings,
     }));
   }
   if (I.mixValid === false) gates.push({ ok: false, text: 'Feedstock gas shares must total 100% before comparing feasibility or profit.' });

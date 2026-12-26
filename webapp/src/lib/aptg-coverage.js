@@ -25,3 +25,8 @@ export function coverageRejectReason(lon, lat) {
   if (!inAptgCoverage(lon, lat)) return 'Outside coverage: Andhra Pradesh and Telangana only';
   return null;
 }
+
+/** After reverse-geocode: AP/TG states only (bbox alone admits neighbouring Karnataka/Maharashtra edge pins). */
+export function isAptgState(state) {
+  return /andhra\s+pradesh|telangana/i.test(String(state || '').trim());
+}
