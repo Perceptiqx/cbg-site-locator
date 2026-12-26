@@ -40,8 +40,9 @@ setSubstationsCatalog(SS); setSS(SS); setGwCategoryData(GW, MANDALS);
 
 test('UI 9.4 tab presets exist for Decision / Money / Napier / Insights / Checks', () => {
   assert.equal(presetForTab('decision').id, 'decision');
-  assert.equal(TAB_PRESETS.decision.overlays.napierZone, true, 'Decision shows procurement zone');
-  assert.equal(TAB_PRESETS.site.overlays.napierZone, true, 'Delivery shows procurement zone');
+  assert.equal(TAB_PRESETS.decision.overlays.napierZone, false, 'Decision hides Napier zone until Supply / toggle');
+  assert.equal(TAB_PRESETS.decision.overlays.napierLand, false, 'Decision hides Napier hex until user toggle');
+  assert.equal(TAB_PRESETS.site.overlays.napierZone, false, 'Delivery hides procurement zone (Supply tab)');
   assert.equal(TAB_PRESETS.money.overlays.route, true);
   assert.equal(TAB_PRESETS.supply.overlays.napierZone, true);
   assert.equal(TAB_PRESETS.supply.overlays.napierLand, false, 'Napier land only via toggle');
@@ -99,6 +100,8 @@ test('UI 9.4 Site mode parks Napier hex to 0 features', () => {
     getBounds: () => ({ contains: () => false }),
     getCenter: () => ({ lng: 80.25, lat: 16.88 }),
   };
+  bindNapierSite([80.249547, 16.883371]);
+  setNapierSiteToggle(true);
   app.visible = { _napierLand: true, _napierZone: true };
   app.cfg = {};
   app.raw = { plants: { features: [] } };
@@ -109,10 +112,11 @@ test('UI 9.4 Site mode parks Napier hex to 0 features', () => {
       { type: 'Feature', properties: { class: 'amber' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } },
     ],
   }, { type: 'FeatureCollection', features: [] });
-  assert.equal(napierHexFeatureCount(), 2);
+  assert.equal(napierHexFeatureCount(), 2, 'hex on source when user toggled Napier land on');
   // Site-mode contract: hex not rendered (parked to 0).
   parkNapierHex();
   assert.equal(napierHexFeatureCount(), 0);
+  clearNapierSite();
   enterSiteMode([80.249547, 16.883371], {});
   assert.equal(getMapMode(), MAP_MODE.site);
   assert.equal(siteModeNapierHexCount(), 0);
