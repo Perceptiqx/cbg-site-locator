@@ -226,8 +226,10 @@ async function main() {
     saveProg(prog);
   }
 
-  const stations = [...byKey.values()].map(s => normalizeStation(s, districtIdx));
-  const asOf = newestReadingIso(stations);
+  let stations = [...byKey.values()].map(s => normalizeStation(s, districtIdx));
+  const asOf = newestReadingIso(stations) || day(end);
+  const asOfMs = Date.parse(asOf);
+  stations = stations.map((s) => stampAgeDaysOnStation(s, asOfMs));
 
   const districtSummary = {};
   for (const d of DISTRICTS) {
