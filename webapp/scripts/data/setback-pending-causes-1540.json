@@ -1,0 +1,98 @@
+{
+  "builtAt": "2026-12-26T14:19:06.920Z",
+  "evaluator": "tileIdsWithinKm(2km) + required mandal+2km tile set",
+  "pendingPins": 82,
+  "pendingWithRaw300m": 11,
+  "pendingPctOfSample": 5.3,
+  "tileCoverage": {
+    "withCounts": 9369,
+    "required": 9778,
+    "pct": 95.8,
+    "missingCountsFiles": 409
+  },
+  "noteOnStream": "Missing required .counts.gz files stay pending until re-stream marks each tile empty (byte-proven) or populated.",
+  "tokenByteProven": {
+    "3a3": false,
+    "3a5": false,
+    "3bb": false,
+    "3bd": false
+  },
+  "pinsWithAnyMissingRequiredTile": 82,
+  "causeBuckets": {
+    "missing_counts_required_tile": 82,
+    "window_tile_outside_required_set": 0,
+    "occupancy_search_pending_cross_tile": 0,
+    "other": 0
+  },
+  "examples": {
+    "missing_counts_required_tile": {
+      "id": "S20",
+      "ids": [
+        "5160_2184",
+        "5161_2184",
+        "5160_2185",
+        "5161_2185"
+      ],
+      "setback": "pending",
+      "clusterKm": null,
+      "anyKm": 1.182,
+      "coverageComplete": false,
+      "cause": "missing_counts_required_tile",
+      "missingCountsRequired": [
+        "5160_2185",
+        "5161_2185"
+      ],
+      "windowOutsideRequired": []
+    }
+  },
+  "topMissingTilesByPendingPins": [
+    {
+      "id": "5183_2121",
+      "pendingPins": 2
+    },
+    {
+      "id": "5174_2103",
+      "pendingPins": 2
+    },
+    {
+      "id": "5183_2123",
+      "pendingPins": 2
+    },
+    {
+      "id": "5187_2124",
+      "pendingPins": 2
+    },
+    {
+      "id": "5227_2148",
+      "pendingPins": 2
+    },
+    {
+      "id": "5137_2100",
+      "pendingPins": 2
+    },
+    {
+      "id": "5163_2186",
+      "pendingPins": 2
+    },
+    {
+      "id": "5145_2128",
+      "pendingPins": 2
+    },
+    {
+      "id": "5182_2122",
+      "pendingPins": 2
+    },
+    {
+      "id": "5228_2148",
+      "pendingPins": 2
+    },
+    {
+      "id": "5174_2105",
+      "pendingPins": 2
+    },
+    {
+      "id": "5175_2106",
+      "pendingPins": 2
+    }
+  ]
+}

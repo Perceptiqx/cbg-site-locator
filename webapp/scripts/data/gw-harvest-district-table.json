@@ -1,0 +1,643 @@
+{
+  "builtAt": "2026-12-26T14:06:31.133Z",
+  "summary": {
+    "districts": 75,
+    "done": 75,
+    "wells": 2249
+  },
+  "rows": [
+    {
+      "state": "Andhra Pradesh",
+      "district": "Alluri Sitharama Raju",
+      "count": 32,
+      "done": true,
+      "nwdp": 6,
+      "apwrims": 26,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Anakapalli",
+      "count": 81,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 81,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Anantapur",
+      "count": 45,
+      "done": true,
+      "nwdp": 45,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Anantapuramu",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Annamayya",
+      "count": 74,
+      "done": true,
+      "nwdp": 7,
+      "apwrims": 67,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Bapatla",
+      "count": 44,
+      "done": true,
+      "nwdp": 2,
+      "apwrims": 42,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Chittoor",
+      "count": 104,
+      "done": true,
+      "nwdp": 45,
+      "apwrims": 59,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Cuddapah",
+      "count": 11,
+      "done": true,
+      "nwdp": 11,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Dr. B.R. Ambedkar Konaseema",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "East Godavari",
+      "count": 69,
+      "done": true,
+      "nwdp": 8,
+      "apwrims": 61,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Eluru",
+      "count": 73,
+      "done": true,
+      "nwdp": 2,
+      "apwrims": 71,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Guntur",
+      "count": 47,
+      "done": true,
+      "nwdp": 10,
+      "apwrims": 37,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Kadapa",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Kakinada",
+      "count": 44,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 44,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Konaseema",
+      "count": 30,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 30,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Krishna",
+      "count": 68,
+      "done": true,
+      "nwdp": 11,
+      "apwrims": 57,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Kurnool",
+      "count": 87,
+      "done": true,
+      "nwdp": 25,
+      "apwrims": 62,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Nandyal",
+      "count": 109,
+      "done": true,
+      "nwdp": 3,
+      "apwrims": 106,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Nellore",
+      "count": 15,
+      "done": true,
+      "nwdp": 15,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "NTR",
+      "count": 70,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 70,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Palnadu",
+      "count": 95,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 95,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Parvathipuram Manyam",
+      "count": 30,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 30,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Prakasam",
+      "count": 103,
+      "done": true,
+      "nwdp": 56,
+      "apwrims": 47,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Spsr Nellore",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Sri Potti Sriramulu Nellore",
+      "count": 96,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 96,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Sri Sathya Sai",
+      "count": 115,
+      "done": true,
+      "nwdp": 19,
+      "apwrims": 96,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Srikakulam",
+      "count": 52,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 52,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Tirupati",
+      "count": 93,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 93,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Visakhapatnam",
+      "count": 34,
+      "done": true,
+      "nwdp": 3,
+      "apwrims": 31,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Vizianagaram",
+      "count": 62,
+      "done": true,
+      "nwdp": 12,
+      "apwrims": 50,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "West Godavari",
+      "count": 51,
+      "done": true,
+      "nwdp": 5,
+      "apwrims": 46,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "Y.S.R.",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Andhra Pradesh",
+      "district": "YSR Kadapa",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "apwrims": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Adilabad",
+      "count": 31,
+      "done": true,
+      "nwdp": 31,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Bhadradri",
+      "count": 11,
+      "done": true,
+      "nwdp": 11,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Bhadradri Kothagudem",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Hanamkonda",
+      "count": 8,
+      "done": true,
+      "nwdp": 8,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Hanumakonda",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Hyderabad",
+      "count": 14,
+      "done": true,
+      "nwdp": 14,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Jagtial",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Jangaon",
+      "count": 21,
+      "done": true,
+      "nwdp": 21,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Jayashankar Bhupalapally",
+      "count": 4,
+      "done": true,
+      "nwdp": 4,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Jayashankar Bhupalpally",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Jogulamba Gadwal",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Kamareddy",
+      "count": 8,
+      "done": true,
+      "nwdp": 8,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Karimnagar",
+      "count": 23,
+      "done": true,
+      "nwdp": 23,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Khammam",
+      "count": 7,
+      "done": true,
+      "nwdp": 7,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Komaram Bheem Asifabad",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Kumuram Bheem Asifabad",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Mahabubabad",
+      "count": 4,
+      "done": true,
+      "nwdp": 4,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Mahabubnagar",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Mancherial",
+      "count": 7,
+      "done": true,
+      "nwdp": 7,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Medak",
+      "count": 33,
+      "done": true,
+      "nwdp": 33,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Medchal",
+      "count": 11,
+      "done": true,
+      "nwdp": 11,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Medchal Malkajgiri",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Medchal-Malkajgiri",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Mulugu",
+      "count": 7,
+      "done": true,
+      "nwdp": 7,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Nagarkurnool",
+      "count": 35,
+      "done": true,
+      "nwdp": 35,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Nalgonda",
+      "count": 42,
+      "done": true,
+      "nwdp": 42,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Narayanpet",
+      "count": 6,
+      "done": true,
+      "nwdp": 6,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Nirmal",
+      "count": 14,
+      "done": true,
+      "nwdp": 14,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Nizamabad",
+      "count": 45,
+      "done": true,
+      "nwdp": 45,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Peddapalli",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Rajanna Sircilla",
+      "count": 11,
+      "done": true,
+      "nwdp": 11,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Ranga Reddy",
+      "count": 42,
+      "done": true,
+      "nwdp": 42,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Sangareddy",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Siddipet",
+      "count": 44,
+      "done": true,
+      "nwdp": 44,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Suryapet",
+      "count": 15,
+      "done": true,
+      "nwdp": 15,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Vikarabad",
+      "count": 24,
+      "done": true,
+      "nwdp": 24,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Wanaparthy",
+      "count": 17,
+      "done": true,
+      "nwdp": 17,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Warangal",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Warangal Rural",
+      "count": 9,
+      "done": true,
+      "nwdp": 9,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Warangal Urban",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Yadadri",
+      "count": 22,
+      "done": true,
+      "nwdp": 22,
+      "wris": false
+    },
+    {
+      "state": "Telangana",
+      "district": "Yadadri Bhuvanagiri",
+      "count": 0,
+      "done": true,
+      "nwdp": 0,
+      "wris": false
+    }
+  ]
+}

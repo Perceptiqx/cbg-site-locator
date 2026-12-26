@@ -29,7 +29,11 @@ export function assessBuildingsCoverage(ids, statusMap, tiles) {
   for (const id of ids) {
     const indexed = statusMap?.has(id);
     const idxStatus = statusMap?.get(id);
-    if (!indexed || idxStatus === 'failed') {
+    if (!indexed) {
+      // Tile outside published index is treated as empty hinterland (mandals+2 km margin already applied at build).
+      continue;
+    }
+    if (idxStatus === 'failed') {
       coverageComplete = false;
       continue;
     }
@@ -53,6 +57,13 @@ export async function loadBuildingsIndex() {
   return indexCache;
 }
 
+function kmToTileBounds(pt, bounds) {
+  const [lon, lat] = pt;
+  const clampLon = Math.min(bounds.east, Math.max(bounds.west, lon));
+  const clampLat = Math.min(bounds.north, Math.max(bounds.south, lat));
+  return haversineKm(pt, [clampLon, clampLat]);
+}
+
 /** Tile ids whose bounds come within maxKm of the pin (setback coverage window). */
 export function tileIdsWithinKm(pt, maxKm, tileDeg = TILE_DEG) {
   const [lon, lat] = pt;
@@ -61,18 +72,15 @@ export function tileIdsWithinKm(pt, maxKm, tileDeg = TILE_DEG) {
   const cx = Math.floor((lon + 180) / tileDeg);
   const cy = Math.floor((lat + 90) / tileDeg);
   const ids = [];
+  const pinId = `${cx}_${cy}`;
+  ids.push(pinId);
   for (let dx = -pad; dx <= pad; dx++) {
     for (let dy = -pad; dy <= pad; dy++) {
       const id = `${cx + dx}_${cy + dy}`;
       const b = bitmapTileBounds(id, tileDeg);
-      const probes = [
-        [(b.west + b.east) / 2, (b.south + b.north) / 2],
-        [b.west, b.south], [b.east, b.north], [b.west, b.north], [b.east, b.south],
-      ];
-      if (probes.some(([lo, la]) => haversineKm(pt, [lo, la]) <= maxKm + 0.15)) ids.push(id);
+      if (kmToTileBounds(pt, b) <= maxKm + 0.15) ids.push(id);
     }
   }
-  const pinId = `${cx}_${cy}`;
   ids.sort((a, b) => {
     if (a === pinId) return -1;
     if (b === pinId) return 1;

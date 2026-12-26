@@ -40,7 +40,7 @@ async function openSite(page, q) {
 
 for (const c of CASES) {
   test(`T1 blocking ${c.name}`, async ({ page }) => {
-    test.skip(!PREVIEW, 'PREVIEW_URL required');
+    // Local vite preview (playwright webServer) or deployed PREVIEW_URL.
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(String(e?.message || e)));
     await openSite(page, c.q);
@@ -65,7 +65,6 @@ for (const c of CASES) {
 }
 
 test('Mumbai outside — no site rings', async ({ page }) => {
-  test.skip(!PREVIEW, 'PREVIEW_URL required');
   await openSite(page, '19.0760,72.8777');
   await page.waitForFunction(() => {
     const t = document.body.innerText || '';

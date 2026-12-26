@@ -344,6 +344,17 @@ async function main() {
     saveProgress(prog);
   }
 
+  if (allTokensProven(prog, requiredCount)) {
+    let settledEmpty = 0;
+    for (const id of required) {
+      if (fs.existsSync(countsPath(id))) continue;
+      const shape = gridShapeForBounds(tileBounds(id));
+      saveCounts(id, new Uint16Array(shape.nx * shape.ny));
+      settledEmpty++;
+    }
+    if (settledEmpty) console.error(`Settled ${settledEmpty} required tiles as empty counts (byte-proven stream, zero buildings).`);
+  }
+
   printEvidence(prog, requiredCount);
   if (process.argv.includes('--finalize')) {
     finalizeBitmap(required, requiredSet, prog);
