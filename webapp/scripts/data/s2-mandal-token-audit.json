@@ -1,11 +1,25 @@
 {
+  "coverageSource": "mandals_ap_tg.geojson",
+  "marginKm": 2,
+  "requiredTiles": 9897,
   "vertexTokensL4": [
     "3a3",
     "3a5",
     "3bb",
     "3bd"
   ],
-  "landTilesOnDroppedTokens": {
+  "acceptedStreamTokens": [
+    "3a3",
+    "3a5",
+    "3bb",
+    "3bd"
+  ],
+  "verticesOnlyOnDroppedTokens": [],
+  "landTilesByL4Token": {
+    "3a3": 3449,
+    "3a5": 1260,
+    "3bb": 2691,
+    "3bd": 2494,
     "3b9": 0,
     "3a1": 0,
     "3b1": 0,
@@ -15,11 +29,19 @@
     "3bc": 0,
     "3cb": 0
   },
-  "landTilesOnKeptTokens": {
-    "3a3": 3349,
-    "3a5": 1222,
-    "3bb": 2644,
-    "3bd": 2452
+  "overlapTilesByL4Token": {
+    "3a3": 3538,
+    "3a5": 1293,
+    "3bb": 2758,
+    "3bd": 2533,
+    "3b9": 0,
+    "3a1": 0,
+    "3b1": 0,
+    "3b3": 0,
+    "3bf": 0,
+    "3a7": 0,
+    "3bc": 0,
+    "3cb": 0
   },
-  "requiredTiles": 9778
+  "conclusion": "Mandal vertices fall only in 3a3,3a5,3bb,3bd"
 }

@@ -7,17 +7,19 @@ import { gotoDirectSite } from './direct-site-entry.js';
 
 const PREVIEW = process.env.PREVIEW_URL || '';
 
+const HARD_GATE_KINDS = new Set(['setback', 'flood', 'landuse', 'roadaccess', 'watercoursesetback']);
+
 const HOLDOUTS = [
-  { name: 'holdout-h01', q: '15.912,79.620' },
-  { name: 'holdout-h02', q: '14.200,77.350' },
-  { name: 'holdout-h03', q: '18.950,78.100' },
-  { name: 'holdout-h04', q: '17.550,81.200' },
-  { name: 'holdout-h05', q: '16.100,77.900' },
-  { name: 'holdout-h06', q: '19.200,79.800' },
-  { name: 'holdout-h07', q: '13.100,78.600' },
-  { name: 'holdout-h08', q: '18.400,80.900' },
-  { name: 'holdout-h09', q: '15.400,80.100' },
-  { name: 'holdout-h10', q: '17.000,77.200' },
+  { name: 'holdout-h01', q: '15.912,79.620', holdoutGate: true },
+  { name: 'holdout-h02', q: '14.200,77.350', holdoutGate: true },
+  { name: 'holdout-h03', q: '18.950,78.100', holdoutGate: true },
+  { name: 'holdout-h04', q: '17.550,81.200', holdoutGate: true },
+  { name: 'holdout-h05', q: '16.100,77.900', holdoutGate: true },
+  { name: 'holdout-h06', q: '19.200,79.800', holdoutGate: true },
+  { name: 'holdout-h07', q: '13.100,78.600', holdoutGate: true },
+  { name: 'holdout-h08', q: '18.400,80.900', holdoutGate: true },
+  { name: 'holdout-h09', q: '15.400,80.100', holdoutGate: true },
+  { name: 'holdout-h10', q: '17.000,77.200', holdoutGate: true },
 ];
 
 const CASES = [
@@ -28,44 +30,83 @@ const CASES = [
   { name: 'tirupati-centre', q: '13.6288,79.4192', forbidStrong: true, cityGate: true },
   { name: 'kolleru', q: '16.62,81.2', forbidStrong: false },
   { name: 'kondapalli', q: '16.668135,80.544983', forbidStrong: false },
-  // T1.2 item 2: GW panel crash sites (must settle with zero page errors).
   { name: 'tz-gw-178900', q: '17.6500,78.9000', forbidStrong: false },
   { name: 'tz-gw-174312', q: '17.4312,79.1123', forbidStrong: false },
   { name: 'tz-gw-188271', q: '18.8210,78.7110', forbidStrong: false },
-  ...HOLDOUTS.map(h => ({ ...h, forbidStrong: false })),
+  ...HOLDOUTS,
 ];
 
-/** Wait for a settled decision state — not merely any digit on the page. */
+async function readGateTable(page) {
+  return page.evaluate(() => {
+    const sec = document.querySelector('[data-feature="decision-gates"]');
+    if (!sec) return [];
+    return [...sec.querySelectorAll('tbody tr')].map((tr) => {
+      const tds = [...tr.querySelectorAll('td')].map((td) => td.textContent.trim());
+      return { kind: (tds[0] || '').toLowerCase(), status: (tds[1] || '').toLowerCase(), detail: tds[2] || '' };
+    });
+  });
+}
+
+function setbackGateRow(gates) {
+  return gates.find((g) => g.kind === 'setback') || null;
+}
+
+/** Meters from setback/habitation gate detail only (not road/power elsewhere). */
+function metersFromSetbackDetail(detail) {
+  if (!detail) return null;
+  const within250 = detail.match(/within\s+(\d+(?:\.\d+)?)\s*m\b/i);
+  if (within250) return Number(within250[1]);
+  const km = detail.match(/(\d+(?:\.\d+)?)\s*km\b/i);
+  if (km) return Number(km[1]) * 1000;
+  const m = detail.match(/(\d+(?:\.\d+)?)\s*m\b/i);
+  if (m) return Number(m[1]);
+  return null;
+}
+
+function hardGateBlocksScore(gates) {
+  return gates.some((g) => HARD_GATE_KINDS.has(g.kind)
+    && (g.status === 'pending' || g.status === 'fail'));
+}
+
+/** Sources finished and setback gate left pending (clear fail, not a 180 s spin). */
+async function waitAnalysisSettled(page) {
+  await page.waitForFunction(() => {
+    const panelText = document.getElementById('panel')?.innerText || '';
+    if (/Checking live sources/i.test(panelText)) return false;
+    const h1 = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim() || '';
+    if (/Checking live sources/i.test(h1)) return false;
+    const sec = document.querySelector('[data-feature="decision-gates"]');
+    if (!sec) return false;
+    const rows = [...sec.querySelectorAll('tbody tr')];
+    return rows.length > 0;
+  }, null, { timeout: 180_000 });
+}
+
 async function waitDecisionReady(page, opts = {}) {
-  const { outside = false, cityGate = false, expectNumericScore = false } = opts;
-  await page.waitForFunction((o) => {
-    const panel = document.getElementById('panel');
-    const shell = document.querySelector('.m88-shell');
-    const panelText = panel?.innerText || '';
-    const shellText = shell?.innerText || '';
-    if (o.outside) {
-      return /outside coverage/i.test(shellText) || /outside coverage/i.test(panelText);
-    }
-    if (/Checking live sources/i.test(panelText) || /checking every source/i.test(panelText)) return false;
-    const verdictEl = document.querySelector('[data-feature="decision-verdict"] h1');
-    const verdict = verdictEl?.textContent?.trim() || '';
-    if (o.cityGate) {
-      return /Not feasible/i.test(verdict);
-    }
-    if (o.expectNumericScore) {
+  const { outside = false, expectNumericScore = false } = opts;
+  if (outside) {
+    await page.waitForFunction(() => {
+      const shell = document.querySelector('.m88-shell')?.innerText || '';
+      const panel = document.getElementById('panel')?.innerText || '';
+      return /outside coverage/i.test(shell) || /outside coverage/i.test(panel);
+    }, null, { timeout: 30_000 });
+    return;
+  }
+  await waitAnalysisSettled(page);
+  if (expectNumericScore) {
+    await page.waitForFunction(() => {
       const gauge = document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num');
       const txt = (gauge?.textContent || '').trim();
       return /^\d+/.test(txt);
-    }
-    return !!document.querySelector('[data-feature="decision-verdict"]');
-  }, { outside, cityGate, expectNumericScore }, { timeout: 180_000 });
+    }, null, { timeout: 60_000 });
+  }
 }
 
-async function assertScoreHiddenWhileGate(page) {
+async function assertScoreHiddenWhileGate(page, label) {
   const gaugeScore = (await page.locator('[data-feature="decision-gauge-score"] strong.m88-num').innerText()).trim();
-  expect(gaugeScore).toMatch(/^—/);
+  expect(gaugeScore, `${label}: site gauge must not show a numeric score`).toMatch(/^—/);
   const peekScore = (await page.locator('.m88-peek-score').innerText()).trim();
-  expect(peekScore).not.toMatch(/^\d/);
+  expect(peekScore, `${label}: peek must not show a leading digit score`).not.toMatch(/^\d/);
   const body = await page.locator('#panel.open').innerText();
   expect(body).not.toMatch(/Site · Strong/i);
 }
@@ -80,10 +121,7 @@ for (const c of CASES) {
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(String(e?.message || e)));
     await openSite(page, c.q);
-    await waitDecisionReady(page, {
-      cityGate: !!c.cityGate,
-      expectNumericScore: !!c.expectNumericScore,
-    });
+    await waitDecisionReady(page, { expectNumericScore: !!c.expectNumericScore });
     await page.waitForFunction(
       () => (window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0) === 0,
       null,
@@ -91,16 +129,35 @@ for (const c of CASES) {
     );
     const napierHex = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
     expect(napierHex).toBe(0);
-    const body = await page.locator('#panel.open').innerText();
+
+    const gates = await readGateTable(page);
+    const setback = setbackGateRow(gates);
+    const verdict = (await page.locator('[data-feature="decision-verdict"] h1').innerText()).trim();
+
+    if (hardGateBlocksScore(gates)) {
+      await assertScoreHiddenWhileGate(page, c.name);
+    }
+
     if (c.forbidStrong) {
-      expect(body).not.toMatch(/Site · Strong/i);
+      expect(verdict).not.toMatch(/Site · Strong/i);
     }
+
     if (c.cityGate) {
-      expect(body).toMatch(/Not feasible/i);
-      expect(body).not.toMatch(/Not yet verified:/i);
-      expect(body).toMatch(/\d+(\.\d+)?\s*(m|km)\b/i);
-      await assertScoreHiddenWhileGate(page);
+      expect(setback, `${c.name}: need setback gate row`).toBeTruthy();
+      expect(setback.status, `${c.name}: city must not stay pending — bitmap not in?`).not.toBe('pending');
+      expect(verdict, `${c.name}: verdict after settled gates`).toMatch(/Not feasible/i);
+      expect(verdict).not.toMatch(/Not yet verified:/i);
+      const m = metersFromSetbackDetail(setback.detail);
+      expect(m, `${c.name}: setback/habitation distance from gate detail: ${setback.detail}`).not.toBeNull();
+      expect(m, `${c.name}: city centre must fail inside 250 m band`).toBeLessThan(250);
     }
+
+    if (c.holdoutGate) {
+      expect(setback, `${c.name}: setback gate row`).toBeTruthy();
+      expect(['pass', 'fail', 'review'], `${c.name}: setback status ${setback.status}`).toContain(setback.status);
+      expect(setback.status).not.toBe('pending');
+    }
+
     if (c.expectScore != null) {
       const gaugeScore = (await page.locator('[data-feature="decision-gauge-score"] strong.m88-num').innerText()).trim();
       expect(gaugeScore).toMatch(new RegExp(`^${c.expectScore}\\b`));
