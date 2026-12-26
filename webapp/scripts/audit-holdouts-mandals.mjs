@@ -87,16 +87,43 @@ function pickCandidates(feats, golden, used, startIdx) {
 const mand = JSON.parse(fs.readFileSync(MANDALS, 'utf8'));
 const feats = mand.features;
 const golden = goldenPins();
+function mandalName(lon, lat, feats) {
+  for (const f of feats) {
+    if (f.properties?.state !== 'Andhra Pradesh' && f.properties?.state !== 'Telangana') continue;
+    if (pointInGeometry(lon, lat, f.geometry)) {
+      return f.properties?.mandal || f.properties?.name || null;
+    }
+  }
+  return null;
+}
+
+function nearestGoldenKm(lon, lat, golden) {
+  let best = Infinity;
+  let label = null;
+  for (const [gLon, gLat] of golden) {
+    const d = haversineKm(lon, lat, gLon, gLat);
+    if (d < best) {
+      best = d;
+      label = `${gLat},${gLon}`;
+    }
+  }
+  return { km: best, nearestGoldenPin: label };
+}
+
 const report = { checkedAt: new Date().toISOString(), seed: SEED, minKmFromGoldenPins: MIN_KM, holdouts: [], replacements: [] };
 let streamIdx = 0;
+const usedCoords = new Set(HOLDOUTS.map((x) => `${x.lat},${x.lon}`));
 for (const h of HOLDOUTS) {
   const inside = inMandal(h.lon, h.lat, feats);
-  const nearestGoldenKm = golden.length
-    ? Math.min(...golden.map(([gLon, gLat]) => haversineKm(h.lon, h.lat, gLon, gLat)))
-    : null;
-  report.holdouts.push({ ...h, insideMandal: inside, nearestGoldenKm: nearestGoldenKm != null ? +nearestGoldenKm.toFixed(2) : null });
+  const dist = nearestGoldenKm(h.lon, h.lat, golden);
+  report.holdouts.push({
+    ...h,
+    insideMandal: inside,
+    mandal: mandalName(h.lon, h.lat, feats),
+    nearestGoldenKm: Math.round(dist.km * 10) / 10,
+  });
   if (!inside && h.id !== 'H02') {
-    const cands = pickCandidates(feats, golden, new Set(HOLDOUTS.map((x) => `${x.lat},${x.lon}`)), streamIdx);
+    const cands = pickCandidates(feats, golden, usedCoords, streamIdx);
     const pick = cands[0];
     if (pick) {
       streamIdx = pick.idx + 1;

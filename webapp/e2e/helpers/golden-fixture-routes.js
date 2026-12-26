@@ -1,57 +1,94 @@
 /**
- * Playwright routes: replay golden fixture live payloads as /api/* responses.
+ * Playwright: replay recorded /api/* responses only. Open Buildings tiles load from the built app.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadFixture } from '../../test/golden/load-fixture.js';
 
-/** Node loadFixture attaches Napier grid + GW snapshot shape like pr-t1-trust. */
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPLAY_DIR = path.join(HERE, '../../test/golden/fixtures/api-replay');
+
 export function loadGoldenFixture(id) {
   return loadFixture(id);
 }
 
-export async function installGoldenFixtureRoutes(page, fixture) {
-  const live = fixture.live || {};
-  const ob = live.buildings?.setback
-    ? { ...live.buildings, settled: true, ready: true }
-    : (live.openBuildings?.length || fixture.setbackKm != null)
-      ? {
-        settled: true,
-        ready: true,
-        openBuildings: live.openBuildings || [],
-        setback: {
-          status: 'pass',
-          km: fixture.setbackKm ?? live.openBuildings?.[0]?.d ?? null,
-          pending: false,
-          coverageComplete: true,
-        },
-      }
-      : null;
-  await page.addInitScript((bag) => {
-    try {
-      sessionStorage.setItem('__cbg_golden_replay', '1');
-      sessionStorage.setItem('__cbg_golden_live_bag', JSON.stringify(bag));
-    } catch { /* */ }
-  }, { live, buildings: ob });
-  await page.route('**/data/grids/buildings/**', (route) =>
-    route.fulfill({ status: 404, contentType: 'text/plain', body: 'fixture replay' }),
-  );
+function loadReplay(id) {
+  const p = path.join(REPLAY_DIR, `${id}.json`);
+  if (!fs.existsSync(p)) {
+    throw new Error(`Missing api-replay for ${id} — run: cd webapp && node scripts/record-golden-api-replay.mjs`);
+  }
+  const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+  const map = new Map();
+  for (const e of data.entries || []) {
+    map.set(e.k, { status: e.status ?? 200, body: e.body });
+  }
+  map.set('POST /api/routes', map.get('POST /api/routes') || { status: 200, body: { routes: [], checked_at: data.recordedAt } });
+  map.set('GET /api/research-session', { status: 200, body: { unlocked: false } });
+  return map;
+}
+
+function requestKey(method, url) {
+  const u = new URL(url);
+  const q = [...u.searchParams.entries()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  const qs = q.map(([k, v]) => `${k}=${v}`).join('&');
+  return `${method} ${u.pathname}${qs ? `?${qs}` : ''}`;
+}
+
+function findReplay(replay, method, url) {
+  const k = requestKey(method, url);
+  if (replay.has(k)) return replay.get(k);
+  const u = new URL(url);
+  if (method === 'POST' && u.pathname.endsWith('/api/routes')) return replay.get('POST /api/routes');
+  const lat = u.searchParams.get('lat');
+  const lon = u.searchParams.get('lon');
+  for (const [rk, body] of replay) {
+    if (!rk.startsWith(`${method} ${u.pathname}`)) continue;
+    if (lat && lon && rk.includes(`lat=${lat}`) && rk.includes(`lon=${lon}`)) return body;
+  }
+  return null;
+}
+
+export async function installGoldenFixtureRoutes(page, fixtureId) {
+  const replay = loadReplay(fixtureId);
+  const unhandled = [];
+
   await page.route('**/api/**', async (route) => {
-    const u = route.request().url();
-    const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-    if (u.includes('/api/place') && !u.includes('kind=mandal')) return json(live.place);
-    if (u.includes('/api/place') && u.includes('kind=mandal')) {
-      return json({ mandal: live.place?.mandal, district: live.place?.district, state: live.place?.state, category: live.gw?.category || 'Safe' });
+    const req = route.request();
+    const k = requestKey(req.method(), req.url());
+    const hit = findReplay(replay, req.method(), req.url());
+    if (req.url().includes('/api/research')) {
+      return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'skipped in parity e2e' }) });
     }
-    if (u.includes('/api/groundwater')) return json(live.gw);
-    if (u.includes('/api/osm')) return json(live.osm);
-    if (u.includes('/api/landcover')) {
-      const kind = new URL(u).searchParams.get('kind');
-      if (kind === 'flood') return json(live.flood || {});
-      if (kind === 'rain') return json({ mean: 900, et0: 4.5, ok: true });
-      return json(live.land || {});
+    if (!hit) {
+      unhandled.push(k);
+      return route.fulfill({
+        status: 599,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: `unrecorded api in parity test: ${k}` }),
+      });
     }
-    if (u.includes('/api/research')) return route.fulfill({ status: 403, body: JSON.stringify({ error: 'skipped in e2e' }) });
-    return route.continue();
+    return route.fulfill({
+      status: hit.status,
+      contentType: 'application/json',
+      body: JSON.stringify(hit.body),
+    });
   });
+
+  page.on('close', () => {
+    if (unhandled.length) {
+      console.error('Unhandled API calls:', [...new Set(unhandled)]);
+    }
+  });
+
+  return {
+    assertNoUnhandled() {
+      const unique = [...new Set(unhandled)];
+      if (unique.length) {
+        throw new Error(`Unrecorded /api/ calls: ${unique.join('; ')} — re-run record-golden-api-replay.mjs`);
+      }
+    },
+  };
 }
 
 export async function killLiveSourceRoutes(page, errKey) {
@@ -72,7 +109,6 @@ export async function killLiveSourceRoutes(page, errKey) {
   });
 }
 
-/** Block open-buildings static tile fetches (kill-switch buildings). */
 export async function killBuildingsRoutes(page) {
   await page.route('**/data/grids/buildings/**', (route) =>
     route.fulfill({ status: 404, contentType: 'text/plain', body: 'off' }),

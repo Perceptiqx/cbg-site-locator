@@ -48,8 +48,8 @@ function resolveOcc(tile, layer) {
     tile._decodedAny = bits;
     return (i) => bits[i] === 1;
   }
-  if (layer === 'cluster' && (tile.bitsCluster || tile.bits)) {
-    const b64 = tile.bitsCluster || tile.bits;
+  if (layer === 'cluster' && tile.bitsCluster) {
+    const b64 = tile.bitsCluster;
     const bits = tile._decodedCluster || decodeBits(b64, nx, ny);
     tile._decodedCluster = bits;
     return (i) => bits[i] === 1;

@@ -42,3 +42,6 @@ jobs:
 
       - name: Open Buildings index + tile files (bitmap deploy gate)
         run: node scripts/verify-buildings-index.mjs
+
+      - name: No golden replay hooks in src/
+        run: node scripts/ci-no-golden-app-hooks.mjs
