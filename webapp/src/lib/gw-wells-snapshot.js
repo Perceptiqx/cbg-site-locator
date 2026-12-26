@@ -32,8 +32,11 @@ export async function loadGwWellsSnapshot(fetchImpl = fetch) {
   return loadPromise;
 }
 
+/** Scoring uses government wells within 25 km only (live API may query wider for the Water panel). */
+export const GW_SCORE_RADIUS_KM = 25;
+
 /** Nearest snapshot stations within radiusKm of pin (for scoring groundwaterEstimate). */
-export function wellsNearPin(pt, stations = [], radiusKm = 50, limit = 24) {
+export function wellsNearPin(pt, stations = [], radiusKm = GW_SCORE_RADIUS_KM, limit = 24) {
   if (!pt || !stations?.length) return [];
   const out = [];
   for (const s of stations) {
@@ -46,10 +49,10 @@ export function wellsNearPin(pt, stations = [], radiusKm = 50, limit = 24) {
 }
 
 export function gwFromSnapshot(pt, snapshot) {
-  const stations = wellsNearPin(pt, snapshot?.stations || [], 50, 24);
+  const stations = wellsNearPin(pt, snapshot?.stations || [], GW_SCORE_RADIUS_KM, 24);
   return {
     stations,
-    radius_km: 50,
+    radius_km: GW_SCORE_RADIUS_KM,
     sources: [{ name: 'GW wells snapshot', url: SNAPSHOT_URL() }],
     category: null,
     fromSnapshot: true,

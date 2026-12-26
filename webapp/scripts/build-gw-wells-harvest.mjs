@@ -106,7 +106,46 @@ function stationKey(s) {
   return `${s.lon?.toFixed(5)},${s.lat?.toFixed(5)},${s.code || s.name}`;
 }
 
+/** Map NWDP/WRIS district labels onto canonical DISTRICTS.name for reporting. */
+function buildDistrictIndex() {
+  const idx = new Map();
+  for (const d of DISTRICTS) {
+    for (const label of [d.name, ...(d.alias || [])]) {
+      idx.set(`${d.state}|${String(label).toLowerCase()}`, d.name);
+    }
+  }
+  return idx;
+}
+
+function normalizeStation(s, districtIdx) {
+  if (!s?.state) return s;
+  const key = `${s.state}|${String(s.district || '').toLowerCase()}`;
+  const canon = districtIdx.get(key);
+  if (!canon) return s;
+  return canon === s.district ? s : { ...s, district: canon };
+}
+
+function newestReadingIso(stations) {
+  let best = '';
+  let bestMs = 0;
+  for (const s of stations) {
+    const t = s.latest?.t || s.raw?.at(-1)?.t;
+    if (!t) continue;
+    const ms = Date.parse(t);
+    if (!Number.isFinite(ms)) continue;
+    if (ms > bestMs) {
+      bestMs = ms;
+      best = t.length >= 10 ? t.slice(0, 10) : t;
+    }
+  }
+  return best || null;
+}
+
 async function main() {
+  const args = new Set(process.argv.slice(2));
+  const retryWris = args.has('--retry-wris-failed');
+  const rewriteOnly = args.has('--rewrite-only');
+  const districtIdx = buildDistrictIndex();
   const end = new Date();
   const start = new Date(end - 240 * 864e5);
   const prog = loadProg();
@@ -126,7 +165,24 @@ async function main() {
     saveProg({ ...prog, stations: [...byKey.values()] });
   }
 
-  for (const [state, district] of queries) {
+  if (retryWris) {
+    for (const [key, rec] of Object.entries(prog.districts || {})) {
+      if (rec?.wris?.ok === false) {
+        rec.done = false;
+        prog.districts[key] = rec;
+      }
+    }
+    saveProg(prog);
+  }
+
+  if (rewriteOnly) {
+    for (const s of byKey.values()) {
+      const n = normalizeStation(s, districtIdx);
+      byKey.set(stationKey(n), n);
+    }
+    prog.stations = [...byKey.values()];
+    saveProg(prog);
+  } else for (const [state, district] of queries) {
     const key = `${state}|${district}`;
     if (prog.districts[key]?.done) continue;
     const rec = prog.districts[key] || { nwdp: null, apwrims: null, wris: null, count: 0 };
@@ -137,7 +193,9 @@ async function main() {
       if (res) {
         const list = await nwdpStations(res, [district.toUpperCase()]);
         rec.nwdp = { ok: true, n: list.length };
-        for (const s of list.map((x) => ({ ...x, ...summarise(x.raw || []) }))) byKey.set(stationKey(s), s);
+        for (const s of list.map((x) => normalizeStation({ ...x, ...summarise(x.raw || []) }, districtIdx))) {
+          byKey.set(stationKey(s), s);
+        }
       }
     } catch (e) {
       rec.nwdp = { ok: false, error: e.message };
@@ -152,7 +210,9 @@ async function main() {
       const rows = await wrisRows(state, district, start, end);
       const list = wrisStations(rows);
       rec.wris = { ok: true, n: list.length, source: 'vm' };
-      for (const s of list) byKey.set(stationKey(s), s);
+      for (const s of list.map((x) => normalizeStation({ ...x, ...summarise(x.raw || []) }, districtIdx))) {
+        byKey.set(stationKey(s), s);
+      }
     } catch (e) {
       rec.wris = { ok: false, error: e.message, source: 'vm' };
     }
@@ -165,15 +225,12 @@ async function main() {
     saveProg(prog);
   }
 
-  let asOf = '';
-  for (const s of byKey.values()) {
-    const t = s.latest?.t || s.raw?.[s.raw.length - 1]?.t;
-    if (t && t > asOf) asOf = t.slice(0, 10);
-  }
+  const stations = [...byKey.values()].map(s => normalizeStation(s, districtIdx));
+  const asOf = newestReadingIso(stations);
 
   const districtSummary = {};
   for (const d of DISTRICTS) {
-    const n = [...byKey.values()].filter(s => s.district === d.name && s.state === d.state).length;
+    const n = stations.filter(s => s.district === d.name && s.state === d.state).length;
     districtSummary[`${d.name} (${d.state})`] = n;
   }
   const emptyDistricts = Object.entries(districtSummary).filter(([, n]) => n === 0).map(([k]) => k);
@@ -182,10 +239,19 @@ async function main() {
     asOf: asOf || null,
     source: 'NWDP + APWRIMS + India-WRIS (per-district harvest)',
     harvest: { districts: prog.districts, emptyDistricts, districtCounts: districtSummary },
-    stations: [...byKey.values()],
+    stations,
   };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.error(`Wrote ${out.stations.length} stations, asOf=${out.asOf}, empty districts: ${emptyDistricts.length}`);
+  if (emptyDistricts.length) {
+    for (const name of emptyDistricts) {
+      const d = DISTRICTS.find(x => `${x.name} (${x.state})` === name);
+      if (!d) continue;
+      const keys = [d.name, ...(d.alias || [])].map(n => `${d.state}|${n}`);
+      const why = keys.map(k => prog.districts[k]).filter(Boolean).map(r => `wris:${r.wris?.ok === false ? r.wris.error : 'ok'} nwdp:${r.nwdp?.n ?? '—'}`).join(' · ') || 'no harvest row';
+      console.error(`  empty ${name}: ${why}`);
+    }
+  }
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

@@ -693,6 +693,8 @@ export function mountFeasibility(el, pt, opts = {}) {
       const m = [...yoy].sort((a, b) => a - b)[Math.floor(yoy.length / 2)], deeper = yoy.filter(x => x > 0.3).length;
       out.push(`<p>Across ${yoy.length} wells within ${I.radius} km the water table is ${m >= 0 ? `<b>${n1(m)} m deeper</b>` : `<b>${n1(-m)} m shallower</b>`} than this time last year (median); ${deeper} of ${yoy.length} are more than 0.3 m deeper.</p>`);
     }
+    } else if (live.gwWellsSnap?.fromSnapshot && !(wells.stations || []).some(s => s.latest && !s.qc && s.d <= 25)) {
+      out.push('<p class="muted">No well data within 25 km — regional estimate used.</p>');
     } else if (live.gwWells) out.push(`<p class="muted">No groundwater station with a usable reading within ${wells.radius_km || I.radius} km.</p>`);
     if (st.length) out.push(`<table class="cmp mini gwt"><thead><tr><th>Station</th><th>km</th><th>Now, m</th><th>Date</th><th title="▼ deeper (falling water table), ▲ shallower; over 30 days, or against the same date last year (1 y)">Change</th></tr></thead><tbody>
       ${st.map(s => s.latest ? `<tr class="${s === best ? 'sel' : ''} ${s.age_days > 120 || s.qc ? 'stale' : ''}" title="${esc(s.qc || (s.shallowest ? `Range ${n1(s.shallowest.depth)}–${n1(s.deepest.depth)} m over ${s.monthly?.length || 0} months` : ''))}"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)}${s.qc ? ' · ⚠ noisy' : ''}</small></th><td>${n1(s.d)}</td><td><b style="color:${depthColor(s.latest.depth)}">${n1(s.latest.depth)}</b></td><td>${fmtDate(s.latest.t, true)}</td><td>${chg(s)}</td></tr>`

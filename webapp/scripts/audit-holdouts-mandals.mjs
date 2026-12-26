@@ -24,6 +24,7 @@ const HOLDOUTS = [
   { id: 'H08', lat: 17.208, lon: 79.017 },
   { id: 'H09', lat: 15.400, lon: 80.100 },
   { id: 'H10', lat: 14.224, lon: 79.370 },
+  { id: 'H11', lat: 17.90395, lon: 80.132822 },
 ];
 
 function haversineKm(lon1, lat1, lon2, lat2) {
@@ -90,7 +91,10 @@ const report = { checkedAt: new Date().toISOString(), seed: SEED, minKmFromGolde
 let streamIdx = 0;
 for (const h of HOLDOUTS) {
   const inside = inMandal(h.lon, h.lat, feats);
-  report.holdouts.push({ ...h, insideMandal: inside });
+  const nearestGoldenKm = golden.length
+    ? Math.min(...golden.map(([gLon, gLat]) => haversineKm(h.lon, h.lat, gLon, gLat)))
+    : null;
+  report.holdouts.push({ ...h, insideMandal: inside, nearestGoldenKm: nearestGoldenKm != null ? +nearestGoldenKm.toFixed(2) : null });
   if (!inside && h.id !== 'H02') {
     const cands = pickCandidates(feats, golden, new Set(HOLDOUTS.map((x) => `${x.lat},${x.lon}`)), streamIdx);
     const pick = cands[0];
