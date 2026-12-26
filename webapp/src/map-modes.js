@@ -6,7 +6,8 @@
  * competitors ≤25 km as faded dots (hover labels).
  */
 import { app, esc } from './app.js';
-import { layerIds, addRing, clearRings, lineTo } from './mapcore.js';
+import { layerIds, addRing, clearRings, lineTo, setVisible } from './mapcore.js';
+import { coverageRejectReason } from './lib/aptg-coverage.js';
 import { setNapierLandVisible, napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map-api.js';
 import { bindNapierSite, applyNapierLandVisibility, clearNapierSite, napierLandDesired } from './napier-visibility.js';
 import { circle, km } from './lib/geo.js';
@@ -982,6 +983,7 @@ export function enterSiteMode(pt, { analysis, scored, routeMode, frame = true } 
 export function exitSiteMode() {
   lastAutoFrame = null;
   clearRings();
+  try { setVisible('_rings', false); } catch { /* map stub */ }
   clearSiteOverlays();
   clearNapierSite();
   applyNapierLandVisibility((desired) => {
@@ -996,14 +998,16 @@ export function initMapModes() {
   const pinAlready = app.selected?.point
     || (app.selected?.f?.geometry?.type === 'Point' ? app.selected.f.geometry.coordinates : null);
   const panelOpen = typeof document !== 'undefined' && document.getElementById('panel')?.classList.contains('open');
-  if (pinAlready || panelOpen) enterSiteMode(pinAlready || sitePt || [0, 0], { analysis: app._lastAnalysis || null, scored: app._lastScored || null });
-  else enterExploreMode();
+  const outsideCoverage = pinAlready && coverageRejectReason(pinAlready[0], pinAlready[1]);
+  if ((pinAlready || panelOpen) && !outsideCoverage) {
+    enterSiteMode(pinAlready || sitePt || [0, 0], { analysis: app._lastAnalysis || null, scored: app._lastScored || null });
+  } else enterExploreMode();
 
   // If Site mode started before the basemap style finished, rebuild overlays once idle.
   app.map?.once?.('idle', () => {
     try {
       ensureSiteOverlays();
-      if (mode === MAP_MODE.site && sitePt) {
+      if (mode === MAP_MODE.site && sitePt && !coverageRejectReason(sitePt[0], sitePt[1])) {
         enterSiteMode(sitePt, {
           analysis: app._lastAnalysis || null,
           scored: app._lastScored || null,
@@ -1019,9 +1023,14 @@ export function initMapModes() {
   document.addEventListener('analysis-opened', () => {
     const pt = app.selected?.point
       || (app.selected?.f?.geometry?.type === 'Point' ? app.selected.f.geometry.coordinates : null);
+    if (!pt) return;
+    if (coverageRejectReason(pt[0], pt[1])) {
+      exitSiteMode();
+      return;
+    }
     // Pin-drag re-score reopens the same site workspace; keep the user's zoom.
     const frame = mode !== MAP_MODE.site;
-    if (pt) enterSiteMode(pt, { analysis: app._lastAnalysis || null, scored: app._lastScored || null, frame });
+    enterSiteMode(pt, { analysis: app._lastAnalysis || null, scored: app._lastScored || null, frame });
     syncMapPadding();
   });
   document.addEventListener('analysis-closed', () => {
