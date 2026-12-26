@@ -446,6 +446,7 @@ function listItem(lid, f, meta, d) {
 export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   const prev = app.selected?.point;
   const sameSite = !!(prev && Math.abs(+prev[0] - +pt[0]) < 1e-5 && Math.abs(+prev[1] - +pt[1]) < 1e-5);
+  try { app.map?.stop(); } catch { /* cancel in-flight fly before site analysis */ }
   const outside = coverageRejectReason(pt[0], pt[1]);
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);

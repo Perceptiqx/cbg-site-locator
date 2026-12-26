@@ -162,7 +162,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const keepMovedCamera = () => !frameForced && siteCameraMovedSinceFrame();
   const markFramed = () => { fitDone = true; framedPinKey = pinFrameKey; frameForced = false; };
   const onCatchmentRadius=e=>{if(!isActive()||!(e.detail?.km>0))return;const next=clampRadius(e.detail.km);if(next===I.radius)return;landView.selected=null;I.radius=next;setDraft(pt,I,el._scenario?.snapshot);fitDone=false;framedPinKey='';frameForced=true;render();};
-  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon);document.removeEventListener('pointercancel', releasePanelRender);landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
+  el._dispose=()=>{unwireResponsive?.();unwireResponsive=null;progress.dispose();document.removeEventListener('analysis-navigate',navigateAnalysis);document.removeEventListener('focus-prefs-changed',onFocusPrefs);document.removeEventListener('catchment-radius',onCatchmentRadius);el.removeEventListener?.('pointerdown', holdPanelRender);document.removeEventListener('pointerup', releasePanelRenderSoon, true);document.removeEventListener('pointercancel', releasePointerHold, true);if(typeof window!=='undefined')window.removeEventListener('blur',releasePointerHold);if(pointerHoldTimer)clearTimeout(pointerHoldTimer);pointerHeld=false;renderPending=false;pointerHoldTimer=null;landExplorer.dispose();controller.abort();clearTimeout(renderTimer);clearTimeout(aiTimer);clearTimeout(workbenchTimer);workbenchEpoch++;el._token=null;clearNapierLand();document.removeEventListener('research-provider-changed',render);document.removeEventListener('research-unlocked',render);document.removeEventListener('scoring-model-changed',render);};
   document.addEventListener('catchment-radius',onCatchmentRadius);
   const open = new Set(store.get('feasOpen', ['verify']));open.add('land-intelligence');
   const view = { land: false, groups: new Set(['gas', 'plants', 'farms', 'grid']) };
@@ -174,8 +174,12 @@ export function mountFeasibility(el, pt, opts = {}) {
   applyFocusPrefs();
   let pointerHeld = false;
   let renderPending = false;
-  const holdPanelRender = () => { pointerHeld = true; };
-  const releasePanelRender = () => {
+  let pointerHoldTimer = null;
+  const releasePointerHold = () => {
+    if (pointerHoldTimer) {
+      clearTimeout(pointerHoldTimer);
+      pointerHoldTimer = null;
+    }
     if (!pointerHeld) return;
     pointerHeld = false;
     if (renderPending && isActive()) {
@@ -183,12 +187,18 @@ export function mountFeasibility(el, pt, opts = {}) {
       queueRender();
     }
   };
-  // pointerup fires before click. Release on the next task so the Napier / tab
-  // click still lands on the button that received pointerdown.
-  const releasePanelRenderSoon = () => { setTimeout(releasePanelRender, 0); };
+  const holdPanelRender = () => {
+    pointerHeld = true;
+    if (pointerHoldTimer) clearTimeout(pointerHoldTimer);
+    // Lost pointerup (DOM swap after explore-rail / feature-card click) must not
+    // leave Decision on "Checking live sources" indefinitely.
+    pointerHoldTimer = setTimeout(releasePointerHold, 4000);
+  };
+  const releasePanelRenderSoon = () => { setTimeout(releasePointerHold, 0); };
   el.addEventListener('pointerdown', holdPanelRender);
-  document.addEventListener('pointerup', releasePanelRenderSoon);
-  document.addEventListener('pointercancel', releasePanelRender);
+  document.addEventListener('pointerup', releasePanelRenderSoon, true);
+  document.addEventListener('pointercancel', releasePointerHold, true);
+  if (typeof window !== 'undefined') window.addEventListener('blur', releasePointerHold);
   const paintChecking = () => {
     if (!isActive()) return;
     const checking = 'Checking live sources…';

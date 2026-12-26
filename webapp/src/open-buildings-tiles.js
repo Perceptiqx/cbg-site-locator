@@ -9,6 +9,8 @@ const DEG = 0.25;
 const MAX_BYTES_PER_PIN = 150_000;
 
 let indexCache = null;
+/** @type {Set<string> | null} */
+let indexedTileIds = null;
 const tileCache = new Map();
 
 function dataUrl(path) {
@@ -22,11 +24,16 @@ export async function loadBuildingsIndex() {
   const res = await siteFetch(url, () => fetch(url));
   if (!res.ok) throw new Error(`Buildings index ${res.status}`);
   indexCache = await res.json();
+  indexedTileIds = new Set((indexCache.tiles || []).map((t) => t.id));
   return indexCache;
 }
 
 async function readTile(id) {
   if (tileCache.has(id)) return tileCache.get(id);
+  if (indexedTileIds && !indexedTileIds.has(id)) {
+    tileCache.set(id, []);
+    return [];
+  }
   const url = dataUrl(`data/grids/buildings/${id}.json`);
   const res = await siteFetch(url, () => fetch(url));
   if (!res.ok) {
@@ -70,5 +77,6 @@ export async function loadOpenBuildingsNear(pt, { padTiles = 1, maxKm = 2 } = {}
 
 export function resetOpenBuildingsTileCache() {
   indexCache = null;
+  indexedTileIds = null;
   tileCache.clear();
 }
