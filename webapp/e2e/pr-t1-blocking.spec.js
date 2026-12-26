@@ -3,7 +3,7 @@
  * Live-parity: golden Pin A / centres vs visible Decision chip + score.
  */
 import { test, expect } from '@playwright/test';
-import { installSameOriginBypass } from './preview-bypass.js';
+import { gotoDirectSite } from './direct-site-entry.js';
 
 const PREVIEW = process.env.PREVIEW_URL || '';
 
@@ -15,38 +15,38 @@ const CASES = [
   { name: 'kondapalli', q: '16.668135,80.544983', forbidStrong: false },
 ];
 
-async function dismissWelcome(page) {
-  const explore = page.locator('#btn-explore-map');
-  if (await explore.isVisible().catch(() => false)) await explore.click();
-  await page.locator('#welcome').waitFor({ state: 'hidden', timeout: 20_000 }).catch(() => {});
-}
-
 async function waitDecisionReady(page) {
   await page.waitForFunction(() => {
-    const h = document.querySelector('.m88-shell h1, #decision-title')?.textContent?.trim() || '';
-    if (!h || /checking live sources/i.test(h)) return false;
-    return true;
-  }, null, { timeout: 120_000 });
+    const view = document.querySelector('[data-analysis-view="decision"]');
+    const root = view || document.querySelector('.m88-shell');
+    const body = root?.textContent || document.getElementById('panel')?.textContent || '';
+    if (/outside coverage|Andhra Pradesh and Telangana/i.test(body)) return true;
+    if (/Checking live sources/i.test(body) || /checking every source/i.test(body)) return false;
+    const gauge = document.querySelector('[data-feature="decision-gauge-score"]');
+    const peek = document.querySelector('.m88-peek-score');
+    const text = `${gauge?.textContent || ''} ${peek?.textContent || ''}`;
+    return !!(gauge && /\d/.test(text));
+  }, null, { timeout: 180_000 });
+}
+
+async function openSite(page, q) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoDirectSite(page, PREVIEW, q);
 }
 
 for (const c of CASES) {
   test(`T1 blocking ${c.name}`, async ({ page }) => {
     test.skip(!PREVIEW, 'PREVIEW_URL required');
-    await installSameOriginBypass(page);
-    const url = new URL(PREVIEW);
-    url.searchParams.set('site', c.q);
-    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await dismissWelcome(page);
+    await openSite(page, c.q);
     await waitDecisionReady(page);
     await page.waitForFunction(
       () => (window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0) === 0,
       null,
-      { timeout: 30_000 },
-    ).catch(() => {});
+      { timeout: 60_000 },
+    );
     const napierHex = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
     expect(napierHex).toBe(0);
-    const body = await page.locator('.m88-shell').innerText();
+    const body = await page.locator('.m88-shell, [data-analysis-view="decision"]').innerText();
     if (c.forbidStrong) {
       expect(body).not.toMatch(/Site · Strong/i);
       expect(body).toMatch(/Not yet verified:|Not feasible/i);
@@ -59,24 +59,22 @@ for (const c of CASES) {
 
 test('Mumbai outside — no site rings', async ({ page }) => {
   test.skip(!PREVIEW, 'PREVIEW_URL required');
-  await installSameOriginBypass(page);
-  const url = new URL(PREVIEW);
-  url.searchParams.set('site', '19.0760,72.8777');
-  await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  await dismissWelcome(page);
-  await page.waitForTimeout(2500);
-  const body = await page.locator('#panel, .m88-shell, body').innerText();
-  expect(body).toMatch(/outside coverage|Andhra Pradesh and Telangana/i);
+  await openSite(page, '19.0760,72.8777');
+  await page.waitForFunction(() => {
+    const t = document.body.innerText || '';
+    return /outside coverage|Andhra Pradesh and Telangana/i.test(t);
+  }, null, { timeout: 30_000 });
   const rings = await page.evaluate(() => {
     const map = window.__atlas?.map;
-    if (!map?.getLayer) return 0;
-    let n = 0;
-    for (const id of ['ov-site-ring', 'ov-site-ring-label', 'ov-cascade-reach']) {
-      try {
-        if (map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none') n++;
-      } catch { /* */ }
-    }
-    return n;
+    if (!map?.getSource) return -1;
+    let feats = 0;
+    try {
+      const raw = map.getSource('ov-rings')?._data;
+      feats = raw?.features?.length ?? 0;
+    } catch { /* */ }
+    const visOn = window.__atlas?.visible?._rings === true;
+    return { feats, visOn };
   });
-  expect(rings).toBe(0);
+  expect(rings.feats).toBe(0);
+  expect(rings.visOn).toBe(false);
 });
