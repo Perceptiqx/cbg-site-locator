@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+/**
+ * Record raw /api/* responses from a live Vercel preview (?site=) into api-replay JSON.
+ * Usage:
+ *   PREVIEW_URL='https://…vercel.app/?_vercel_share=…' node scripts/record-golden-api-preview.mjs A Kondapalli
+ *
+ * One-off capture; commit the JSON. CI does not refresh these files.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { installSameOriginBypass } from '../e2e/preview-bypass.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURES = path.join(HERE, '../test/golden/fixtures');
+const OUT = path.join(FIXTURES, 'api-replay');
+const preview = process.env.PREVIEW_URL;
+const [, , ...ids] = process.argv;
+
+if (!preview) {
+  console.error('Set PREVIEW_URL (share-authenticated preview base, no trailing ?site=)');
+  process.exit(1);
+}
+if (!ids.length) {
+  console.error('Pass fixture ids, e.g. A Kondapalli');
+  process.exit(1);
+}
+
+function requestKey(method, url) {
+  const u = new URL(url);
+  const q = [...u.searchParams.entries()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  const qs = q.map(([k, v]) => `${k}=${v}`).join('&');
+  return `${method} ${u.pathname}${qs ? `?${qs}` : ''}`;
+}
+
+async function recordPin(id) {
+  const fix = JSON.parse(fs.readFileSync(path.join(FIXTURES, `${id}.json`), 'utf8'));
+  const base = preview.replace(/\/?$/, '').split('?')[0];
+  const shareQs = preview.includes('?') ? preview.slice(preview.indexOf('?')) : '';
+  const url = `${base}${shareQs}${shareQs ? '&' : '?'}site=${fix.lat},${fix.lon}`;
+  const entries = new Map();
+
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  await installSameOriginBypass(page);
+  page.on('response', async (res) => {
+    const req = res.request();
+    if (!req.url().includes('/api/')) return;
+    if (req.url().includes('/api/research')) return;
+    let body;
+    try {
+      body = await res.json();
+    } catch {
+      return;
+    }
+    const k = requestKey(req.method(), req.url());
+    entries.set(k, { k, status: res.status(), body });
+  });
+
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await page.waitForTimeout(120_000);
+  const lat = (Math.round(fix.lat * 100) / 100).toFixed(2);
+  const lon = (Math.round(fix.lon * 100) / 100).toFixed(2);
+  const osmQs = `lat=${lat}&lon=${lon}&parts=power,places,industry,water,roads`;
+  const osmRes = await page.request.get(`${base}/api/osm?${osmQs}`);
+  if (osmRes.ok()) {
+    const k = requestKey('GET', `${base}/api/osm?${osmQs}`);
+    entries.set(k, { k, status: osmRes.status(), body: await osmRes.json() });
+  }
+  await browser.close();
+
+  const recordedAt = new Date().toISOString();
+  const out = {
+    id,
+    lat: fix.lat,
+    lon: fix.lon,
+    previewUrl: preview,
+    recordedAt,
+    entries: [...entries.values()].sort((a, b) => a.k.localeCompare(b.k)),
+  };
+  fs.mkdirSync(OUT, { recursive: true });
+  const dest = path.join(OUT, `${id}.json`);
+  fs.writeFileSync(dest, JSON.stringify(out, null, 2));
+  console.log(`Wrote ${id} → ${dest} (${out.entries.length} api entries, ${recordedAt})`);
+}
+
+for (const id of ids) {
+  await recordPin(id);
+}

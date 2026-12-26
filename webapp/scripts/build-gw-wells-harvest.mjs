@@ -1,6 +1,6 @@
 /**
  * Harvest GW stations for all AP+TG districts (NWDP + APWRIMS + India-WRIS attempts).
- * Resumable progress in public/data/snapshots/.gw-harvest-progress.json
+ * Resumable progress in test-results/gw-harvest-progress.json (not shipped in public/)
  *
  * Usage: node scripts/build-gw-wells-harvest.mjs [--wris-only DISTRICT]
  */
@@ -16,7 +16,7 @@ import { NWDP_RES, nwdpStations, apwrimsStations, summarise } from '../api/_lib/
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '..');
 const OUT = path.join(WEB, 'public/data/snapshots/gw_wells_ap_tg.json');
-const PROG = path.join(WEB, 'public/data/snapshots/.gw-harvest-progress.json');
+const PROG = path.join(WEB, 'test-results/gw-harvest-progress.json');
 
 const API = 'https://indiawris.gov.in/Dataset/Ground%20Water%20Level';
 const CA = [...tls.rootCertificates, WRIS_CA];

@@ -320,12 +320,15 @@ jobs:
         run: npm test -- test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js
 
       - name: Run T1 blocking browser tests on preview
+        id: t1_browser
+        continue-on-error: true
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
           CI: '1'
         run: npx playwright test e2e/pr-t1-blocking.spec.js e2e/live-parity-golden.spec.js e2e/kill-switch-sources.spec.js --reporter=list
 
       - name: Run smoke + entry-paths against preview
+        if: ${{ !cancelled() && steps.preview.outputs.url != '' }}
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
           CI: '1'
@@ -336,6 +339,7 @@ jobs:
           npx playwright test e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
 
       - name: Run P1 site-analysis speed against preview
+        if: ${{ !cancelled() && steps.preview.outputs.url != '' }}
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
           CI: '1'
@@ -344,6 +348,12 @@ jobs:
         run: |
           mkdir -p "$P1_PERF_DIR"
           npx playwright test e2e/perf.spec.js --reporter=list
+
+      - name: Require T1 browser green
+        if: always() && steps.t1_browser.outcome != 'success'
+        run: |
+          echo "::error::T1 blocking / parity / kill-switch browser step failed (smoke and speed still ran above)."
+          exit 1
 
       - name: Upload smoke screenshots
         if: always()
