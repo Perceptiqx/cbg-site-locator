@@ -35,36 +35,50 @@ export function ageDaysFromLatest(latestT, asOfMs) {
   return Math.round((asOfMs - tMs) / DAY);
 }
 
-/** Stamp age_days once per snapshot load so scores do not drift day to day. */
+/** Derive age_days from latest.t vs snapshot asOf (never trust stored file values). */
 export function stampAgeDaysOnStation(s, asOfMs) {
-  if (s.age_days != null && Number.isFinite(s.age_days)) return s;
-  const age = ageDaysFromLatest(s.latest?.t, asOfMs);
-  return age == null ? s : { ...s, age_days: age };
+  if (!s?.latest?.t) return stripStoredAge(s);
+  const age = ageDaysFromLatest(s.latest.t, asOfMs);
+  if (age == null) return stripStoredAge(s);
+  return { ...stripStoredAge(s), age_days: age };
+}
+
+export function stripStoredAge(s) {
+  if (!s || s.age_days == null) return s;
+  const { age_days, ...rest } = s;
+  return rest;
 }
 
 /**
  * Same dry-season uplift as api/groundwater.js (median deepest−latest swing at fresh wells ≤40 km).
  * @param {object[]} stations — must have d, latest, age_days, deepest, monthly, qc
  */
-export function applyDryEstFromSwing(stations, asOfMs) {
+/**
+ * @returns {{ stations: object[], seasonal_swing_m: number|null, seasonal_swing_n: number }}
+ */
+export function applyDryEstFromSwing(stations, _asOfMs) {
   const swings = stations
     .filter((s) => s.latest && !s.qc && (s.age_days ?? 999) <= 30 && s.d <= 40 && (s.monthly?.length ?? 0) >= 6)
     .map((s) => Math.max(0, (s.deepest?.depth ?? s.latest.depth) - s.latest.depth));
-  const swing = swings.length >= 2 ? +median(swings).toFixed(2) : null;
-  if (swing == null) return stations;
-  return stations.map((s) => {
+  const seasonal_swing_n = swings.length;
+  const seasonal_swing_m = seasonal_swing_n >= 2 ? +median(swings).toFixed(2) : null;
+  if (seasonal_swing_m == null) {
+    return { stations, seasonal_swing_m: null, seasonal_swing_n };
+  }
+  const out = stations.map((s) => {
     if (s.dry_est != null) return s;
     if (s.latest && !(s.monthly?.length) && (s.age_days ?? 999) <= 30) {
-      return { ...s, dry_est: +(s.latest.depth + swing).toFixed(2) };
+      return { ...s, dry_est: +(s.latest.depth + seasonal_swing_m).toFixed(2) };
     }
     return s;
   });
+  return { stations: out, seasonal_swing_m, seasonal_swing_n };
 }
 
 export function normalizeGwWellsPack(pack, { referenceMs = Date.now() } = {}) {
   const asOf = newestReadingIso(pack?.stations) || pack?.asOf;
   const asOfMs = Date.parse(asOf);
-  const stations = (pack?.stations || []).map((s) => stampAgeDaysOnStation(s, asOfMs));
+  const stations = (pack?.stations || []).map((s) => stampAgeDaysOnStation(stripStoredAge(s), asOfMs));
   const snapshotAgeDays = Number.isFinite(asOfMs)
     ? Math.round((referenceMs - asOfMs) / DAY)
     : null;
@@ -89,7 +103,7 @@ export function stationsForScoringAtPin(pt, stations, radiusKm, asOfIso) {
     near.push(stampAgeDaysOnStation({ ...s, d: +d.toFixed(2) }, asOfMs));
   }
   near.sort((a, b) => a.d - b.d);
-  near = applyDryEstFromSwing(near, asOfMs);
+  near = applyDryEstFromSwing(near, asOfMs).stations;
   return near.slice(0, 24);
 }
 

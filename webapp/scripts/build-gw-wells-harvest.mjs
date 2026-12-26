@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import DISTRICTS from '../api/_lib/districts.js';
 import WRIS_CA from '../api/_lib/wris-ca.js';
 import { NWDP_RES, nwdpStations, apwrimsStations, summarise } from '../api/_lib/gwsources.js';
-import { newestReadingIso, stampAgeDaysOnStation } from '../src/lib/gw-snapshot-normalize.js';
+import { newestReadingIso, stripStoredAge } from '../src/lib/gw-snapshot-normalize.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '..');
@@ -126,22 +126,6 @@ function normalizeStation(s, districtIdx) {
   return canon === s.district ? s : { ...s, district: canon };
 }
 
-function newestReadingIso(stations) {
-  let best = '';
-  let bestMs = 0;
-  for (const s of stations) {
-    const t = s.latest?.t || s.raw?.at(-1)?.t;
-    if (!t) continue;
-    const ms = Date.parse(t);
-    if (!Number.isFinite(ms)) continue;
-    if (ms > bestMs) {
-      bestMs = ms;
-      best = t.length >= 10 ? t.slice(0, 10) : t;
-    }
-  }
-  return best || null;
-}
-
 async function main() {
   const args = new Set(process.argv.slice(2));
   const retryWris = args.has('--retry-wris-failed');
@@ -226,10 +210,8 @@ async function main() {
     saveProg(prog);
   }
 
-  let stations = [...byKey.values()].map(s => normalizeStation(s, districtIdx));
+  const stations = [...byKey.values()].map((s) => stripStoredAge(normalizeStation(s, districtIdx)));
   const asOf = newestReadingIso(stations) || day(end);
-  const asOfMs = Date.parse(asOf);
-  stations = stations.map((s) => stampAgeDaysOnStation(s, asOfMs));
 
   const districtSummary = {};
   for (const d of DISTRICTS) {

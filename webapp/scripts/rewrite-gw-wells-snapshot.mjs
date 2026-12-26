@@ -1,22 +1,18 @@
 #!/usr/bin/env node
-/** Re-normalize committed gw_wells_ap_tg.json (asOf + age_days on every station). */
+/** Refresh gw_wells_ap_tg.json asOf from newest latest.t; strip persisted age_days (derived at load). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeGwWellsPack, newestReadingIso } from '../src/lib/gw-snapshot-normalize.js';
+import { newestReadingIso, stripStoredAge } from '../src/lib/gw-snapshot-normalize.js';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data/snapshots/gw_wells_ap_tg.json');
 const raw = JSON.parse(fs.readFileSync(OUT, 'utf8'));
-const pack = normalizeGwWellsPack(raw);
-const withAge = pack.stations.filter((s) => s.latest && Number.isFinite(s.age_days)).length;
+const asOf = newestReadingIso(raw.stations) || raw.asOf;
 const out = {
-  asOf: pack.asOf,
+  asOf,
   source: raw.source,
   harvest: raw.harvest,
-  stations: pack.stations.map((s) => {
-    const { _normalized, _snapshotAgeDays, _snapshotStale, ...rest } = s;
-    return rest;
-  }),
+  stations: (raw.stations || []).map(stripStoredAge),
 };
 fs.writeFileSync(OUT, JSON.stringify(out));
-console.error(`Wrote ${out.stations.length} stations, asOf=${out.asOf}, age_days on ${withAge}/${out.stations.length}, newest=${newestReadingIso(out.stations)}`);
+console.error(`Wrote ${out.stations.length} stations, asOf=${out.asOf} (age_days derived at load only)`);
