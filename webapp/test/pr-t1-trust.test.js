@@ -11,6 +11,9 @@ import { setSubstationsCatalog } from '../src/power-substations.js';
 import { setSubstationsCatalog as setSS } from '../src/estimation.js';
 import { setGwCategoryData, gwCategoryAt } from '../src/gw-category.js';
 import { feasibilityVerdict } from '../src/sitescore.js';
+import { analysisViewModel } from '../src/ui/view-model.js';
+import { decisionHTML } from '../src/ui/screens.js';
+import { engineSourceGaps, ENGINE_SOURCES } from '../src/lib/source-trust.js';
 import { habitationDistance, setbackGate } from '../src/habitation.js';
 import { loadOpenBuildingsNear, resetOpenBuildingsTileCache } from '../src/open-buildings-tiles.js';
 import { coverageRejectReason } from '../src/lib/aptg-coverage.js';
@@ -64,23 +67,49 @@ test('open buildings load for Guntur centre (fixture + tiles)', async () => {
 
 test('city centre pins never read Strong when setback pending or failing', () => {
   const centres = [
-    [80.6480, 16.5062],
-    [80.4365, 16.3067],
+    { name: 'Vijayawada', pt: [80.6480, 16.5062] },
+    { name: 'Guntur', pt: [80.4365, 16.3067] },
+    { name: 'Warangal', pt: [79.5941, 17.9784] },
+    { name: 'Tirupati', pt: [79.4192, 13.6288] },
   ];
-  for (const pt of centres) {
-    const live = { place: { state: 'Andhra Pradesh' }, land: {}, osm: { roads: [] }, napierGrid: {}, gwCategory: { category: 'Safe' }, gwWellsSnap: { fromSnapshot: true, stations: [] }, buildings: { ready: false } };
+  for (const { name, pt } of centres) {
+    const live = {
+      place: { state: name === 'Warangal' ? 'Telangana' : 'Andhra Pradesh' },
+      land: {}, osm: { roads: [] }, napierGrid: {}, gwCategory: { category: 'Safe' },
+      gwWellsSnap: { fromSnapshot: true, stations: [] }, buildings: { ready: false },
+    };
     const A = evaluateSite({ tpd: 15, scoringModel: '9.3.1' }, live, { pt }, null, {});
     const FV = feasibilityVerdict(A.score, A.inputs);
-    assert.notEqual(FV.outcome, 'Strong', `Strong at ${pt}`);
+    assert.notEqual(FV.outcome, 'Strong', `${name} Strong`);
+    assert.match(FV.outcome || '', /Not yet verified:|Not feasible/i, `${name} outcome`);
+    const vm = analysisViewModel(A, { place: live.place, scoreReady: true, moneyFinal: true });
+    const html = decisionHTML(vm, A);
+    assert.doesNotMatch(html, /Site · Strong/i, `${name} chip`);
+    assert.match(html, /Not yet verified:|Not feasible/i, `${name} decision html`);
   }
 });
 
 test('live-parity: golden pins match Node evaluateSite with fixtures', () => {
+  const expect = { A: { score: 87 }, Kolleru: { score: 63 }, Kondapalli: { score: 90 } };
   for (const id of ['A', 'Guntur_centre', 'Kolleru', 'Kondapalli']) {
     const { A } = evalFixture(id);
     assert.ok(Number.isFinite(A.score?.score), `${id} score`);
-    assert.ok(A.decision?.title, `${id} verdict`);
+    if (id === 'Guntur_centre') {
+      assert.notEqual(A.decision?.feasibility?.outcome, 'Strong');
+    }
+    if (expect[id]?.score != null) assert.equal(A.score.score, expect[id].score, `${id} score parity`);
+    assert.ok(A.decision?.feasibility?.outcome || A.decision?.title, `${id} verdict`);
     assert.ok(A.basisEconomics?.marginKg != null, `${id} margin`);
+    const vm = analysisViewModel(A, { scoreReady: true, moneyFinal: true });
+    assert.equal(vm.decision.score, A.score.score, `${id} vm display score`);
+  }
+});
+
+test('kill-switch: each live source settles when marked unavailable', () => {
+  for (const s of ENGINE_SOURCES) {
+    const live = { err: { [s.errKey]: 'disabled for test' } };
+    const gaps = engineSourceGaps(live);
+    assert.ok(!gaps.includes(s.label), `${s.key} gap when killed`);
   }
 });
 
@@ -90,19 +119,21 @@ test('before table: golden pin score snapshot', () => {
     const { A } = evalFixture(p.id);
     const C = A.basisEconomics || A.economics;
     const IC = A.investmentCase || {};
+    const V = A.investment || {};
     rows.push({
       id: p.id,
       score: A.score?.score,
-      verdict: A.decision?.investigate || A.decision?.title,
+      verdict: A.decision?.feasibility?.outcome || A.decision?.investigate || A.decision?.title,
       margin: C?.marginKg,
-      baseCover: IC.baseDebtCover ?? IC.minDscr,
-      badCover: IC.badYearDebtCover ?? IC.minDscrBadYear,
+      baseCover: V.baseDebtCover ?? V.scenarios?.base?.minDscr,
+      badCover: V.badYearDebtCover ?? V.scenarios?.downside?.minDscrPostRamp,
     });
   }
   assert.equal(rows.length, 16);
   // Pin A must remain in feasible band when fixtures + snapshots replay
   const a = rows.find(r => r.id === 'A');
-  assert.ok(a.score >= 60 && a.score <= 95, `Pin A score ${a.score}`);
+  assert.equal(a.score, 87, 'Pin A golden score');
+  assert.ok(rows.every(r => r.badCover != null && Number.isFinite(r.badCover)), 'bad-year cover for all pins');
 });
 
 test('crop mix district file loads', () => {

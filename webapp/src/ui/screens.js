@@ -62,7 +62,15 @@ const coverBand = x => scoreBand(!fin(x) ? null : x >= 1.3 ? 100 : x >= 1 ? 50 :
 const returnBand = (r, target, calculated) => scoreBand(!calculated ? null : !fin(r) || r <= 0 ? 0 : r * 100 >= target ? 100 : 50);
 const cover = (x, d = 2) => rated(unit(x, '×', d), coverBand(x));
 const safePoint = p => Array.isArray(p) && p.length === 2 && p.every(fin);
-const decisionBand = d => (d.gateFail || d.outcome === 'NOT FEASIBLE') ? scoreBand(0) : scoreBand(d.score);
+const decisionBand = d => {
+  if (d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE') return scoreBand(0);
+  if (d.outcome?.startsWith?.('Not yet verified')) {
+    const b = scoreBand(d.score, { blockStrong: true, bandCap: 79 });
+    return { ...b, label: d.outcome, word: d.outcome, verdict: d.outcome };
+  }
+  const cap = (d.pendingHard?.length) ? 79 : null;
+  return scoreBand(d.score, { blockStrong: !!cap, bandCap: cap });
+};
 
 /** Peek chrome for phone/tablet sheet: score chip, verdict, profit/kg. */
 export function peekSummaryHTML(vm) {
@@ -226,7 +234,8 @@ export function decisionHTML(vm, A) {
     return screen('Decision', section('decision-verdict', `<div class="m88-hero-copy"><h1>${esc(checking)}</h1><p>Score, band and verdict appear when the score inputs are in.</p>${hint(srcHint)}</div>`, 'm88-hero'));
   }
   const fail = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
-  const b = fail ? scoreBand(0) : scoreBand(d.score);
+  const pendingV = d.outcome?.startsWith?.('Not yet verified') ? d.outcome : null;
+  const b = fail ? scoreBand(0) : decisionBand(d);
   const n = t.openCount;
   const planning = d.planningRange ? `Score could move between ${num(d.planningRange[0])} and ${num(d.planningRange[1])} as quotes come in` : 'Score range not available yet';
   const bank = d.bankable || {};
@@ -235,7 +244,8 @@ export function decisionHTML(vm, A) {
   const evAttached = ev.attached ?? 0;
   const evTotal = ev.total ?? 11;
   const confPct = conf.score ?? null;
-  const siteChip = fail ? chip('Site · Not feasible', scoreBand(0)) : chip(`Site · ${d.siteVerdict?.label || b.label}`, b);
+  const chipBand = pendingV ? scoreBand(d.score, { blockStrong: true, bandCap: 79 }) : b;
+  const siteChip = fail ? chip('Site · Not feasible', scoreBand(0)) : chip(`Site · ${d.siteVerdict?.label || b.label}`, chipBand);
   const bankChip = chip(`Bankable · ${bank.label || 'Not tested'}`, bank.band || scoreBand(null));
   const closeChip = chip(n ? `${many(n, 'thing')} to close` : 'Nothing open', scoreBand(n ? 50 : 100));
   const scoreDisplay = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';

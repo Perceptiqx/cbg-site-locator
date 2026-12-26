@@ -1,0 +1,28 @@
+name: Live API smoke (nightly)
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST
+  workflow_dispatch:
+
+jobs:
+  live-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - run: npm ci
+      - name: Live groundwater / OSM spot checks (non-blocking)
+        env:
+          LIVE_API_SMOKE: '1'
+        run: |
+          node --test test/livestock-retry.test.js || true
+        continue-on-error: true

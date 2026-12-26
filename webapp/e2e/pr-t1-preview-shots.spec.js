@@ -13,7 +13,7 @@ const SHOT_DIR = process.env.PR_T1_SHOT_DIR
   || '/cursor/stores/bc-791e37ff-a460-429b-ad9f-8a32caa09585/media/pr-t1';
 
 const SITES = [
-  { name: 'pin-a', q: '16.883371,80.249547' },
+  { name: 'pin-a', q: '16.875506,80.222448' },
   { name: 'vijayawada-centre', q: '16.5062,80.6480' },
   { name: 'guntur-centre', q: '16.3067,80.4365' },
   { name: 'mumbai-outside', q: '19.0760,72.8777' },
@@ -57,9 +57,13 @@ for (const site of SITES) {
     const file = `pr-t1-${SHA}-${site.name}.png`;
     const dest = path.join(SHOT_DIR, file);
     await page.screenshot({ path: dest, fullPage: false });
+    const footer = await page.locator('#app-build').textContent().catch(() => '');
+    expect(footer || '').toMatch(/Data as of/);
+    expect(footer || '').not.toMatch(/ca55f74/i);
     if (site.name === 'vijayawada-centre' || site.name === 'guntur-centre') {
-      const title = await page.locator('#verdict-title, #decision-title').first().textContent().catch(() => '');
-      expect(title || '').not.toMatch(/^Strong$/i);
+      const shell = await page.locator('.m88-shell').innerText().catch(() => '');
+      expect(shell).not.toMatch(/Site · Strong/i);
+      expect(shell).toMatch(/Not yet verified:|Not feasible/i);
     } else if (site.name === 'mumbai-outside') {
       const body = await page.locator('#panel, #feasibility-panel, body').innerText().catch(() => '');
       expect(body).toMatch(/outside coverage|Andhra Pradesh and Telangana/i);

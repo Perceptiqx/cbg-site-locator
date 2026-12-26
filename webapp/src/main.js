@@ -32,7 +32,7 @@ import { buildIndustryLayer, mergeFeatures, recordFeature } from './industry-lay
 import { siteAnalysisActive, hitFocus, hitSiteStation, inspectSiteStation, inspectNeighbor, inspectFromLayerFeature, closeInspect, initInspectCard } from './site-inspect.js';
 // hitSiteStation also used for Delivery hover (station # + t/day)
 import { confirmLeaveAnalysis, selectedAnalysisPoint } from './leave-analysis.js';
-import { buildLabel } from './build-info.js';
+import { buildLabel, dataDatesFromLive } from './build-info.js';
 import { initMapModes, syncMapPadding, getMapMode, getSitePin, MAP_MODE, countNonAllowlistedRendered, autoFrameSite, getLastRouteStations } from './map-modes.js';
 import { napierHexFeatureCount, queryRenderedNapierHexCount } from './napier-map-api.js';
 import { selectMapFeature, clearMapSelection, hoverMapFeature, selectFromPanelRow } from './map-selection.js';
@@ -44,7 +44,13 @@ const get = f => fetch(DATA + f).then(r => { if (!r.ok) throw new Error(`${f}: H
 
 async function boot() {
   const buildEl = $('#app-build');
-  if (buildEl) buildEl.textContent = buildLabel();
+  const refreshBuildFooter = (dates) => {
+    if (buildEl) buildEl.textContent = buildLabel(dates);
+  };
+  refreshBuildFooter();
+  document.addEventListener('atlas-data-as-of', (e) => {
+    refreshBuildFooter(e.detail?.dates || null);
+  });
   const map = createMap('map');
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'bottom-right');

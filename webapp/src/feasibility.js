@@ -62,6 +62,7 @@ import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
 import { provisionalSourceFailures, dataAsOfLabel } from './lib/source-trust.js';
+import { dataDatesFromLive } from './build-info.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
 import { gaFromPlace } from './analysis.js';
 import { siteScore, decide, nearestGW, dryDepth, cleanAI, SITE_WEIGHTS, floodGate } from './sitescore.js';
@@ -264,6 +265,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
     app._lastAnalysis=opts.analysis||app._lastAnalysis;
     app._lastScored=A;
+    document.dispatchEvent(new CustomEvent('atlas-data-as-of', { detail: { dates: dataDatesFromLive(live) } }));
     // Route overlay: numbered stations = chosen routes[] cascadeStations exactly.
     const tap=opts.analysis?.tapoff?.f;
     const routeMode=I.deliveryMode||A?.basisRoute||null;

@@ -1,6 +1,7 @@
 // Map overlay for Napier H3 land: zoom-aware fill, optional excluded cells, zone outline.
 import maplibregl from 'maplibre-gl';
 import { app, esc } from './app.js';
+import { napierLandDesired } from './napier-visibility.js';
 import { store } from './lib/store.js';
 import { CLASS_COLORS } from './napier-colors.js';
 
@@ -327,6 +328,7 @@ export function setNapierLandData(geojson, zoneGeoJSON) {
     } catch { /* test doubles */ }
     if (smoothUrl) { URL.revokeObjectURL(smoothUrl); smoothUrl = null; }
   }
+  if (!napierLandDesired({ mode: 'site' })) parkNapierHex();
   syncLayerVisibility();
 }
 

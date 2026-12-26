@@ -316,6 +316,15 @@ jobs:
           echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Node blocking tests (PR T1 trust + P1 speed)
+        run: npm test -- test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js
+
+      - name: Run T1 blocking browser tests on preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          CI: '1'
+        run: npx playwright test e2e/pr-t1-blocking.spec.js --reporter=list
+
       - name: Run smoke + entry-paths against preview
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}

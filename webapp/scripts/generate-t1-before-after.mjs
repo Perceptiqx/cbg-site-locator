@@ -33,15 +33,16 @@ function rowFor(id) {
     {},
   );
   const C = A.basisEconomics || A.economics;
-  const inv = A.investment?.scenarios?.base;
-  const IC = A.investmentCase || {};
+  const V = A.investment || {};
+  const inv = V.scenarios?.base;
+  const down = V.scenarios?.downside || C?.downside?.badYear || {};
   return {
     id,
     score: A.score?.score != null ? +A.score.score.toFixed(1) : null,
-    verdict: A.decision?.feasibility?.outcome || A.decision?.title,
+    verdict: A.decision?.feasibility?.outcome || A.decision?.investigate || A.decision?.title,
     margin: C?.marginKg != null ? +C.marginKg.toFixed(2) : null,
-    baseCover: IC.baseDebtCover ?? inv?.minDscr ?? null,
-    badCover: IC.badYearDebtCover ?? IC.minDscrBadYear ?? C?.downside?.badYear?.debtCover ?? null,
+    baseCover: V.baseDebtCover ?? inv?.minDscr ?? inv?.minDscrPostRamp ?? null,
+    badCover: V.badYearDebtCover ?? down.minDscrPostRamp ?? down.minDscr ?? null,
   };
 }
 

@@ -14,7 +14,8 @@ import { closeInspect } from './site-inspect.js';
 import { openSheet } from './ui/responsive-shell.js';
 import { store } from './lib/store.js';
 import { onPinDragEnd, clearGhostPin, getGhostPin, placeGhostPin, initPinCompare } from './pin-compare.js';
-import { enterSiteMode, syncMapPadding } from './map-modes.js';
+import { enterSiteMode, exitSiteMode, syncMapPadding } from './map-modes.js';
+import { coverageRejectReason } from './lib/aptg-coverage.js';
 import { selectFromPanelRow, clearMapSelection } from './map-selection.js';
 
 async function mountFeasibilityLazy(el, pt, opts) {
@@ -445,8 +446,16 @@ function listItem(lid, f, meta, d) {
 export function showPoint(pt, title, { keepPin = false, ga } = {}) {
   const prev = app.selected?.point;
   const sameSite = !!(prev && Math.abs(+prev[0] - +pt[0]) < 1e-5 && Math.abs(+prev[1] - +pt[1]) < 1e-5);
+  const outside = coverageRejectReason(pt[0], pt[1]);
   app.selected = { point: pt };
   if (!keepPin || !pin) dropPin(pt);
+  if (outside) {
+    try { exitSiteMode(); } catch { /* */ }
+    open('<div id="feas"></div>', { keepShell: sameSite });
+    mountFeasibilityLazy(document.getElementById('feas'), pt, { title });
+    syncMapPadding();
+    return;
+  }
   const a = analyse(pt, ga);
   app._lastAnalysis = a;
   open('<div id="feas"></div>', { keepShell: sameSite });

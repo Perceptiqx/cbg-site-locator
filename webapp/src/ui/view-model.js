@@ -4,7 +4,7 @@
  * Screens must not recompute economics; they read these fields.
  * No HTML / layout here — mockups are the source of truth for copy and structure.
  */
-import { SITE_WEIGHTS } from '../sitescore.js';
+import { SITE_WEIGHTS, pendingHardGates } from '../sitescore.js';
 import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
 import { SCENARIOS } from '../cashflow.js';
 import { crf, economics } from '../engine.js';
@@ -344,7 +344,12 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const paybackYears = V.scenarios?.base?.paybackYears ?? K.paybackYears ?? null;
   const W = S.weights || SITE_WEIGHTS;
   const score = S.score;
-  const band = scoreBand(score, { blockStrong: !!S.blockStrong || fin(S.bandCap), bandCap: S.bandCap });
+  const pendingHard = pendingHardGates(S.gates);
+  const bandOpts = {
+    blockStrong: !!S.blockStrong || pendingHard.length > 0 || fin(S.bandCap),
+    bandCap: pendingHard.length ? 79 : S.bandCap,
+  };
+  let band = scoreBand(score, bandOpts);
   const margin = C.marginKg;
   const mBand = moneyBand(margin);
   const p2p = priceToProfitRows(C, I);
@@ -447,11 +452,16 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const provisional = canScore && !moneyReady;
   const provisionalText = `Provisional — ${loadingList.length} sources still loading${loadingList.length ? `: ${loadingList.join(', ')}` : ''}`;
   const outcome = D.feasibility?.outcome || D.investigate || null;
+  const pendingVerdict = outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
   const cannotDecide = canScore && moneyReady && (!D.feasibility || outcome === "CAN'T DECIDE YET");
+  if (pendingVerdict) {
+    band = { ...band, label: pendingVerdict, word: pendingVerdict, verdict: pendingVerdict };
+  }
   const headline = !canScore ? checkingLabel
     : provisional ? provisionalText
     : fails ? 'Not feasible'
+    : pendingVerdict ? pendingVerdict
     : cannotDecide ? 'Not enough evidence to decide yet.'
     : (D.feasibility?.headline || band.verdict || band.label || 'Feasible with conditions');
   const gailKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;
@@ -485,9 +495,8 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     || routeRows.find(r => r.chosen)
     || routeRows.find(r => r.id === selectedRouteId)
     || null;
-  // Prefer one-decimal route score (Pin A ≈ 86.8) when present; else rounded site score.
-  const displayScore = !canScore ? null
-    : (fin(chosenRoute?.siteScore) ? chosenRoute.siteScore : score);
+  // Headline site score (single rounded integer); route rows keep their own siteScore.
+  const displayScore = !canScore ? null : score;
   const minBase = V.minDscrRequired ?? 1.3;
   const minBad = V.minDscrBadYear ?? 1.0;
   const baseCover = V.baseDebtCover ?? base.minDscr ?? null;
@@ -503,8 +512,12 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const evidenceTotal = 11;
   const evidenceSettled = progress?.settled ?? null; // retained for ledger / workings source footer
   const siteVerdictLabel = fails ? 'Not feasible'
+    : pendingVerdict ? pendingVerdict
     : cannotDecide ? 'Not enough evidence'
     : (band.label || band.word || 'Screening');
+  const siteVerdictBand = pendingVerdict
+    ? scoreBand(score, { blockStrong: true, bandCap: 79 })
+    : band;
   const fund = buildAndFund(A);
   return {
     shell: {
@@ -550,7 +563,8 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
         : [A?.basisRoute === 'trunk' && band.id === 'strong' ? 'Pipeline access and running costs make this a promising spot.' : 'Use the costs and local checks together to compare this spot.', !D.feasibility?.gateFail && 'No plot check has ruled it out so far.'].filter(Boolean).join(' '),
       planningRange: !canScore ? null : (S.range || null),
       openCount: openTodos,
-      siteVerdict: { label: siteVerdictLabel, band },
+      siteVerdict: { label: siteVerdictLabel, band: siteVerdictBand },
+      pendingHard: pendingHard.map(g => g.kind),
       bankable: {
         ok: bankableOk,
         label: bankableLabel,

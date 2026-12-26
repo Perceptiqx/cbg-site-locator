@@ -2,7 +2,7 @@
  * T1 — score/money inputs must come from snapshot or settle unavailable; no silent live fallback.
  */
 
-const ENGINE_SOURCES = [
+export const ENGINE_SOURCES = [
   { key: 'place', label: 'Location', liveKey: 'place', errKey: 'place' },
   { key: 'land', label: 'Land cover', liveKey: 'land', errKey: 'land' },
   { key: 'osm', label: 'Local map', liveKey: 'osm', errKey: 'osm' },

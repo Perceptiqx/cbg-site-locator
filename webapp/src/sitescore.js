@@ -496,6 +496,12 @@ export function powerFactors85(I, X) {
   ];
 }
 
+export const HARD_GATE_KINDS = new Set(['setback', 'flood', 'landUse', 'roadAccess', 'watercourseSetback']);
+
+export function pendingHardGates(gates = []) {
+  return (gates || []).filter(g => HARD_GATE_KINDS.has(g.kind) && g.status === 'pending');
+}
+
 export function siteScore(I) {
   const parts = {}, gates = [], caps = [], E = I.evidence || {}, X = I.estimates;
   const weights = X ? SITE_WEIGHTS : LEGACY_WEIGHTS;
@@ -591,8 +597,10 @@ export function siteScore(I) {
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
+  const pendingHard = pendingHardGates(gates);
   const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown'
-    || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null);
+    || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null)
+    || pendingHard.length > 0;
   // Midpoint skips null-v parts (power / feedstock unknown). Renormalise only when some present parts are null;
   // incomplete part sets (legacy / missing estimates) keep absolute weights so provisional stays e.g. 35.
   const nullPresent = Object.values(parts).some(p => p.v == null);
@@ -618,7 +626,7 @@ export function siteScore(I) {
     tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null,
     provisional: raw, raw, parts, gates, caps, have, of, weights, strategy,
     ai: !!X?.coverage.ai, modelVersion: activeModelVersion(I.scoringModel), unresolved,
-    blockStrong, bandCap: blockStrong ? 79 : null,
+    blockStrong, bandCap: pendingHard.length ? 79 : (blockStrong ? 79 : null),
   };
   return attachScoreLedger(result, I);
 }
@@ -754,8 +762,7 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const gateFail = gates.some(g => g.ok === false || g.status === 'fail')
     || (fin(C?.marginKg) && C.marginKg <= 0)
     || (coverageKnown && coverage != null && coverage < 1);
-  const hardKinds = new Set(['setback', 'flood', 'landUse', 'roadAccess', 'watercourseSetback']);
-  const pendingHard = gates.filter(g => hardKinds.has(g.kind) && g.status === 'pending');
+  const pendingHard = pendingHardGates(gates);
   const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
   const powerKm = I.estimates?.power?.lead?.d ?? I.connectionKm;
   const powerFar = fin(powerKm) && powerKm > 10;
