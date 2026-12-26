@@ -323,7 +323,7 @@ jobs:
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
           CI: '1'
-        run: npx playwright test e2e/pr-t1-blocking.spec.js --reporter=list
+        run: npx playwright test e2e/pr-t1-blocking.spec.js e2e/live-parity-golden.spec.js e2e/kill-switch-sources.spec.js --reporter=list
 
       - name: Run smoke + entry-paths against preview
         env:
