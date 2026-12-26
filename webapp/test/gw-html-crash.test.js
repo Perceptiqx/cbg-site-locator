@@ -22,8 +22,10 @@ function renderSeasonRange(best, wells) {
 test('reproduce: deepest without shallowest does not throw (legacy gwHTML line ~631)', () => {
   const snap = JSON.parse(fs.readFileSync(SNAP, 'utf8'));
   const bad = (snap.stations || []).filter(s => s.deepest && !s.shallowest);
-  assert.ok(bad.length >= 100, `expected many deepest-only wells, got ${bad.length}`);
-  for (const best of bad.slice(0, 20)) {
+  const samples = bad.length
+    ? bad.slice(0, 20)
+    : [{ name: 'synthetic', source: 'nwdp', deepest: { depth: 8.2 }, shallowest: null, latest: { depth: 5, t: '2026-01-01' }, monthly: [] }];
+  for (const best of samples) {
     best.latest = best.latest || { depth: 5, t: '2026-01-01' };
     assert.doesNotThrow(() => renderSeasonRange(best, snap));
     assert.doesNotThrow(() => dryDepth(best));

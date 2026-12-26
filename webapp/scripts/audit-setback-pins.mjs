@@ -32,6 +32,7 @@ const HOLDOUTS = [
   { id: 'H08', lat: 17.208, lon: 79.017 },
   { id: 'H09', lat: 15.400, lon: 80.100 },
   { id: 'H10', lat: 14.224, lon: 79.370 },
+  { id: 'H11', lat: 17.90395, lon: 80.132822 },
 ];
 
 const MANDALS = JSON.parse(fs.readFileSync(path.join(WEB, '../data/mandals_ap_tg.geojson'), 'utf8'));

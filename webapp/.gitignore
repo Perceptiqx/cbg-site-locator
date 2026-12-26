@@ -1,6 +1,7 @@
 node_modules
 .open-buildings-counts/
 .open-buildings-counts-stream/
+.open-buildings-counts-legacy-contaminated/
 dist
 .vercel
 .DS_Store

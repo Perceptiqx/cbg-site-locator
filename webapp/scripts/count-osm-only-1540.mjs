@@ -38,7 +38,7 @@ function pickSample(rows, n, seed) {
 
 const HOLDOUT_Q = [
   '15.912,79.620', '18.950,78.100', '17.550,81.200', '16.100,77.900',
-  '19.200,79.800', '13.100,78.600', '17.208,79.017', '15.400,80.100', '14.224,79.370',
+  '19.200,79.800', '13.100,78.600',   '17.208,79.017', '15.400,80.100', '14.224,79.370', '17.90395,80.132822',
 ];
 
 const CITY_Q = [
@@ -141,18 +141,23 @@ async function main() {
     if (osmValid(osm) && osmOnlyFail(pt, liveOb, osm)) osmOnly++;
   }
   globalThis.fetch = origFetch;
+  const goldenN = fs.readdirSync(FIXTURES).filter((x) => x.endsWith('.json') && x !== 'index.json').length;
+  const composition = `${goldenN} golden fixtures (recorded OSM) + ${HOLDOUT_Q.length} holdouts + ${CITY_Q.length} city centres + ${SAMPLE_N} seeded points (seed ${SAMPLE_SEED} from setback-sample-1540-truth)`;
   const out = {
     builtAt: new Date().toISOString(),
-    pointsChecked: points.length,
-    sampleSize: SAMPLE_N,
+    pointsChecked: { value: points.length, source: composition },
+    sampleSize: { value: SAMPLE_N, source: 'setback-sample-1540-truth.json mulberry32 shuffle' },
     sampleSeed: SAMPLE_SEED,
-    goldenFixtures: fs.readdirSync(FIXTURES).filter((x) => x.endsWith('.json')).length,
-    holdouts: HOLDOUT_Q.length,
-    cities: CITY_Q.length,
-    osmApiCalls: apiCalls,
-    osmResponsesValid: osmValidCount,
-    pointsWithOsmBuildingUnder300m: osmBuildingWithin300m,
-    osmBuildingOnlyFail: osmOnly,
+    goldenFixtures: { value: goldenN, source: 'webapp/test/golden/fixtures/*.json live.osm' },
+    holdouts: { value: HOLDOUT_Q.length, source: 'H01–H09 coords in script (bounded holdout list)' },
+    cities: { value: CITY_Q.length, source: 'Guntur/Vijayawada/Warangal/Tirupati centres' },
+    osmApiCalls: { value: apiCalls, source: 'live GET /api/osm only for points without fixture OSM' },
+    osmResponsesValid: { value: osmValidCount, source: 'osm.parts.places present, no osm.error' },
+    pointsWithOsmBuildingUnder300m: { value: osmBuildingWithin300m, source: 'osm.buildings[].d < 0.3 km' },
+    osmBuildingOnlyFail: {
+      value: osmOnly,
+      source: 'gateFromOsmBuildingsOnly fails but dual-layer setback without OSM does not (habitation.js)',
+    },
   };
   console.log(JSON.stringify(out, null, 2));
 }

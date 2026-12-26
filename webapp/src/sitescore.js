@@ -613,7 +613,7 @@ export function siteScore(I) {
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
   const pendingHard = pendingHardGates(gates);
-  const noWells25 = (X.groundwater?.n ?? 0) === 0 && !I.evidence?.water;
+  const noWells25 = !!X && (X.groundwater?.n ?? 0) === 0 && !I.evidence?.water;
   const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown'
     || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null)
     || noWells25
