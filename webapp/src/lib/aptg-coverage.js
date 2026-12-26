@@ -32,19 +32,35 @@ export function coverageRejectReason(lon, lat) {
 let _mandalsFc = null;
 let _mandalsLoad = null;
 
+/** Static mandal polygon download; hung fetches must not leave the panel on “Confirming location…” forever. */
+export const MANDAL_GEOJSON_TIMEOUT_MS = 30_000;
+
 function dataUrl(path) {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
   return `${base.replace(/\/?$/, '/')}${path.replace(/^\//, '')}`;
 }
 
+export function mandalFcUsable(fc) {
+  return fc?.type === 'FeatureCollection' && Array.isArray(fc.features) && fc.features.length > 0;
+}
+
 /** Load ADM3 mandal polygons (browser); cached for pin-in-mandal checks. */
 export function loadAptgMandalsGeojson(fetchImpl = fetch) {
-  if (_mandalsFc) return Promise.resolve(_mandalsFc);
+  if (_mandalsFc && mandalFcUsable(_mandalsFc)) return Promise.resolve(_mandalsFc);
   if (!_mandalsLoad) {
-    _mandalsLoad = fetchImpl(dataUrl('data/mandals_ap_tg.geojson'))
-      .then((r) => r.json())
-      .then((fc) => { _mandalsFc = fc; return fc; })
-      .catch((e) => { _mandalsLoad = null; throw e; });
+    _mandalsLoad = fetchImpl(dataUrl('data/mandals_ap_tg.geojson'), {
+      signal: AbortSignal.timeout(MANDAL_GEOJSON_TIMEOUT_MS),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`Mandal map HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((fc) => {
+        if (!mandalFcUsable(fc)) throw new Error('Mandal map empty or malformed');
+        _mandalsFc = fc;
+        return fc;
+      })
+      .catch((e) => { _mandalsLoad = null; _mandalsFc = null; throw e; });
   }
   return _mandalsLoad;
 }
@@ -61,7 +77,7 @@ export function pinInAptgMandal(lon, lat, mandalsFc = _mandalsFc) {
 
 export function mandalCoverageRejectReason(lon, lat, mandalsFc) {
   if (coverageRejectReason(lon, lat)) return null;
-  if (!mandalsFc) return null;
+  if (!mandalFcUsable(mandalsFc)) return null;
   return pinInAptgMandal(lon, lat, mandalsFc) ? null : OUTSIDE_MANDAL_MESSAGE;
 }
 

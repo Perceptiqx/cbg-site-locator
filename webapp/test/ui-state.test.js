@@ -3,6 +3,8 @@ import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'vite';
 import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 let ui;
 const data=new Map();
 function mandalGeojsonResponse(){
@@ -55,6 +57,21 @@ test('the live five-screen shell keeps the site tools, source details and editab
   assert.notEqual(e._scenario.inputs.manualOverrides.plantCapexCr,true);
   assert.equal(data.has('cbg-atlas:userSites'),false);
  }finally{e._dispose();}
+});
+test('pin inside the box but outside mandals shows the outside message only',async()=>{
+ setup();
+ const mandals=JSON.parse(await fs.readFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../data/mandals_ap_tg.geojson'),'utf8'));
+ globalThis.fetch=async url=>{
+  if(String(url).includes('mandals_ap_tg'))return Response.json(mandals);
+  throw new Error('Fixture offline');
+ };
+ const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
+ ui.mountFeasibility(e,[77.35,14.2],{});
+ await waitForPanel(e,/not within an Andhra Pradesh or Telangana mandal/);
+ assert.doesNotMatch(e.innerHTML,/Checking live sources/);
+ assert.doesNotMatch(e.innerHTML,/data-feature="decision-gauge-score"/);
+ assert.doesNotMatch(e.innerHTML,/data-feature="decision-gates"/);
+ e._dispose();
 });
 test('failed mandal coverage map keeps the workbench shell and pending score',async()=>{
  setup();

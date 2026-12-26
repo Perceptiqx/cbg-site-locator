@@ -51,13 +51,14 @@ import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
 import {setNapierLandData,clearNapierLand,setNapierLandVisible,setFieldPlotsData} from './napier-map.js';
-import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility} from './napier-visibility.js';
+import {bindNapierSite,getNapierSiteToggle,setNapierSiteToggle,applyNapierLandVisibility,clearNapierSite} from './napier-visibility.js';
+import {setVisible} from './mapcore.js';
 import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.js';
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
 import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
-import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
+import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason, mandalFcUsable, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
@@ -133,7 +134,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   let compareSortKey='score', compareSortDir='desc';
   let loanState={ structure:null, result:null, passers:null, noneMessage:null };
   let unwireResponsive=null;
-  const isActive=()=>el._token===token && el.isConnected && !signal.aborted;
+  const panelAlive=()=>el._token===token && el.isConnected;
+  const isActive=()=>panelAlive() && !signal.aborted;
+  let outsideMandalLocked = false;
   const industryFilter={category:'all',role:'all',sort:'km',dir:'asc'};
   /** Turn nested <details> into static blocks so Site/Workings fold depth stays ≤2. */
   const flattenFolds = html => String(html || '')
@@ -145,8 +148,17 @@ export function mountFeasibility(el, pt, opts = {}) {
   const live = { livestock:null, livestockCensus:null, industries:null,utilities:null,routes:null, land: null, osm: null, rain: null, soil: null, flood: null, gw: null, gwWells: null, gwWellsSnap: null, gwCategory: null, buildings: null, place: null, err: {}, openBuildings: null };
   /** @type {{ status: 'pending'|'inside'|'outside'|'unconfirmed', message?: string, error?: string }} */
   let mandalCoverage = { status: 'pending' };
+  const clearOutsideSiteChrome = () => {
+    try {
+      clearNapierLand();
+      clearNapierSite();
+      setSiteRouteOverlay({ tapoff: null, stations: [], alternatives: [], substation: null, routeMode: null });
+      setVisible('_rings', false);
+    } catch { /* map / DOM stubs in unit tests */ }
+  };
   const outside = coverageRejectReason(pt[0], pt[1]);
   if (outside) {
+    clearOutsideSiteChrome();
     el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(outside)}</h1><p class="hint">This atlas scores CBG sites in Andhra Pradesh and Telangana only.</p></div></div>`;
     el._dispose = () => { el._token = null; };
     return;
@@ -203,7 +215,9 @@ export function mountFeasibility(el, pt, opts = {}) {
   document.addEventListener('pointercancel', releasePointerHold, true);
   if (typeof window !== 'undefined') window.addEventListener('blur', releasePointerHold);
   const paintOutsideMandal = () => {
-    if (!isActive()) return;
+    if (!panelAlive()) return;
+    outsideMandalLocked = true;
+    clearOutsideSiteChrome();
     const msg = mandalCoverage.message || OUTSIDE_MANDAL_MESSAGE;
     el.innerHTML = `<div class="m88-shell"><div class="m88-hero"><h1>${esc(msg)}</h1><p class="hint">This atlas scores CBG sites inside Andhra Pradesh and Telangana mandals only.</p></div></div>`;
   };
@@ -242,6 +256,10 @@ export function mountFeasibility(el, pt, opts = {}) {
     syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||null,zoom:app.map?.getZoom?.()});
   };
   const render = () => {
+    if (outsideMandalLocked) {
+      paintOutsideMandal();
+      return;
+    }
     if (!isActive()) return;
     // Live source ticks rewrite the panel HTML. Holding that rewrite until
     // pointerup keeps a Napier / tab click from landing on a replaced button.
@@ -255,10 +273,6 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     clearTimeout(renderTimer);renderTimer=null;
-    if (mandalCoverage.status === 'outside') {
-      paintOutsideMandal();
-      return;
-    }
     const mandalPendingMsg = 'Confirming location in Andhra Pradesh and Telangana mandal coverage…';
     if (mandalCoverage.status === 'pending') {
       const sourcesReady = scoreInputsReady({ progress: progress.snapshot(), live });
@@ -1312,20 +1326,25 @@ export function mountFeasibility(el, pt, opts = {}) {
 
   bootLiveSources();
   loadAptgMandalsGeojson(fetch).then((fc) => {
-    if (!isActive()) return;
+    if (!panelAlive()) return;
+    if (!mandalFcUsable(fc)) {
+      mandalCoverage = { status: 'unconfirmed', error: 'Mandal map empty or malformed' };
+      if (isActive()) queueRender();
+      return;
+    }
     const mandalReject = mandalCoverageRejectReason(pt[0], pt[1], fc);
     if (mandalReject) {
       mandalCoverage = { status: 'outside', message: mandalReject };
+      paintOutsideMandal();
       controller.abort();
-      queueRender();
       return;
     }
     mandalCoverage = { status: 'inside' };
-    queueRender();
+    if (isActive()) queueRender();
   }).catch((e) => {
-    if (!isActive()) return;
+    if (!panelAlive()) return;
     mandalCoverage = { status: 'unconfirmed', error: e.message || String(e) };
-    queueRender();
+    if (isActive()) queueRender();
   });
 }
 
