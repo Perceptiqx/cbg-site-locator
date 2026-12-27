@@ -97,18 +97,22 @@ async function waitAnalysisSettled(page, { needFinalVerdict = false } = {}) {
   }, needFinalVerdict, { timeout: 180_000 });
 }
 
-/** Gate table can render before Open Buildings / OSM settle; pending ≠ final score rule. */
+/** Hard gates (not title/advisory rows) must leave pending before score assertions. */
 async function waitGatesSettled(page) {
-  await page.waitForFunction(() => {
+  const hardKinds = [...HARD_GATE_KINDS];
+  await page.waitForFunction((kinds) => {
+    const HARD = new Set(kinds);
+    const norm = (s) => (s || '').toLowerCase().replace(/[^a-z]/g, '');
     const sec = document.querySelector('[data-feature="decision-gates"]');
     if (!sec) return false;
     const rows = [...sec.querySelectorAll('tbody tr')];
-    if (!rows.length) return false;
-    return rows.every((tr) => {
+    const hardRows = rows.filter((tr) => HARD.has(norm(tr.querySelector('th[scope="row"]')?.textContent || '')));
+    if (!hardRows.length) return false;
+    return hardRows.every((tr) => {
       const st = (tr.querySelectorAll('td')[0]?.textContent || '').toLowerCase().trim();
       return st && st !== 'pending';
     });
-  }, null, { timeout: 180_000 });
+  }, hardKinds, { timeout: 180_000 });
 }
 
 async function waitDecisionReady(page, opts = {}) {
