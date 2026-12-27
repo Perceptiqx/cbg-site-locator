@@ -15,9 +15,19 @@ import { snapshotAssessment } from './golden-parity-expect.js';
 import { setCropMixData } from '../../src/crop-mix.js';
 import { resolveCropMixDistrict } from '../../src/lib/crop-mix-district.js';
 import { readManifestFromWebRoot } from '../../scripts/lib/crop-mix-district-node.js';
+import { normalizeGwWellsPack } from '../../src/lib/gw-snapshot-normalize.js';
+import { gwFromSnapshot } from '../../src/lib/gw-wells-snapshot.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '../..');
+const GW_SNAP_PATH = path.join(WEB, 'public/data/snapshots/gw_wells_ap_tg.json');
+let gwSnapPack = null;
+function gwSnapAtPt(pt) {
+  if (!gwSnapPack) {
+    gwSnapPack = normalizeGwWellsPack(JSON.parse(fs.readFileSync(GW_SNAP_PATH, 'utf8')));
+  }
+  return gwFromSnapshot(pt, gwSnapPack);
+}
 const ROOT = path.resolve(WEB, '..');
 const CROP_CORE = path.join(WEB, 'public/data/crop_mix/core.json');
 
@@ -72,6 +82,7 @@ export async function evaluateGoldenWithCommittedTiles(id) {
   globalThis.fetch = origFetch;
 
   const liveOsm = fix.live.osm || await osmGET(new Request(`http://local/api/osm?lat=${fix.lat}&lon=${fix.lon}`)).then((r) => r.json());
+  const gwWellsSnap = gwSnapAtPt(pt);
   const liveBag = {
     ...liveGolden,
     osm: liveOsm,
@@ -82,6 +93,13 @@ export async function evaluateGoldenWithCommittedTiles(id) {
       openBuildings: b.buildings,
     },
     openBuildings: b.buildings,
+    gwWellsSnap: {
+      ...gwWellsSnap,
+      fromSnapshot: true,
+      asOf: gwSnapPack?.asOf || null,
+      snapshotStale: gwSnapPack?._snapshotStale === true,
+      snapshotAgeDays: gwSnapPack?._snapshotAgeDays ?? null,
+    },
   };
   const A = evaluateSite(
     { tpd: 15, scoringModel: '9.3.1', pinLandClass: liveGolden.landcoverAtPin?.class },
