@@ -78,8 +78,7 @@ function metersFromSetbackDetail(detail) {
 function hardGateBlocksScore(gates) {
   return gates.some((g) => {
     const kind = normalizeGateKind(g.kind);
-    return HARD_GATE_KINDS.has(kind)
-      && (g.status === 'pending' || g.status === 'fail');
+    return HARD_GATE_KINDS.has(kind) && g.status === 'fail';
   });
 }
 
@@ -96,6 +95,20 @@ async function waitAnalysisSettled(page, { needFinalVerdict = false } = {}) {
     const rows = [...sec.querySelectorAll('tbody tr')];
     return rows.length > 0;
   }, needFinalVerdict, { timeout: 180_000 });
+}
+
+/** Gate table can render before Open Buildings / OSM settle; pending ≠ final score rule. */
+async function waitGatesSettled(page) {
+  await page.waitForFunction(() => {
+    const sec = document.querySelector('[data-feature="decision-gates"]');
+    if (!sec) return false;
+    const rows = [...sec.querySelectorAll('tbody tr')];
+    if (!rows.length) return false;
+    return rows.every((tr) => {
+      const st = (tr.querySelectorAll('td')[0]?.textContent || '').toLowerCase().trim();
+      return st && st !== 'pending';
+    });
+  }, null, { timeout: 180_000 });
 }
 
 async function waitDecisionReady(page, opts = {}) {
@@ -147,6 +160,7 @@ for (const c of CASES) {
     const napierHex = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
     expect(napierHex).toBe(0);
 
+    await waitGatesSettled(page);
     const gates = await readGateTable(page);
     for (const g of gates) {
       expect(
@@ -157,7 +171,7 @@ for (const c of CASES) {
     const setback = setbackGateRow(gates);
     const verdict = (await page.locator('[data-feature="decision-verdict"] h1').innerText()).trim();
 
-    if (hardGateBlocksScore(gates)) {
+    if (hardGateBlocksScore(gates) || /Not feasible/i.test(verdict)) {
       await assertScoreHiddenWhileGate(page, c.name);
     }
 
