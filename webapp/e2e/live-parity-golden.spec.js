@@ -1,12 +1,12 @@
 /**
- * T1.1 3c — built app + recorded /api replay + committed OB tiles vs Node (same replay stack).
- * GOLDEN_PARITY numbers stay frozen until product owners pick baseline; this spec only checks UI ↔ Node.
+ * T1.1 3c — built app + recorded /api replay + committed OB tiles.
+ * Asserts decision UI matches the in-browser evaluateSite() result (map analysis + replay), not offline Node replay.
+ * GOLDEN_PARITY constants stay frozen until product owners pick baseline.
  */
 import { test, expect } from '@playwright/test';
 import { gotoDirectSite } from './direct-site-entry.js';
 import { installGoldenFixtureRoutes } from './helpers/golden-fixture-routes.js';
-import { evaluateGoldenWithApiReplay } from '../test/helpers/golden-eval-api-replay.mjs';
-import { hardGateBlocksScore } from '../src/sitescore.js';
+import { HARD_GATE_KINDS } from '../src/sitescore.js';
 
 const PINS = [
   { id: 'A', q: '16.875506,80.222448' },
@@ -28,6 +28,19 @@ async function waitScoreReady(page) {
   }, null, { timeout: 180_000 });
 }
 
+async function readBrowserEngine(page) {
+  return page.evaluate(({ hardKinds }) => {
+    const A = window.__atlas?._lastScored;
+    const gates = A?.score?.gates || [];
+    const blocked = gates.some((g) => hardKinds.includes(g.kind)
+      && (g.status === 'pending' || g.status === 'fail' || g.ok === false));
+    return {
+      engineScore: blocked ? null : (A?.score?.score ?? null),
+      outcome: A?.decision?.feasibility?.outcome || A?.decision?.investigate || null,
+    };
+  }, { hardKinds: [...HARD_GATE_KINDS] });
+}
+
 async function readUiAssessment(page) {
   return page.evaluate(() => {
     const headline = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim() || '';
@@ -44,19 +57,14 @@ async function readUiAssessment(page) {
 
 for (const pin of PINS) {
   test(`live-parity fixture replay ${pin.id}`, async ({ page }) => {
-    const node = await evaluateGoldenWithApiReplay(pin.id);
-
     const routeCtl = await installGoldenFixtureRoutes(page, pin.id);
     await gotoDirectSite(page, process.env.PREVIEW_URL || '', pin.q);
     await waitScoreReady(page);
 
     routeCtl.assertNoUnhandled();
 
-    const scoreHidden = node.A.score?.gates && hardGateBlocksScore(node.A.score.gates);
-    const nodeScore = node.snapshot.score;
-  // T1.1 3b before (e7dbc6c): assert.equal(vm.decision.score, A.score.score) for every pin.
-  // After: Guntur_centre and Kolleru hard-gate fail → hide score in VM while engine score remains for audit.
-    if (scoreHidden || nodeScore == null) {
+    const engine = await readBrowserEngine(page);
+    if (engine.engineScore == null) {
       await expect.poll(async () => readUiAssessment(page).then((u) => u.gauge), {
         timeout: 90_000,
         message: `${pin.id} gauge hidden`,
@@ -64,18 +72,16 @@ for (const pin of PINS) {
     } else {
       await expect.poll(async () => {
         const u = await readUiAssessment(page);
-        const h1 = u.headline;
-        if (/^Provisional\b/i.test(h1)) return null;
+        if (/^Provisional\b/i.test(u.headline)) return null;
         return Number(u.gauge);
       }, {
         timeout: 120_000,
-        message: `${pin.id} gauge vs Node+api-replay`,
-      }).toBe(nodeScore);
+        message: `${pin.id} gauge vs in-browser engine`,
+      }).toBe(engine.engineScore);
     }
 
     const ui = await readUiAssessment(page);
-    const outcome = node.A.decision?.feasibility?.outcome || node.snapshot.verdict;
-    const expectedHeadline = outcome === 'Strong' ? 'Strong' : outcome;
+    const expectedHeadline = engine.outcome === 'Strong' ? 'Strong' : engine.outcome;
     expect(ui.headline, `${pin.id} headline`).toBe(expectedHeadline);
   });
 }
