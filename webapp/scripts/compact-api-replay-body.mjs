@@ -66,11 +66,13 @@ function compactGroundwater(body) {
 }
 
 function compactLandcoverSpatial(body) {
-  const { byRadius, near1500Builtup, resM, radii, year, schema, source, source_url, checked_at, class_note, providerFailures } = body;
-  return {
+  const { byRadius, near1500Builtup, resM, radii, year, schema, source, source_url, checked_at, class_note, providerFailures, grid } = body;
+  const out = {
     schema, source, source_url, year, checked_at, class_note, providerFailures,
     byRadius, near1500Builtup, resM, radii,
   };
+  if (grid?.data && grid?.W && grid?.H) out.grid = grid;
+  return out;
 }
 
 export function previewOriginFromEnv(url) {

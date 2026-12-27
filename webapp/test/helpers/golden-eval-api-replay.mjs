@@ -122,7 +122,10 @@ export async function buildApiReplayLiveBag(id, overlay = {}) {
     live.land = map.get(landSpatial);
     const atPin = coverAt(pt, live.land);
     if (atPin != null) live.landcoverAtPin = { class: atPin };
+    else if (fix.live?.landcoverAtPin?.class != null) live.landcoverAtPin = { ...fix.live.landcoverAtPin };
     else delete live.landcoverAtPin;
+  } else if (fix.live?.landcoverAtPin) {
+    live.landcoverAtPin = { ...fix.live.landcoverAtPin };
   }
   const flood = replayBody(map, 'kind=flood');
   if (flood) live.flood = flood;

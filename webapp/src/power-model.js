@@ -167,10 +167,11 @@ export function assessPower(I, { option = null, options = null, candidates = {},
   const unresolved = onlyUnknown || (!option && !catalogLead && !I.powerConfirmed);
   const markUnknown = unresolved || (tooFar && !option && !I.powerConfirmed);
   const value = markUnknown ? null : Math.min(I.powerConfirmed ? 0.95 : 0.8, factors.reduce((s, f) => s + f.value * f.weight / 100, 0));
-  const lead = catalogLead
-    ? { name: catalogLead.name, d: catalogLead.roadKm, straightKm: catalogLead.straightKm, voltageKv: catalogLead.voltageKv, sourceUrl: null, sourceDate: null, jurisdiction: 'unverified', kind: 'substation', source: catalogLead.source }
-    : option
-      ? { name: option.name, d: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType }
+  // Mapped connection option (OSM / utility GIS) wins over the static catalog lead for scoring distance.
+  const lead = option
+    ? { name: option.name, d: option.straightKm, straightKm: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType, source: option.name }
+    : catalogLead
+      ? { name: catalogLead.name, d: catalogLead.roadKm, straightKm: catalogLead.straightKm, voltageKv: catalogLead.voltageKv, sourceUrl: null, sourceDate: null, jurisdiction: 'unverified', kind: 'substation', source: catalogLead.source }
       : null;
   return {
     value: markUnknown ? null : value,

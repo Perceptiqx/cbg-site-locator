@@ -10,7 +10,7 @@ export const REPLAY_PARITY = {
     baseCover: 1.62,
     badCover: 0.78,
     routeMode: 'trunk',
-    parts100: { economics: 68, offtake: 88, feedstock: 98, water: 84, power: 80 },
+    parts100: { economics: 68, offtake: 88, feedstock: 98, water: 84, power: 87 },
   },
   Kondapalli: {
     score: 88,
