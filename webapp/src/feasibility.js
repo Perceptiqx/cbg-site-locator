@@ -63,7 +63,7 @@ import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
-import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels} from './lib/verdict-ready.js';
+import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, SCORE_TASKS} from './lib/verdict-ready.js';
 import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason, mandalFcUsable, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
@@ -1164,6 +1164,22 @@ export function mountFeasibility(el, pt, opts = {}) {
   function paintProgress(){if(!isActive())return;const host=el.querySelector('[data-analysis-progress]');if(host){const expanded=host.querySelector?.('details')?.open;host.innerHTML=progressHTML(progress.snapshot());if(expanded){const d=host.querySelector('details');if(d)d.open=true;}}}
   // Each source check has its own abort signal, a timeout and an epoch. A retry or forced refresh
   // supersedes the older request, whose late answer is discarded instead of overwriting newer data.
+  const SCORING_RETRY_ATTEMPTS = 3;
+  function trackedRetry(kind, work, opts = {}) {
+    const extra = SCORE_TASKS.includes(kind) ? SCORING_RETRY_ATTEMPTS - 1 : 0;
+    const attempt = async (n) => {
+      try {
+        return await tracked(kind, work, opts);
+      } catch (e) {
+        if (n < extra && e?.name !== 'AbortError' && e?.name !== 'CancelledError') {
+          await new Promise((r) => setTimeout(r, 400 * (n + 1)));
+          return attempt(n + 1);
+        }
+        throw e;
+      }
+    };
+    return attempt(0);
+  }
   function tracked(kind,work,{queue=true}={}){
     taskCtl.get(kind)?.abort(new DOMException('Superseded by a newer request','AbortError'));
     const ctl=new AbortController(),epoch=taskEpoch[kind]=(taskEpoch[kind]||0)+1,current=()=>taskEpoch[kind]===epoch;
@@ -1187,12 +1203,12 @@ export function mountFeasibility(el, pt, opts = {}) {
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));
   // One bounded server query reports partial failures; retry is user-controlled.
-  const loadOsm = (force=false) => tracked('osm',s=>osmAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;queueRender();}).catch(e=>failed('osm',e));
+  const loadOsm = (force=false) => trackedRetry('osm',s=>osmAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;queueRender();}).catch(e=>failed('osm',e));
   const loadLivestock=(force=false)=>tracked('livestock',s=>livestockAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;live.livestock=v;delete live.err.livestock;queueRender();}).catch(e=>failed('livestock',e));
   const loadCensus=()=>loadSnapshot('livestock').then(e=>{if(!isActive())return;live.livestockCensus=censusFor(e?.data,live.place);queueRender();}).catch(()=>{});
   const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
   const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;queueRender();}}).catch(e=>failed('utilities',e));
-  const loadPlace=()=>tracked('place',s=>load('place',pt,{signal:s})).then(p => {
+  const loadPlace=()=>trackedRetry('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;
     live.place = p;delete live.err.place;loadCensus();
     loadIndustries();
@@ -1287,10 +1303,10 @@ export function mountFeasibility(el, pt, opts = {}) {
   // blocked behind evaluateSite + tab HTML. Score still waits for the same inputs.
   industrySnapshot({signal}).then(d=>{if(isActive()&&live.industries?.origin!=='live'){live.industries=d;queueRender();}}).catch(()=>{});
   // Static snapshot first: score can use mandal category without waiting for India-WRIS.
-  tracked('gwCategory', async (s) => {
-    const fetchS = (url, init = {}) => fetch(url, { ...init, signal: s });
-    await loadGwCategoryPack(fetchS);
-    const category = await resolvePinCategory(pt, fetchS);
+  trackedRetry('gwCategory', async () => {
+    await loadGwCategoryPack(fetch);
+    const category = await resolvePinCategory(pt, fetch);
+    if (!category?.category) throw new Error('Groundwater category not resolved for this pin');
     return { category };
   }, { queue: false }).then(v => {
     if(!isActive())return;
@@ -1299,7 +1315,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     delete live.err.gwCategory;
     queueRender();
   }).catch(e=>{if(isActive()){live.err.gwCategory=e.message||String(e);live.gw=live.gw||{category:null};queueRender();}});
-  tracked('gwWellsSnap',async()=>loadGwWellsSnapshot(),{queue:false}).then(pack=>{
+  trackedRetry('gwWellsSnap',async()=>loadGwWellsSnapshot(),{queue:false}).then(pack=>{
     if(!isActive())return;
     const snap=gwFromSnapshot(pt,pack);
     live.gwWellsSnap={...snap,fromSnapshot:true,asOf:pack?.asOf||null,snapshotStale:snap.snapshotStale,snapshotAgeDays:snap.snapshotAgeDays};
@@ -1307,7 +1323,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     delete live.err.gwWellsSnap;
     queueRender();
   }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
-  tracked('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
+  trackedRetry('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
       if(!isActive())return;
       live.buildings={
         settled: true,
@@ -1326,7 +1342,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     }).catch(e=>failed('buildings',e));
   // Prompt B: Napier tiles start at pin open and never wait in the live-API queue.
   bindNapierSite(pt);
-  tracked('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})
+  trackedRetry('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})
     .then(g=>{
       if(!isActive())return;
       live.napierGrid=g;live.napierCells=g.cells;delete live.err.napierGrid;
@@ -1341,7 +1357,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   loadUtilities();
   loadOsm();
   loadLivestock();
-  done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s})));
+  done('land',trackedRetry('land',s=>landStats(pt,{radii:RADII,signal:s})));
   done('rain',tracked('rain',s=>rainfall(pt,{signal:s})));
   done('soil',tracked('soil',s=>soil(pt,{signal:s})));
   done('flood',tracked('flood',s=>flood(pt,{signal:s})));

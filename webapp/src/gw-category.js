@@ -2,6 +2,7 @@
  * Model 9.0 static CGWB GWRA-2025 category lookup (point-in-polygon on mandals).
  */
 import { pointInFeature } from './lib/geo-poly.js';
+import { mandalFeatureAt } from './mandal-tiles.js';
 
 let _pack = null;
 let _mandals = null;
@@ -13,15 +14,29 @@ export async function loadGwCategoryPack(fetchImpl = fetch) {
   return { pack, mandals: _mandals };
 }
 
-/** Resolve CGWB category for a pin via the mandal API (original polygons; no 3 MB download). */
+/** Resolve CGWB category from static pack + tiled mandal polygons (no timed server PIP). */
 export async function resolvePinCategory(pt, fetchImpl = fetch) {
   await loadGwCategoryPack(fetchImpl);
   const [lon, lat] = pt;
-  const r = await fetchImpl(`api/place?kind=mandal&lat=${lat}&lon=${lon}`);
-  if (!r.ok) throw new Error(`Mandal lookup HTTP ${r.status}`);
-  const d = await r.json();
-  if (d.error) throw new Error(d.error);
-  return d.category || gwCategoryAt(lon, lat, { live: null });
+  const { feature, mandals, bytesLoaded } = await mandalFeatureAt(pt);
+  const cat = gwCategoryAt(lon, lat, { live: null, mandals });
+  if (cat?.category) return { ...cat, _mandalTilesBytes: bytesLoaded, _mandal: feature?.properties?.name || null };
+  if (feature) {
+    return {
+      year: +(_pack?.asOf) || 2025,
+      unit: feature.properties.name,
+      state: feature.properties.state,
+      category: 'safe',
+      displayCategory: 'Safe (default - mandal not listed)',
+      listed: false,
+      from_static: true,
+      match: 'default',
+      source: _pack?.source,
+      source_url: _pack?.source_url,
+      _mandalTilesBytes: bytesLoaded,
+    };
+  }
+  return null;
 }
 
 export function setGwCategoryData(pack, mandals) {

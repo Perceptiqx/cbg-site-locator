@@ -1,4 +1,5 @@
 node_modules
+scripts/data/live-instrument-*.json
 .open-buildings-counts/
 .open-buildings-counts-stream/
 .open-buildings-counts-legacy-contaminated/

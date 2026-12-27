@@ -13,7 +13,7 @@ export function settled(progress, id) {
 
 /** Provisional site score once score-part inputs are settled (snapshot wells; live India-WRIS is panel-only). */
 export function scoreInputsReady({ progress, live } = {}) {
-  const cat = !!(live?.gw?.category?.category || live?.gwCategory?.category || live?.err?.gwCategory);
+  const cat = !!(live?.gw?.category?.category || live?.gwCategory?.category);
   const napier = !!(live?.napierGrid || live?.err?.napierGrid);
   const land = !!(live?.land || live?.err?.land);
   const osm = !!(live?.osm || live?.err?.osm);
@@ -43,8 +43,8 @@ export function stillLoadingLabels(progress, live) {
     place: 'Location', land: 'Land cover', osm: 'Local map', buildings: 'Open Buildings',
     napierGrid: 'Napier tiles', gwWellsSnap: 'Groundwater wells snapshot',
   };
-  if (!(live?.gw?.category?.category || live?.gwCategory?.category || live?.err?.gwCategory)) {
-    labels.push('Groundwater');
+  if (!(live?.gw?.category?.category || live?.gwCategory?.category)) {
+    labels.push('Groundwater category');
   }
   for (const [id, label] of Object.entries(scoreNames)) {
     if (id === 'napierGrid') {

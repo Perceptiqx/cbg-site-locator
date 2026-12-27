@@ -27,7 +27,9 @@
     "golden:prefetch-ob": "node scripts/prefetch-open-buildings.mjs",
     "golden:pick": "node scripts/pick-golden-farmland-pins.mjs",
     "lint": "eslint src api",
-    "verify:buildings": "node scripts/verify-buildings-index.mjs"
+    "verify:buildings": "node scripts/verify-buildings-index.mjs",
+    "data:mandals": "node scripts/build-mandal-tiles.mjs",
+    "verify:mandals": "node scripts/verify-mandal-local-vs-api.mjs"
   },
   "dependencies": {
     "geotiff": "^2.1.3",
