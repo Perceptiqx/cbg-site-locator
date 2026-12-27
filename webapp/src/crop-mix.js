@@ -37,6 +37,21 @@ export function setCropMixData(data) {
   _rowsByMandal = null;
 }
 
+/** Clear module loader state between feasibility harness tests. */
+export function resetCropMixLoaderForTests() {
+  MIX = {
+    version: 'crop-mix-pending',
+    sources: [],
+    method: 'Crop mix JSON not loaded yet',
+    contractTargetAcres: 1298,
+    backupSharePct: 20,
+    cropInputs: {},
+    rows: [],
+  };
+  _rowsByMandal = null;
+  _loadPromise = null;
+}
+
 export async function loadCropMix(fetchImpl = fetch, place = null) {
   const wantKey = place?.district ? districtKeyFromPlace(place.state, place.district) : null;
   if (MIX.rows?.length && (!wantKey || MIX._district === wantKey)) return MIX;

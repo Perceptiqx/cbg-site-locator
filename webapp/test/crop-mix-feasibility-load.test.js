@@ -17,6 +17,7 @@ function setup() {
   ui.resetAptgMandalsCacheForTests();
   ui.resetGwCategoryForTests();
   ui.resetMandalTilesCacheForTests();
+  ui.resetCropMixLoaderForTests();
   data.clear();
   globalThis.localStorage = {
     getItem: (k) => data.get(k) ?? null,
@@ -69,7 +70,7 @@ async function waitForScore(e, ms = 20000) {
 
 let cropManifestHits = 0;
 
-function cropMixFetch(base) {
+function cropMixFetch(base, hooks = {}) {
   return withScoreFixtures(async (url, opts) => {
     const u = String(url);
     if (u.includes('crop_mix/manifest.json')) {
@@ -77,6 +78,10 @@ function cropMixFetch(base) {
       return Response.json({
         districts: [{ key: 'tg_khammam', file: 'districts/tg_khammam.json', rows: 1, bytes: 10 }],
       });
+    }
+    if (u.includes('crop_mix/districts/tg_khammam.json')) {
+      hooks.onDistrictFile?.();
+      return Response.json({ rows: [{ mandal: 'Test', season: 'kharif', crop: 'paddy', acres: 100 }] });
     }
     if (u.includes('crop_mix/core.json')) {
       return Response.json({
@@ -89,9 +94,6 @@ function cropMixFetch(base) {
         backupSharePct: 20,
         cropInputs: {},
       });
-    }
-    if (u.includes('crop_mix/districts/tg_khammam.json')) {
-      return Response.json({ rows: [{ mandal: 'Test', season: 'kharif', crop: 'paddy', acres: 100 }] });
     }
     if (u.includes('crop_mix_ap_tg.json')) {
       return Response.json({
@@ -149,14 +151,9 @@ test('early district start: one district crop file load when place resolves quic
   cropManifestHits = 0;
   let districtFileHits = 0;
   globalThis.fetch = cropMixFetch(async (url) => {
-    const u = String(url);
-    if (u.includes('/api/place?')) return Response.json({ district: 'Khammam', state: 'Telangana' });
-    if (u.includes('crop_mix/districts/tg_khammam.json')) {
-      districtFileHits++;
-      return Response.json({ rows: [{ mandal: 'Khammam', season: 'kharif', crop: 'paddy', acres: 200 }] });
-    }
+    if (String(url).includes('/api/place?')) return Response.json({ district: 'Khammam', state: 'Telangana' });
     throw new Error('Fixture offline');
-  });
+  }, { onDistrictFile: () => { districtFileHits += 1; } });
   const e = { isConnected: true, innerHTML: '', addEventListener() {}, querySelector() { return null; } };
   ui.mountFeasibility(e, [80.22, 17.22], { analysis: { score: 80 } });
   try {
