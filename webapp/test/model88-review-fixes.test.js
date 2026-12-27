@@ -96,11 +96,13 @@ test('review gate fail: Kadiri NOT FEASIBLE chip, red ring, muted money tiles', 
   const { A, vm } = kadiri();
   assert.equal(vm.decision.outcome, 'Not feasible');
   assert.equal(vm.decision.gateFail, true);
+  assert.equal(vm.decision.score, null);
   const html = decisionHTML(vm, A);
   assert.match(html, /Not feasible|NOT FEASIBLE/);
   assert.match(html, /m88-tile-muted/);
   assert.match(html, /Not relevant until the site issue is fixed/);
-  assert.match(html, /--m88-score:100%/); // full red ring when gate-failed
+  assert.match(html, /decision-gauge-score[\s\S]*<strong class="m88-num">—<\/strong>/);
+  assert.match(html, /decision-gauge-score[\s\S]*--m88-score:0%/);
 });
 
 test('review header: place name once, no Site actions, export menu present', () => {
