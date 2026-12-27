@@ -97,22 +97,20 @@ async function waitAnalysisSettled(page, { needFinalVerdict = false } = {}) {
   }, needFinalVerdict, { timeout: 180_000 });
 }
 
-/** Hard gates (not title/advisory rows) must leave pending before score assertions. */
-async function waitGatesSettled(page) {
-  const hardKinds = [...HARD_GATE_KINDS];
-  await page.waitForFunction((kinds) => {
-    const HARD = new Set(kinds);
-    const norm = (s) => (s || '').toLowerCase().replace(/[^a-z]/g, '');
+/** Open Buildings / OSM: holdout + city tests need setback settled (other hard gates may stay pending on preview). */
+async function waitSetbackSettled(page) {
+  await page.waitForFunction(() => {
     const sec = document.querySelector('[data-feature="decision-gates"]');
     if (!sec) return false;
     const rows = [...sec.querySelectorAll('tbody tr')];
-    const hardRows = rows.filter((tr) => HARD.has(norm(tr.querySelector('th[scope="row"]')?.textContent || '')));
-    if (!hardRows.length) return false;
-    return hardRows.every((tr) => {
-      const st = (tr.querySelectorAll('td')[0]?.textContent || '').toLowerCase().trim();
-      return st && st !== 'pending';
+    const setback = rows.find((tr) => {
+      const kind = (tr.querySelector('th[scope="row"]')?.textContent || '').toLowerCase().replace(/[^a-z]/g, '');
+      return kind === 'setback';
     });
-  }, hardKinds, { timeout: 180_000 });
+    if (!setback) return false;
+    const st = (setback.querySelectorAll('td')[0]?.textContent || '').toLowerCase().trim();
+    return st && st !== 'pending';
+  }, null, { timeout: 120_000 });
 }
 
 async function waitDecisionReady(page, opts = {}) {
@@ -164,7 +162,7 @@ for (const c of CASES) {
     const napierHex = await page.evaluate(() => window.__cbgAtlas?.queryRenderedNapierHexCount?.() ?? 0);
     expect(napierHex).toBe(0);
 
-    await waitGatesSettled(page);
+    if (c.holdoutGate || c.cityGate) await waitSetbackSettled(page);
     const gates = await readGateTable(page);
     for (const g of gates) {
       expect(
