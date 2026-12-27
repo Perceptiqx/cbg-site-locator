@@ -41,7 +41,7 @@ const browser = await chromium.launch();
 const out = [];
 for (let i = 0; i < RUNS; i += 1) {
   const page = await browser.newPage();
-  await installSameOriginBypass(page, origin);
+  await installSameOriginBypass(page);
   if (USE_FIXTURES) await installGoldenFixtureRoutes(page, 'Kondapalli');
   const url = `${origin}/?site=${coords}`;
   const t0 = Date.now();

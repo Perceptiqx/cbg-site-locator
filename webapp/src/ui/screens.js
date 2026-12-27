@@ -87,6 +87,7 @@ export function peekSummaryHTML(vm) {
     <div class="m88-peek-copy">
       <div class="m88-peek-name">${esc(name)}</div>
       <div class="m88-peek-verdict">${esc(d.headline || bandWord(b))}</div>
+      ${d.scoreSourceNote ? `<div class="m88-peek-hint muted">${esc(d.scoreSourceNote)}</div>` : ''}
       <div class="m88-peek-metrics">
         <span class="m88-peek-score m88-num" title="Site score">${score}<small>/100</small></span>
         <span class="m88-peek-margin m88-num m88-peek-profit" title="Base margin">${rs(k.profitBase)}<small>/kg</small></span>

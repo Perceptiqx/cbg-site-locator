@@ -4,6 +4,7 @@
 import { SITE_WEIGHTS, ROUTE_NAMES, ECONOMICS_SCALE, economicsFactors, dryDepth } from './sitescore.js';
 import { PRICE_SCHEMES, DOWNSIDE_TEXT, CASHFLOW, BANK_GUARANTEE, OPERATING_BASE } from './config/model-config.js';
 import { formatIrr } from './cashflow.js';
+import { sourceFailureNote } from './lib/source-trust.js';
 const ACP = PRICE_SCHEMES.acp_gobardhan, SYNC = PRICE_SCHEMES.sync_gail;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -379,6 +380,8 @@ export function briefMarkdown(A, { site = {}, sources = {}, generatedAt = new Da
   const basisMode = A.basisRoute || S.strategy?.bestRoute || I.deliveryMode;
   const planDiffers = A.basisRoute && I.deliveryMode && A.basisRoute !== I.deliveryMode;
   lines.push(`# CBG site feasibility brief`, '', `Location: ${site.label || ''} (${n(site.lat, 5)}, ${n(site.lon, 5)})`, modelLine, `Plant: ${I.tpd} TPD CBG, ${I.days} days, delivery ${basisMode}${planDiffers ? ` (your plan: ${I.deliveryMode})` : ''}`, '');
+  const srcNote = sourceFailureNote(live);
+  if (srcNote) lines.push(`**Source gaps:** ${srcNote}`, '');
   {
     const FV = D.feasibility;
     if (FV) {

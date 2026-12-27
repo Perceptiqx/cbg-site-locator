@@ -41,33 +41,44 @@ export function provisionalSourceFailures(live = {}) {
   return out;
 }
 
-const SCORE_SOURCE_KEYS = [
-  { errKey: 'place', label: 'Location' },
-  { errKey: 'land', label: 'Land cover' },
-  { errKey: 'osm', label: 'Local map' },
-  { errKey: 'buildings', label: 'Open Buildings' },
-  { errKey: 'napierGrid', label: 'Napier tiles' },
-  { errKey: 'gwCategory', label: 'Groundwater category' },
-  { errKey: 'gwWellsSnap', label: 'Groundwater wells snapshot' },
-];
-
-/** Score-path sources that failed after retries (final score still shown with a note). */
-export function scoreSourceFailures(live = {}) {
-  const out = [];
-  for (const s of SCORE_SOURCE_KEYS) {
-    if (live?.err?.[s.errKey]) out.push(s.label);
-  }
-  return out;
+/** Any engine source that failed after retries (score or money). */
+export function failedEngineSources(live = {}) {
+  return ENGINE_SOURCES.filter((s) => live?.err?.[s.errKey]).map((s) => s.label);
 }
 
-export function scoreSourceNote(live = {}) {
-  const failed = scoreSourceFailures(live);
+/** @deprecated alias */
+export function scoreSourceFailures(live = {}) {
+  return failedEngineSources(live);
+}
+
+function failureHints(live = {}) {
+  const hints = [];
+  if (live?.err?.gwCategory) hints.push('water category uses the planning midpoint');
+  if (live?.err?.napierGrid) hints.push('Napier sign-up share is unresolved');
+  if (live?.err?.land) hints.push('land statistics may be stale or missing');
+  if (live?.err?.osm) hints.push('setback and road-access checks may be incomplete');
+  if (live?.err?.buildings) hints.push('habitation setback uses fallback cells');
+  if (live?.err?.rain || live?.err?.soil) hints.push('Napier crop and zone assumptions use defaults');
+  if (live?.err?.flood) hints.push('flood screen unresolved');
+  if (live?.err?.livestock) hints.push('cow-dung supply share uses defaults');
+  if (live?.err?.industries || live?.err?.utilities) hints.push('running-cost and residue inputs may omit mapped plants');
+  if (live?.err?.routes) hints.push('haul and cascade km may use straight-line estimates');
+  if (live?.err?.gwWellsSnap) hints.push('well panel uses category-only groundwater');
+  if (live?.err?.place) hints.push('location labels may be incomplete');
+  return hints;
+}
+
+export function sourceFailureNote(live = {}) {
+  const failed = failedEngineSources(live);
   if (!failed.length) return null;
-  const mids = [];
-  if (live?.err?.gwCategory) mids.push('water category uses the planning midpoint');
-  if (live?.err?.napierGrid) mids.push('Napier sign-up share is unresolved');
-  const mid = mids.length ? ` (${mids.join('; ')})` : '';
-  return `${failed.join(', ')} unavailable${mid}.`;
+  const hints = failureHints(live);
+  const tail = hints.length ? ` (${hints.join('; ')})` : '';
+  return `${failed.join(', ')} unavailable${tail}.`;
+}
+
+/** @deprecated alias */
+export function scoreSourceNote(live = {}) {
+  return sourceFailureNote(live);
 }
 
 export function dataAsOfLabel(live = {}, modelVersion = '') {

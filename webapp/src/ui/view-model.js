@@ -14,7 +14,7 @@ import { marginTornado, moneyScenarios, buildAndFund } from '../margin-tornado.j
 import { displayRouteLabel, selectedRouteOf, selectedRouteLabel } from '../route-label.js';
 import { gailPayStatus } from '../policy-status.js';
 import { defaultLoanStructure } from '../loan-structure.js';
-import { scoreSourceNote } from '../lib/source-trust.js';
+import { sourceFailureNote } from '../lib/source-trust.js';
 
 const fin = v => Number.isFinite(v);
 const ACRES_PER_KM2 = 247.10538;
@@ -455,7 +455,7 @@ export function analysisViewModel(A, { place = null, live = null, progress = nul
   const loadingList = Array.isArray(stillLoading) ? stillLoading : openSourceTasks.filter(t => t.id !== 'gw').map(t => t.label);
   const provisional = canScore && !moneyReady;
   const provisionalText = `Provisional — ${loadingList.length} sources still loading${loadingList.length ? `: ${loadingList.join(', ')}` : ''}`;
-  const scoreSourceCaveat = live && canScore ? scoreSourceNote(live) : null;
+  const scoreSourceCaveat = live && canScore ? sourceFailureNote(live) : null;
   const outcome = D.feasibility?.outcome || D.investigate || null;
   const pendingVerdict = outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
