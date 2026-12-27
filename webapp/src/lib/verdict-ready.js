@@ -44,7 +44,7 @@ export const SCORE_DEADLINE_MS = 7000;
 
 /** Site score once every score-path source has data or a final unavailable (not while still loading). */
 export function scoreInputsReady({ progress, live, deadlinePassed = false } = {}) {
-  if (deadlinePassed && hasCoreInputs(live) && live.place) return true;
+  if (deadlinePassed && hasCoreInputs(live)) return true;
   if (!SCORE_TASKS.every((id) => scoreTaskSettled(live, id))) return false;
   if (!progress?.tasks?.length) return true;
   const tracked = new Set((progress.tasks || []).map((t) => t.id));

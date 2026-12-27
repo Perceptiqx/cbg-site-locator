@@ -29,7 +29,7 @@ for (const site of SITES) {
     test.setTimeout(150_000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await gotoDirectSite(page, `${PREVIEW || ''}/?site=${site.q}`);
+    await gotoDirectSite(page, PREVIEW, site.q);
     const t0 = Date.now();
     await expect.poll(async () => { const r = await read(page); return /\d/.test(r.score) || /Not feasible|could not be loaded/.test(r.headline); },
       { timeout: FIRST_SCORE_MS, message: 'a score or a plain reason within the limit' }).toBe(true);

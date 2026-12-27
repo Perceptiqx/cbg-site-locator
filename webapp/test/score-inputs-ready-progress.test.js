@@ -27,6 +27,14 @@ test('scoreInputsReady with real analysisProgress: all tracked sources settled',
   assert.equal(scoreInputsReady({ progress: progress.snapshot(), live }), true);
 });
 
+test('scoreInputsReady: after score deadline, napier+osm enough even if place still loading', () => {
+  const progress = analysisProgress();
+  progress.start('place');
+  const live = { napierGrid: { cells: [] }, osm: { roads: [] } };
+  assert.equal(scoreInputsReady({ progress: progress.snapshot(), live, deadlinePassed: false }), false);
+  assert.equal(scoreInputsReady({ progress: progress.snapshot(), live, deadlinePassed: true }), true);
+});
+
 test('scoreInputsReady: tracked source still loading blocks score', () => {
   const progress = analysisProgress();
   const live = liveAllScoreOk();
