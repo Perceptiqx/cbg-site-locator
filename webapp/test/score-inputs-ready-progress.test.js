@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analysisProgress } from '../src/analysis-progress.js';
 import { scoreInputsReady } from '../src/lib/verdict-ready.js';
-import { sourceFailureNote } from '../src/lib/source-trust.js';
+import { scoreSourceNote } from '../src/lib/source-trust.js';
 
 function liveAllScoreOk() {
   return {
@@ -61,5 +61,5 @@ test('scoreInputsReady: gwCategory failed after retries — live err, no progres
   }
   progress.calculated();
   assert.equal(scoreInputsReady({ progress: progress.snapshot(), live }), true);
-  assert.match(sourceFailureNote(live), /Groundwater category unavailable/);
+  assert.match(scoreSourceNote(live), /Groundwater category unavailable/);
 });
