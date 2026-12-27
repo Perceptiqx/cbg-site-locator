@@ -23,14 +23,8 @@ setGwCategoryData(
 );
 
 const GOLDEN = JSON.parse(fs.readFileSync(path.join(HERE, '../test/golden/fixtures/index.json'), 'utf8')).pins;
-const REPLAY_ID = { Guntur: 'Guntur_centre', Guntur_centre: 'Guntur_centre' };
-const SITES = [
-  ...GOLDEN.map((p) => ({
-    id: p.id,
-    replayId: REPLAY_ID[p.id] || p.id,
-    data: 'golden fixture + api-replay',
-  })),
-  { id: 'guntur-centre', replayId: 'Guntur_centre', data: 'golden fixture + api-replay' },
+const REPLAY_ID = { Guntur: 'Guntur_centre' };
+const HOLDOUTS = [
   { id: 'vijayawada-centre', replayId: 'vijayawada-centre', lat: 16.5062, lon: 80.648, data: 'preview api-replay (live capture)' },
   { id: 'warangal-centre', replayId: 'warangal-centre', lat: 17.9784, lon: 79.5941, data: 'preview api-replay (live capture)' },
   { id: 'tirupati-centre', replayId: 'tirupati-centre', lat: 13.6288, lon: 79.4192, data: 'preview api-replay (live capture)' },
@@ -45,6 +39,21 @@ const SITES = [
   { id: 'H10', replayId: 'H10', lat: 14.224, lon: 79.37, data: 'preview api-replay (live capture)' },
   { id: 'H11', replayId: 'H11', lat: 17.90395, lon: 80.132822, data: 'preview api-replay (live capture)' },
 ];
+const GOLDEN_SITES = GOLDEN.filter((p) => p.id !== 'Guntur').map((p) => ({
+  id: p.id,
+  replayId: REPLAY_ID[p.id] || p.id,
+}));
+const siteMap = new Map();
+for (const p of GOLDEN_SITES) siteMap.set(p.id, { ...p, data: null });
+for (const p of HOLDOUTS) siteMap.set(p.id, p);
+const SITES = [...siteMap.values()];
+
+function replayDataLabel(replayId) {
+  const raw = JSON.parse(fs.readFileSync(path.join(REPLAY, `${replayId}.json`), 'utf8'));
+  if (raw.source === 'golden-fixture-synth') return 'golden fixture synth api-replay';
+  if (raw.previewOrigin) return 'preview api-replay (live capture)';
+  return 'golden fixture + api-replay';
+}
 
 function setCatalog(loaded) {
   if (loaded) { setSubstationsCatalog(SS); setSS(SS); }
@@ -58,22 +67,29 @@ function evalRow(live, analysis) {
   const snap = snapshotAssessment(A);
   const power100 = Math.round((A.score.parts.power?.v ?? 0) * 100);
   const powerUnknown = A.score.parts.power?.status === 'unknown' || A.estimate?.power?.blockStrong;
-  const leadD = A.estimate?.power?.lead?.d;
+  const ep = A.estimate?.power || {};
+  const lead = ep.lead;
+  const leadD = lead?.d ?? ep.routeKm;
+  const subName = lead?.name || ep.option?.name || '—';
+  const subKv = lead?.voltageKv ?? ep.option?.kv ?? ep.catalogLead?.voltageKv ?? null;
   return {
     score: snap.score,
     verdict: snap.verdict || A.decision?.feasibility?.outcome,
     power: power100,
     powerUnknown,
     km: leadD != null ? +leadD.toFixed(2) : null,
-    straightKm: A.estimate?.power?.option?.straightKm != null ? +A.estimate.power.option.straightKm.toFixed(2) : null,
+    straightKm: lead?.straightKm ?? ep.option?.straightKm ?? ep.catalogLead?.straightKm ?? null,
+    subName,
+    subKv,
   };
 }
 
 async function siteRow(site) {
-  const rid = site.replayId;
+  const rid = site.replayId || site.id;
   if (!fs.existsSync(path.join(REPLAY, `${rid}.json`))) {
-    return { id: site.id, error: 'missing api-replay — run record-api-replay-coords.mjs', dataSource: site.data };
+    return { id: site.id, error: 'missing api-replay — run record-api-replay-coords.mjs', dataSource: site.data || '—' };
   }
+  const dataSource = site.data || replayDataLabel(rid);
   const { live, analysis } = await buildApiReplayLiveBag(rid);
   setCatalog(false);
   const now = evalRow(live, analysis);
@@ -85,13 +101,17 @@ async function siteRow(site) {
   const powerDelta = road.power - now.power;
   return {
     id: site.id,
-    dataSource: site.data,
+    dataSource,
     scoreNow: now.score,
     scoreRoad: road.score,
     powerNow: now.power,
     powerRoad: road.power,
     kmNow: now.km,
     kmRoad: road.km,
+    subNow: now.subName,
+    subRoad: road.subName,
+    kvNow: now.subKv,
+    kvRoad: road.subKv,
     straightKm: now.straightKm,
     verdictNow: now.verdict,
     verdictRoad: road.verdict,
@@ -125,7 +145,9 @@ const fmtRow = (r) => {
   if (r.roadOver15) notes.push('road >15 km');
   const delta = r.scoreRoad - r.scoreNow;
   const deltaStr = delta > 0 ? `+${delta}` : `${delta}`;
-  return `| ${r.id} | ${r.dataSource} | ${r.scoreNow} | ${r.scoreRoad} | ${deltaStr} | ${r.powerNow} | ${r.powerRoad} | ${r.kmNow ?? '—'} | ${r.kmRoad ?? '—'} | ${r.verdictNow} | ${r.verdictRoad} | ${notes.join('; ') || '—'} |`;
+  const subNow = r.kvNow != null && r.kvNow !== '—' ? `${r.subNow} (${r.kvNow} kV)` : r.subNow;
+  const subRoad = r.kvRoad != null && r.kvRoad !== '—' ? `${r.subRoad} (${r.kvRoad} kV)` : r.subRoad;
+  return `| ${r.id} | ${r.dataSource} | ${r.scoreNow} | ${r.scoreRoad} | ${deltaStr} | ${r.powerNow} | ${r.powerRoad} | ${r.kmNow ?? '—'} | ${r.kmRoad ?? '—'} | ${subNow} | ${subRoad} | ${r.verdictNow} | ${r.verdictRoad} | ${notes.join('; ') || '—'} |`;
 };
 
 const withData = rows.filter((r) => !r.error);
@@ -144,14 +166,15 @@ const lines = [
   '## Score or verdict change (sorted first)',
   '',
 ];
+const hdr = '| Site | Data | Score now | Score road | Δ | Power now | Power road | km now | km road | Substation now | Substation road | Verdict now | Verdict road | Notes |';
+const sep = '|------|------|-----------|------------|---|-----------|------------|--------|---------|----------------|-----------------|-------------|--------------|-------|';
 if (changed.length) {
-  lines.push('| Site | Data | Score now | Score road | Δ | Power now | Power road | km now | km road | Verdict now | Verdict road | Notes |');
-  lines.push('|------|------|-----------|------------|---|-----------|------------|--------|---------|-------------|--------------|-------|');
+  lines.push(hdr, sep);
   for (const r of changed) lines.push(fmtRow(r));
 } else {
   lines.push('_No verdict changes; rows below with |Δ score| > 0 are ordered by magnitude._', '');
 }
-lines.push('', '## All sites with api-replay data', '', '| Site | Data | Score now | Score road | Δ | Power now | Power road | km now | km road | Verdict now | Verdict road | Notes |', '|------|------|-----------|------------|---|-----------|------------|--------|---------|-------------|--------------|-------|');
+lines.push('', '## All sites with api-replay data', '', hdr, sep);
 for (const r of withData) lines.push(fmtRow(r));
 if (missingReplay.length) {
   lines.push('', '## Golden pins — no api-replay file yet', '', '| Site | Data | Notes |', '|------|------|-------|');
