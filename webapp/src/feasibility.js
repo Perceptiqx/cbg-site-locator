@@ -68,6 +68,7 @@ import { mandalFeatureAt } from './mandal-tiles.js';
 import { coverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
+import { districtKeyFromPlace } from './lib/crop-mix-district.js';
 import { provisionalSourceFailures, dataAsOfLabel } from './lib/source-trust.js';
 import { dataDatesFromLive } from './build-info.js';
 import {estimationHTML,automaticSection} from './estimation-ui.js';
@@ -172,8 +173,35 @@ export function mountFeasibility(el, pt, opts = {}) {
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
   let cropMixReady = false;
   let cropMixArm = null;
+  /** `__none__` = load started before district; else district manifest key. */
+  let cropMixStartedKey = null;
+  const cropMixDistrictKey = () => {
+    if (!live.place?.district) return null;
+    return districtKeyFromPlace(live.place.state, live.place.district);
+  };
+  const finishCropMixLoad = (t0) => {
+    if (cropMixArm) clearTimeout(cropMixArm);
+    cropMixArm = null;
+    if (!isActive()) return;
+    cropMixReady = true;
+    if (typeof window !== 'undefined' && t0 != null) {
+      window.__cropMixLoadMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+    }
+    queueRender();
+  };
   const ensureCropMixLoading = () => {
-    if (cropMixReady || cropMixArm != null || !live.place?.district) return;
+    if (cropMixReady) return;
+    const wantKey = cropMixDistrictKey();
+    if (cropMixArm != null) {
+      if (wantKey && cropMixStartedKey === '__none__') {
+        cropMixStartedKey = wantKey;
+        const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        loadCropMix(fetch, live.place).finally(() => finishCropMixLoad(t0));
+      }
+      return;
+    }
+    if (!wantKey && cropMixStartedKey && cropMixStartedKey !== '__none__') return;
+    cropMixStartedKey = wantKey || '__none__';
     cropMixArm = setTimeout(() => {
       if (!cropMixReady && isActive()) {
         cropMixReady = true;
@@ -181,16 +209,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       }
     }, 45_000);
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    loadCropMix(fetch, live.place).finally(() => {
-      if (cropMixArm) clearTimeout(cropMixArm);
-      cropMixArm = null;
-      if (!isActive()) return;
-      cropMixReady = true;
-      if (typeof window !== 'undefined') {
-        window.__cropMixLoadMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
-      }
-      queueRender();
-    });
+    loadCropMix(fetch, live.place).finally(() => finishCropMixLoad(t0));
   };
   let aiErr = '';
   const token = Symbol(); el._token = token;
@@ -324,7 +343,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       paintChecking();
       return;
     }
-    if (!cropMixReady && !deadlinePassed && live.place?.district) {
+    if (!cropMixReady && !deadlinePassed) {
       ensureCropMixLoading();
       paintChecking();
       return;
