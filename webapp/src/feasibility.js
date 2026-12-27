@@ -172,6 +172,26 @@ export function mountFeasibility(el, pt, opts = {}) {
   hydrateLiveFromSnapshots(live, opts.liveSnapshots || savedLiveSnapshots(opts.siteId, pt));
   let cropMixReady = false;
   let cropMixArm = null;
+  const ensureCropMixLoading = () => {
+    if (cropMixReady || cropMixArm != null || !live.place?.district) return;
+    cropMixArm = setTimeout(() => {
+      if (!cropMixReady && isActive()) {
+        cropMixReady = true;
+        queueRender();
+      }
+    }, 45_000);
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    loadCropMix(fetch, live.place).finally(() => {
+      if (cropMixArm) clearTimeout(cropMixArm);
+      cropMixArm = null;
+      if (!isActive()) return;
+      cropMixReady = true;
+      if (typeof window !== 'undefined') {
+        window.__cropMixLoadMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+      }
+      queueRender();
+    });
+  };
   let aiErr = '';
   const token = Symbol(); el._token = token;
   const onFocusPrefs = () => { applyFocusPrefs(); if (isActive()) updateMap(true); };
@@ -290,21 +310,7 @@ export function mountFeasibility(el, pt, opts = {}) {
       return;
     }
     if (!cropMixReady) {
-      if (cropMixArm == null) {
-        cropMixArm = setTimeout(() => {
-          if (!cropMixReady && isActive()) {
-            cropMixReady = true;
-            queueRender();
-          }
-        }, 45_000);
-        loadCropMix(fetch, live.place).finally(() => {
-          if (cropMixArm) clearTimeout(cropMixArm);
-          cropMixArm = null;
-          if (!isActive()) return;
-          cropMixReady = true;
-          queueRender();
-        });
-      }
+      if (live.place?.district) ensureCropMixLoading();
       paintChecking();
       return;
     }
@@ -1218,6 +1224,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   const loadPlace=()=>trackedRetry('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;
     live.place = p;delete live.err.place;loadCensus();
+    ensureCropMixLoading();
     loadIndustries();
     const g = opts.reanalyse && gaFromPlace(p, pt);
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));

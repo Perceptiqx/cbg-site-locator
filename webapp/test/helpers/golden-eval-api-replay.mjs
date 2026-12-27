@@ -84,8 +84,13 @@ function livestockOsmBody(map) {
 /** Replay-backed `live` bag (browser-shaped OSM); optional overlay for bisection tests. */
 export async function buildApiReplayLiveBag(id, overlay = {}) {
   initCatalogs();
-  const fix = loadFixture(id);
   const replay = JSON.parse(fs.readFileSync(path.join(REPLAY, `${id}.json`), 'utf8'));
+  let fix;
+  try {
+    fix = loadFixture(id);
+  } catch {
+    fix = { id, lat: replay.lat, lon: replay.lon, live: {} };
+  }
   const map = new Map(replay.entries.map((e) => [e.k, e.body]));
 
   const manifest = readManifestFromWebRoot(WEB);
