@@ -34,9 +34,13 @@ export function settled(progress, id) {
 export function scoreInputsReady({ progress, live } = {}) {
   if (!SCORE_TASKS.every((id) => scoreTaskSettled(live, id))) return false;
   if (!progress?.tasks?.length) return true;
+  const tracked = new Set((progress.tasks || []).map((t) => t.id));
   return SCORE_TASKS.every((id) => {
+    if (!tracked.has(id)) return true;
     const st = taskState(progress, id);
-    return SETTLED.has(st) || (live?.err?.[id] && !['queued', 'loading'].includes(st));
+    if (SETTLED.has(st)) return true;
+    if (live?.err?.[id] && st !== 'loading' && st !== 'queued') return true;
+    return false;
   });
 }
 
