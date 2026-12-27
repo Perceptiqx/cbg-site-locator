@@ -72,14 +72,7 @@ function wrisStations(results) {
   return [...stations.values()];
 }
 
-/** @internal test hook — skip upstream fetches and score these merged station rows. */
-let _testMergedAll = null;
-export const _test = {
-  setMergedAll(rows) { _testMergedAll = rows; },
-  reset() { _testMergedAll = null; },
-};
-
-function respondGroundwater({
+export function respondGroundwater({
   pt, r, end, start, names, errors, category, wantAP, all,
   wrisFailed = true, nwdpFailed = true, apFailed = false,
 }) {
@@ -145,19 +138,6 @@ async function groundwater(request) {
   const r = Math.min(80, Math.max(5, +new URL(request.url).searchParams.get('r') || 50));
   const near = DISTRICTS.map(d => ({ ...d, d: km(pt, [d.lon, d.lat]) })).filter(d => d.d < r + 80).sort((a, b) => a.d - b.d).slice(0, 3);
   const end = new Date(), start = new Date(end - WINDOW_DAYS * 864e5);
-
-  if (_testMergedAll) {
-    return respondGroundwater({
-      pt, r, end, start,
-      names: [['Telangana', 'Khammam']],
-      errors: [],
-      category: { category: 'Safe', year: 2025 },
-      wantAP: false,
-      all: _testMergedAll,
-      wrisFailed: false,
-      nwdpFailed: false,
-    });
-  }
 
   // Both portals file stations under current or older district names, so query every variant once.
   const names = [...new Map(near.flatMap(d => [d.name, ...(d.alias || [])].map(n => [`${d.state}|${n}`, [d.state, n]]))).values()];

@@ -25,9 +25,10 @@ test('committed snapshot: no persisted age_days; derived at load', () => {
   const pack = normalizeGwWellsPack(raw);
   const withLatest = pack.stations.filter((s) => s.latest?.depth != null);
   assert.ok(withLatest.length > 100);
-  for (const s of withLatest.slice(0, 200)) {
+  for (const s of withLatest) {
     assert.ok(s.latest.t, `missing latest.t on ${s.name}`);
     assert.ok(Number.isFinite(s.age_days), `age_days not derived for ${s.name}`);
+    assert.ok(s.age_days >= 0 && s.age_days <= 400, `age_days out of range for ${s.name}: ${s.age_days}`);
   }
 });
 

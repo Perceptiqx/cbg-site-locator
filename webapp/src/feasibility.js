@@ -46,7 +46,13 @@ import {applyTabPreset} from './map-tab-presets.js';
 import {paintDelta,getGhostPin} from './pin-compare.js';
 import {syncAtlasState, parseAtlasState, pinsEqual} from './map-url-state.js';
 import {setSiteRouteOverlay, stationsFromAnalysis, autoFrameSite, siteCameraMovedSinceFrame, applyRegistryVisibility, getMapMode, MAP_MODE} from './map-modes.js';
-import {groundwaterEstimate} from './estimation.js';
+import {
+  groundwaterEstimate,
+  groundwaterScoreRejectReason,
+  stationsUsableForGroundwaterScore,
+  GW_SNAP_RADIUS_KM,
+  GW_SCORE_MAX_AGE_DAYS,
+} from './estimation.js';
 import {parseFarmRecords} from './land-records.js';
 import {procurementHTML,legacyNapierScoreHTML,landSourcesHTML,competitionHTML,lfomHTML,bookRows,napierVillagesCSV} from './procurement-ui.js';
 import {napierGridForPin} from './napier-grid.js';
@@ -693,8 +699,15 @@ export function mountFeasibility(el, pt, opts = {}) {
       const m = [...yoy].sort((a, b) => a - b)[Math.floor(yoy.length / 2)], deeper = yoy.filter(x => x > 0.3).length;
       out.push(`<p>Across ${yoy.length} wells within ${I.radius} km the water table is ${m >= 0 ? `<b>${n1(m)} m deeper</b>` : `<b>${n1(-m)} m shallower</b>`} than this time last year (median); ${deeper} of ${yoy.length} are more than 0.3 m deeper.</p>`);
     }
-    } else if (live.gwWellsSnap?.fromSnapshot && !(wells.stations || []).some(s => s.latest && !s.qc && s.d <= 25)) {
-      out.push('<p class="muted">No well data within 25 km — regional estimate used.</p>');
+    } else if (live.gwWellsSnap?.fromSnapshot && stationsUsableForGroundwaterScore(wells.stations || []).length === 0) {
+      const within = (wells.stations || []).filter((s) => Number.isFinite(s.d) && s.d <= GW_SNAP_RADIUS_KM);
+      if (!within.length) {
+        out.push(`<p class="muted">No well data within ${GW_SNAP_RADIUS_KM} km — regional estimate used (same rule as Strong cap when no scored wells).</p>`);
+      } else {
+        const reasons = [...new Set(within.map((s) => groundwaterScoreRejectReason(s)).filter(Boolean))];
+        const detail = reasons.length === 1 ? reasons[0] : reasons.join('; ');
+        out.push(`<p class="muted">${within.length} well(s) within ${GW_SNAP_RADIUS_KM} km but none pass scoring (≤${GW_SCORE_MAX_AGE_DAYS}-day readings, valid depth, no QC flag) — ${detail}. Regional estimate used; Strong is capped.</p>`);
+      }
     } else if (live.gwWells) out.push(`<p class="muted">No groundwater station with a usable reading within ${wells.radius_km || I.radius} km.</p>`);
     if (st.length) out.push(`<table class="cmp mini gwt"><thead><tr><th>Station</th><th>km</th><th>Now, m</th><th>Date</th><th title="▼ deeper (falling water table), ▲ shallower; over 30 days, or against the same date last year (1 y)">Change</th></tr></thead><tbody>
       ${st.map(s => s.latest ? `<tr class="${s === best ? 'sel' : ''} ${s.age_days > 120 || s.qc ? 'stale' : ''}" title="${esc(s.qc || (s.shallowest ? `Range ${n1(s.shallowest.depth)}–${n1(s.deepest.depth)} m over ${s.monthly?.length || 0} months` : ''))}"><th>${esc(s.name)}<small> ${esc(SRC_LABEL[s.source] || s.source)}${s.qc ? ' · ⚠ noisy' : ''}</small></th><td>${n1(s.d)}</td><td><b style="color:${depthColor(s.latest.depth)}">${n1(s.latest.depth)}</b></td><td>${fmtDate(s.latest.t, true)}</td><td>${chg(s)}</td></tr>`

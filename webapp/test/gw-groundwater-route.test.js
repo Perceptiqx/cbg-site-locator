@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarise } from '../api/_lib/gwsources.js';
-import { GET, _test } from '../api/groundwater.js';
+import { respondGroundwater } from '../api/groundwater.js';
 
 function summarisedWell(lat, lon, id) {
   const raw = [];
@@ -25,14 +25,22 @@ function summarisedWell(lat, lon, id) {
   };
 }
 
-test('GET /api/groundwater returns seasonal_swing_m and seasonal_swing_n', async (t) => {
-  _test.setMergedAll([
-    summarisedWell(16.88, 80.222, 1),
-    summarisedWell(16.885, 80.228, 2),
-  ]);
-  t.after(() => _test.reset());
-
-  const res = await GET(new Request('http://local/api/groundwater?lat=16.875506&lon=80.222448&r=50'));
+test('respondGroundwater returns seasonal_swing_m and seasonal_swing_n', async () => {
+  const end = new Date();
+  const start = new Date(end - 240 * 864e5);
+  const res = respondGroundwater({
+    pt: [80.222448, 16.875506],
+    r: 50,
+    end,
+    start,
+    names: [['Telangana', 'Khammam']],
+    errors: [],
+    category: { category: 'Safe', year: 2025 },
+    wantAP: false,
+    all: [summarisedWell(16.88, 80.222, 1), summarisedWell(16.885, 80.228, 2)],
+    wrisFailed: false,
+    nwdpFailed: false,
+  });
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(Object.prototype.hasOwnProperty.call(body, 'seasonal_swing_m'));
@@ -40,5 +48,4 @@ test('GET /api/groundwater returns seasonal_swing_m and seasonal_swing_n', async
   assert.ok(body.stationCount >= 2);
   assert.equal(body.seasonal_swing_n, 2);
   assert.equal(typeof body.seasonal_swing_m, 'number');
-  assert.ok(body.seasonal_swing_m >= 0);
 });

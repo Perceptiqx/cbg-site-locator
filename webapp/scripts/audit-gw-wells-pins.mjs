@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadFixture } from '../test/golden/load-fixture.js';
-import { groundwaterEstimate } from '../src/estimation.js';
+import { groundwaterEstimate, groundwaterScoreRejectReason } from '../src/estimation.js';
 import { normalizeGwWellsPack } from '../src/lib/gw-snapshot-normalize.js';
 import { gwFromSnapshot } from '../src/lib/gw-wells-snapshot.js';
 
@@ -41,13 +41,17 @@ function addPin(rows, id, lat, lon, group) {
   const pt = [lon, lat];
   const snap = gwFromSnapshot(pt, SNAP);
   const G = groundwaterEstimate({ stations: snap.stations, category: { category: 'safe' } });
+  const rejects = snap.stations.map((s) => groundwaterScoreRejectReason(s)).filter(Boolean);
   rows.push({
     group, id, lat, lon,
     wellsWithin25: snap.stations.length,
     wellsUsed: G.n,
     depthM: G.depth,
     gwScore: G.score,
-    explain: snap.stations.length > 0 && G.n === 0 ? 'filtered age/qc/depth/d' : null,
+    explain: snap.stations.length > 0 && G.n === 0
+      ? (rejects[0] || 'filtered age/qc/depth/d')
+      : null,
+    rejectReasons: [...new Set(rejects)],
   });
 }
 
