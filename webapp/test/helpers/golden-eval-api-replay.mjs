@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadFixture } from '../golden/load-fixture.js';
 import { evaluateSite } from '../../src/assessment.js';
+import { buildIndex, analyse, gaFromPlace } from '../../src/analysis.js';
 import { setSubstationsCatalog } from '../../src/power-substations.js';
 import { setSubstationsCatalog as setSS } from '../../src/estimation.js';
 import { setGwCategoryData, gwCategoryAt } from '../../src/gw-category.js';
@@ -41,6 +42,28 @@ function replayBody(replayMap, sub) {
   return k ? replayMap.get(k) : null;
 }
 
+function loadLayer(id) {
+  const p = path.join(WEB, 'public/data', `${id}.geojson`);
+  if (!fs.existsSync(p)) return { type: 'FeatureCollection', features: [] };
+  return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+
+function loadApp() {
+  const ga = JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/ga.json'), 'utf8'));
+  const states = JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/states.geojson'), 'utf8')).features || [];
+  return {
+    raw: {
+      ipsv: loadLayer('ipsv'),
+      cng: loadLayer('cng'),
+      cgs: loadLayer('cgs'),
+      mother: loadLayer('mother'),
+      plants: loadLayer('plants'),
+    },
+    states,
+    ga,
+  };
+}
+
 export async function evaluateGoldenWithApiReplay(id) {
   initCatalogs();
   const fix = loadFixture(id);
@@ -73,8 +96,18 @@ export async function evaluateGoldenWithApiReplay(id) {
   if (ind) live.industries = ind;
   const util = replayBody(map, 'kind=utilities');
   if (util) live.utilities = util;
+  const landSpatial = [...map.keys()].find((key) => key.includes('/api/landcover?') && key.includes('spatial=1'));
+  if (landSpatial) {
+    live.land = map.get(landSpatial);
+    delete live.landcoverAtPin;
+  }
+  const flood = replayBody(map, 'kind=flood');
+  if (flood) live.flood = flood;
 
   const pt = [fix.lon, fix.lat];
+  buildIndex(loadApp());
+  const ga = gaFromPlace(place, pt);
+  const analysis = ga ? analyse(pt, ga.code, ga.how) : analyse(pt);
   const cat = gwCategoryAt(fix.lon, fix.lat, { live: live.gw?.category || null });
   if (cat) live.gw = { ...(live.gw || {}), category: cat };
 
@@ -103,12 +136,8 @@ export async function evaluateGoldenWithApiReplay(id) {
   live.gwWellsSnap = { ...gwSnap, fromSnapshot: true, asOf: gwPack.asOf || null };
   live.gw = { ...(live.gw || {}), stations: gwSnap.stations, fromSnapshot: true, snapshotAsOf: gwSnap.snapshotAsOf };
 
-  const A = evaluateSite(
-    { tpd: 15, scoringModel: '9.3.1', pinLandClass: live.landcoverAtPin?.class },
-    live,
-    fix.analysis,
-    null,
-    {},
-  );
+  const rawInputs = { tpd: 15, scoringModel: '9.3.1' };
+  if (Number.isFinite(live.landcoverAtPin?.class)) rawInputs.pinLandClass = live.landcoverAtPin.class;
+  const A = evaluateSite(rawInputs, live, analysis, null, {});
   return { A, snapshot: snapshotAssessment(A), loaderSetback: b.setback };
 }

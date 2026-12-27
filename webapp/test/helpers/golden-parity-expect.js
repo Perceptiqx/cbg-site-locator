@@ -1,6 +1,28 @@
 /**
  * T1.1 3b — exact Node evaluateSite outcomes (fixtures + snapshots). Update only if product changes.
  */
+/** Node api-replay stack (evaluateGoldenWithApiReplay) — UI parity target; not fixture-only GOLDEN_PARITY. */
+export const REPLAY_PARITY = {
+  A: {
+    score: 84,
+    verdict: 'Strong',
+    marginKg: 24.106613694457046,
+    baseCover: 1.62,
+    badCover: 0.78,
+    routeMode: 'trunk',
+    parts100: { economics: 69, offtake: 88, feedstock: 98, water: 84, power: 80 },
+  },
+  Kondapalli: {
+    score: 88,
+    verdict: 'Strong',
+    marginKg: 25.713119541405554,
+    baseCover: 1.61,
+    badCover: 0.79,
+    routeMode: 'trunk',
+    parts100: { economics: 86, offtake: 82, feedstock: 97, water: 84, power: 95 },
+  },
+};
+
 export const GOLDEN_PARITY = {
   A: {
     score: 87,

@@ -8,26 +8,27 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { installSameOriginBypass } from './preview-bypass.js';
+import { waitAssessmentSettled } from './helpers/wait-assessment-settled.js';
 
 const PREVIEW = process.env.PREVIEW_URL || '';
 const SHA = (process.env.M94_SHA || process.env.GITHUB_SHA || 'local').slice(0, 12);
 const OUT = process.env.P1_PERF_DIR || path.join(process.cwd(), 'test-results', 'p1-perf');
 const PIN_A = { name: 'pin-a', lat: 16.883371, lon: 80.249547 };
-/** Extra perf gates: final verdict ≤ 10 s (median of 3 cold opens). */
+const PIN_A_HARIVI = { name: 'pin-a-harivi', lat: 16.875506, lon: 80.222448 };
+/** Final settle = score + verdict stable (not first non-Provisional headline). */
 const PERF_PINS = [
   PIN_A,
+  PIN_A_HARIVI,
   { name: 'tz-174312', lat: 17.4312, lon: 79.1123 },
   { name: 'holdout-h05', lat: 16.1, lon: 77.9 },
 ];
 const RUNS = 3;
 const FINAL_GATE_MS = 10_000;
-/** GitHub → Vercel Preview is noisier than loopback; keep strict gates for local runs. */
-const PREVIEW_REMOTE_CI = !!(process.env.CI && PREVIEW);
-const WARM_PROVISIONAL_GATE_MS = PREVIEW_REMOTE_CI ? 6_000 : 4_000;
-const FINAL_P90_GATE_MS = PREVIEW_REMOTE_CI ? 60_000 : 20_000;
+const WARM_PROVISIONAL_GATE_MS = 4_000;
+const FINAL_P90_GATE_MS = 20_000;
 const VIEWPORTS = [
-  { name: 'desktop', width: 1440, height: 900, mapMs: PREVIEW_REMOTE_CI ? 8_000 : 3_000 },
-  { name: 'phone', width: 390, height: 844, mapMs: PREVIEW_REMOTE_CI ? 8_000 : 5_000 },
+  { name: 'desktop', width: 1440, height: 900, mapMs: 3_000 },
+  { name: 'phone', width: 390, height: 844, mapMs: 5_000 },
 ];
 
 function previewUrl() {
@@ -121,11 +122,7 @@ async function measureOpen(browser, vp, pin, { warmContext } = {}) {
   }, null, { timeout: 30_000 });
   const provisionalMs = Date.now() - tOpen;
 
-  await page.waitForFunction(() => {
-    const h = document.querySelector('[data-feature="decision-verdict"] h1, .m88-peek-verdict');
-    const text = h?.textContent || '';
-    return text && !/Provisional|Checking/i.test(text);
-  }, null, { timeout: 45_000 });
+  await waitAssessmentSettled(page, { timeout: 120_000 });
   const finalMs = Date.now() - tOpen;
 
   const gwBlocked = await page.evaluate(() => {

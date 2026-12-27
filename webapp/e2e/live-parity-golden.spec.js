@@ -1,12 +1,14 @@
 /**
- * T1.1 3c — built app + recorded /api replay + committed OB tiles.
- * Asserts decision UI matches the in-browser evaluateSite() result (map analysis + replay), not offline Node replay.
- * GOLDEN_PARITY constants stay frozen until product owners pick baseline.
+ * T1.1 3c — built app + recorded /api replay + committed OB tiles vs Node (same replay stack).
+ * GOLDEN_PARITY (fixture-only) stays frozen; REPLAY_PARITY documents Node api-replay targets.
  */
 import { test, expect } from '@playwright/test';
 import { gotoDirectSite } from './direct-site-entry.js';
 import { installGoldenFixtureRoutes } from './helpers/golden-fixture-routes.js';
-import { HARD_GATE_KINDS } from '../src/sitescore.js';
+import { waitAssessmentSettled } from './helpers/wait-assessment-settled.js';
+import { evaluateGoldenWithApiReplay } from '../test/helpers/golden-eval-api-replay.mjs';
+import { hardGateBlocksScore } from '../src/sitescore.js';
+import { REPLAY_PARITY } from '../test/helpers/golden-parity-expect.js';
 
 const PINS = [
   { id: 'A', q: '16.875506,80.222448' },
@@ -14,32 +16,6 @@ const PINS = [
   { id: 'Kolleru', q: '16.62,81.2' },
   { id: 'Kondapalli', q: '16.668135,80.544983' },
 ];
-
-async function waitScoreReady(page) {
-  await page.waitForFunction(() => {
-    const root = document.querySelector('[data-feature="decision-verdict"]');
-    const h1 = root?.querySelector('h1')?.textContent?.trim() || '';
-    if (/Checking live sources|Confirming location|could not be confirmed/i.test(h1)) return false;
-    if (/^Provisional\b/i.test(h1)) return false;
-    const gauge = document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num')?.textContent?.trim() || '';
-    const gateFail = /Not feasible/i.test(h1);
-    if (!gateFail && !/^\d+$/.test(gauge)) return false;
-    return h1.length > 0;
-  }, null, { timeout: 180_000 });
-}
-
-async function readBrowserEngine(page) {
-  return page.evaluate(({ hardKinds }) => {
-    const A = window.__atlas?._lastScored;
-    const gates = A?.score?.gates || [];
-    const blocked = gates.some((g) => hardKinds.includes(g.kind)
-      && (g.status === 'pending' || g.status === 'fail' || g.ok === false));
-    return {
-      engineScore: blocked ? null : (A?.score?.score ?? null),
-      outcome: A?.decision?.feasibility?.outcome || A?.decision?.investigate || null,
-    };
-  }, { hardKinds: [...HARD_GATE_KINDS] });
-}
 
 async function readUiAssessment(page) {
   return page.evaluate(() => {
@@ -57,31 +33,31 @@ async function readUiAssessment(page) {
 
 for (const pin of PINS) {
   test(`live-parity fixture replay ${pin.id}`, async ({ page }) => {
+    const node = await evaluateGoldenWithApiReplay(pin.id);
+    const replayExpect = REPLAY_PARITY[pin.id];
+
     const routeCtl = await installGoldenFixtureRoutes(page, pin.id);
     await gotoDirectSite(page, process.env.PREVIEW_URL || '', pin.q);
-    await waitScoreReady(page);
+    await waitAssessmentSettled(page);
 
     routeCtl.assertNoUnhandled();
 
-    const engine = await readBrowserEngine(page);
-    if (engine.engineScore == null) {
-      await expect.poll(async () => readUiAssessment(page).then((u) => u.gauge), {
-        timeout: 90_000,
-        message: `${pin.id} gauge hidden`,
-      }).toMatch(/^—/);
+    const ui = await readUiAssessment(page);
+    const scoreHidden = node.A.score?.gates && hardGateBlocksScore(node.A.score.gates);
+    const nodeScore = node.snapshot.score;
+
+    if (scoreHidden || nodeScore == null) {
+      expect(ui.gauge, `${pin.id} gauge hidden`).toMatch(/^—/);
     } else {
-      await expect.poll(async () => {
-        const u = await readUiAssessment(page);
-        if (/^Provisional\b/i.test(u.headline)) return null;
-        return Number(u.gauge);
-      }, {
-        timeout: 120_000,
-        message: `${pin.id} gauge vs in-browser engine`,
-      }).toBe(engine.engineScore);
+      expect(Number(ui.gauge), `${pin.id} gauge vs Node+api-replay`).toBe(nodeScore);
     }
 
-    const ui = await readUiAssessment(page);
-    const expectedHeadline = engine.outcome === 'Strong' ? 'Strong' : engine.outcome;
+    const outcome = node.A.decision?.feasibility?.outcome || node.snapshot.verdict;
+    const expectedHeadline = outcome === 'Strong' ? 'Strong' : outcome;
     expect(ui.headline, `${pin.id} headline`).toBe(expectedHeadline);
+
+    if (replayExpect && nodeScore != null && !scoreHidden) {
+      expect(nodeScore, `${pin.id} Node vs REPLAY_PARITY anchor`).toBe(replayExpect.score);
+    }
   });
 }

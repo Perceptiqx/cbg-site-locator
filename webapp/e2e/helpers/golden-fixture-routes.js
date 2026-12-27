@@ -41,17 +41,6 @@ function findReplay(replay, method, url) {
   if (method === 'POST' && url.includes('/api/refresh')) {
     return { status: 200, body: { ok: true, skipped: true } };
   }
-  if (method === 'GET' && url.includes('/api/osm')) {
-    const u = new URL(url);
-    const lat = u.searchParams.get('lat');
-    const lon = u.searchParams.get('lon');
-    if (lat != null && lon != null) {
-      for (const [key, val] of replay.entries()) {
-        if (!key.startsWith('GET /api/osm?')) continue;
-        if (key.includes(`lat=${lat}`) && key.includes(`lon=${lon}`)) return val;
-      }
-    }
-  }
   return null;
 }
 
