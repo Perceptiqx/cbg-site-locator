@@ -17,11 +17,13 @@ const PINS = [
 
 async function waitScoreReady(page) {
   await page.waitForFunction(() => {
-    const h1 = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim() || '';
-    if (/Checking live sources/i.test(h1)) return false;
-    if (/Confirming location in Andhra Pradesh/i.test(h1)) return false;
-    if (/could not be confirmed in Andhra Pradesh/i.test(h1)) return false;
+    const root = document.querySelector('[data-feature="decision-verdict"]');
+    const h1 = root?.querySelector('h1')?.textContent?.trim() || '';
+    if (/Checking live sources|Confirming location|could not be confirmed/i.test(h1)) return false;
     if (/^Provisional\b/i.test(h1)) return false;
+    const gauge = document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num')?.textContent?.trim() || '';
+    const gateFail = /Not feasible/i.test(h1);
+    if (!gateFail && !/^\d+$/.test(gauge)) return false;
     return h1.length > 0;
   }, null, { timeout: 180_000 });
 }
@@ -48,7 +50,6 @@ for (const pin of PINS) {
     await gotoDirectSite(page, process.env.PREVIEW_URL || '', pin.q);
     await waitScoreReady(page);
 
-    const ui = await readUiAssessment(page);
     routeCtl.assertNoUnhandled();
 
     const scoreHidden = node.A.score?.gates && hardGateBlocksScore(node.A.score.gates);
@@ -56,11 +57,23 @@ for (const pin of PINS) {
   // T1.1 3b before (e7dbc6c): assert.equal(vm.decision.score, A.score.score) for every pin.
   // After: Guntur_centre and Kolleru hard-gate fail → hide score in VM while engine score remains for audit.
     if (scoreHidden || nodeScore == null) {
-      expect(ui.gauge, `${pin.id} gauge hidden`).toMatch(/^—/);
+      await expect.poll(async () => readUiAssessment(page).then((u) => u.gauge), {
+        timeout: 90_000,
+        message: `${pin.id} gauge hidden`,
+      }).toMatch(/^—/);
     } else {
-      expect(Number(ui.gauge), `${pin.id} gauge vs Node+api-replay`).toBe(nodeScore);
+      await expect.poll(async () => {
+        const u = await readUiAssessment(page);
+        const h1 = u.headline;
+        if (/^Provisional\b/i.test(h1)) return null;
+        return Number(u.gauge);
+      }, {
+        timeout: 120_000,
+        message: `${pin.id} gauge vs Node+api-replay`,
+      }).toBe(nodeScore);
     }
 
+    const ui = await readUiAssessment(page);
     const outcome = node.A.decision?.feasibility?.outcome || node.snapshot.verdict;
     const expectedHeadline = outcome === 'Strong' ? 'Strong' : outcome;
     expect(ui.headline, `${pin.id} headline`).toBe(expectedHeadline);

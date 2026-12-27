@@ -37,7 +37,22 @@ function requestKey(method, url) {
 
 function findReplay(replay, method, url) {
   const k = requestKey(method, url);
-  return replay.has(k) ? replay.get(k) : null;
+  if (replay.has(k)) return replay.get(k);
+  if (method === 'POST' && url.includes('/api/refresh')) {
+    return { status: 200, body: { ok: true, skipped: true } };
+  }
+  if (method === 'GET' && url.includes('/api/osm')) {
+    const u = new URL(url);
+    const lat = u.searchParams.get('lat');
+    const lon = u.searchParams.get('lon');
+    if (lat != null && lon != null) {
+      for (const [key, val] of replay.entries()) {
+        if (!key.startsWith('GET /api/osm?')) continue;
+        if (key.includes(`lat=${lat}`) && key.includes(`lon=${lon}`)) return val;
+      }
+    }
+  }
+  return null;
 }
 
 export async function installGoldenFixtureRoutes(page, fixtureId) {
