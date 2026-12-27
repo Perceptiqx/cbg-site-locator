@@ -1,5 +1,15 @@
 const SETTLED = new Set(['ready', 'partial', 'unavailable', 'skipped']);
 
+/** Static pack, live boot, or saved-site snapshot (string or object). */
+export function pinGwCategory(live) {
+  const boot = live?.gwCategory;
+  if (boot?.category) return boot;
+  const c = live?.gw?.category;
+  if (typeof c === 'string' && c.trim()) return { category: c.trim() };
+  if (c?.category) return c;
+  return null;
+}
+
 export const SCORE_TASKS = ['place', 'land', 'osm', 'buildings', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
 export const MONEY_TASKS = ['place', 'land', 'osm', 'buildings', 'rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
 
@@ -13,7 +23,7 @@ export function settled(progress, id) {
 
 /** Provisional site score once score-part inputs are settled (snapshot wells; live India-WRIS is panel-only). */
 export function scoreInputsReady({ progress, live } = {}) {
-  const cat = !!(live?.gw?.category?.category || live?.gwCategory?.category);
+  const cat = !!pinGwCategory(live)?.category;
   const napier = !!(live?.napierGrid || live?.err?.napierGrid);
   const land = !!(live?.land || live?.err?.land);
   const osm = !!(live?.osm || live?.err?.osm);
@@ -43,7 +53,7 @@ export function stillLoadingLabels(progress, live) {
     place: 'Location', land: 'Land cover', osm: 'Local map', buildings: 'Open Buildings',
     napierGrid: 'Napier tiles', gwWellsSnap: 'Groundwater wells snapshot',
   };
-  if (!(live?.gw?.category?.category || live?.gwCategory?.category)) {
+  if (!pinGwCategory(live)?.category) {
     labels.push('Groundwater category');
   }
   for (const [id, label] of Object.entries(scoreNames)) {

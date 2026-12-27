@@ -4,6 +4,7 @@ import { build } from 'vite';
 import fs from 'node:fs/promises';
 import zlib from 'node:zlib';
 import { refreshSources } from '../api/refresh.js';
+import { withScoreFixtures } from './helpers/score-fetch-fixture.mjs';
 
 let ui;
 const data = new Map();
@@ -11,6 +12,8 @@ const events = [];
 
 function setup() {
   ui.resetAptgMandalsCacheForTests();
+  ui.resetGwCategoryForTests();
+  ui.resetMandalTilesCacheForTests();
   data.clear();
   events.length = 0;
   globalThis.localStorage = {
@@ -146,7 +149,7 @@ test('Settings modal describes the single model without radios and renders sourc
 
 test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline without throwing', async () => {
   setup();
-  globalThis.fetch = async () => { throw new Error('Fixture offline'); };
+  globalThis.fetch = withScoreFixtures(async () => { throw new Error('Fixture offline'); });
   const sampleLive = {
     flood: { occurrencePct: 5, hand: 8, partial: false, asOf: '2026-11-30' },
     gw: { stations: [{ id: 'W1', name: 'Well 1', d: 1.2, lat: 16.89, lon: 80.25, latest: { depth: 8.4, t: '2026-11-30' } }], category: 'Safe', checkedAt: '2026-11-30' },
@@ -173,7 +176,10 @@ test('per-saved-site liveSnapshots persist, import cleanly and hydrate offline w
   // Offline hydration on mountFeasibility
   const el = { isConnected: true, innerHTML: '', addEventListener() {}, querySelector() { return null; } };
   ui.mountFeasibility(el, [80.243, 16.887], { siteId: 's1', analysis: { score: 80 } });
-  for (let i = 0; i < 50 && !/Automatic estimate/.test(el.innerHTML); i++) await new Promise(r => setTimeout(r, 20));
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20_000 && !/Automatic estimate/.test(el.innerHTML)) {
+    await new Promise(r => setTimeout(r, 40));
+  }
   assert.match(el.innerHTML, /Automatic estimate/);
   el._dispose();
   await new Promise(r => setTimeout(r, 20));

@@ -44,6 +44,11 @@ export function setGwCategoryData(pack, mandals) {
   _mandals = mandals;
 }
 
+export function resetGwCategoryForTests() {
+  _pack = null;
+  _mandals = null;
+}
+
 /** Find assessment unit containing [lon, lat]. */
 export function mandalAt(lon, lat, mandals = _mandals) {
   if (!mandals?.features?.length || !Number.isFinite(lon) || !Number.isFinite(lat)) return null;

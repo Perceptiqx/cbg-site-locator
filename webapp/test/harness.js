@@ -1,5 +1,7 @@
 export {mountFeasibility} from '../src/feasibility.js';
 export {resetAptgMandalsCacheForTests} from '../src/lib/aptg-coverage.js';
+export {resetGwCategoryForTests} from '../src/gw-category.js';
+export {resetMandalTilesCacheForTests} from '../src/mandal-tiles.js';
 export {app} from '../src/app.js';
 export {applyPublicSnapshot,renderDataSourcesHTML,showSettings} from '../src/settings.js';
 export {setDraft,siteScenario,persistScenario} from '../src/site-state.js';

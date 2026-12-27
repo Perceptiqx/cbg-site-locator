@@ -81,3 +81,8 @@ export async function mandalFeatureAt(pt, opts = {}) {
   const f = mandalAt(lon, lat, fc);
   return { feature: f, mandals: fc, bytesLoaded, tileIds };
 }
+
+export function resetMandalTilesCacheForTests() {
+  indexCache = null;
+  tileCache.clear();
+}
