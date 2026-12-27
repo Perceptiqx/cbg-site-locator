@@ -120,13 +120,9 @@ export async function buildApiReplayLiveBag(id, overlay = {}) {
   const landSpatial = [...map.keys()].find((key) => key.includes('/api/landcover?') && key.includes('spatial=1'));
   if (landSpatial) {
     live.land = map.get(landSpatial);
-    if (Number.isFinite(fix.live.landcoverAtPin?.class)) {
-      live.landcoverAtPin = { class: fix.live.landcoverAtPin.class };
-    } else {
-      const atPin = coverAt(pt, live.land);
-      if (atPin != null) live.landcoverAtPin = { class: atPin };
-      else delete live.landcoverAtPin;
-    }
+    const atPin = coverAt(pt, live.land);
+    if (atPin != null) live.landcoverAtPin = { class: atPin };
+    else delete live.landcoverAtPin;
   }
   const flood = replayBody(map, 'kind=flood');
   if (flood) live.flood = flood;

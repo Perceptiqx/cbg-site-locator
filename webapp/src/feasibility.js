@@ -323,9 +323,13 @@ export function mountFeasibility(el, pt, opts = {}) {
     if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
     app._lastAnalysis=opts.analysis||app._lastAnalysis;
     app._lastScored=A;
-    try {
-      app._lastLive=JSON.parse(JSON.stringify(live));
-    } catch { app._lastLive=null; }
+    if (typeof window !== 'undefined' && (window.__ATLAS_DUMP_LIVE || window.__ATLAS_E2E)) {
+      try {
+        app._lastLive = JSON.parse(JSON.stringify(live));
+      } catch { app._lastLive = null; }
+    } else {
+      app._lastLive = null;
+    }
     document.dispatchEvent(new CustomEvent('atlas-data-as-of', { detail: { dates: dataDatesFromLive(live) } }));
     // Route overlay: numbered stations = chosen routes[] cascadeStations exactly.
     const tap=opts.analysis?.tapoff?.f;

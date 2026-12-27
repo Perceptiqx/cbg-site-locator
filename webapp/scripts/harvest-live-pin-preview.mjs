@@ -5,6 +5,7 @@
  */
 import { chromium } from 'playwright';
 import { installSameOriginBypass } from '../e2e/preview-bypass.js';
+import { waitAssessmentSettled } from '../e2e/helpers/wait-assessment-settled.js';
 
 const preview = process.env.PREVIEW_URL || '';
 const [, , label = 'pin', coords = '16.875506,80.222448'] = process.argv;
@@ -46,15 +47,7 @@ async function readDecision(page) {
 }
 
 async function waitSettled(page) {
-  await page.waitForFunction(() => {
-    const h1 = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim() || '';
-    const gauge = document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num')?.textContent?.trim() || '';
-    if (/Checking live sources|Confirming location/i.test(h1)) return false;
-    if (/^Provisional\b/i.test(h1)) return false;
-    if (/still loading|Road routes|Industries/i.test(h1)) return false;
-    const scoreReady = /^\d+$/.test(gauge) || gauge.startsWith('—');
-    return h1.length > 3 && (scoreReady || /Not feasible|Outside coverage|Feasible with conditions/i.test(h1));
-  }, null, { timeout: 300_000 });
+  await waitAssessmentSettled(page, { stableMs: 2000, timeout: 300_000 });
 }
 
 const browser = await chromium.launch();
