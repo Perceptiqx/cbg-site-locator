@@ -24,7 +24,7 @@ test('final site score with gwCategory err uses water midpoint', () => {
     land: fix.live.land,
     osm: fix.live.osm,
     napierGrid: fix.live.napierGrid || { cells: [] },
-    buildings: { settled: true, ready: true },
+    rain: {}, soil: {}, flood: {}, utilities: {}, industries: { origin: 'live' },
     gwWellsSnap: { fromSnapshot: true, stations: [] },
     gw: { ...(fix.live.gw || {}), category: null },
     err: { gwCategory: 'Source check timed out after 8 s' },

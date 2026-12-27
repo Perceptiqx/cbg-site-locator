@@ -10,15 +10,16 @@ export function pinGwCategory(live) {
   return null;
 }
 
-export const SCORE_TASKS = ['place', 'land', 'osm', 'buildings', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
-export const MONEY_TASKS = ['place', 'land', 'osm', 'buildings', 'rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
+// Every source that can move the score. Leaving one out makes the score change after it is shown.
+export const SCORE_TASKS = ['place', 'land', 'osm', 'napierGrid', 'gwCategory', 'gwWellsSnap', 'industries', 'utilities', 'rain', 'soil', 'flood'];
+export const MONEY_TASKS = ['place', 'land', 'osm', 'rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
 
 function scoreTaskSettled(live, id) {
   if (!live) return false;
   if (id === 'gwCategory') return !!pinGwCategory(live)?.category || !!live.err?.gwCategory;
-  if (id === 'buildings') return !!(live.buildings?.settled || live.buildings?.ready || live.err?.buildings);
   if (id === 'gwWellsSnap') return !!(live.gwWellsSnap?.fromSnapshot || live.err?.gwWellsSnap);
   if (id === 'napierGrid') return !!(live.napierGrid || live.err?.napierGrid);
+  if (id === 'industries') return live.industries?.origin === 'live' || !!live.err?.industries;
   return !!(live[id] || live.err?.[id]);
 }
 
@@ -30,8 +31,20 @@ export function settled(progress, id) {
   return SETTLED.has(taskState(progress, id));
 }
 
+/** Without the grass grid and the local map a number would be a guess, so none is shown. */
+export function hasCoreInputs(live) {
+  return !!(live?.napierGrid && live?.osm);
+}
+
+/**
+ * The longest a user waits for a first score. After this the page scores with what has arrived,
+ * names what is still loading, and updates once when it lands. A slow public server never holds the page.
+ */
+export const SCORE_DEADLINE_MS = 7000;
+
 /** Site score once every score-path source has data or a final unavailable (not while still loading). */
-export function scoreInputsReady({ progress, live } = {}) {
+export function scoreInputsReady({ progress, live, deadlinePassed = false } = {}) {
+  if (deadlinePassed && hasCoreInputs(live) && live.place) return true;
   if (!SCORE_TASKS.every((id) => scoreTaskSettled(live, id))) return false;
   if (!progress?.tasks?.length) return true;
   const tracked = new Set((progress.tasks || []).map((t) => t.id));
@@ -47,9 +60,8 @@ export function scoreInputsReady({ progress, live } = {}) {
 /** Bankable verdict, loan tester and bank pack wait until money inputs are final. Live well trend is not a money input. */
 export function moneyInputsFinal({ progress, live } = {}) {
   if (!scoreInputsReady({ progress, live })) return false;
-  const keys = ['rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'buildings', 'gwWellsSnap'];
+  const keys = ['rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'gwWellsSnap'];
   return keys.every(k => {
-    if (k === 'buildings') return live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings;
     if (k === 'gwWellsSnap') return live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap;
     return live?.[k] || live?.err?.[k];
   });
@@ -58,7 +70,7 @@ export function moneyInputsFinal({ progress, live } = {}) {
 export function stillLoadingLabels(progress, live) {
   const labels = [];
   const scoreNames = {
-    place: 'Location', land: 'Land cover', osm: 'Local map', buildings: 'Open Buildings',
+    place: 'Location', land: 'Land cover', osm: 'Local map',
     napierGrid: 'Napier tiles', gwWellsSnap: 'Groundwater wells snapshot',
   };
   if (!pinGwCategory(live)?.category && !live?.err?.gwCategory) {
@@ -67,10 +79,6 @@ export function stillLoadingLabels(progress, live) {
   for (const [id, label] of Object.entries(scoreNames)) {
     if (id === 'napierGrid') {
       if (!(live?.napierGrid || live?.err?.napierGrid)) labels.push(label);
-      continue;
-    }
-    if (id === 'buildings') {
-      if (!(live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings)) labels.push(label);
       continue;
     }
     if (id === 'gwWellsSnap') {

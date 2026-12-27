@@ -12,7 +12,6 @@ const OUTCOME = {
   land: { gateKind: 'landuse', gateNotPass: true },
   flood: { gateKind: 'flood', gateNotPass: true },
   routes: { gateKind: 'roadaccess', gateNotPass: true },
-  buildings: { gateKind: 'setback', gateNotPass: true },
   osm: { partLabel: 'Road access', gateKind: 'roadaccess', gateNotPass: true },
   gwCategory: { partLabel: 'Water for the plant' },
   gwWellsSnap: { partLabel: 'Water for the plant' },

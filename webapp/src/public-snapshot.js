@@ -62,10 +62,12 @@ export async function refreshOnStart() {
   const last = store.get('publicSnapshot:v2');
   if (last && Date.now() - Date.parse(last.refreshed_at) < 6 * 3600000) return;
   try {
-    const r = await fetch('api/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const r = await fetch('api/refresh?snapshot=1');
     if (!r.ok) return;
     const s = await r.json();
-    applyPublicSnapshot(s, { persist: s.sources?.some(x => x.status === 'updated') });
-    document.dispatchEvent(new CustomEvent('site-data-refresh'));
+    const updated = !!s.sources?.some(x => x.status === 'updated');
+    applyPublicSnapshot(s, { persist: updated });
+    // Nothing new: do not re-run every source check for the open site.
+    if (updated) document.dispatchEvent(new CustomEvent('site-data-refresh'));
   } catch { /* Bundled/last good data stays usable. Settings exposes retry. */ }
 }

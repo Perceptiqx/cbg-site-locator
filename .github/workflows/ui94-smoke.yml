@@ -1,39 +1,97 @@
-name: UI 9.4-S smoke (preview)
+name: UI 9.4-S smoke
 
-# Honest smoke: wait for the Vercel deployment_status (or PR-head SHA deployment)
-# success URL. No BRANCH_ALIAS. No branch-name gate. Bypass secret required.
+# Two jobs, one run per commit.
+#
+#   local — every push. Builds the app and runs the whole browser suite against `vite preview`
+#           inside this runner (vite.config.js serves api/*.js there). No Vercel function is called.
+#   live  — only when the PR carries the label "ready-for-review". Three site checks and the
+#           speed spec against the real Vercel preview.
+#
+# Do not add a deployment_status trigger: it doubled every run and used up the plan's CPU allowance.
 
 on:
-  deployment_status:
   pull_request:
     branches: [dev]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'webapp/**'
       - '.github/workflows/ui94-smoke.yml'
 
 concurrency:
-  group: ui94-smoke-${{ github.event.pull_request.number || github.event.deployment.sha || github.sha }}
+  # Adding an unrelated label must not cancel a run in progress.
+  group: ui94-smoke-${{ github.event.pull_request.number }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready-for-review') && github.run_id || 'main' }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  deployments: read
+  statuses: read
+  pull-requests: read
+  issues: read
+
 jobs:
-  smoke:
-    # Every PR to dev touching webapp/**, or a successful Preview deployment_status.
-    if: >
-      (github.event_name == 'pull_request') ||
-      (github.event_name == 'deployment_status' &&
-       github.event.deployment_status.state == 'success' &&
-       contains(github.event.deployment.environment, 'Preview'))
+  local:
+    if: github.event.action != 'labeled' || github.event.label.name == 'ready-for-review'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: webapp
     env:
+      CI: '1'
+      PREVIEW_URL: ''
+      M94_SHA: ${{ github.event.pull_request.head.sha }}
+      M94_SHOT_DIR: ${{ github.workspace }}/webapp/test-results/ui94-media
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Node blocking tests (trust, speed, CPU budget)
+        run: node --test test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js test/ci-cpu-budget.test.js
+
+      - name: Browser suite on the local build
+        run: |
+          mkdir -p "$M94_SHOT_DIR/smoke"
+          npx playwright test e2e/pr-t1-blocking.spec.js e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui94-smoke-shots-${{ github.event.pull_request.head.sha }}
+          path: |
+            webapp/test-results/
+            webapp/playwright-report/
+          if-no-files-found: ignore
+
+  live:
+    needs: local
+    if: contains(github.event.pull_request.labels.*.name, 'ready-for-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: webapp
+    env:
+      CI: '1'
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.event.deployment.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Require bypass secret
         run: |
@@ -316,56 +374,21 @@ jobs:
           echo "url=$PREVIEW" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Node blocking tests (PR T1 trust + P1 speed)
-        run: npm test -- test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js
-
-      - name: Run T1 blocking browser tests on preview
-        id: t1_browser
-        continue-on-error: true
+      - name: Three live sites (Pin A, a city centre, one Telangana site)
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
-          CI: '1'
-        run: npx playwright test e2e/pr-t1-blocking.spec.js e2e/live-parity-golden.spec.js e2e/kill-switch-sources.spec.js --reporter=list
+        run: npx playwright test e2e/pr-t1-blocking.spec.js --grep "pin-a|vijayawada-centre|tz-gw-178900" --retries=0 --reporter=list
 
-      - name: Run smoke + entry-paths against preview
-        if: ${{ !cancelled() && steps.preview.outputs.url != '' }}
+      - name: Site-analysis speed
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
-          CI: '1'
-          M94_SHOT_DIR: ${{ github.workspace }}/webapp/test-results/ui94-media
-          M94_SHA: ${{ steps.preview.outputs.sha }}
-        run: |
-          mkdir -p "$M94_SHOT_DIR/smoke"
-          npx playwright test e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
-
-      - name: Run P1 site-analysis speed against preview
-        if: ${{ !cancelled() && steps.preview.outputs.url != '' }}
-        env:
-          PREVIEW_URL: ${{ steps.preview.outputs.url }}
-          CI: '1'
           M94_SHA: ${{ steps.preview.outputs.sha }}
           P1_PERF_DIR: ${{ github.workspace }}/webapp/test-results/p1-perf
         run: |
           mkdir -p "$P1_PERF_DIR"
-          npx playwright test e2e/perf.spec.js --reporter=list
+          npx playwright test e2e/perf.spec.js --retries=0 --reporter=list
 
-      - name: Require T1 browser green
-        if: always() && steps.t1_browser.outcome != 'success'
-        run: |
-          echo "::error::T1 blocking / parity / kill-switch browser step failed (smoke and speed still ran above)."
-          exit 1
-
-      - name: Upload smoke screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui94-smoke-shots-${{ steps.preview.outputs.sha || github.sha }}
-          path: |
-            webapp/test-results/
-            webapp/playwright-report/
-          if-no-files-found: ignore
-
-      - name: Upload P1 perf waterfall
+      - name: Upload speed results
         if: always()
         uses: actions/upload-artifact@v4
         with:

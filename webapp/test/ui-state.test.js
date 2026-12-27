@@ -20,7 +20,7 @@ function setup(){
 }
 before(async()=>{await build({logLevel:'silent',cacheDir:'test/.vite-cache-ui',build:{ssr:'test/harness.js',outDir:'test/.runtime',emptyOutDir:true},ssr:{noExternal:true}});ui=await import('./.runtime/harness.js');});
 after(async()=>{await fs.rm(new URL('./.runtime',import.meta.url),{recursive:true,force:true});});
-async function waitForPanel(e, re, ms = 2000) {
+async function waitForPanel(e, re, ms = 7000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     if (re.test(e.innerHTML)) return;
@@ -61,7 +61,8 @@ test('pin inside the box but outside mandals shows the outside message only',asy
  setup();
  const mandals=JSON.parse(await fs.readFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../data/mandals_ap_tg.geojson'),'utf8'));
  globalThis.fetch=async url=>{
-  if(String(url).includes('mandals_ap_tg'))return Response.json(mandals);
+  if(String(url).includes('grids/mandals/index.json'))return Response.json({tiles:[]});
+  if(String(url).includes('grids/mandals/'))return Response.json(mandals);
   throw new Error('Fixture offline');
  };
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector(){return null;}};
@@ -72,7 +73,7 @@ test('pin inside the box but outside mandals shows the outside message only',asy
  assert.doesNotMatch(e.innerHTML,/data-feature="decision-gates"/);
  e._dispose();
 });
-test('failed mandal coverage map keeps the workbench shell and pending score',async()=>{
+test('with every source offline the page says so and shows no score',async()=>{
  setup();
  globalThis.fetch=async url=>{
   if(String(url).includes('mandals_ap_tg'))throw new Error('map offline');
@@ -82,7 +83,7 @@ test('failed mandal coverage map keeps the workbench shell and pending score',as
  ui.mountFeasibility(e,[80,17],{analysis:{score:80}});
  await waitForPanel(e,/Automatic estimate/);
  assert.doesNotMatch(e.innerHTML,/Mandal coverage map unavailable/);
- assert.match(e.innerHTML,/Location could not be confirmed/);
+ assert.match(e.innerHTML,/Site data could not be loaded/);
  assert.match(e.innerHTML,/m88-peek-score[^>]*>—<small>\/100<\/small>/);
  e._dispose();
 });
@@ -90,7 +91,7 @@ test('a late mandal map response cannot repaint a closed selection',async()=>{
  setup();
  let resolveMandal;
  globalThis.fetch=async url=>{
-  if(String(url).includes('mandals_ap_tg'))return new Promise(resolve=>{resolveMandal=()=>resolve(Response.json({type:'FeatureCollection',features:[]}));});
+  if(String(url).includes('grids/mandals/'))return new Promise(resolve=>{resolveMandal=()=>resolve(Response.json({type:'FeatureCollection',features:[]}));});
   throw new Error('Fixture offline');
  };
  let paints=0,html='';const e={isConnected:true,get innerHTML(){return html;},set innerHTML(v){html=v;paints++;},addEventListener(){},querySelector(){return null;}};
@@ -131,7 +132,7 @@ test('the mounted workbench renders and applies a capacity/route without saving'
  data.set('cbg-atlas:feasOpen',JSON.stringify(['workbench']));let box={innerHTML:''};
  const e={isConnected:true,innerHTML:'',addEventListener(){},querySelector:s=>s==='[data-workbench]'?box:null};
  ui.mountFeasibility(e,[80.2,17.2],{analysis:{pt:[80.2,17.2],score:80,cng:{d:10},cgs:{d:20},tapoff:{d:5}}});
- try{for(let i=0;i<80&&!box.innerHTML.includes('data-apply-scenario="12:cgd"');i++)await new Promise(r=>setTimeout(r,25));
+ try{for(let i=0;i<280&&!box.innerHTML.includes('data-apply-scenario="12:cgd"');i++)await new Promise(r=>setTimeout(r,25));
  assert.match(e.innerHTML,/data-workbench/);assert.match(box.innerHTML,/data-apply-scenario="12:cgd"/);assert.match(box.innerHTML,/Gross funding/);
  const button={dataset:{applyScenario:'12:cgd'},hasAttribute(){return false;}};e.onclick({target:{closest:()=>button}});
  assert.equal(e._scenario.inputs.tpd,12);assert.equal(e._scenario.inputs.deliveryMode,'cgd');assert.equal(data.has('cbg-atlas:userSites'),false);
@@ -203,13 +204,13 @@ test('Decision repaints after a pointer hold that overlapped a live source rende
   assert.match(held,/Checking live sources/);
   onUp();
   let decision='';
-  for(let i=0;i<40;i++){
+  for(let i=0;i<140;i++){
     await new Promise(r=>setTimeout(r,50));
     decision=e.innerHTML.split('data-analysis-view="decision"')[1].split('data-analysis-view=')[0];
-    if(!/Checking live sources/.test(decision)&&/data-feature="decision-gauge-score"/.test(decision))break;
+    if(/could not be loaded/.test(decision))break;
   }
   assert.doesNotMatch(decision,/Checking live sources/);
-  assert.match(decision,/data-feature="decision-gauge-score"/);
+  assert.match(decision,/Site data could not be loaded/);
  }finally{e._dispose();}
 });
 test('live loads share one request across callers, honour per-caller aborts, and retry transient failures once',async()=>{

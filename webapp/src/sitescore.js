@@ -7,7 +7,7 @@
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, FLOOD_MITIGATION, SITE_SCORE_WEIGHTS, SITE_SCORE_SCALES, LAND_USE_GATE } from './config/model-config.js';
 import { MODEL_85_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
-import { setbackGate } from './habitation.js';
+import { watercourseSetbackGate } from './habitation.js';
 import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 import { scaleByPercentiles, assessmentField, locationCostScale, tpdScaleBand } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
@@ -576,25 +576,13 @@ export function siteScore(I) {
     if (I.powerConfirmed) parts.power = { v: 1, short: 'Connection feasibility confirmed', note: 'User confirmed.' };
     else if (options.length) { const b = options.sort((a, b) => a.d - b.d)[0]; parts.power = { v: 0.7 * lin(b.d, 0.2, 12), short: `${b.voltageKv} kV candidate ${b.d.toFixed(1)} km`, note: 'Capacity and sanction unconfirmed.' }; }
   }
-  {
-    const cfg = {
-      km: I.setbackKm ?? HABITATION_SETBACK.km,
-      advisoryKm: HABITATION_SETBACK.advisoryKm ?? HABITATION_SETBACK.km ?? 1.5,
-      regulatoryKm: I.regulatorySetbackKm ?? HABITATION_SETBACK.regulatoryKm ?? 0.3,
-      watercourseKm: HABITATION_SETBACK.watercourseKm ?? 0.1,
-    };
-    const H = I.habitation || { km: I.villageKm, basis: I.setbackBasis || null };
-    gates.push(setbackGate(H, cfg, E.setback, {
-      pt: I.analysis?.pt,
-      osm: I.osm,
-      habitation: I.habitationCells || I.osm?.habitation || null,
-      overture: I.overture || null,
-      settlements: I.overture?.settlements || I.osm?.settlements || null,
-      water: I.osm?.water,
-      wells: I.osm?.wells,
-      buildings: I.buildings,
-    }));
+  // Distance to homes is the site owner's judgement: the app does not measure, score or wait for it.
+  // A recorded field check still decides, and a mapped water course at the pin still stops the site.
+  if (E.setback === 'pass' || E.setback === 'fail') {
+    gates.push({ ok: E.setback === 'pass', kind: 'setback', status: E.setback, severity: E.setback === 'fail' ? 'critical' : null, text: `Distance to homes: your field check says ${E.setback}.` });
   }
+  const water = watercourseSetbackGate({ osm: I.osm });
+  if (water.status === 'fail') gates.push(water);
   if (I.mixValid === false) gates.push({ ok: false, text: 'Feedstock gas shares must total 100% before comparing feasibility or profit.' });
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });
   if (E.offtake && !(I.offtakeCoverage >= 1)) gates.push({ ok: false, text: I.offtakeCoverage === 0 ? 'Confirmed buyer acceptance is zero.' : 'Entered buyer acceptance does not cover full planned output.' });
@@ -608,7 +596,7 @@ export function siteScore(I) {
   if (platform.auto || (platform.floodMitigation && floodG.status !== 'pass')) {
     I._autoFloodPlatform = platform;
   }
-  gates.push(landUseGate(I, I.land || I.estimates?.land || null, LAND_USE_GATE, I.habitation || { km: I.habitationKm, basis: I.habitationBasis }));
+  gates.push(landUseGate(I, I.land || I.estimates?.land || null, LAND_USE_GATE));
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
@@ -617,6 +605,7 @@ export function siteScore(I) {
   const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown'
     || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null)
     || noWells25
+    || gates.some(g => g.kind === 'landUse' && g.classCode === 50 && g.status === 'review') // town centre: never "Strong"
     || pendingHard.length > 0;
   // Midpoint skips null-v parts (power / feedstock unknown). Renormalise only when some present parts are null;
   // incomplete part sets (legacy / missing estimates) keep absolute weights so provisional stays e.g. 35.

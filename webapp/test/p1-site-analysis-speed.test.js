@@ -45,15 +45,15 @@ test('boot constants match feedstock_library.json and share the model object', (
   assert.equal(GAIL_FROM_MODEL, GAIL_OFFTAKE);
 });
 
-test('siteJob limit is 6 concurrent live jobs', async () => {
-  assert.equal(SITE_JOB_LIMIT, 6);
+test('siteJob limit is 10 concurrent live jobs', async () => {
+  assert.equal(SITE_JOB_LIMIT, 10);
   let active = 0, max = 0;
   await Promise.all(Array.from({ length: 12 }, () => siteJob(async () => {
     active++; max = Math.max(max, active);
     await new Promise(r => setTimeout(r, 5));
     active--;
   })));
-  assert.equal(max, 6);
+  assert.equal(max, 10);
 });
 
 test('static files bypass siteJob', async () => {
@@ -106,11 +106,12 @@ test('provisional label appears then disappears when money inputs are final', ()
   const provisional = analysisViewModel(A, {
     progress: loading, scoreReady: true, moneyFinal: false, stillLoading: ['Soil', 'Flood screen'],
   });
-  assert.match(provisional.decision.headline, /Provisional — 2 sources still loading/);
+  assert.doesNotMatch(provisional.decision.headline, /Provisional|loading/i);
+  assert.match(provisional.decision.reason, /Still checking: Soil, Flood screen/);
   assert.ok(provisional.decision.score != null);
   assert.equal(provisional.decision.moneyFinal, false);
   const html = decisionHTML(provisional, A);
-  assert.match(html, /Provisional — 2 sources still loading/);
+  assert.match(html, /Still checking: Soil, Flood screen/);
   assert.match(html, /bank-pack-disabled|disabled/);
   const done = analysisViewModel(A, {
     progress: { ...loading, complete: true, tasks: loading.tasks.map(t => ({ ...t, state: 'ready' })) },
@@ -122,7 +123,7 @@ test('provisional label appears then disappears when money inputs are final', ()
     gw: { category: { category: 'Safe' } },
     gwWellsSnap: { fromSnapshot: true, stations: [] },
     buildings: { ready: true, openBuildings: [] },
-    napierGrid: {}, land: {}, osm: {}, place: {},
+    napierGrid: {}, land: {}, osm: {}, place: {}, rain: {}, soil: {}, flood: {}, utilities: {}, industries: { origin: 'live' },
   };
   assert.ok(scoreInputsReady({ live: scoreLive }));
   assert.equal(moneyInputsFinal({ live: scoreLive }), false);

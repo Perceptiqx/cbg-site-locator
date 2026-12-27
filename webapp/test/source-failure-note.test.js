@@ -24,9 +24,8 @@ test('sourceFailureNote lists all failed engine sources with hints', () => {
 test('moneyInputsFinal when only money sources failed', () => {
   const live = {
     place: {}, land: {}, osm: {}, napierGrid: {}, gw: { category: { category: 'Safe' } },
-    buildings: { settled: true, ready: true },
     gwWellsSnap: { fromSnapshot: true },
-    rain: { ok: true }, soil: {}, flood: {}, livestock: {}, utilities: {}, industries: {}, routes: {},
+    rain: { ok: true }, soil: {}, flood: {}, livestock: {}, utilities: {}, industries: { origin: 'live' }, routes: {},
     err: { rain: 'timeout' },
   };
   assert.equal(scoreInputsReady({ live }), true);

@@ -1,5 +1,5 @@
 // Live site jobs. Static files never enter this queue. Queued work is discarded when the selected pin closes.
-export const SITE_JOB_LIMIT = 6;
+export const SITE_JOB_LIMIT = 10;
 let active = 0;
 const queue = [];
 

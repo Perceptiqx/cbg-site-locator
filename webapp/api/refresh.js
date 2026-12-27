@@ -200,7 +200,35 @@ export async function refreshSources({ probeOperators = false } = {}) {
   };
 }
 
-export async function GET() {
+const SHARED_TTL = 6 * 3600;
+
+/**
+ * GET ?snapshot=1 — the start-up refresh. The answer is the same for every visitor, so the CDN
+ * holds it for six hours instead of each new browser re-running the harvest. Nothing is cached
+ * unless at least one source really updated; a run with failures is held for ten minutes only.
+ */
+async function sharedSnapshot() {
+  try {
+    const value = await runRefresh();
+    const updated = value.sources.some(x => x.status === 'updated');
+    const failed = value.sources.some(x => x.status === 'failed');
+    return json(value, updated ? { cache: failed ? 600 : SHARED_TTL, swr: failed ? 0 : 86400 } : {});
+  } catch (e) {
+    return fail(`Refresh failed: ${e.message}. Existing data retained.`, 502);
+  }
+}
+
+function runRefresh(options) {
+  if (!inflight) {
+    inflight = refreshSources(options)
+      .then(v => { if (v.sources.some(x => x.status === 'updated')) cached = { t: Date.now(), v }; return v; })
+      .finally(() => { inflight = null; });
+  }
+  return inflight;
+}
+
+export async function GET(request) {
+  if (request && new URL(request.url).searchParams.get('snapshot') === '1') return sharedSnapshot();
   return json({
     sources: ['GOBARdhan public locator', 'GOBARdhan public KVKs', 'Megha public GIS (five layers)', 'Derived GA station absorption'],
     snapshotDatasets: ['gobardhan', 'gobardhan_kvks', 'cgd_stations', 'ga_station_absorption'],
@@ -219,12 +247,7 @@ export async function POST(request) {
       const body = await request.clone().json().catch(() => ({}));
       if (body && body.probeOperators === false) probeOperators = false;
     } catch { /* default true */ }
-    if (!inflight) {
-      inflight = refreshSources({ probeOperators })
-        .then(v => { if (v.sources.some(x => x.status === 'updated')) cached = { t: Date.now(), v }; return v; })
-        .finally(() => { inflight = null; });
-    }
-    return json(await inflight);
+    return json(await runRefresh({ probeOperators }));
   } catch (e) {
     return fail(`Refresh failed: ${e.message}. Existing data retained.`, 502);
   }

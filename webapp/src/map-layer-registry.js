@@ -100,18 +100,18 @@ export const SITE_TAB_ALLOW = Object.freeze({
   // No ov-focus-ring — red catchment ring fights the dark-grey 10/25 km rings.
   decision: [
     'sites', 'pipelines', '_rings', '_napierZone',
-    'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
+    'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   money: [
     'sites', 'pipelines', '_rings', '_napierZone',
-    'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
+    'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   // Board 9 Delivery: same + numbered cascade stations.
   site: [
     'sites', 'pipelines', '_rings', '_napierZone',
-    'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
+    'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-hillshade', 'ov-measure', 'ov-sel',
   ],
   supply: [
@@ -123,7 +123,7 @@ export const SITE_TAB_ALLOW = Object.freeze({
   ],
   checks: [
     'sites', '_rings', 'observed_floods',
-    'ov-homes', 'ov-site-route', 'ov-site-stations', 'ov-competitors',
+    'ov-site-route', 'ov-site-stations', 'ov-competitors',
     'ov-focus-ring', 'ov-focus-pts', 'ov-focus-assets',
     'ov-hillshade', 'ov-measure', 'ov-sel',
   ],

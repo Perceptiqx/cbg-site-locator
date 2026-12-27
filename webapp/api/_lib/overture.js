@@ -3,17 +3,20 @@
  * Roads come from OSM snapshot tiles, not Overture.
  */
 import { km } from './util.js';
-import { loadTilesNear } from './tiles.js';
+import { loadTilesNear, loadTileIndex, tilesForPoint } from './tiles.js';
 import { dedupeIndustryLeads, habitationFromGrid } from '../../shared/overture-habitation.js';
 
 const INDUSTRIAL_CAT = /industrial|factory|manufactur|warehouse|plant|mill|workshop|works|quarry|mine|power|fuel|chemical|food|dairy|sugar|oil|poultry|cold.?stor|flour|rice/i;
 
-export async function loadOvertureNear(pt, { radiusKm = 12 } = {}) {
+const NO_TILES = { features: [], step: 'missing', ms: 0 };
+
+/** `habitation: false` skips the 100 m building grid (tens of thousands of cells) for callers that only need places. */
+export async function loadOvertureNear(pt, { radiusKm = 12, habitation: withHabitation = true } = {}) {
   const [places, habitation, settlements] = await Promise.all([
     loadTilesNear('places', pt[0], pt[1], radiusKm),
-    loadTilesNear('habitation', pt[0], pt[1], radiusKm),
+    withHabitation ? loadTilesNear('habitation', pt[0], pt[1], radiusKm) : NO_TILES,
     // Legacy Madhira seed settlements — used only if habitation tiles missing.
-    loadTilesNear('settlements', pt[0], pt[1], radiusKm),
+    withHabitation ? loadTilesNear('settlements', pt[0], pt[1], radiusKm) : NO_TILES,
   ]);
 
   const placeRows = (places.features || []).map(f => {
@@ -58,6 +61,13 @@ export async function loadOvertureNear(pt, { radiusKm = 12 } = {}) {
     }));
 
   const habitPack = habitation.features?.length ? habitation : settlements;
+  // Coverage must read the same whether or not the grid was loaded: an area with habitation
+  // tiles but no listed places is a snapshot with zero leads, not a failed source.
+  let covered = places.step !== 'missing' || habitPack.step !== 'missing';
+  if (!covered && !withHabitation) {
+    const known = new Set((await loadTileIndex())?.layers?.habitation?.tiles || []);
+    covered = tilesForPoint(pt[0], pt[1], radiusKm).some(k => known.has(k));
+  }
   return {
     places: placeRows,
     habitation: habitRows,
@@ -66,7 +76,7 @@ export async function loadOvertureNear(pt, { radiusKm = 12 } = {}) {
     industryLeads,
     habitationNearest: habitationFromGrid(pt, habitRows),
     roadAccess: { km: null, step: 'missing', source: 'OSM road tiles' },
-    step: habitPack.step === 'missing' && places.step === 'missing' ? 'missing' : 'snapshot',
+    step: covered ? 'snapshot' : 'missing',
     ms: (places.ms || 0) + (habitPack.ms || 0),
     source: places.source || habitPack.source || 'Overture Maps',
   };

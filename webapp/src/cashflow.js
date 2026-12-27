@@ -33,15 +33,23 @@ SCENARIOS.stress = { label: 'Combined stress (bad year + subsidy delay + no FOM)
 SCENARIOS.p90 = SCENARIOS.stress;
 
 export function irr(flows) {
-  const npv = r => flows.reduce((s, v, i) => s + v / (1 + r) ** i, 0);
+  // Horner form: one multiply per month. The same value as Σ v/(1+r)^i, without a power call per month.
+  const npv = r => {
+    const f = 1 / (1 + r);
+    let s = 0;
+    for (let i = flows.length - 1; i >= 0; i--) s = s * f + flows[i];
+    return s;
+  };
   // Prefer a non-negative monthly root when multiple IRRs exist (construction draw + ops).
   for (const [lo0, hi0] of [[0, 0.25], [-0.0999, 0.25], [-0.0999, 0]]) {
     let lo = lo0, hi = hi0;
-    const nLo = npv(lo), nHi = npv(hi);
+    let nLo = npv(lo);
+    const nHi = npv(hi);
     if (!(Number.isFinite(nLo) && Number.isFinite(nHi)) || nLo * nHi > 0) continue;
     for (let n = 0; n < 40; n++) {
       const mid = (lo + hi) / 2;
-      if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid;
+      const nMid = npv(mid);
+      if (nLo * nMid <= 0) hi = mid; else { lo = mid; nLo = nMid; }
     }
     const annual = (1 + (lo + hi) / 2) ** 12 - 1;
     // Reject solver-floor artifacts (≈ −70%); treat as no recoverable equity IRR.

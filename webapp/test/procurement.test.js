@@ -58,8 +58,8 @@ test('parcel import retains explicit owner/survey provenance and drops identity/
  assert.ok(p.acres>1);assert.equal(p.record.survey_number,'12/A');assert.equal(p.record.owner_name,'Test owner');assert.equal(JSON.stringify(p).includes('private-'),false);assert.equal(p.areaBasis,'Approximate polygon geometry area');
  assert.throws(()=>parseFarmRecords({type:'Feature',geometry:{type:'Point',coordinates:[180,90]},properties:{acres:1}}));
 });
-test('client siteJob allows six live jobs; server upstream stays at two; cancelled work never runs',async()=>{
- {let active=0,max=0;await Promise.all(Array.from({length:12},()=>siteJob(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,6);}
+test('client siteJob allows ten live jobs; server upstream stays at two; cancelled work never runs',async()=>{
+ {let active=0,max=0;await Promise.all(Array.from({length:12},()=>siteJob(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,10);}
  {let active=0,max=0;await Promise.all(Array.from({length:12},()=>upstream(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,2);}
  const c=new AbortController();c.abort();let ran=false;await assert.rejects(siteJob(()=>{ran=true;},c.signal));assert.equal(ran,false);
 });
@@ -68,12 +68,12 @@ test('land histogram crosswalk respects real bins and rejects incomplete class c
  const a=histogramAreas({histograms:[{min:-.5,max:11.5,counts}]},pt,px,r);assert.ok(Math.abs(a[40]-Math.PI*100)<1);assert.equal(a[20],undefined);
  counts[5]=1;assert.throws(()=>histogramAreas({histograms:[{min:-.5,max:11.5,counts}]},pt,px,r));
 });
-test('annual land provider pins imagery year and fetches rings sequentially',async()=>{
+test('annual land provider pins imagery year and falls back to five ring calls, two at a time',async()=>{
  const original=globalThis.fetch;let active=0,max=0,calls=0;
  globalThis.fetch=async(url,opts)=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,1));active--;
  if(String(url).includes('/query?'))return Response.json({features:[{attributes:{Year:2025}}]});
  const b=Object.fromEntries(opts.body);assert.match(b.mosaicRule,/2025/);const geom=JSON.parse(b.geometry),center=[80.567,17.123],r=km(center,geom.rings[0][0]),px=JSON.parse(b.pixelSize).x,counts=Array(12).fill(0);counts[5]=Math.round(Math.PI*r*r/(px*Math.cos(center[1]*Math.PI/180))**2*1e6);calls++;return Response.json({histograms:[{min:-.5,max:11.5,counts}]});};
- try{const response=await landcover(new Request('https://atlas.test/api/landcover?lat=17.123&lon=80.567'));assert.equal(response.status,200);const data=await response.json();assert.equal(data.year,2025);assert.equal(Object.keys(data.byRadius).length,5);assert.equal(max,1);assert.equal(calls,6);}finally{globalThis.fetch=original;}
+ try{const response=await landcover(new Request('https://atlas.test/api/landcover?lat=17.123&lon=80.567'));assert.equal(response.status,200);const data=await response.json();assert.equal(data.year,2025);assert.equal(Object.keys(data.byRadius).length,5);assert.ok(max<=2);assert.equal(calls,5);}finally{globalThis.fetch=original;}
 });
 test('route matrix makes one provider call and validates destinations before fetching',async()=>{
  const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({code:'Ok',distances:[[14000]],durations:[[1800]],sources:[{distance:0}],destinations:[{distance:0}]});};

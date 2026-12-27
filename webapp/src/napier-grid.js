@@ -1,5 +1,5 @@
 // Prompt B: Napier H3 grid → feedstock need, ring numbers, procurement zone, villages, competition, score inputs.
-import { cellToBoundary, latLngToCell, gridDisk } from 'h3-js';
+import { cellToBoundary, cellToLatLng } from 'h3-js';
 import { km } from './lib/geo.js';
 import { distanceWeight, napierFeedOverlap, statusWeight, competitorPlants, ownProjectSet } from './competition.js';
 import { COMPETITION_RADIUS_KM, NAPIER_MILL_PRICE, NAPIER_T_PER_T_CBG } from './config/model-config.js';
@@ -433,19 +433,11 @@ export async function loadNapierTile(parent, base = '/data/napier') {
 
 /** Parents whose res-5 disk may intersect a radius around the pin. */
 export function parentsNear(pt, radiusKm, index) {
-  const [lon, lat] = pt;
-  const origin = latLngToCell(lat, lon, 5);
-  // res-5 edge ~8 km; disk k ≈ radius/edge + 1
-  const k = Math.max(1, Math.ceil(radiusKm / 8) + 1);
-  let disk;
-  try { disk = new Set(gridDisk(origin, k)); } catch { disk = new Set([origin]); }
-  let parents = (index?.parents || []).filter(p => disk.has(p.parent));
-  if (parents.length) return parents;
-  try {
-    const big = new Set(gridDisk(origin, Math.ceil(radiusKm / 6) + 2));
-    parents = (index?.parents || []).filter(p => big.has(p.parent));
-  } catch { /* ignore */ }
-  return parents;
+  // A res-5 tile reaches about 11 km from its centre; its res-8 children stick out by under 1 km.
+  return (index?.parents || []).filter(p => {
+    const [lat, lon] = cellToLatLng(p.parent);
+    return km(pt, [lon, lat]) <= radiusKm + 13;
+  });
 }
 
 /** Load all cells within road-radius (approx via straight × factor) of the pin. */

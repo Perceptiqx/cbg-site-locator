@@ -9,7 +9,7 @@ function liveAllScoreOk() {
     place: {},
     land: {},
     osm: {},
-    buildings: { settled: true, ready: true },
+    rain: {}, soil: {}, flood: {}, utilities: {}, industries: { origin: 'live' },
     napierGrid: { cells: [] },
     gwCategory: { category: 'Safe' },
     gw: { category: { category: 'Safe' } },

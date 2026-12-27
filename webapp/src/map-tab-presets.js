@@ -16,21 +16,21 @@ export const TAB_PRESETS = {
     label: 'Decision',
     note: 'Pin, rings, zone and chosen route',
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true },
+    overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: true, substations: true },
   },
   money: {
     id: 'money',
     label: 'Money / Route',
     note: 'Tap-off, trunk, numbered cascade stations',
     focus: { land: false, water: false, power: false, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true },
+    overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: true, substations: true },
   },
   site: {
     id: 'site',
     label: 'Delivery',
     note: 'Route access for delivery & site',
     focus: { land: false, water: false, power: true, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true },
+    overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: true, substations: true },
   },
   supply: {
     id: 'supply',
@@ -51,7 +51,7 @@ export const TAB_PRESETS = {
     label: 'Checks',
     note: 'Homes ring, flood, road, canal, substation',
     focus: { land: false, water: true, power: true, livestock: false, focusIndustry: false },
-    overlays: { rings: true, napierLand: false, napierZone: false, homes: true, route: true, substations: true, flood: true, road: true, canal: true },
+    overlays: { rings: true, napierLand: false, napierZone: false, homes: false, route: true, substations: true, flood: true, road: true, canal: true },
   },
 };
 

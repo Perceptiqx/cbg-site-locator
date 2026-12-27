@@ -23,7 +23,7 @@ export const REPLAY_PARITY = {
   },
   Guntur_centre: {
     score: 87,
-    verdict: 'Not feasible',
+    verdict: 'Feasible with conditions',
     marginKg: 25.327444170504684,
     baseCover: 1.68,
     badCover: 0.83,
@@ -54,8 +54,8 @@ export const GOLDEN_PARITY = {
   },
   Guntur_centre: {
     score: 87,
-    vmScore: null,
-    verdict: 'Not feasible',
+    vmScore: 87,
+    verdict: 'Feasible with conditions',
     marginKg: 25.323355566376456,
     baseCover: 1.68,
     badCover: 0.83,

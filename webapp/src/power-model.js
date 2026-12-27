@@ -170,7 +170,7 @@ export function assessPower(I, { option = null, options = null, candidates = {},
   const lead = catalogLead
     ? { name: catalogLead.name, d: catalogLead.roadKm, straightKm: catalogLead.straightKm, voltageKv: catalogLead.voltageKv, sourceUrl: null, sourceDate: null, jurisdiction: 'unverified', kind: 'substation', source: catalogLead.source }
     : option
-      ? { name: option.name, d: option.straightKm, straightKm: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType, source: option.name }
+      ? { name: option.name, d: option.routeKm ?? option.straightKm * K.routeFactor, straightKm: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType, source: option.name }
       : null;
   return {
     value: markUnknown ? null : value,

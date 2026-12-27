@@ -4,7 +4,7 @@
  * Screens must not recompute economics; they read these fields.
  * No HTML / layout here — mockups are the source of truth for copy and structure.
  */
-import { SITE_WEIGHTS, pendingHardGates, hardGateBlocksScore } from '../sitescore.js';
+import { SITE_WEIGHTS, pendingHardGates, HARD_GATE_KINDS } from '../sitescore.js';
 import { CASHFLOW, MARGA_15TPD, PRICE_SCHEMES, STATE_INCENTIVE, UPSIDE_SCENARIO } from '../config/model-config.js';
 import { SCENARIOS } from '../cashflow.js';
 import { crf, economics } from '../engine.js';
@@ -333,10 +333,10 @@ const MOVERS = {
 };
 
 /** Project engine results into plain copy. Optional session data is supplied by the owning panel. */
-const MANDAL_UNCONFIRMED_MSG = 'Location could not be confirmed in Andhra Pradesh or Telangana mandal coverage.';
+const MANDAL_UNCONFIRMED_MSG = 'Site data could not be loaded. Check your connection.';
 const MANDAL_PENDING_MSG = 'Confirming location in Andhra Pradesh and Telangana mandal coverage…';
 
-export function analysisViewModel(A, { place = null, live = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, mandalGate = 'inside', moneyFinal = null, stillLoading = null } = {}) {
+export function analysisViewModel(A, { place = null, live = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, earlyEstimate = false, mandalGate = 'inside', moneyFinal = null, stillLoading = null } = {}) {
   const S = A?.score || {};
   const D = A?.decision || {};
   const C = A?.basisEconomics || A?.economics || {};
@@ -454,10 +454,11 @@ export function analysisViewModel(A, { place = null, live = null, progress = nul
   const moneyReady = moneyFinal == null ? !sourcesIncomplete : !!moneyFinal;
   const loadingList = Array.isArray(stillLoading) ? stillLoading : openSourceTasks.filter(t => t.id !== 'gw').map(t => t.label);
   const provisional = canScore && !moneyReady;
-  const provisionalText = `Provisional — ${loadingList.length} sources still loading${loadingList.length ? `: ${loadingList.join(', ')}` : ''}`;
+  const provisionalText = `Still checking: ${loadingList.join(', ') || 'other sources'}. The score may move slightly.`;
   const scoreSourceCaveat = live && canScore ? sourceFailureNote(live) : null;
   const outcome = D.feasibility?.outcome || D.investigate || null;
-  const pendingVerdict = outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
+  // While sources are still arriving an open check is "still loading", not a finding.
+  const pendingVerdict = !provisional && outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
   const failedGateText = (S.gates || []).find((g) => g.status === 'fail')?.text || null;
   const cannotDecide = canScore && moneyReady && (!D.feasibility || outcome === "CAN'T DECIDE YET");
@@ -469,8 +470,9 @@ export function analysisViewModel(A, { place = null, live = null, progress = nul
     : !canScore ? checkingLabel
     : fails ? 'Not feasible'
     : pendingVerdict ? pendingVerdict
-    : provisional ? provisionalText
     : cannotDecide ? 'Not enough evidence to decide yet.'
+    : earlyEstimate ? 'Early estimate'
+    : provisional ? (band.verdict || band.label || 'Feasible with conditions')
     : (D.feasibility?.headline || band.verdict || band.label || 'Feasible with conditions');
   const gailKg = PRICE_SCHEMES.sync_gail.inrPerMmbtu * PRICE_SCHEMES.sync_gail.mmbtuPerKg;
   const scenarioNames = {
@@ -504,7 +506,8 @@ export function analysisViewModel(A, { place = null, live = null, progress = nul
     || routeRows.find(r => r.id === selectedRouteId)
     || null;
   // Headline site score (single rounded integer); route rows keep their own siteScore.
-  const scoreBlocked = hardGateBlocksScore(S.gates);
+  // A failed check hides the score. An unfinished one is named beside it; it does not hide it.
+  const scoreBlocked = (S.gates || []).some(g => HARD_GATE_KINDS.has(g.kind) && (g.status === 'fail' || g.ok === false));
   const displayScore = !canScore || scoreBlocked || fails ? null : score;
   const displayBand = !canScore || scoreBlocked ? { id: 'unknown', label: checkingLabel, score: null, verdict: checkingLabel } : band;
   const minBase = V.minDscrRequired ?? 1.3;
@@ -566,7 +569,7 @@ export function analysisViewModel(A, { place = null, live = null, progress = nul
       checkingLabel: provisional ? provisionalText : checkingLabel,
       gateFail: fails,
       headline,
-      outcome: !canScore ? null : (D.feasibility?.outcome || D.investigate || null),
+      outcome: !canScore ? null : provisional && !fails ? (band.verdict || band.label || null) : (D.feasibility?.outcome || D.investigate || null),
       reason: mandalGate === 'unconfirmed' ? `${MANDAL_UNCONFIRMED_MSG} Reopen this site to retry.`
         : mandalGate === 'pending' && !canScore ? MANDAL_PENDING_MSG
         : !canScore ? checkingLabel

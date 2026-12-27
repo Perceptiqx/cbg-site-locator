@@ -30,15 +30,11 @@ test('GA residual 0 vs 100 changes only the information flags',()=>{
  assert.equal(gaFlag.kind,'info');assert.match(gaFlag.text,/Mapped GA residual 0 TPD is below planned output 13\.5 TPD/);
  assert.equal(b.d.flags.some(f => /Mapped GA residual/.test(f.text)), false);
 });
-test('a failed setback remains a constraint even when the score is low',()=>{
- // Model 9.0.2: dwelling (building) under CPCB 300 m is critical fail; place-only is amber.
+test('distance to homes never decides by itself; a recorded field check does',()=>{
  const i={...base,analysis:{score:5},napierAble25:50,villageKm:0.2,setbackKm:1.5,habitation:{km:0.2,basis:'building'}};
- assert.equal(decide(siteScore(i),i).title,'Not feasible');
- assert.equal(decide(siteScore(i),i).feasibility.outcome,'Not feasible');
- const pass=siteScore({...i,habitation:{km:1,basis:'place'}});
- assert.equal(pass.gates.find(g=>g.kind==='setback').ok,true);
- const placeAmber=siteScore({...i,habitation:{km:0.15,basis:'place'}});
- assert.equal(placeAmber.gates.find(g=>g.kind==='setback').status,'review');
+ assert.equal(siteScore(i).gates.some(g=>g.kind==='setback'),false);
+ const fail={...i,evidence:{...(i.evidence||{}),setback:'fail'}};
+ assert.equal(decide(siteScore(fail),fail).feasibility.outcome,'Not feasible');
 });
 test('nearby groundwater depth is not substituted for pin water supply',()=>{
  const s=siteScore({...base,waterSupplyM3Day:0,gw:{latest:{depth:2},d:0.5}});assert.equal(s.parts.water,undefined);assert.equal(s.score,null);

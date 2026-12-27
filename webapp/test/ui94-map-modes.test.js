@@ -47,7 +47,7 @@ test('UI 9.4 tab presets exist for Decision / Money / Napier / Insights / Checks
   assert.equal(TAB_PRESETS.supply.overlays.napierZone, true);
   assert.equal(TAB_PRESETS.supply.overlays.napierLand, false, 'Napier land only via toggle');
   assert.equal(TAB_PRESETS.insights.overlays.cropMix, true);
-  assert.equal(TAB_PRESETS.checks.overlays.homes, true);
+  assert.equal(TAB_PRESETS.checks.overlays.homes, false);
   assert.equal(TAB_PRESETS.checks.overlays.substations, true);
 });
 
@@ -62,7 +62,7 @@ test('UI 9.4 Site/Route allow-list hides statewide CNG/fuel/ipsv/napier/buffers'
   for (const id of SITE_ROUTE_FORBIDDEN) {
     assert.equal(allow.has(id), false, `${id} must be hidden on Site/Route`);
   }
-  assert.ok(SITE_TAB_ALLOW.money.includes('ov-homes'));
+  assert.equal(SITE_TAB_ALLOW.money.includes('ov-homes'), false);
   assert.equal(allow.has('cng'), false);
   assert.equal(allow.has('_napierLand'), false);
   assert.equal(allow.has('substations'), false);

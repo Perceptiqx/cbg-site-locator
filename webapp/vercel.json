@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
   "regions": [
     "fra1"
   ],
@@ -46,7 +47,7 @@
       "regions": [
         "bom1"
       ],
-      "includeFiles": "public/data/snapshots/{apiic_utilities.json,ocmms.json,tiles/{places,habitation}/**}"
+      "includeFiles": "public/data/snapshots/{apiic_utilities.json,ocmms.json,tiles/places/**}"
     }
   },
   "headers": [

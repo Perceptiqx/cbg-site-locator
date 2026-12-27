@@ -34,7 +34,7 @@ test('Model 9.0: 1.20 km is advisory pass (not fail); CPCB dwelling fail is 300 
   const base = { analysis: { score: 80 }, tpd: 15, needAcres: 1000, napierAble25: 5000, waterM3Day: 150, waterSupplyM3Day: 150, powerOptions: [{ d: 1, voltageKv: 11, suitable: true }], evidence: {}, villageKm: 1.2, setbackKm: 1.5, habitation: { km: 1.2, basis: 'place' }, flood: { occurrencePct: 0, maxOccurrence500m: 0, hand: 9, drainSource: 'water', drainDistanceKm: 1.5 }, osm: { roads: [{ d: 0.5, class: 'primary' }], parts: { roads: { ok: true } } }, pinLandClass: 40 };
   const S = siteScore(base);
   const gate = S.gates.find(x => x.kind === 'setback');
-  assert.equal(gate.status, 'pass');
+  assert.equal(gate, undefined); // not part of the site score
   assert.notEqual(decide(S, base).feasibility?.outcome, 'Not feasible');
 });
 

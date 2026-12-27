@@ -6,7 +6,6 @@ export const ENGINE_SOURCES = [
   { key: 'place', label: 'Location', liveKey: 'place', errKey: 'place' },
   { key: 'land', label: 'Land cover', liveKey: 'land', errKey: 'land' },
   { key: 'osm', label: 'Local map', liveKey: 'osm', errKey: 'osm' },
-  { key: 'buildings', label: 'Open Buildings', liveKey: 'buildings', errKey: 'buildings' },
   { key: 'napierGrid', label: 'Napier tiles', liveKey: 'napierGrid', errKey: 'napierGrid' },
   { key: 'gwCategory', label: 'Groundwater category', liveKey: 'gwCategory', errKey: 'gwCategory' },
   { key: 'gwWellsSnap', label: 'Groundwater wells snapshot', liveKey: 'gwWellsSnap', errKey: 'gwWellsSnap' },
@@ -56,8 +55,7 @@ function failureHints(live = {}) {
   if (live?.err?.gwCategory) hints.push('water category uses the planning midpoint');
   if (live?.err?.napierGrid) hints.push('Napier sign-up share is unresolved');
   if (live?.err?.land) hints.push('land statistics may be stale or missing');
-  if (live?.err?.osm) hints.push('setback and road-access checks may be incomplete');
-  if (live?.err?.buildings) hints.push('habitation setback uses fallback cells');
+  if (live?.err?.osm) hints.push('road-access check may be incomplete');
   if (live?.err?.rain || live?.err?.soil) hints.push('Napier crop and zone assumptions use defaults');
   if (live?.err?.flood) hints.push('flood screen unresolved');
   if (live?.err?.livestock) hints.push('cow-dung supply share uses defaults');
@@ -84,7 +82,6 @@ export function scoreSourceNote(live = {}) {
 export function dataAsOfLabel(live = {}, modelVersion = '') {
   const dates = [];
   if (live?.gwWellsSnap?.asOf) dates.push(`wells ${live.gwWellsSnap.asOf.slice(0, 10)}`);
-  if (live?.buildings?.fetchedAt) dates.push(`buildings ${String(live.buildings.fetchedAt).slice(0, 10)}`);
   const v = modelVersion ? `Model ${modelVersion}` : 'Model';
   return dates.length ? `${v} · Data as of ${dates.join(' · ')}` : v;
 }

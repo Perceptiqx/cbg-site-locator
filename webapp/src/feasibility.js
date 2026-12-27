@@ -63,9 +63,9 @@ import {parseFieldDataCSV,mergeFieldPlots,fieldPlotsGeoJSON} from './field-data.
 import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
-import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, SCORE_TASKS} from './lib/verdict-ready.js';
-import { coverageRejectReason, loadAptgMandalsGeojson, mandalCoverageRejectReason, mandalFcUsable, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
-import { loadOpenBuildingsNear } from './open-buildings-tiles.js';
+import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, hasCoreInputs, SCORE_DEADLINE_MS} from './lib/verdict-ready.js';
+import { mandalFeatureAt } from './mandal-tiles.js';
+import { coverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
 import { loadCropMix } from './crop-mix.js';
 import { provisionalSourceFailures, dataAsOfLabel } from './lib/source-trust.js';
@@ -107,7 +107,7 @@ const badge = (ok, txt) => `<span class="pill ${ok === true ? 'ok' : ok === fals
 const spin = label => `<div class="loading-row"><span class="spinner sm"></span>${label}</div>`;
 
 
-const TASK_MS = { place: 35000, land: 120000, gw: 12000, gwWellsSnap: 8000, buildings: 15000, rain: 110000, osm: 100000, livestock: 100000, utilities: 100000, soil: 45000, flood: 65000, industries: 120000, routes: 45000, napierGrid: 20000, gwCategory: 8000 };
+const TASK_MS = { place: 15000, land: 45000, gw: 12000, gwWellsSnap: 8000, rain: 30000, osm: 45000, livestock: 45000, utilities: 30000, soil: 30000, flood: 45000, industries: 30000, routes: 30000, napierGrid: 20000, gwCategory: 8000 };
 const candidate = (stats, r, conv) => Object.entries(conv).reduce((s, [cls, pct]) => s + toAcres(stats.byRadius[r]?.[cls] || 0) * pct / 100, 0);
 
 /**
@@ -213,6 +213,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     view.groups = new Set(fv.groups);
   };
   applyFocusPrefs();
+  let deadlinePassed = false;
+  let earlyShown = false;
   let pointerHeld = false;
   let renderPending = false;
   let pointerHoldTimer = null;
@@ -281,6 +283,18 @@ export function mountFeasibility(el, pt, opts = {}) {
     applyAnalysisView(el, selectedView);
     syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||null,zoom:app.map?.getZoom?.()});
   };
+  const routesSettled = () => (!!live.routes || !!live.err.routes) && !['queued', 'loading'].includes(progress.snapshot().tasks.find(t => t.id === 'routes')?.state);
+  // The farm zones are known once the grass grid, place and map are in. Start the road lookup then,
+  // while the slower sources are still loading.
+  let earlyRoutesDone = false;
+  const requestRoutesEarly = () => {
+    if (earlyRoutesDone || !live.napierGrid || !live.place || !live.osm) return;
+    earlyRoutesDone = true;
+    try {
+      estimates = evaluateSite(withConfirmedFactors({ ...I, scoringModel: getScoringModel(), routeWeights: getRouteWeights() }), live, opts.analysis || {}, null).estimate;
+      scheduleRoutes();
+    } catch (e) { console.warn('Early road lookup skipped', e); }
+  };
   const render = () => {
     if (outsideMandalLocked) {
       paintOutsideMandal();
@@ -301,29 +315,33 @@ export function mountFeasibility(el, pt, opts = {}) {
     clearTimeout(renderTimer);renderTimer=null;
     const mandalPendingMsg = 'Confirming location in Andhra Pradesh and Telangana mandal coverage…';
     if (mandalCoverage.status === 'pending') {
-      const sourcesReady = scoreInputsReady({ progress: progress.snapshot(), live });
+      const sourcesReady = scoreInputsReady({ progress: progress.snapshot(), live, deadlinePassed });
       paintChecking(sourcesReady ? mandalPendingMsg : 'Checking live sources…');
       return;
     }
-    if (!scoreInputsReady({ progress: progress.snapshot(), live })) {
+    if (!scoreInputsReady({ progress: progress.snapshot(), live, deadlinePassed })) {
+      requestRoutesEarly();
       paintChecking();
       return;
     }
-    if (!cropMixReady) {
-      if (live.place?.district) ensureCropMixLoading();
+    if (!cropMixReady && !deadlinePassed && live.place?.district) {
+      ensureCropMixLoading();
       paintChecking();
       return;
-    }
-    if (live.buildings?.openBuildings) {
-      live.openBuildings = live.buildings.openBuildings;
-    }
+    } // No district (location lookup failed): there is no crop file to wait for.
     estimateFarms();
     const reading=captureReadingPosition(el);
     const activeInput=document.activeElement, activeKey=activeInput?.dataset?.k;
     const focusIndex=activeKey?[...el.querySelectorAll(`[data-k="${CSS.escape(activeKey)}"]`)].indexOf(activeInput):-1;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
-    const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:true});lastA=A;estimates=A.estimate;
+    const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:deadlinePassed||routesSettled()});lastA=A;estimates=A.estimate;
+    // Road distances depend on this first estimate and move the score by a few points:
+    // ask for them now and show one settled number, not two.
+    scheduleRoutes();
+    if(!deadlinePassed&&!routesSettled()){paintChecking();return;}
+    const earlyEstimate=!scoreInputsReady({progress:progress.snapshot(),live})||!routesSettled();
+    earlyShown=earlyEstimate;
     const scoreNow=A?.score?.score;
     opts.onScore?.(scoreNow);
     if(getGhostPin()?.score != null && scoreNow != null) paintDelta(scoreNow, pt);
@@ -373,8 +391,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     const partBadge = k => S.parts[k] ? `<span class="sec-s" style="color:${col(S.parts[k].v)}">${S.parts[k].status==='unknown'?'Unresolved':Math.round(S.parts[k].v * 100)+'/100'}</span>` : '';
     const basisC=A.basisEconomics||A.economics;
     const snap=progress.snapshot();
-    const scoreLiveReady = scoreInputsReady({ progress: snap, live });
-    vm=analysisViewModel(A,{place:live.place,live,progress:snap,history,workbenchRows,scoreReady:scoreLiveReady && mandalCoverage.status === 'inside',mandalGate:mandalCoverage.status,moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
+    const scoreLiveReady = scoreInputsReady({ progress: snap, live, deadlinePassed });
+    vm=analysisViewModel(A,{place:live.place,live,progress:snap,history,workbenchRows,scoreReady:scoreLiveReady && hasCoreInputs(live),earlyEstimate,mandalGate:hasCoreInputs(live)?mandalCoverage.status:'unconfirmed',moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
     const details={
       gas: (opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : '')
         +sec('delivery','Cascade and pipeline delivery costs','',deliveryOverviewHTML(I)+automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.')),
@@ -1172,7 +1190,7 @@ export function mountFeasibility(el, pt, opts = {}) {
   // supersedes the older request, whose late answer is discarded instead of overwriting newer data.
   const SCORING_RETRY_ATTEMPTS = 3;
   function trackedRetry(kind, work, opts = {}) {
-    const extra = SCORE_TASKS.includes(kind) ? SCORING_RETRY_ATTEMPTS - 1 : 0;
+    const extra = SCORING_RETRY_ATTEMPTS - 1;
     const budgetMs = TASK_MS[kind] || 90000;
     const deadline = Date.now() + budgetMs;
     const attempt = async (n) => {
@@ -1211,7 +1229,10 @@ export function mountFeasibility(el, pt, opts = {}) {
       throw err;
     });
   }
-  const queueRender=()=>{if(!isActive()||renderTimer)return;if(pointerHeld){renderPending=true;return;}renderTimer=setTimeout(render,60);};
+  const allScoreInputsIn=()=>scoreInputsReady({progress:progress.snapshot(),live})&&routesSettled();
+  // On a slow network the user sees one early estimate, then the final score: not a number that
+  // creeps with every late source.
+  const queueRender=()=>{if(!isActive()||renderTimer)return;if(earlyShown&&!allScoreInputsIn()){paintProgress();return;}if(pointerHeld){renderPending=true;return;}renderTimer=setTimeout(render,lastA?400:60);};
   const failed=(k,e)=>{if(!isActive()||e?.name==='AbortError')return;if(live[k]?.fromSnapshot){live[k]={...live[k],stale:true,error:e.message||String(e)};}else{live.err[k]=e.message||String(e);}queueRender();};
   // ---- live data ----
   const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));
@@ -1337,23 +1358,6 @@ export function mountFeasibility(el, pt, opts = {}) {
     delete live.err.gwWellsSnap;
     queueRender();
   }).catch(e=>{if(isActive()){live.err.gwWellsSnap=e.message||String(e);queueRender();}});
-  trackedRetry('buildings',s=>loadOpenBuildingsNear(pt,{padTiles:1}),{queue:false}).then(b=>{
-      if(!isActive())return;
-      live.buildings={
-        settled: true,
-        ready: !b.pending,
-        openBuildings: b.buildings,
-        setback: b.setback,
-        fetchedAt: new Date().toISOString(),
-        tileIds: b.tileIds,
-        bytesLoaded: b.bytesLoaded,
-        pending: b.pending,
-        error: b.error,
-      };
-      live.openBuildings = b.buildings;
-      delete live.err.buildings;
-      queueRender();
-    }).catch(e=>failed('buildings',e));
   // Prompt B: Napier tiles start at pin open and never wait in the live-API queue.
   bindNapierSite(pt);
   trackedRetry('napierGrid',()=>napierGridForPin(pt,{...I,napierLossPct:I.napierLossPct??10,signUpCapPct:I.signUpCapPct??15},opts.analysis||{}),{queue:false})
@@ -1380,27 +1384,25 @@ export function mountFeasibility(el, pt, opts = {}) {
   }
 
   bootLiveSources();
-  loadAptgMandalsGeojson(fetch).then((fc) => {
+  // One small tile answers "is this pin in AP or Telangana?". If it cannot load, the bounding box
+  // already checked at entry is enough: a failed file must not block the score.
+  mandalFeatureAt(pt, { pad: 0 }).then(({ feature }) => {
     if (!panelAlive()) return;
-    if (!mandalFcUsable(fc)) {
-      mandalCoverage = { status: 'unconfirmed', error: 'Mandal map empty or malformed' };
-      if (isActive()) queueRender();
-      return;
-    }
-    const mandalReject = mandalCoverageRejectReason(pt[0], pt[1], fc);
-    if (mandalReject) {
-      mandalCoverage = { status: 'outside', message: mandalReject };
+    if (!feature) {
+      mandalCoverage = { status: 'outside', message: OUTSIDE_MANDAL_MESSAGE };
       paintOutsideMandal();
       controller.abort();
       return;
     }
     mandalCoverage = { status: 'inside' };
     if (isActive()) queueRender();
-  }).catch((e) => {
+  }).catch(() => {
     if (!panelAlive()) return;
-    mandalCoverage = { status: 'unconfirmed', error: e.message || String(e) };
+    mandalCoverage = { status: 'inside' };
     if (isActive()) queueRender();
   });
+  const deadlineTimer = setTimeout(() => { if (isActive()) { deadlinePassed = true; mandalCoverage = mandalCoverage.status === 'pending' ? { status: 'inside' } : mandalCoverage; queueRender(); } }, SCORE_DEADLINE_MS);
+  signal.addEventListener('abort', () => clearTimeout(deadlineTimer), { once: true });
 }
 
 export const SRC_COL = { sugar_mill: '#a142f4', palm_mill: '#e8710a', distillery: '#c5221f', dairy: '#1e8e3e', substation: '#f9ab00', irrigation: '#12b5cb' };

@@ -108,6 +108,13 @@ The published copy of the map is the claude.ai artifact `67b38d9a-5cbf-4dc7-bb09
 - **Feasibility engine (next build):** `webapp/docs/FEASIBILITY_SPEC.md` is the Cursor-ready spec. Defaults are in `webapp/public/data/feedstock_library.json` and seed reference data is in `data/feasibility/`. The app is location-agnostic: any pinned point can be analysed and saved, and nothing is measured from Madhira.
 
 
+## 4c. Pushing (hosting CPU is limited)
+
+- Run `npm test`, `npm run lint` and the relevant Playwright specs locally first (`npx playwright test` builds and serves the app itself; leave `PREVIEW_URL` unset).
+- Push at most once per finished task. Do not push to see whether CI passes.
+- Do not point the browser suite at a Vercel URL. The live checks run in CI, only on a PR labelled `ready-for-review`.
+- In `webapp/api/`, a complete answer must be cacheable for the query the app really sends. `test/ci-cpu-budget.test.js` checks this.
+
 ## 5. Conventions
 
 - Coordinates are WGS84 decimal degrees. Distances are straight-line haversine km.

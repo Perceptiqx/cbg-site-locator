@@ -7,8 +7,6 @@ on:
     paths:
       - 'webapp/src/**'
       - 'webapp/api/**'
-      - 'webapp/public/data/grids/buildings/**'
-      - 'webapp/scripts/verify-buildings-index.mjs'
       - 'webapp/eslint.config.js'
       - 'webapp/package.json'
       - 'webapp/package-lock.json'
@@ -39,9 +37,6 @@ jobs:
 
       - name: ESLint (no-undef + no-unused-vars)
         run: npm run lint
-
-      - name: Open Buildings index + tile files (bitmap deploy gate)
-        run: node scripts/verify-buildings-index.mjs
 
       - name: No golden replay hooks in src/
         run: node scripts/ci-no-golden-app-hooks.mjs

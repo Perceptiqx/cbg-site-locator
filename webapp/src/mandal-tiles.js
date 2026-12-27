@@ -44,10 +44,11 @@ async function loadMandalTile(id) {
   if (tileCache.has(id)) return tileCache.get(id);
   const url = dataUrl(`data/grids/mandals/${id}.json`);
   const res = await siteFetch(url, () => fetch(url));
-  if (!res.ok) {
-    tileCache.set(id, { features: [], bytes: 0, status: res.status });
+  if (res.status === 404) {
+    tileCache.set(id, { features: [], bytes: 0, status: 404 });
     return tileCache.get(id);
   }
+  if (!res.ok) throw new Error(`Mandal tile ${res.status}`);
   const fc = await res.json();
   const bytes = Number(res.headers.get('content-length')) || JSON.stringify(fc).length;
   const pack = { features: fc.features || [], bytes, status: 200 };
