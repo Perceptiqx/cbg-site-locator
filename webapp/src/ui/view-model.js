@@ -503,7 +503,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
     || null;
   // Headline site score (single rounded integer); route rows keep their own siteScore.
   const scoreBlocked = hardGateBlocksScore(S.gates);
-  const displayScore = !canScore || scoreBlocked ? null : score;
+  const displayScore = !canScore || scoreBlocked || fails ? null : score;
   const displayBand = !canScore || scoreBlocked ? { id: 'unknown', label: checkingLabel, score: null, verdict: checkingLabel } : band;
   const minBase = V.minDscrRequired ?? 1.3;
   const minBad = V.minDscrBadYear ?? 1.0;

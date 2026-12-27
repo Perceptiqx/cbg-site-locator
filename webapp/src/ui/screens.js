@@ -78,7 +78,8 @@ export function peekSummaryHTML(vm) {
   const bank = d.bankable || {};
   const ev = d.evidence || {};
   const name = s.placeName || 'Pinned site';
-  const score = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';
+  const failPeek = d.gateFail || d.outcome === 'Not feasible' || d.outcome === 'NOT FEASIBLE';
+  const score = failPeek ? '—' : (fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—');
   const evN = `${num(ev.attached ?? 0)}/${num(ev.total ?? 11)}`;
   // Board 10 peek: name, score, margin, bankable, evidence (Pin A → 0/11).
   // role=button: tap/Enter raises peek → half so tabs become reachable on phone.
@@ -253,9 +254,9 @@ export function decisionHTML(vm, A) {
   const siteChip = fail ? chip('Site · Not feasible', scoreBand(0)) : chip(`Site · ${d.siteVerdict?.label || b.label}`, chipBand);
   const bankChip = chip(`Bankable · ${bank.label || 'Not tested'}`, bank.band || scoreBand(null));
   const closeChip = chip(n ? `${many(n, 'thing')} to close` : 'Nothing open', scoreBand(n ? 50 : 100));
-  const scoreDisplay = fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—';
+  const scoreDisplay = fail ? '—' : (fin(d.score) ? (Number.isInteger(d.score) ? num(d.score) : num(d.score, 1)) : '—');
   const gauges = `<div class="m88-gauges" data-feature="decision-gauges">
-    <div data-feature="decision-score-ring">${gaugeHTML('decision-gauge-score', 'Site score', scoreDisplay, fail ? 100 : (fin(d.score) ? d.score : 0), b, 'out of 100')}</div>
+    <div data-feature="decision-score-ring">${gaugeHTML('decision-gauge-score', 'Site score', scoreDisplay, fail ? 0 : (fin(d.score) ? d.score : 0), b, 'out of 100')}</div>
     ${gaugeHTML('decision-gauge-bankable', 'Bankable', esc(bank.ok ? 'Yes' : (bank.label === 'Not tested' ? '—' : 'No')), bank.ok ? 100 : (fin(bank.baseCover) ? Math.min(100, (bank.baseCover / (bank.minBase || 1.3)) * 100) : 0), bank.band || scoreBand(null), esc(bank.reason || ''))}
     ${gaugeHTML('decision-gauge-confidence', 'Data confidence', fin(confPct) ? `${num(confPct, 0)}%` : '—', confPct, scoreBand(confPct), `Confirmed ${num(conf.confirmed, 0)}% · Mapped ${num(conf.mapped, 0)}% · Estimate ${num(conf.estimate, 0)}%`)}
     ${gaugeHTML('decision-gauge-evidence', 'Evidence', `<span data-evidence-ratio="${num(evAttached)}/${num(evTotal)}">${num(evAttached)}/${num(evTotal)}</span>`, evTotal ? 100 * evAttached / evTotal : 0, scoreBand(evTotal ? 100 * evAttached / evTotal : null), 'proofs attached')}

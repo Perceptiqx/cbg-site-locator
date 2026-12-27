@@ -1,0 +1,406 @@
+{
+  "pinCount": 32,
+  "badCount": 1,
+  "rows": [
+    {
+      "group": "golden",
+      "id": "A",
+      "lat": 16.875506,
+      "lon": 80.222448,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 4.9,
+      "gwScore": 0.83675,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Adilabad",
+      "lat": 19.680235,
+      "lon": 78.575677,
+      "wellsWithin25": 13,
+      "wellsUsed": 8,
+      "depthM": 8.71,
+      "gwScore": 0.81575,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Anantapur",
+      "lat": 14.658035,
+      "lon": 77.542317,
+      "wellsWithin25": 20,
+      "wellsUsed": 8,
+      "depthM": 8.76,
+      "gwScore": 0.811375,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "golden",
+      "id": "Guntur",
+      "lat": 16.346835,
+      "lon": 80.465608,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 2.44,
+      "gwScore": 0.8557666666666667,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Guntur_centre",
+      "lat": 16.3067,
+      "lon": 80.4365,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 2.94,
+      "gwScore": 0.8528441666666666,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Kadiri",
+      "lat": 14.119735,
+      "lon": 78.130096,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 5.58,
+      "gwScore": 0.8359916666666667,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "golden",
+      "id": "Khammam",
+      "lat": 17.207435,
+      "lon": 80.092168,
+      "wellsWithin25": 4,
+      "wellsUsed": 4,
+      "depthM": 2.85,
+      "gwScore": 0.8368083333333334,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Kolleru",
+      "lat": 16.62,
+      "lon": 81.2,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 8.98,
+      "gwScore": 0.8148166666666667,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "golden",
+      "id": "Kondapalli",
+      "lat": 16.668135,
+      "lon": 80.544983,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 3.88,
+      "gwScore": 0.8464333333333334,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Korutla",
+      "lat": 18.846035,
+      "lon": 78.683964,
+      "wellsWithin25": 4,
+      "wellsUsed": 4,
+      "depthM": 6.55,
+      "gwScore": 0.8317333333333333,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Madhira",
+      "lat": 16.880135,
+      "lon": 80.374899,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 4.22,
+      "gwScore": 0.8438666666666667,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Nellore",
+      "lat": 14.434735,
+      "lon": 80.040293,
+      "wellsWithin25": 22,
+      "wellsUsed": 8,
+      "depthM": 11.24,
+      "gwScore": 0.8044566666666666,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Shaligouraram",
+      "lat": 17.324535,
+      "lon": 79.43092,
+      "wellsWithin25": 14,
+      "wellsUsed": 8,
+      "depthM": 3.94,
+      "gwScore": 0.8394916666666667,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Suryapet",
+      "lat": 17.196635,
+      "lon": 79.608772,
+      "wellsWithin25": 11,
+      "wellsUsed": 8,
+      "depthM": 8.54,
+      "gwScore": 0.8201833333333333,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "golden",
+      "id": "Tandur",
+      "lat": 17.233135,
+      "lon": 77.605757,
+      "wellsWithin25": 11,
+      "wellsUsed": 8,
+      "depthM": 16.86,
+      "gwScore": 0.7716500000000001,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "golden",
+      "id": "Tiruvuru",
+      "lat": 17.119735,
+      "lon": 80.590803,
+      "wellsWithin25": 18,
+      "wellsUsed": 8,
+      "depthM": 4,
+      "gwScore": 0.8466666666666667,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "city",
+      "id": "Vijayawada_centre",
+      "lat": 16.5062,
+      "lon": 80.648,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 9.94,
+      "gwScore": 0.8059499999999999,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "city",
+      "id": "Guntur_centre",
+      "lat": 16.3067,
+      "lon": 80.4365,
+      "wellsWithin25": 24,
+      "wellsUsed": 8,
+      "depthM": 2.94,
+      "gwScore": 0.8528441666666666,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "city",
+      "id": "Warangal_centre",
+      "lat": 17.9784,
+      "lon": 79.5941,
+      "wellsWithin25": 12,
+      "wellsUsed": 8,
+      "depthM": 8.9,
+      "gwScore": 0.818025,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "city",
+      "id": "Tirupati_centre",
+      "lat": 13.6288,
+      "lon": 79.4192,
+      "wellsWithin25": 23,
+      "wellsUsed": 8,
+      "depthM": 10.75,
+      "gwScore": 0.8072916666666666,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "city",
+      "id": "perf-tz",
+      "lat": 17.4312,
+      "lon": 79.1123,
+      "wellsWithin25": 14,
+      "wellsUsed": 8,
+      "depthM": 5.37,
+      "gwScore": 0.8386166666666667,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H01",
+      "lat": 15.912,
+      "lon": 79.62,
+      "wellsWithin25": 20,
+      "wellsUsed": 8,
+      "depthM": 4.23,
+      "gwScore": 0.842875,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H02",
+      "lat": 14.2,
+      "lon": 77.35,
+      "wellsWithin25": 14,
+      "wellsUsed": 8,
+      "depthM": 29.3,
+      "gwScore": 0.6877666666666666,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "holdout",
+      "id": "H03",
+      "lat": 18.95,
+      "lon": 78.1,
+      "wellsWithin25": 13,
+      "wellsUsed": 8,
+      "depthM": 8.19,
+      "gwScore": 0.7950124999999999,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "holdout",
+      "id": "H04",
+      "lat": 17.55,
+      "lon": 81.2,
+      "wellsWithin25": 8,
+      "wellsUsed": 8,
+      "depthM": 4.5,
+      "gwScore": 0.84375,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H05",
+      "lat": 16.1,
+      "lon": 77.9,
+      "wellsWithin25": 5,
+      "wellsUsed": 5,
+      "depthM": 8.47,
+      "gwScore": 0.8205916666666666,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H06",
+      "lat": 19.2,
+      "lon": 79.8,
+      "wellsWithin25": 1,
+      "wellsUsed": 0,
+      "depthM": 20,
+      "gwScore": 0.6950000000000001,
+      "explain": "QC flag (noisy: many readings rejected)",
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "holdout",
+      "id": "H07",
+      "lat": 13.1,
+      "lon": 78.6,
+      "wellsWithin25": 20,
+      "wellsUsed": 8,
+      "depthM": 19.92,
+      "gwScore": 0.7532166666666666,
+      "explain": null,
+      "rejectReasons": [
+        "QC flag (noisy: many readings rejected)"
+      ]
+    },
+    {
+      "group": "holdout",
+      "id": "H08",
+      "lat": 17.208,
+      "lon": 79.017,
+      "wellsWithin25": 16,
+      "wellsUsed": 8,
+      "depthM": 6.62,
+      "gwScore": 0.8217583333333334,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H09",
+      "lat": 15.4,
+      "lon": 80.1,
+      "wellsWithin25": 13,
+      "wellsUsed": 8,
+      "depthM": 3.4,
+      "gwScore": 0.8485916666666666,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H10",
+      "lat": 14.224,
+      "lon": 79.37,
+      "wellsWithin25": 20,
+      "wellsUsed": 8,
+      "depthM": 35.14,
+      "gwScore": 0.6650166666666667,
+      "explain": null,
+      "rejectReasons": []
+    },
+    {
+      "group": "holdout",
+      "id": "H11",
+      "lat": 17.90395,
+      "lon": 80.132822,
+      "wellsWithin25": 1,
+      "wellsUsed": 1,
+      "depthM": 3.44,
+      "gwScore": 0.8492916666666667,
+      "explain": null,
+      "rejectReasons": []
+    }
+  ]
+}
