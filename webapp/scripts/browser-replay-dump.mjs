@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 /** One pin: fixture replay in browser → dump _lastScored vs ui. */
 import { chromium } from 'playwright';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installGoldenFixtureRoutes } from '../e2e/helpers/golden-fixture-routes.js';
+import { waitAssessmentSettled } from '../e2e/helpers/wait-assessment-settled.js';
+import { clearUiPrefs, waitAtlas, waitAnalysisOpen } from '../e2e/direct-site-entry.js';
+import { installSameOriginBypass } from '../e2e/preview-bypass.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '..');
@@ -12,50 +16,64 @@ const BASE = process.env.PREVIEW_URL || `http://127.0.0.1:${PORT}`;
 
 const pin = process.argv[2] || 'Kondapalli';
 const q = process.argv[3] || '16.668135,80.544983';
+const outPath = process.argv[4] || '';
 
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const mark = () => {
+      window.__cbgAtlas = window.__cbgAtlas || {};
+      window.__cbgAtlas.basemapTilesLoaded = true;
+    };
+    mark();
+    document.addEventListener('DOMContentLoaded', mark);
+    setInterval(mark, 500);
+  });
+  await installSameOriginBypass(page);
+  await clearUiPrefs(page);
   await installGoldenFixtureRoutes(page, pin);
   const url = new URL(BASE);
   url.searchParams.set('site', q);
-  await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  await page.waitForFunction(
-    () => !!(window.__atlas?.map && window.__cbgAtlas?.basemapTilesLoaded),
-    null,
-    { timeout: 120_000 },
-  );
-  await page.locator('#panel.open .m88-shell, #panel.open .m88-peek').first()
-    .waitFor({ state: 'attached', timeout: 120_000 });
+  await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await waitAtlas(page);
+  await waitAnalysisOpen(page);
 
-  await page.waitForFunction(() => {
-    const h = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim() || '';
-    if (/Checking|Confirming|Provisional/i.test(h)) return false;
-    const gauge = document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num')?.textContent?.trim() || '';
-    return h.length > 0 && (/^\d+$/.test(gauge) || /Not feasible/i.test(h));
-  }, null, { timeout: 180_000 });
+  await waitAssessmentSettled(page, { timeout: 180_000 });
 
-  const dump = await page.evaluate(() => {
+  const payload = await page.evaluate(() => {
     const A = window.__atlas?._lastScored;
     const analysis = window.__atlas?._lastAnalysis;
+    const live = window.__atlas?._lastLive;
     const econ = A?.basisEconomics || A?.economics;
+    const inv = A?.investment || {};
+    const parts100 = {};
+    for (const k of ['economics', 'offtake', 'feedstock', 'water', 'power']) {
+      const p = A?.score?.parts?.[k];
+      if (p) parts100[k] = Math.round((p.v ?? 0) * 100);
+    }
     return {
-      score: A?.score?.score,
-      verdict: A?.decision?.feasibility?.outcome,
-      marginKg: econ?.marginKg,
-      routeMode: A?.basisRoute?.mode,
-      parts100: A?.score?.parts?.map((p) => ({ id: p.id, v: p.score100 })),
-      ga: analysis?.ga?.code,
-      tapoffD: analysis?.tapoff?.d,
-      liveKeys: Object.keys(window.__atlas?._lastLive || {}),
-      routesN: window.__atlas?._lastLive?.routes?.routes?.length,
-      osmRoads: window.__atlas?._lastLive?.osm?.roads?.length,
-      landClass: window.__atlas?._lastLive?.landcoverAtPin?.class,
-      headline: document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim(),
-      gauge: document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num')?.textContent?.trim(),
+      engine: {
+        score: A?.score?.score,
+        verdict: A?.decision?.feasibility?.outcome,
+        marginKg: econ?.marginKg,
+        routeMode: A?.score?.parts?.offtake?.gail?.mode || A?.basisRoute?.mode,
+        baseCover: inv.baseDebtCover ?? inv.scenarios?.base?.minDscr,
+        badCover: inv.badYearDebtCover ?? inv.scenarios?.downside?.minDscrPostRamp,
+        parts100,
+      },
+      analysis,
+      live,
+      ui: {
+        headline: document.querySelector('[data-feature="decision-verdict"] h1')?.textContent?.trim(),
+        gauge: document.querySelector('[data-feature="decision-gauge-score"] strong.m88-num')?.textContent?.trim(),
+      },
     };
   });
-  console.log(JSON.stringify({ pin, base: BASE, dump }, null, 2));
+  const out = { pin, base: BASE, ...payload };
+  const text = JSON.stringify(out, null, 2);
+  if (outPath) fs.writeFileSync(outPath, text);
+  else console.log(text);
   await browser.close();
 }
 

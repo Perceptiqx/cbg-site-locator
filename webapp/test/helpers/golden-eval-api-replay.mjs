@@ -14,7 +14,9 @@ import { setCropMixData } from '../../src/crop-mix.js';
 import { snapshotAssessment } from './golden-parity-expect.js';
 import { resolveCropMixDistrict } from '../../src/lib/crop-mix-district.js';
 import { readManifestFromWebRoot } from '../../scripts/lib/crop-mix-district-node.js';
-import { GET as osmGET } from '../../api/osm.js';
+import { osmAroundFromApiBody, livestockFromApiBody } from '../../src/live/osm-api-transform.js';
+import { mergeUtilities } from '../../src/live/industries.js';
+import { coverAt } from '../../src/land-intelligence.js';
 import { gwFromSnapshot, setGwWellsSnapshot } from '../../src/lib/gw-wells-snapshot.js';
 import { normalizeGwWellsPack } from '../../src/lib/gw-snapshot-normalize.js';
 
@@ -64,7 +66,23 @@ function loadApp() {
   };
 }
 
-export async function evaluateGoldenWithApiReplay(id) {
+function replayOsmKeys(map) {
+  return [...map.keys()].filter((k) => k.startsWith('GET /api/osm?'));
+}
+
+function mainOsmBody(map) {
+  const keys = replayOsmKeys(map);
+  const k = keys.find((key) => !key.includes('parts=livestock')) || keys[0];
+  return k ? map.get(k) : null;
+}
+
+function livestockOsmBody(map) {
+  const k = replayOsmKeys(map).find((key) => key.includes('parts=livestock'));
+  return k ? map.get(k) : null;
+}
+
+/** Replay-backed `live` bag (browser-shaped OSM); optional overlay for bisection tests. */
+export async function buildApiReplayLiveBag(id, overlay = {}) {
   initCatalogs();
   const fix = loadFixture(id);
   const replay = JSON.parse(fs.readFileSync(path.join(REPLAY, `${id}.json`), 'utf8'));
@@ -81,6 +99,8 @@ export async function evaluateGoldenWithApiReplay(id) {
   setCropMixData({ ...core, rows, _district: key, _missingDistrictFile: missing });
 
   let live = { ...fix.live };
+  delete live.osm;
+  delete live.livestock;
   const gwApi = replayBody(map, '/api/groundwater');
   if (gwApi) live.gw = { ...gwApi, category: gwApi.category || live.gw?.category };
   const r = replayBody(map, 'POST /api/routes');
@@ -96,15 +116,20 @@ export async function evaluateGoldenWithApiReplay(id) {
   if (ind) live.industries = ind;
   const util = replayBody(map, 'kind=utilities');
   if (util) live.utilities = util;
+  const pt = [fix.lon, fix.lat];
   const landSpatial = [...map.keys()].find((key) => key.includes('/api/landcover?') && key.includes('spatial=1'));
   if (landSpatial) {
     live.land = map.get(landSpatial);
-    delete live.landcoverAtPin;
+    if (Number.isFinite(fix.live.landcoverAtPin?.class)) {
+      live.landcoverAtPin = { class: fix.live.landcoverAtPin.class };
+    } else {
+      const atPin = coverAt(pt, live.land);
+      if (atPin != null) live.landcoverAtPin = { class: atPin };
+      else delete live.landcoverAtPin;
+    }
   }
   const flood = replayBody(map, 'kind=flood');
   if (flood) live.flood = flood;
-
-  const pt = [fix.lon, fix.lat];
   buildIndex(loadApp());
   const ga = gaFromPlace(place, pt);
   const analysis = ga ? analyse(pt, ga.code, ga.how) : analyse(pt);
@@ -127,7 +152,14 @@ export async function evaluateGoldenWithApiReplay(id) {
   const b = await tiles.loadOpenBuildingsNear(pt, { padTiles: 1 });
   globalThis.fetch = origFetch;
 
-  live.osm = live.osm || await osmGET(new Request(`http://local/api/osm?lat=${fix.lat}&lon=${fix.lon}`)).then((res) => res.json());
+  const osmRaw = mainOsmBody(map);
+  if (!osmRaw) throw new Error(`Missing main /api/osm replay for ${id}`);
+  let osm = osmAroundFromApiBody(osmRaw);
+  if (util) osm = mergeUtilities(osm, util);
+  live.osm = osm;
+  const lsRaw = livestockOsmBody(map);
+  if (lsRaw) live.livestock = livestockFromApiBody(lsRaw);
+
   live.buildings = { settled: true, ready: !b.pending, setback: b.setback, openBuildings: b.buildings };
   live.openBuildings = b.buildings;
 
@@ -136,8 +168,13 @@ export async function evaluateGoldenWithApiReplay(id) {
   live.gwWellsSnap = { ...gwSnap, fromSnapshot: true, asOf: gwPack.asOf || null };
   live.gw = { ...(live.gw || {}), stations: gwSnap.stations, fromSnapshot: true, snapshotAsOf: gwSnap.snapshotAsOf };
 
+  return { fix, live: { ...live, ...overlay }, analysis, pt, map };
+}
+
+export async function evaluateGoldenWithApiReplay(id) {
+  const { fix, live, analysis, pt } = await buildApiReplayLiveBag(id);
   const rawInputs = { tpd: 15, scoringModel: '9.3.1' };
   if (Number.isFinite(live.landcoverAtPin?.class)) rawInputs.pinLandClass = live.landcoverAtPin.class;
   const A = evaluateSite(rawInputs, live, analysis, null, {});
-  return { A, snapshot: snapshotAssessment(A), loaderSetback: b.setback };
+  return { A, snapshot: snapshotAssessment(A) };
 }

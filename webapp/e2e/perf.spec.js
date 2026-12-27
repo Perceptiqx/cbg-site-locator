@@ -122,8 +122,8 @@ async function measureOpen(browser, vp, pin, { warmContext } = {}) {
   }, null, { timeout: 30_000 });
   const provisionalMs = Date.now() - tOpen;
 
-  await waitAssessmentSettled(page, { timeout: 120_000 });
-  const finalMs = Date.now() - tOpen;
+  const settle = await waitAssessmentSettled(page, { timeout: 120_000, navStartMs: tOpen });
+  const finalMs = settle.lastChangeMs ?? (Date.now() - tOpen);
 
   const gwBlocked = await page.evaluate(() => {
     const h = document.querySelector('[data-feature="decision-verdict"] h1')?.textContent || '';

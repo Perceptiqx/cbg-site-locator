@@ -98,6 +98,7 @@ export async function killLiveSourceRoutes(page, errKey) {
       || (errKey === 'flood' && (u.includes('kind=flood') || u.includes('/api/flood')))
       || (errKey === 'rain' && u.includes('kind=rain'))
       || (errKey === 'soil' && u.includes('/api/soil'))
+      || (errKey === 'livestock' && u.includes('/api/osm') && u.includes('parts=livestock'))
       || (errKey === 'livestock' && u.includes('/api/livestock'))
       || (errKey === 'utilities' && u.includes('/api/utilities'))
       || (errKey === 'industries' && u.includes('/api/industries'))

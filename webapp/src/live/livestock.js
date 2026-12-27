@@ -2,6 +2,8 @@
 // A separate source check: the herd behind each mapped site is not in OSM, so supply is estimated in livestock-sites.js.
 import { fetchWithPolicy } from '../live.js';
 import { cacheCoordParams } from '../lib/cache-coords.js';
+import { livestockFromApiBody } from './osm-api-transform.js';
+export { livestockFromApiBody } from './osm-api-transform.js';
 
 const cache = new Map();
 const transient = e => e?.name === 'TimeoutError' || e instanceof TypeError || e?.status >= 500 || e?.status === 429;
@@ -34,11 +36,7 @@ export async function livestockAround(pt, { signal, force = false } = {}) {
   for (;;) {
     try {
       const d = await fetchWithPolicy(url, { signal, cache: force ? 'no-store' : 'default' }, { timeout: 75000, retries: 0 });
-      if (d.parts?.livestock && d.parts.livestock.ok === false) throw new Error(d.parts.livestock.error || 'Livestock lookup unavailable');
-      const out = {
-        source: d.source, fetched: d.fetched, parts: d.parts, radiusKm: d.parts?.livestock?.radiusKm ?? 50,
-        sites: (d.livestock || []).map(s => ({ ...s, c: s.at })), count: d.livestockCount ?? (d.livestock || []).length, truncated: !!d.livestockTruncated,
-      };
+      const out = livestockFromApiBody(d);
       if (Object.values(d.parts || {}).every(p => p.ok && !p.limited)) cache.set(key, { t: Date.now(), v: out });
       return out;
     } catch (e) {

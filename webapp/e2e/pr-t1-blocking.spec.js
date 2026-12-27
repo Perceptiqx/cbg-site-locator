@@ -24,6 +24,7 @@ const HOLDOUTS = [
   { name: 'holdout-h06', q: '19.200,79.800', holdoutGate: true },
   { name: 'holdout-h07', q: '13.100,78.600', holdoutGate: true },
   { name: 'holdout-h08', q: '17.208,79.017', holdoutGate: true },
+  // H09: preview often keeps a hard gate (e.g. landUse / watercourse) pending until OB+mandal settle; hide score while pending.
   { name: 'holdout-h09', q: '15.400,80.100', holdoutGate: true },
   { name: 'holdout-h10', q: '14.224,79.370', holdoutGate: true },
   { name: 'holdout-h11', q: '17.903950,80.132822', holdoutGate: true },
@@ -78,7 +79,7 @@ function metersFromSetbackDetail(detail) {
 function hardGateBlocksScore(gates) {
   return gates.some((g) => {
     const kind = normalizeGateKind(g.kind);
-    return HARD_GATE_KINDS.has(kind) && g.status === 'fail';
+    return HARD_GATE_KINDS.has(kind) && (g.status === 'fail' || g.status === 'pending');
   });
 }
 

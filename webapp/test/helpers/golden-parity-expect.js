@@ -4,22 +4,40 @@
 /** Node api-replay stack (evaluateGoldenWithApiReplay) — UI parity target; not fixture-only GOLDEN_PARITY. */
 export const REPLAY_PARITY = {
   A: {
-    score: 84,
+    score: 83,
     verdict: 'Strong',
-    marginKg: 24.106613694457046,
+    marginKg: 24.11132684011283,
     baseCover: 1.62,
     badCover: 0.78,
     routeMode: 'trunk',
-    parts100: { economics: 69, offtake: 88, feedstock: 98, water: 84, power: 80 },
+    parts100: { economics: 68, offtake: 88, feedstock: 98, water: 84, power: 80 },
   },
   Kondapalli: {
     score: 88,
     verdict: 'Strong',
-    marginKg: 25.713119541405554,
+    marginKg: 25.675880966824927,
     baseCover: 1.61,
-    badCover: 0.79,
+    badCover: 0.78,
     routeMode: 'trunk',
     parts100: { economics: 86, offtake: 82, feedstock: 97, water: 84, power: 95 },
+  },
+  Guntur_centre: {
+    score: 87,
+    verdict: 'Not feasible',
+    marginKg: 25.327444170504684,
+    baseCover: 1.68,
+    badCover: 0.83,
+    routeMode: 'cascade',
+    parts100: { economics: 83, offtake: 80, feedstock: 97, water: 84, power: 100 },
+  },
+  Kolleru: {
+    score: 63,
+    verdict: 'Not feasible',
+    marginKg: 20.63332395674731,
+    baseCover: 1.18,
+    badCover: 0.46,
+    routeMode: 'trunk',
+    parts100: { economics: 36, offtake: 82, feedstock: 63, water: 84, power: 70 },
   },
 };
 
