@@ -13,6 +13,15 @@ export function pinGwCategory(live) {
 export const SCORE_TASKS = ['place', 'land', 'osm', 'buildings', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
 export const MONEY_TASKS = ['place', 'land', 'osm', 'buildings', 'rain', 'soil', 'flood', 'livestock', 'utilities', 'industries', 'routes', 'napierGrid', 'gwCategory', 'gwWellsSnap'];
 
+function scoreTaskSettled(live, id) {
+  if (!live) return false;
+  if (id === 'gwCategory') return !!pinGwCategory(live)?.category || !!live.err?.gwCategory;
+  if (id === 'buildings') return !!(live.buildings?.settled || live.buildings?.ready || live.err?.buildings);
+  if (id === 'gwWellsSnap') return !!(live.gwWellsSnap?.fromSnapshot || live.err?.gwWellsSnap);
+  if (id === 'napierGrid') return !!(live.napierGrid || live.err?.napierGrid);
+  return !!(live[id] || live.err?.[id]);
+}
+
 function taskState(progress, id) {
   return (progress?.tasks || []).find(t => t.id === id)?.state;
 }
@@ -21,19 +30,14 @@ export function settled(progress, id) {
   return SETTLED.has(taskState(progress, id));
 }
 
-/** Provisional site score once score-part inputs are settled (snapshot wells; live India-WRIS is panel-only). */
+/** Site score once every score-path source has data or a final unavailable (not while still loading). */
 export function scoreInputsReady({ progress, live } = {}) {
-  const cat = !!pinGwCategory(live)?.category;
-  const napier = !!(live?.napierGrid || live?.err?.napierGrid);
-  const land = !!(live?.land || live?.err?.land);
-  const osm = !!(live?.osm || live?.err?.osm);
-  const place = !!(live?.place || live?.err?.place);
-  const buildings = !!(live?.buildings?.settled || live?.buildings?.ready || live?.err?.buildings);
-  const gwSnap = !!(live?.gwWellsSnap?.fromSnapshot || live?.err?.gwWellsSnap);
-  if (progress?.tasks?.length) {
-    return cat && napier && land && osm && place && buildings && gwSnap;
-  }
-  return cat && napier && land && osm && place && buildings && gwSnap;
+  if (!SCORE_TASKS.every((id) => scoreTaskSettled(live, id))) return false;
+  if (!progress?.tasks?.length) return true;
+  return SCORE_TASKS.every((id) => {
+    const st = taskState(progress, id);
+    return SETTLED.has(st) || (live?.err?.[id] && !['queued', 'loading'].includes(st));
+  });
 }
 
 /** Bankable verdict, loan tester and bank pack wait until money inputs are final. Live well trend is not a money input. */
@@ -53,7 +57,7 @@ export function stillLoadingLabels(progress, live) {
     place: 'Location', land: 'Land cover', osm: 'Local map', buildings: 'Open Buildings',
     napierGrid: 'Napier tiles', gwWellsSnap: 'Groundwater wells snapshot',
   };
-  if (!pinGwCategory(live)?.category) {
+  if (!pinGwCategory(live)?.category && !live?.err?.gwCategory) {
     labels.push('Groundwater category');
   }
   for (const [id, label] of Object.entries(scoreNames)) {

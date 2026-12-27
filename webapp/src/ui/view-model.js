@@ -14,6 +14,7 @@ import { marginTornado, moneyScenarios, buildAndFund } from '../margin-tornado.j
 import { displayRouteLabel, selectedRouteOf, selectedRouteLabel } from '../route-label.js';
 import { gailPayStatus } from '../policy-status.js';
 import { defaultLoanStructure } from '../loan-structure.js';
+import { scoreSourceNote } from '../lib/source-trust.js';
 
 const fin = v => Number.isFinite(v);
 const ACRES_PER_KM2 = 247.10538;
@@ -335,7 +336,7 @@ const MOVERS = {
 const MANDAL_UNCONFIRMED_MSG = 'Location could not be confirmed in Andhra Pradesh or Telangana mandal coverage.';
 const MANDAL_PENDING_MSG = 'Confirming location in Andhra Pradesh and Telangana mandal coverage…';
 
-export function analysisViewModel(A, { place = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, mandalGate = 'inside', moneyFinal = null, stillLoading = null } = {}) {
+export function analysisViewModel(A, { place = null, live = null, progress = null, history = [], workbenchRows = null, confirmations = {}, scoreReady = null, mandalGate = 'inside', moneyFinal = null, stillLoading = null } = {}) {
   const S = A?.score || {};
   const D = A?.decision || {};
   const C = A?.basisEconomics || A?.economics || {};
@@ -454,6 +455,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
   const loadingList = Array.isArray(stillLoading) ? stillLoading : openSourceTasks.filter(t => t.id !== 'gw').map(t => t.label);
   const provisional = canScore && !moneyReady;
   const provisionalText = `Provisional — ${loadingList.length} sources still loading${loadingList.length ? `: ${loadingList.join(', ')}` : ''}`;
+  const scoreSourceCaveat = live && canScore ? scoreSourceNote(live) : null;
   const outcome = D.feasibility?.outcome || D.investigate || null;
   const pendingVerdict = outcome && /^Not yet verified:/i.test(outcome) ? outcome : null;
   const fails = outcome === 'Not feasible' || outcome === 'NOT FEASIBLE';
@@ -558,6 +560,7 @@ export function analysisViewModel(A, { place = null, progress = null, history = 
       band: displayBand,
       sourcesIncomplete: !canScore,
       provisional,
+      scoreSourceNote: scoreSourceCaveat,
       moneyFinal: moneyReady,
       stillLoading: loadingList,
       checkingLabel: provisional ? provisionalText : checkingLabel,

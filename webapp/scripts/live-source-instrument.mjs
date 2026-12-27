@@ -65,16 +65,37 @@ async function readAssessment(page) {
   });
 }
 
-function waterfallFromPerformance(entries) {
+function waterfallFromPerformance(entries, navStart = 0) {
   return entries
     .filter((e) => /\/api\/|\/data\//.test(e.name))
     .map((e) => ({
       name: maskUrl(e.name).slice(0, 200),
+      startMs: Math.round(e.startTime - navStart),
+      endMs: Math.round(e.responseEnd - navStart),
       durationMs: Math.round(e.duration),
       transferSize: e.transferSize,
       responseStatus: e.responseStatus,
     }))
-    .sort((a, b) => b.durationMs - a.durationMs);
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
+function idleGapsOver1s(timeline, wallEndMs) {
+  const events = [];
+  for (const r of timeline) {
+    events.push({ t: r.startMs, d: 1 });
+    events.push({ t: r.endMs, d: -1 });
+  }
+  events.sort((a, b) => a.t - b.t || a.d - b.d);
+  let active = 0;
+  let last = 0;
+  const gaps = [];
+  for (const e of events) {
+    if (active === 0 && e.t - last > 1000) gaps.push({ fromMs: last, toMs: e.t, gapMs: e.t - last });
+    active += e.d;
+    if (active === 0) last = e.t;
+  }
+  if (wallEndMs - last > 1000) gaps.push({ fromMs: last, toMs: wallEndMs, gapMs: wallEndMs - last });
+  return gaps;
 }
 
 const browser = await chromium.launch();
@@ -93,13 +114,20 @@ for (let i = 0; i < +runs; i++) {
       return !/Checking live sources|Provisional|still loading/i.test(h) && (/^\d+$/.test(g) || /Not feasible|Not yet verified/i.test(h));
     }, null, { timeout: 300000 });
   } catch { /* partial */ }
-  const entries = await page.evaluate(() => performance.getEntriesByType('resource'));
+  const perf = await page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const t0 = nav?.startTime ?? 0;
+    return { navStart: t0, entries: performance.getEntriesByType('resource') };
+  });
   const snap = await readAssessment(page);
+  const wallMs = Date.now() - t0;
+  const waterfall = waterfallFromPerformance(perf.entries, perf.navStart);
   results.push({
     run: i + 1,
-    ms: Date.now() - t0,
+    ms: wallMs,
     ...snap,
-    waterfall: waterfallFromPerformance(entries).slice(0, 40),
+    waterfall: waterfall.slice(0, 80),
+    idleGapsOver1s: idleGapsOver1s(waterfall, wallMs),
   });
   await page.close();
 }

@@ -41,6 +41,35 @@ export function provisionalSourceFailures(live = {}) {
   return out;
 }
 
+const SCORE_SOURCE_KEYS = [
+  { errKey: 'place', label: 'Location' },
+  { errKey: 'land', label: 'Land cover' },
+  { errKey: 'osm', label: 'Local map' },
+  { errKey: 'buildings', label: 'Open Buildings' },
+  { errKey: 'napierGrid', label: 'Napier tiles' },
+  { errKey: 'gwCategory', label: 'Groundwater category' },
+  { errKey: 'gwWellsSnap', label: 'Groundwater wells snapshot' },
+];
+
+/** Score-path sources that failed after retries (final score still shown with a note). */
+export function scoreSourceFailures(live = {}) {
+  const out = [];
+  for (const s of SCORE_SOURCE_KEYS) {
+    if (live?.err?.[s.errKey]) out.push(s.label);
+  }
+  return out;
+}
+
+export function scoreSourceNote(live = {}) {
+  const failed = scoreSourceFailures(live);
+  if (!failed.length) return null;
+  const mids = [];
+  if (live?.err?.gwCategory) mids.push('water category uses the planning midpoint');
+  if (live?.err?.napierGrid) mids.push('Napier sign-up share is unresolved');
+  const mid = mids.length ? ` (${mids.join('; ')})` : '';
+  return `${failed.join(', ')} unavailable${mid}.`;
+}
+
 export function dataAsOfLabel(live = {}, modelVersion = '') {
   const dates = [];
   if (live?.gwWellsSnap?.asOf) dates.push(`wells ${live.gwWellsSnap.asOf.slice(0, 10)}`);

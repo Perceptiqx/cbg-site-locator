@@ -265,7 +265,7 @@ export function decisionHTML(vm, A) {
     ${d.moneyFinal === false
       ? `<button type="button" class="m88-btn" disabled data-feature="bank-pack-disabled">Bank pack (PDF)</button><button type="button" class="m88-btn" disabled>Bank pack (Excel)</button>`
       : `${button('Bank pack (PDF)', 'data-m88-action="export-bank-pack-pdf"')}${button('Bank pack (Excel)', 'data-m88-action="export-bank-pack-xlsx"')}`}</div>
-    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${d.provisional ? hint((d.stillLoading || []).join(', ') || 'Sources still loading') : ''}${hint(planning)}</div>`, 'm88-hero');
+    <h1>${esc(d.headline)}</h1><p>${esc(d.reason)}</p>${d.scoreSourceNote ? hint(d.scoreSourceNote) : ''}${d.provisional ? hint((d.stillLoading || []).join(', ') || 'Sources still loading') : ''}${hint(planning)}</div>`, 'm88-hero');
   const howRows = d.parts.map(p => {
     const earned = fin(p.earned) ? num(p.earned, 1) : '—';
     const lost = fin(p.lost) ? num(p.lost, 1) : '—';

@@ -16,13 +16,14 @@ test('scoreInputsReady: pending Open Buildings still settles score inputs', () =
   assert.deepEqual(stillLoadingLabels(null, live), []);
 });
 
-test('scoreInputsReady: gwCategory error alone does not count as category resolved', () => {
+test('scoreInputsReady: gwCategory unavailable after retries still settles score inputs', () => {
   const live = {
     place: {}, land: {}, osm: {}, buildings: { settled: true },
     napierGrid: {}, gwWellsSnap: { fromSnapshot: true },
     err: { gwCategory: 'Source check timed out after 8 s' },
   };
-  assert.equal(scoreInputsReady({ live }), false);
+  assert.equal(scoreInputsReady({ live }), true);
+  assert.ok(stillLoadingLabels(null, live).length === 0);
 });
 
 test('scoreInputsReady: unsettled buildings block score', () => {

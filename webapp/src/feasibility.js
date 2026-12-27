@@ -368,7 +368,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const basisC=A.basisEconomics||A.economics;
     const snap=progress.snapshot();
     const scoreLiveReady = scoreInputsReady({ progress: snap, live });
-    vm=analysisViewModel(A,{place:live.place,progress:snap,history,workbenchRows,scoreReady:scoreLiveReady && mandalCoverage.status === 'inside',mandalGate:mandalCoverage.status,moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
+    vm=analysisViewModel(A,{place:live.place,live,progress:snap,history,workbenchRows,scoreReady:scoreLiveReady && mandalCoverage.status === 'inside',mandalGate:mandalCoverage.status,moneyFinal:moneyInputsFinal({progress:snap,live}),stillLoading:stillLoadingLabels(snap,live)});
     const details={
       gas: (opts.offtakeHTML ? sec('offtake','Gas offtake and injection',partBadge('offtake'),opts.offtakeHTML) : '')
         +sec('delivery','Cascade and pipeline delivery costs','',deliveryOverviewHTML(I)+automaticSection(deliveryHTML(I),'Routes, fleet and costs are planning estimates until verified.')),
@@ -1167,12 +1167,18 @@ export function mountFeasibility(el, pt, opts = {}) {
   const SCORING_RETRY_ATTEMPTS = 3;
   function trackedRetry(kind, work, opts = {}) {
     const extra = SCORE_TASKS.includes(kind) ? SCORING_RETRY_ATTEMPTS - 1 : 0;
+    const budgetMs = TASK_MS[kind] || 90000;
+    const deadline = Date.now() + budgetMs;
     const attempt = async (n) => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        throw Object.assign(new Error(`Source check timed out after ${Math.round(budgetMs / 1000)} s`), { name: 'TimeoutError' });
+      }
       try {
-        return await tracked(kind, work, opts);
+        return await tracked(kind, work, { ...opts, maxMs: remaining });
       } catch (e) {
-        if (n < extra && e?.name !== 'AbortError' && e?.name !== 'CancelledError') {
-          await new Promise((r) => setTimeout(r, 400 * (n + 1)));
+        if (n < extra && e?.name !== 'AbortError' && e?.name !== 'CancelledError' && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, Math.min(400 * (n + 1), deadline - Date.now())));
           return attempt(n + 1);
         }
         throw e;
@@ -1180,12 +1186,13 @@ export function mountFeasibility(el, pt, opts = {}) {
     };
     return attempt(0);
   }
-  function tracked(kind,work,{queue=true}={}){
+  function tracked(kind,work,{queue=true,maxMs=null}={}){
     taskCtl.get(kind)?.abort(new DOMException('Superseded by a newer request','AbortError'));
     const ctl=new AbortController(),epoch=taskEpoch[kind]=(taskEpoch[kind]||0)+1,current=()=>taskEpoch[kind]===epoch;
     taskCtl.set(kind,ctl);
     const onMain=()=>ctl.abort(signal.reason);signal.addEventListener('abort',onMain,{once:true});
-    const timer=setTimeout(()=>ctl.abort(Object.assign(new Error('Source check timed out after '+Math.round((TASK_MS[kind]||90000)/1000)+' s'),{name:'TimeoutError'})),TASK_MS[kind]||90000);
+    const limitMs = (maxMs ?? TASK_MS[kind]) || 90000;
+    const timer=setTimeout(()=>ctl.abort(Object.assign(new Error('Source check timed out after '+Math.round(limitMs/1000)+' s'),{name:'TimeoutError'})),limitMs);
     const cleanup=()=>{clearTimeout(timer);signal.removeEventListener('abort',onMain);if(taskCtl.get(kind)===ctl)taskCtl.delete(kind);};
     const run=async()=>{progress.start(kind);paintProgress();return work(ctl.signal);};
     const job=queue?siteJob(run,ctl.signal):run();
