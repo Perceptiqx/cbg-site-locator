@@ -8,6 +8,7 @@ import { loadOvertureNear } from '../api/_lib/overture.js';
 import { GET as osm, _test as osmTest } from '../api/osm.js';
 import { GET as refreshGET } from '../api/refresh.js';
 import { needsBuild } from '../scripts/vercel-ignore-build.mjs';
+import { setApiicTestFetch } from '../api/_lib/apiic-fetch.js';
 
 const cc = r => r.headers.get('cache-control');
 const PIN = 'lat=16.88&lon=80.25';
@@ -59,11 +60,14 @@ test('industries: partial answer is shared for ten minutes, a forced retry is no
 });
 
 test('utilities: the bundled stand-in for a dead live source is not held for a day', async () => {
-  await withFetch(offline, async () => {
+  setApiicTestFetch(() => { throw new Error('offline'); });
+  try {
     const r = await industries(new Request(`https://local/api/industries?${PIN}&r=25&kind=utilities`));
     assert.equal((await r.json()).step, 'snapshot');
     assert.match(cc(r), /s-maxage=600\b/);
-  });
+  } finally {
+    setApiicTestFetch(null);
+  }
 });
 
 test('industries: bundled records are normalised once and callers cannot alter the shared copy', () => {

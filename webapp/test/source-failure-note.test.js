@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { sourceFailureNote, failedEngineSources } from '../src/lib/source-trust.js';
 import { moneyInputsFinal, scoreInputsReady } from '../src/lib/verdict-ready.js';
 import { briefMarkdown } from '../src/summary-ui.js';
+import { bankPackHTML } from '../src/bank-pack.js';
+import { analysisViewModel } from '../src/ui/view-model.js';
 import { loadFixture } from './golden/load-fixture.js';
 import { evaluateSite } from '../src/assessment.js';
 
 test('sourceFailureNote lists all failed engine sources with hints', () => {
   const live = {
     err: { gwCategory: 'x', routes: 'y', industries: 'z' },
-    place: {}, land: {}, osm: {}, napierGrid: {}, buildings: { settled: true },
+    place: {}, land: {}, osm: {}, napierGrid: {}, gwCategory: { category: 'Safe' },
     gwWellsSnap: { fromSnapshot: true },
   };
   assert.equal(failedEngineSources(live).length, 3);
@@ -30,6 +32,21 @@ test('moneyInputsFinal when only money sources failed', () => {
   };
   assert.equal(scoreInputsReady({ live }), true);
   assert.equal(moneyInputsFinal({ live }), true);
+});
+
+test('bank pack PDF html includes source gaps', () => {
+  const fix = loadFixture('A');
+  const live = { ...fix.live, err: { routes: 'fail' } };
+  const A = evaluateSite(
+    { tpd: 15, scoringModel: '9.3.1', pinLandClass: fix.live.landcoverAtPin?.class },
+    live,
+    fix.analysis,
+    null,
+    {},
+  );
+  const vm = analysisViewModel(A, { place: live.place, scoreReady: true, moneyFinal: true, live });
+  const html = bankPackHTML(vm, A, { live });
+  assert.match(html, /Source gaps:.*Road routes unavailable/);
 });
 
 test('briefMarkdown includes source gaps', () => {

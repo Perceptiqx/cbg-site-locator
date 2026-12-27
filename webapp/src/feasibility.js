@@ -64,6 +64,7 @@ import {napierBookFor} from './napier-book.js';
 import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
 import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, hasCoreInputs, SCORE_DEADLINE_MS} from './lib/verdict-ready.js';
+import { sourceFailureNote } from './lib/source-trust.js';
 import { mandalFeatureAt } from './mandal-tiles.js';
 import { coverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
@@ -1057,14 +1058,14 @@ export function mountFeasibility(el, pt, opts = {}) {
     if (action === 'export-bank-pack-pdf') {
       if (!vm || !lastA || vm.decision?.moneyFinal === false) return;
       import('./bank-pack.js').then(({ downloadBankPackPdf }) => {
-        if (!downloadBankPackPdf(vm, lastA, { loanState })) toast('Allow pop-ups to export the bank pack');
+        if (!downloadBankPackPdf(vm, lastA, { loanState, live })) toast('Allow pop-ups to export the bank pack');
       });
       return;
     }
     if (action === 'export-bank-pack-xlsx') {
       if (!vm || !lastA || vm.decision?.moneyFinal === false) return;
       import('./bank-pack.js').then(({ downloadBankPackExcel }) => {
-        downloadBankPackExcel(vm, lastA, { loanState });
+        downloadBankPackExcel(vm, lastA, { loanState, live });
         toast('Bank pack Excel downloaded');
       });
       return;
@@ -1279,7 +1280,8 @@ export function mountFeasibility(el, pt, opts = {}) {
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='cbg-feasibility-brief.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
   function exportReport(){
-    const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity caps GAIL offtake on the CGD and cascade routes only.'};
+    const srcNote = sourceFailureNote(live);
+    const report={site:{lat:pt[1],lon:pt[0]},...el._scenario,generatedAt:new Date().toISOString(),notice:'Screening assessment. Unknown inputs are not approvals. GA residual capacity caps GAIL offtake on the CGD and cascade routes only.',...(srcNote ? { sourceGaps: srcNote } : {})};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='cbg-site-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }
   el.addEventListener('change',async e=>{
