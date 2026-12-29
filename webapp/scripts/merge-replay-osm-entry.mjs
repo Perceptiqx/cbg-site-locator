@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cacheCoordParams } from '../src/lib/cache-coords.js';
 
 const [, , id, wrapperPath] = process.argv;
 if (!id || !wrapperPath) {
@@ -11,8 +12,7 @@ if (!id || !wrapperPath) {
 }
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const fix = JSON.parse(fs.readFileSync(path.join(HERE, '../test/golden/fixtures', `${id}.json`), 'utf8'));
-const lat = (Math.round(fix.lat * 100) / 100).toFixed(2);
-const lon = (Math.round(fix.lon * 100) / 100).toFixed(2);
+const { lat, lon } = cacheCoordParams([fix.lon, fix.lat]);
 const parts = 'parts=industry,places,power,roads,water';
 const k = `GET /api/osm?lat=${lat}&lon=${lon}&${parts}`;
 const wrap = JSON.parse(fs.readFileSync(wrapperPath, 'utf8'));

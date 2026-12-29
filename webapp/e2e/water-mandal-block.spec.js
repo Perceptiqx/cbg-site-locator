@@ -6,7 +6,7 @@ import { gotoDirectSite } from './direct-site-entry.js';
 import { installGoldenFixtureRoutes } from './helpers/golden-fixture-routes.js';
 
 test('gw category blocked: Kondapalli score with water 50 and source note', async ({ page }) => {
-  await installGoldenFixtureRoutes(page, 'Kondapalli');
+  await installGoldenFixtureRoutes(page, 'Kondapalli-exact');
   await page.route('**/*', async (route) => {
     const u = route.request().url();
     const blockPack = u.includes('/data/gw_category_ap_tg.json');

@@ -60,12 +60,12 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Node blocking tests (trust, speed, CPU budget)
-        run: node --test test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js test/ci-cpu-budget.test.js
+        run: node --test test/pr-t1-trust.test.js test/p1-site-analysis-speed.test.js test/exact-pin.test.js test/ci-cpu-budget.test.js
 
       - name: Browser suite on the local build
         run: |
           mkdir -p "$M94_SHOT_DIR/smoke"
-          npx playwright test e2e/pr-t1-blocking.spec.js e2e/smoke.spec.js e2e/entry-paths.spec.js --reporter=list
+          npx playwright test e2e/pr-t1-blocking.spec.js e2e/smoke.spec.js e2e/entry-paths.spec.js e2e/exact-pin-replay.spec.js --reporter=list
 
       - name: Upload smoke screenshots
         if: always()

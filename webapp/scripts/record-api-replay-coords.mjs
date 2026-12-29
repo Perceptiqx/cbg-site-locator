@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { installSameOriginBypass } from '../e2e/preview-bypass.js';
 import { compactReplayBody, previewOriginFromEnv } from './compact-api-replay-body.mjs';
 import { waitAssessmentSettled } from '../e2e/helpers/wait-assessment-settled.js';
+import { cacheCoordParams } from '../src/lib/cache-coords.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '../test/golden/fixtures/api-replay');
@@ -57,8 +58,7 @@ for (const spec of specs.map(parseSpec)) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await waitAssessmentSettled(page, { timeout: 300_000 }).catch(() => {});
   await page.waitForTimeout(5000);
-  const lat = (Math.round(spec.lat * 100) / 100).toFixed(2);
-  const lon = (Math.round(spec.lon * 100) / 100).toFixed(2);
+  const { lat, lon } = cacheCoordParams([spec.lon, spec.lat]);
   const osmQs = `lat=${lat}&lon=${lon}&parts=power,places,industry,water,roads`;
   const osmRes = await page.request.get(`${base}/api/osm?${osmQs}`);
   if (osmRes.ok()) {
