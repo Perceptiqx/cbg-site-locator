@@ -19,6 +19,7 @@ import { mergeUtilities } from '../../src/live/industries.js';
 import { coverAt } from '../../src/land-intelligence.js';
 import { gwFromSnapshot, setGwWellsSnapshot } from '../../src/lib/gw-wells-snapshot.js';
 import { normalizeGwWellsPack } from '../../src/lib/gw-snapshot-normalize.js';
+import { replayLatLonFragment, findReplayOsmKey } from './replay-coord-keys.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '../..');
@@ -66,18 +67,14 @@ function loadApp() {
   };
 }
 
-function replayOsmKeys(map) {
-  return [...map.keys()].filter((k) => k.startsWith('GET /api/osm?'));
-}
-
-function mainOsmBody(map) {
-  const keys = replayOsmKeys(map);
-  const k = keys.find((key) => !key.includes('parts=livestock')) || keys[0];
+function mainOsmBody(map, pt) {
+  const keys = [...map.keys()];
+  const k = findReplayOsmKey(keys, pt, { livestock: false });
   return k ? map.get(k) : null;
 }
 
-function livestockOsmBody(map) {
-  const k = replayOsmKeys(map).find((key) => key.includes('parts=livestock'));
+function livestockOsmBody(map, pt) {
+  const k = findReplayOsmKey([...map.keys()], pt, { livestock: true });
   return k ? map.get(k) : null;
 }
 
@@ -95,7 +92,8 @@ export async function buildApiReplayLiveBag(id, overlay = {}) {
 
   const manifest = readManifestFromWebRoot(WEB);
   const core = JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/crop_mix/core.json'), 'utf8'));
-  const place = replayBody(map, '/api/place?lat=') || fix.live.place;
+  const ptEarly = [fix.lon, fix.lat];
+  const place = replayBody(map, `/api/place?${replayLatLonFragment(ptEarly)}`) || replayBody(map, '/api/place?lat=') || fix.live.place;
   const { key, entry, missing } = resolveCropMixDistrict(place?.state, place?.district, manifest);
   let rows = [];
   if (!missing && entry?.file) {
@@ -137,32 +135,17 @@ export async function buildApiReplayLiveBag(id, overlay = {}) {
   const cat = gwCategoryAt(fix.lon, fix.lat, { live: live.gw?.category || null });
   if (cat) live.gw = { ...(live.gw || {}), category: cat };
 
-  const origFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => {
-    const url = typeof input === 'string' ? input : input.url;
-    if (url.includes('/data/grids/buildings/')) {
-      const rel = url.split('/data/grids/buildings/')[1].split('?')[0];
-      const file = path.join(WEB, 'public/data/grids/buildings', rel);
-      if (!fs.existsSync(file)) return new Response('{}', { status: 404 });
-      return new Response(fs.readFileSync(file), { headers: { 'Content-Type': 'application/json' } });
-    }
-    return origFetch(input);
-  };
-  const tiles = await import(pathToFileURL(path.join(WEB, 'src/open-buildings-tiles.js')).href);
-  await tiles.loadBuildingsIndex();
-  const b = await tiles.loadOpenBuildingsNear(pt, { padTiles: 1 });
-  globalThis.fetch = origFetch;
-
-  const osmRaw = mainOsmBody(map);
+  const osmRaw = mainOsmBody(map, pt);
   if (!osmRaw) throw new Error(`Missing main /api/osm replay for ${id}`);
   let osm = osmAroundFromApiBody(osmRaw);
   if (util) osm = mergeUtilities(osm, util);
   live.osm = osm;
-  const lsRaw = livestockOsmBody(map);
+  const lsRaw = livestockOsmBody(map, pt);
   if (lsRaw) live.livestock = livestockFromApiBody(lsRaw);
 
-  live.buildings = { settled: true, ready: !b.pending, setback: b.setback, openBuildings: b.buildings };
-  live.openBuildings = b.buildings;
+  // Open Buildings grid was removed from CI; replay scoring does not depend on tile fetches.
+  live.buildings = { settled: true, ready: true, setback: null, openBuildings: [] };
+  live.openBuildings = [];
 
   const gwPack = normalizeGwWellsPack(JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/snapshots/gw_wells_ap_tg.json'), 'utf8')));
   const gwSnap = gwFromSnapshot(pt, gwPack);

@@ -65,6 +65,7 @@ import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
 import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, hasCoreInputs, SCORE_DEADLINE_MS} from './lib/verdict-ready.js';
 import { sourceFailureNote } from './lib/source-trust.js';
+import { pendingSourceVerificationLabels, applySourceVerificationToAssessment } from './lib/source-score-impact.js';
 import { mandalFeatureAt } from './mandal-tiles.js';
 import { coverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
@@ -130,7 +131,11 @@ export function mountFeasibility(el, pt, opts = {}) {
   const landExplorer=createLandExplorer(app.map,pt,d=>{landView.selected=d;const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(d);});
   let renderTimer,aiTimer,workbenchTimer,workbenchEpoch=0,workbenchRows=null;
   let routeKey='';
-  let estimates, lastA=null, mapFingerprint='', autoKey='';
+  let estimates, lastA = opts.holdAssessment || null, mapFingerprint = '', autoKey = '';
+  const refreshMeta = {
+    analysisBaseline: opts.analysisBaseline || null,
+    siteRefreshFailed: !!opts.siteRefreshFailed,
+  };
   const history=[];
   const progress=analysisProgress();
   const atlas = typeof location !== 'undefined' ? parseAtlasState(location.href) : {};
@@ -303,6 +308,39 @@ export function mountFeasibility(el, pt, opts = {}) {
     applyAnalysisView(el, selectedView);
     syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||null,zoom:app.map?.getZoom?.()});
   };
+  const paintHeldAssessment = () => {
+    if (!isActive() || !lastA) return;
+    const snap = progress.snapshot();
+    vm = analysisViewModel(lastA, {
+      place: live.place,
+      live,
+      progress: snap,
+      history,
+      workbenchRows,
+      scoreReady: true,
+      earlyEstimate: false,
+      mandalGate: hasCoreInputs(live) ? mandalCoverage.status : 'unconfirmed',
+      moneyFinal: moneyInputsFinal({ progress: snap, live }),
+      stillLoading: stillLoadingLabels(snap, live),
+    });
+    const wait = '<p class="hint">Refreshing live sources… score above is from the last settled check.</p>';
+    el.innerHTML = `<div class="m88-shell">${peekSummaryHTML(vm)}${tabsHTML(selectedView)}
+      <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm, lastA)}</section>
+      <section data-analysis-view="ledger" role="tabpanel" aria-label="Score ledger">${wait}</section>
+      <section data-analysis-view="money" role="tabpanel" aria-label="Money">${wait}</section>
+      <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${wait}</section>
+      <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${wait}</section>
+      <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${wait}</section>
+      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${wait}</section>
+      <section data-analysis-view="compare" role="tabpanel" aria-label="Compare">${wait}</section>
+      <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${wait}</section></div>`;
+    unwireResponsive?.();
+    unwireResponsive = wireResponsiveShell(el);
+    if (typeof document?.getElementById === 'function') openSheet(document.getElementById('panel'));
+    applyAnalysisView(el, selectedView);
+    const progHost = el.querySelector('[data-analysis-progress]');
+    if (progHost) progHost.innerHTML = progressHTML(snap);
+  };
   const routesSettled = () => (!!live.routes || !!live.err.routes) && !['queued', 'loading'].includes(progress.snapshot().tasks.find(t => t.id === 'routes')?.state);
   // The farm zones are known once the grass grid, place and map are in. Start the road lookup then,
   // while the slower sources are still loading.
@@ -341,6 +379,10 @@ export function mountFeasibility(el, pt, opts = {}) {
     }
     if (!scoreInputsReady({ progress: progress.snapshot(), live, deadlinePassed })) {
       requestRoutesEarly();
+      if (lastA) {
+        paintHeldAssessment();
+        return;
+      }
       paintChecking();
       return;
     }
@@ -355,7 +397,11 @@ export function mountFeasibility(el, pt, opts = {}) {
     const focusIndex=activeKey?[...el.querySelectorAll(`[data-k="${CSS.escape(activeKey)}"]`)].indexOf(activeInput):-1;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
-    const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:deadlinePassed||routesSettled()});lastA=A;estimates=A.estimate;
+    const A = evaluateSite(scoredI, live, opts.analysis || {}, researchCached(pt, I.tpd), { withSensitivity: deadlinePassed || routesSettled() });
+    const verifyLabels = pendingSourceVerificationLabels(live, opts.analysis || {}, scoredI, progress.snapshot(), refreshMeta);
+    applySourceVerificationToAssessment(A, verifyLabels);
+    lastA = A;
+    estimates = A.estimate;
     // Road distances depend on this first estimate and move the score by a few points:
     // ask for them now and show one settled number, not two.
     scheduleRoutes();

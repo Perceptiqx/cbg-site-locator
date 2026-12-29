@@ -161,7 +161,14 @@ export function initPanel() {
     const s=app.selected;
     // Same pin: reload sources without reframing. A late public-data refresh
     // otherwise calls autoFrameSite and undoes a zoom or pan the user already set.
-    if(s?.point)showPoint(s.point, null, { keepPin: true });
+    if (s?.point) {
+      showPoint(s.point, null, {
+        keepPin: true,
+        holdAssessment: app._lastScored || null,
+        analysisBaseline: app._lastAnalysis || null,
+        siteRefreshFailed: !!app.siteRefreshFailed,
+      });
+    }
     else if(s?.lid==='sites')showFeature('sites',app.raw.sites.features.find(f=>f.properties.id===s.f.properties.id)||s.f);
   };
   document.addEventListener('site-data-refresh',refreshOpen);
@@ -443,7 +450,7 @@ function listItem(lid, f, meta, d) {
 }
 
 // ---------- point analysis ----------
-export function showPoint(pt, title, { keepPin = false, ga } = {}) {
+export function showPoint(pt, title, { keepPin = false, ga, holdAssessment = null, analysisBaseline = null, siteRefreshFailed = false } = {}) {
   const prev = app.selected?.point;
   const sameSite = !!(prev && Math.abs(+prev[0] - +pt[0]) < 1e-5 && Math.abs(+prev[1] - +pt[1]) < 1e-5);
   try { app.map?.stop(); } catch { /* cancel in-flight fly before site analysis */ }
@@ -473,6 +480,9 @@ export function showPoint(pt, title, { keepPin = false, ga } = {}) {
     title,
     saveSite,
     onScore: (score) => { lastPinScore = score; },
+    holdAssessment,
+    analysisBaseline,
+    siteRefreshFailed: siteRefreshFailed || !!app.siteRefreshFailed,
   });
   syncMapPadding();
 }
