@@ -65,6 +65,12 @@ import {siteJob} from './lib/request-queue.js';
 import {loadGwCategoryPack, resolvePinCategory} from './gw-category.js';
 import {scoreInputsReady, moneyInputsFinal, stillLoadingLabels, hasCoreInputs, SCORE_DEADLINE_MS} from './lib/verdict-ready.js';
 import { sourceFailureNote } from './lib/source-trust.js';
+import {
+  pendingSourceVerificationLabels,
+  applySourceVerificationToAssessment,
+  captureSourceSuccessReference,
+} from './lib/source-score-impact.js';
+import { peek as peekLiveCache } from './live.js';
 import { mandalFeatureAt } from './mandal-tiles.js';
 import { coverageRejectReason, OUTSIDE_MANDAL_MESSAGE } from './lib/aptg-coverage.js';
 import { loadGwWellsSnapshot, gwFromSnapshot } from './lib/gw-wells-snapshot.js';
@@ -130,7 +136,34 @@ export function mountFeasibility(el, pt, opts = {}) {
   const landExplorer=createLandExplorer(app.map,pt,d=>{landView.selected=d;const b=el.querySelector('[data-land-detail]');if(b)b.innerHTML=landDetailHTML(d);});
   let renderTimer,aiTimer,workbenchTimer,workbenchEpoch=0,workbenchRows=null;
   let routeKey='';
-  let estimates, lastA=null, mapFingerprint='', autoKey='';
+  let estimates, lastA = opts.holdAssessment || null, mapFingerprint = '', autoKey = '';
+  const impactPinKey = siteFrameKey(pt);
+  let impactSuccessLive = opts.successLive || app._impactSuccessRef?.[impactPinKey] || null;
+  const seedImpactSuccessFromCache = () => {
+    let ref = impactSuccessLive;
+    const place = peekLiveCache('place', pt);
+    if (place) ref = captureSourceSuccessReference(ref || {}, { place }, 'place');
+    const land = peekLiveCache('landcover', pt);
+    if (land) ref = captureSourceSuccessReference(ref || {}, { land }, 'land');
+    const gw = peekLiveCache('groundwater', pt);
+    if (gw) ref = captureSourceSuccessReference(ref || {}, { gw }, 'gw');
+    const osm = peekLiveCache('osm', pt);
+    if (osm) ref = captureSourceSuccessReference(ref || {}, { osm }, 'osm');
+    const rain = peekLiveCache('rain', pt);
+    if (rain) ref = captureSourceSuccessReference(ref || {}, { rain, weather: rain }, 'rain');
+    if (ref) impactSuccessLive = ref;
+  };
+  seedImpactSuccessFromCache();
+  const noteSourceSuccess = (kind) => {
+    impactSuccessLive = captureSourceSuccessReference(impactSuccessLive || {}, live, kind);
+    app._impactSuccessRef = { ...(app._impactSuccessRef || {}), [impactPinKey]: impactSuccessLive };
+  };
+  const buildVerificationMeta = () => ({
+    analysisBaseline: opts.analysisBaseline || null,
+    successAnalysis: app._refreshSuccessAnalysis || null,
+    siteRefreshFailed: !!(opts.siteRefreshFailed || app.siteRefreshFailed),
+    successLive: impactSuccessLive,
+  });
   const history=[];
   const progress=analysisProgress();
   const atlas = typeof location !== 'undefined' ? parseAtlasState(location.href) : {};
@@ -303,6 +336,39 @@ export function mountFeasibility(el, pt, opts = {}) {
     applyAnalysisView(el, selectedView);
     syncAtlasState({pin:pt,tab:selectedView,route:I.deliveryMode||null,zoom:app.map?.getZoom?.()});
   };
+  const paintHeldAssessment = () => {
+    if (!isActive() || !lastA) return;
+    const snap = progress.snapshot();
+    vm = analysisViewModel(lastA, {
+      place: live.place,
+      live,
+      progress: snap,
+      history,
+      workbenchRows,
+      scoreReady: true,
+      earlyEstimate: false,
+      mandalGate: hasCoreInputs(live) ? mandalCoverage.status : 'unconfirmed',
+      moneyFinal: moneyInputsFinal({ progress: snap, live }),
+      stillLoading: stillLoadingLabels(snap, live),
+    });
+    const wait = '<p class="hint">Refreshing live sources… score above is from the last settled check.</p>';
+    el.innerHTML = `<div class="m88-shell">${peekSummaryHTML(vm)}${tabsHTML(selectedView)}
+      <section data-analysis-view="decision" role="tabpanel" aria-label="Decision">${decisionHTML(vm, lastA)}</section>
+      <section data-analysis-view="ledger" role="tabpanel" aria-label="Score ledger">${wait}</section>
+      <section data-analysis-view="money" role="tabpanel" aria-label="Money">${wait}</section>
+      <section data-analysis-view="site" role="tabpanel" aria-label="Delivery & site">${wait}</section>
+      <section data-analysis-view="supply" role="tabpanel" aria-label="Napier supply">${wait}</section>
+      <section data-analysis-view="insights" role="tabpanel" aria-label="Insights">${wait}</section>
+      <section data-analysis-view="checks" role="tabpanel" aria-label="Checks & evidence">${wait}</section>
+      <section data-analysis-view="compare" role="tabpanel" aria-label="Compare">${wait}</section>
+      <section data-analysis-view="workings" role="tabpanel" aria-label="Show workings">${wait}</section></div>`;
+    unwireResponsive?.();
+    unwireResponsive = wireResponsiveShell(el);
+    if (typeof document?.getElementById === 'function') openSheet(document.getElementById('panel'));
+    applyAnalysisView(el, selectedView);
+    const progHost = el.querySelector('[data-analysis-progress]');
+    if (progHost) progHost.innerHTML = progressHTML(snap);
+  };
   const routesSettled = () => (!!live.routes || !!live.err.routes) && !['queued', 'loading'].includes(progress.snapshot().tasks.find(t => t.id === 'routes')?.state);
   // The farm zones are known once the grass grid, place and map are in. Start the road lookup then,
   // while the slower sources are still loading.
@@ -341,6 +407,10 @@ export function mountFeasibility(el, pt, opts = {}) {
     }
     if (!scoreInputsReady({ progress: progress.snapshot(), live, deadlinePassed })) {
       requestRoutesEarly();
+      if (lastA) {
+        paintHeldAssessment();
+        return;
+      }
       paintChecking();
       return;
     }
@@ -355,11 +425,18 @@ export function mountFeasibility(el, pt, opts = {}) {
     const focusIndex=activeKey?[...el.querySelectorAll(`[data-k="${CSS.escape(activeKey)}"]`)].indexOf(activeInput):-1;
     if(opts.reanalyse && I.ownPlantId!==opts.excludedPlantId){Object.assign(opts,opts.reanalyse(opts.analysis?.ga?.code,opts.analysis?.ga?.how,live.place,I.ownPlantId));opts.excludedPlantId=I.ownPlantId;}
     const scoredI=withConfirmedFactors({...I,scoringModel:getScoringModel(),routeWeights:getRouteWeights()});
-    const A=evaluateSite(scoredI,live,opts.analysis||{},researchCached(pt,I.tpd),{withSensitivity:deadlinePassed||routesSettled()});lastA=A;estimates=A.estimate;
+    const A = evaluateSite(scoredI, live, opts.analysis || {}, researchCached(pt, I.tpd), { withSensitivity: deadlinePassed || routesSettled() });
+    const verifyLabels = pendingSourceVerificationLabels(live, opts.analysis || {}, scoredI, progress.snapshot(), buildVerificationMeta());
+    applySourceVerificationToAssessment(A, verifyLabels);
+    lastA = A;
+    estimates = A.estimate;
     // Road distances depend on this first estimate and move the score by a few points:
     // ask for them now and show one settled number, not two.
     scheduleRoutes();
-    if(!deadlinePassed&&!routesSettled()){paintChecking();return;}
+    if(!deadlinePassed&&!routesSettled()){
+      if(lastA){paintHeldAssessment();return;}
+      paintChecking();return;
+    }
     const earlyEstimate=!scoreInputsReady({progress:progress.snapshot(),live})||!routesSettled();
     earlyShown=earlyEstimate;
     const scoreNow=A?.score?.score;
@@ -1255,23 +1332,23 @@ export function mountFeasibility(el, pt, opts = {}) {
   const queueRender=()=>{if(!isActive()||renderTimer)return;if(earlyShown&&!allScoreInputsIn()){paintProgress();return;}if(pointerHeld){renderPending=true;return;}renderTimer=setTimeout(render,lastA?400:60);};
   const failed=(k,e)=>{if(!isActive()||e?.name==='AbortError')return;if(live[k]?.fromSnapshot){live[k]={...live[k],stale:true,error:e.message||String(e)};}else{live.err[k]=e.message||String(e);}queueRender();};
   // ---- live data ----
-  const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; queueRender(); }).catch(e=>failed(k,e));
+  const done = (k, p) => p.then(v => { if(!isActive())return;live[k] = v;delete live.err[k]; noteSourceSuccess(k); queueRender(); }).catch(e=>failed(k,e));
   // One bounded server query reports partial failures; retry is user-controlled.
-  const loadOsm = (force=false) => trackedRetry('osm',s=>osmAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;queueRender();}).catch(e=>failed('osm',e));
+  const loadOsm = (force=false) => trackedRetry('osm',s=>osmAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;rawOsm=v;live.osm=mergeUtilities(v,live.utilities);delete live.err.osm;noteSourceSuccess('osm');queueRender();}).catch(e=>failed('osm',e));
   const loadLivestock=(force=false)=>tracked('livestock',s=>livestockAround(pt,{signal:s,force})).then(v=>{if(!isActive())return;live.livestock=v;delete live.err.livestock;queueRender();}).catch(e=>failed('livestock',e));
   const loadCensus=()=>loadSnapshot('livestock').then(e=>{if(!isActive())return;live.livestockCensus=censusFor(e?.data,live.place);queueRender();}).catch(()=>{});
-  const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;queueRender();}}).catch(e=>failed('industries',e));
-  const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;queueRender();}}).catch(e=>failed('utilities',e));
+  const loadIndustries=(force=false)=>tracked('industries',s=>industryData('industries',pt,{radius:50,state:live.place?.state||'',district:live.place?.district||'',signal:s,force})).then(d=>{document.dispatchEvent(new CustomEvent('industry-records',{detail:{records:d?.records||[]}}));if(isActive()){live.industries={...d,origin:'live'};delete live.err.industries;noteSourceSuccess('industries');queueRender();}}).catch(e=>failed('industries',e));
+  const loadUtilities=(force=false)=>tracked('utilities',s=>industryData('industry-utilities',pt,{radius:50,signal:s,force})).then(d=>{if(isActive()){live.utilities=d;live.osm=mergeUtilities(rawOsm,d);delete live.err.utilities;noteSourceSuccess('utilities');queueRender();}}).catch(e=>failed('utilities',e));
   const loadPlace=()=>trackedRetry('place',s=>load('place',pt,{signal:s})).then(p => {
     if(!isActive())return;
-    live.place = p;delete live.err.place;loadCensus();
+    live.place = p;delete live.err.place;noteSourceSuccess('place');loadCensus();
     ensureCropMixLoading();
     loadIndustries();
     const g = opts.reanalyse && gaFromPlace(p, pt);
     if (g && el._token === token) Object.assign(opts, opts.reanalyse(g.code, g.how, p,I.ownPlantId));
     queueRender();
   }).catch(e => { if(isActive()&&e?.name!=='AbortError'){live.err.place = e.message || String(e); loadIndustries();queueRender();} });
-  const loadWells=(force=false)=>tracked('gw',s=>load('groundwater',pt,{signal:s,force})).then(g=>{if(!isActive())return;live.gwWells=g;delete live.err.gw;queueRender();}).catch(e=>failed('gw',e));
+  const loadWells=(force=false)=>tracked('gw',s=>load('groundwater',pt,{signal:s,force})).then(g=>{if(!isActive())return;live.gwWells=g;live.gw={...(live.gw||{}),...g,stations:live.gw?.stations||g.stations};delete live.err.gw;noteSourceSuccess('gw');queueRender();}).catch(e=>failed('gw',e));
   const RETRY={place:loadPlace,land:()=>done('land',tracked('land',s=>landStats(pt,{radii:RADII,signal:s,force:true}))),gw:()=>loadWells(true),rain:()=>done('rain',tracked('rain',s=>rainfall(pt,{signal:s}))),flood:()=>done('flood',tracked('flood',s=>flood(pt,{signal:s}))),soil:()=>done('soil',tracked('soil',s=>soil(pt,{signal:s}))),osm:()=>loadOsm(true),livestock:()=>loadLivestock(true),utilities:()=>loadUtilities(true),industries:()=>loadIndustries(true),routes:()=>{routeKey='';scheduleRoutes();}};
   function cancelSources(){for(const [kind,ctl] of [...taskCtl])ctl.abort(Object.assign(new Error('Cancelled. Retry this source when needed.'),{name:'CancelledError'}));}
   function exportBrief(){
@@ -1349,7 +1426,7 @@ export function mountFeasibility(el, pt, opts = {}) {
     const gas=opts.analysis?.cng?.f?.geometry?.coordinates;
     const destinations=[...(gas?[{id:'gas-cng',at:gas}]:[]),...estimates.procurement.zones.map(z=>({id:z.id,at:z.at}))].slice(0,24);
     const key=JSON.stringify(destinations);if(key===routeKey)return;routeKey=key;
-    tracked('routes',async s=>{const r=await fetch('api/routes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:pt,destinations}),signal:s});const d=await r.json();if(!r.ok)throw new Error(d.error||'Route matrix unavailable');return d;}).then(d=>{if(isActive()&&routeKey===key){live.routes=d;delete live.err.routes;queueRender();}}).catch(e=>{if(routeKey===key)failed('routes',e);});
+    tracked('routes',async s=>{const r=await fetch('api/routes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:pt,destinations}),signal:s});const d=await r.json();if(!r.ok)throw new Error(d.error||'Route matrix unavailable');return d;}).then(d=>{if(isActive()&&routeKey===key){live.routes=d;delete live.err.routes;noteSourceSuccess('routes');queueRender();}}).catch(e=>{if(routeKey===key)failed('routes',e);});
   }
   function scheduleAI(){clearTimeout(aiTimer); /* Paid research requires an explicit Run click. */}
   fetch('api/research-session',{signal}).then(r=>r.json()).then(d=>{if(d.unlocked&&isActive())document.dispatchEvent(new CustomEvent('research-unlocked',{detail:true}));}).catch(()=>{});

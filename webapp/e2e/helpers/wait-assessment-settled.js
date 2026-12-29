@@ -16,7 +16,7 @@ export async function waitAssessmentSettled(page, { stableMs = 2000, timeout = 1
       window.__assessSettle = null;
       return false;
     }
-    if (/^Provisional\b/i.test(h)) {
+    if (/^Provisional\b/i.test(h) || /^Early estimate\b/i.test(h)) {
       window.__assessSettle = null;
       return false;
     }

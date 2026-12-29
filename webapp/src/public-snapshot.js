@@ -2,6 +2,7 @@ import { app, toast } from './app.js';
 import { store } from './lib/store.js';
 import { prepareFeatures, applyFilters } from './mapcore.js';
 import { buildIndex } from './analysis.js';
+import { siteRefreshFailedForScore } from './lib/refresh-score-sources.js';
 import { gobardhanLayerIds } from '../shared/gobardhan-features.js';
 
 export function applyPublicSnapshot(s, { persist = false } = {}) {
@@ -63,11 +64,24 @@ export async function refreshOnStart() {
   if (last && Date.now() - Date.parse(last.refreshed_at) < 6 * 3600000) return;
   try {
     const r = await fetch('api/refresh?snapshot=1');
-    if (!r.ok) return;
-    const s = await r.json();
+    if (!r.ok) {
+      app.siteRefreshFailed = true;
+      return;
+    }
+    let s;
+    try {
+      s = await r.json();
+    } catch {
+      app.siteRefreshFailed = true;
+      return;
+    }
     const updated = !!s.sources?.some(x => x.status === 'updated');
+    app.siteRefreshFailed = siteRefreshFailedForScore(s.sources);
     applyPublicSnapshot(s, { persist: updated });
     // Nothing new: do not re-run every source check for the open site.
     if (updated) document.dispatchEvent(new CustomEvent('site-data-refresh'));
-  } catch { /* Bundled/last good data stays usable. Settings exposes retry. */ }
+  } catch {
+    app.siteRefreshFailed = true;
+    /* Bundled/last good data stays usable. Settings exposes retry. */
+  }
 }

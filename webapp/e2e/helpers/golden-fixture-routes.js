@@ -21,7 +21,7 @@ function loadReplay(id) {
   const data = JSON.parse(fs.readFileSync(p, 'utf8'));
   const map = new Map();
   for (const e of data.entries || []) {
-    map.set(e.k, { status: e.status ?? 200, body: e.body });
+    map.set(normalizeStoredReplayKey(e.k), { status: e.status ?? 200, body: e.body });
   }
   map.set('POST /api/routes', map.get('POST /api/routes') || { status: 200, body: { routes: [], checked_at: data.recordedAt } });
   map.set('GET /api/research-session', { status: 200, body: { unlocked: false } });
@@ -30,9 +30,26 @@ function loadReplay(id) {
 
 function requestKey(method, url) {
   const u = new URL(url);
+  if (u.pathname.endsWith('/api/osm')) {
+    const parts = u.searchParams.get('parts');
+    if (parts) u.searchParams.set('parts', parts.split(',').map((p) => p.trim()).filter(Boolean).sort().join(','));
+  }
   const q = [...u.searchParams.entries()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
   const qs = q.map(([k, v]) => `${k}=${v}`).join('&');
   return `${method} ${u.pathname}${qs ? `?${qs}` : ''}`;
+}
+
+function normalizeStoredReplayKey(k) {
+  const m = String(k).match(/^(GET|POST) (\/[^?]+)(\?.*)?$/);
+  if (!m) return k;
+  const u = new URL(`http://x${m[2]}${m[3] || ''}`);
+  if (u.pathname.endsWith('/api/osm')) {
+    const parts = u.searchParams.get('parts');
+    if (parts) u.searchParams.set('parts', parts.split(',').map((p) => p.trim()).filter(Boolean).sort().join(','));
+  }
+  const q = [...u.searchParams.entries()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  const qs = q.map(([kv, v]) => `${kv}=${v}`).join('&');
+  return `${m[1]} ${u.pathname}${qs ? `?${qs}` : ''}`;
 }
 
 function findReplay(replay, method, url) {
@@ -40,6 +57,16 @@ function findReplay(replay, method, url) {
   if (replay.has(k)) return replay.get(k);
   if (method === 'POST' && url.includes('/api/refresh')) {
     return { status: 200, body: { ok: true, skipped: true } };
+  }
+  if (method === 'GET' && url.includes('/api/refresh')) {
+    return {
+      status: 200,
+      body: {
+        refreshed_at: '2020-01-01T00:00:00.000Z',
+        sources: [{ id: 'gobardhan', status: 'updated', records: 0 }],
+        layers: {},
+      },
+    };
   }
   return null;
 }
