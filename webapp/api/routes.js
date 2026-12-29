@@ -3,7 +3,7 @@
  * Prefer OpenRouteService (ORS_API_KEY) → public OSRM → straight-line × 1.35 estimate.
  * Batch matrix; 30-day cache; every row records source + step.
  */
-import { json, fail, fetchT, km } from './_lib/util.js';
+import { json, fail, fetchT, km, coordCacheKey, CACHE_1D } from './_lib/util.js';
 
 const cache = new Map(), pending = new Map();
 const CACHE_MS = 30 * 864e5; // 30 days
@@ -169,10 +169,10 @@ export async function POST(request) {
     || !body.destinations.every(d => typeof d.id === 'string' && d.id.length < 60 && valid(d.at) && km(body.origin, d.at) <= 150)) {
     return fail('Valid origin and up to 24 nearby destinations required');
   }
-  const key = JSON.stringify(body);
+  const key = JSON.stringify({ origin: coordCacheKey(body.origin), destinations: (body.destinations || []).map(d => [d.id, coordCacheKey(d.at)]) });
   const old = cache.get(key);
   if (old && Date.now() - old.t < CACHE_MS) {
-    return json({ ...old.value, cached: true, cacheAgeHours: +((Date.now() - old.t) / 36e5).toFixed(2) });
+    return json({ ...old.value, cached: true, cacheAgeHours: +((Date.now() - old.t) / 36e5).toFixed(2), partial: old.value.step === 'estimate' }, { cache: old.value.step === 'estimate' ? 0 : CACHE_1D, swr: CACHE_1D });
   }
   if (!pending.has(key)) {
     pending.set(key, resolveRoutes(body.origin, body.destinations)
@@ -184,7 +184,9 @@ export async function POST(request) {
       .finally(() => pending.delete(key)));
   }
   try {
-    return json(await pending.get(key));
+    const value = await pending.get(key);
+    const partial = value.step === 'estimate' || !!(value.fallbackNote);
+    return json({ ...value, partial }, { cache: partial ? 0 : CACHE_1D, swr: CACHE_1D });
   } catch (e) {
     return fail('Road routing unavailable: ' + e.message, 502);
   }

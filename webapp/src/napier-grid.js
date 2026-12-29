@@ -1,15 +1,17 @@
 // Prompt B: Napier H3 grid → feedstock need, ring numbers, procurement zone, villages, competition, score inputs.
-import { cellToBoundary, latLngToCell, gridDisk } from 'h3-js';
+import { cellToBoundary, cellToLatLng } from 'h3-js';
 import { km } from './lib/geo.js';
 import { distanceWeight, napierFeedOverlap, statusWeight, competitorPlants, ownProjectSet } from './competition.js';
 import { COMPETITION_RADIUS_KM, NAPIER_MILL_PRICE, NAPIER_T_PER_T_CBG } from './config/model-config.js';
 import { haulPerTPerKm } from './napier-book.js';
 import { normaliseInputs } from './engine.js';
 import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
+import { siteFetch } from './lib/request-queue.js';
 
 export const NAPIER_GRID_VERSION = 'napier-grid-b-1.0';
 export const RING_KM = [10, 15, 20, 25];
-export const CLASS_COLORS = { green: '#34a853', amber: '#f9ab00', red: '#ea4335', grey: '#9aa0a6' };
+export { CLASS_COLORS } from './napier-colors.js';
+import { CLASS_COLORS } from './napier-colors.js';
 
 const HAUL_INR_T_KM = LIBRARY.globals.haul_cost_inr_per_t_km?.value ?? 12;
 const ROAD_FACTOR = LIBRARY.globals.road_circuity_factor?.value ?? NAPIER_MILL_PRICE.roadFactor ?? 1.35;
@@ -414,7 +416,7 @@ const tileCache = new Map();
 
 export async function loadNapierIndex(base = '/data/napier') {
   if (indexCache) return indexCache;
-  const res = await fetch(`${base}/index.json`);
+  const res = await siteFetch(`${base}/index.json`, () => fetch(`${base}/index.json`));
   if (!res.ok) throw new Error(`Napier index ${res.status}`);
   indexCache = await res.json();
   return indexCache;
@@ -422,7 +424,7 @@ export async function loadNapierIndex(base = '/data/napier') {
 
 export async function loadNapierTile(parent, base = '/data/napier') {
   if (tileCache.has(parent)) return tileCache.get(parent);
-  const res = await fetch(`${base}/${parent}.json`);
+  const res = await siteFetch(`${base}/${parent}.json`, () => fetch(`${base}/${parent}.json`));
   if (!res.ok) throw new Error(`Napier tile ${parent} ${res.status}`);
   const data = await res.json();
   tileCache.set(parent, data);
@@ -431,19 +433,11 @@ export async function loadNapierTile(parent, base = '/data/napier') {
 
 /** Parents whose res-5 disk may intersect a radius around the pin. */
 export function parentsNear(pt, radiusKm, index) {
-  const [lon, lat] = pt;
-  const origin = latLngToCell(lat, lon, 5);
-  // res-5 edge ~8 km; disk k ≈ radius/edge + 1
-  const k = Math.max(1, Math.ceil(radiusKm / 8) + 1);
-  let disk;
-  try { disk = new Set(gridDisk(origin, k)); } catch { disk = new Set([origin]); }
-  let parents = (index?.parents || []).filter(p => disk.has(p.parent));
-  if (parents.length) return parents;
-  try {
-    const big = new Set(gridDisk(origin, Math.ceil(radiusKm / 6) + 2));
-    parents = (index?.parents || []).filter(p => big.has(p.parent));
-  } catch { /* ignore */ }
-  return parents;
+  // A res-5 tile reaches about 11 km from its centre; its res-8 children stick out by under 1 km.
+  return (index?.parents || []).filter(p => {
+    const [lat, lon] = cellToLatLng(p.parent);
+    return km(pt, [lon, lat]) <= radiusKm + 13;
+  });
 }
 
 /** Load all cells within road-radius (approx via straight × factor) of the pin. */

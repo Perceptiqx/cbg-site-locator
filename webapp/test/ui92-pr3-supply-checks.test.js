@@ -115,6 +115,8 @@ test('Checks HTML: 11 checks + confidence chart + brief export', () => {
   assert.ok(checks[0].available >= checks[1].available);
   const html = checksHTML(vm, A);
   assert.match(html, /data-feature="checks-confidence-chart"/);
+  assert.match(html, /data-feature="checks-evidence"/);
+  assert.match(html, /0\/11|Evidence/);
   assert.match(html, /data-m88-check-proof=/);
   assert.match(html, /export-site-brief|Site brief/);
   const brief = siteBriefHTML(vm, A);

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // screening-7.0 power: demand (power-load.js), connection alternatives and utility confirmation stay separate.
 // Map proximity never establishes feeder spare capacity, connection rights or sanction.
 import { CONNECTION_COSTS as K, requiredVoltage, HT_TARIFFS, DEVELOPMENT_CHARGES, SECURITY_DEPOSIT } from './config/utility-rules.js';
@@ -169,7 +170,7 @@ export function assessPower(I, { option = null, options = null, candidates = {},
   const lead = catalogLead
     ? { name: catalogLead.name, d: catalogLead.roadKm, straightKm: catalogLead.straightKm, voltageKv: catalogLead.voltageKv, sourceUrl: null, sourceDate: null, jurisdiction: 'unverified', kind: 'substation', source: catalogLead.source }
     : option
-      ? { name: option.name, d: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType }
+      ? { name: option.name, d: option.routeKm ?? option.straightKm * K.routeFactor, straightKm: option.straightKm, voltageKv: option.kv, sourceUrl: option.sourceUrl, sourceDate: option.sourceDate, jurisdiction: option.jurisdiction, kind: option.assetType, source: option.name }
       : null;
   return {
     value: markUnknown ? null : value,

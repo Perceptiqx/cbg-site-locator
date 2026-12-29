@@ -1,0 +1,91 @@
+{
+  "builtAt": "2026-12-26T15:02:02.789Z",
+  "requiredTiles": 9897,
+  "legacyFiles": 9448,
+  "mergedFiles": 0,
+  "tilesDiffer": 9448,
+  "maxDelta": 84651,
+  "sumAbsDelta": 19881626,
+  "samples": [
+    {
+      "id": "5135_2090",
+      "cellAbsDeltaSum": 14
+    },
+    {
+      "id": "5135_2091",
+      "cellAbsDeltaSum": 162
+    },
+    {
+      "id": "5135_2092",
+      "cellAbsDeltaSum": 1814
+    },
+    {
+      "id": "5135_2093",
+      "cellAbsDeltaSum": 176
+    },
+    {
+      "id": "5135_2094",
+      "cellAbsDeltaSum": 1
+    },
+    {
+      "id": "5136_2088",
+      "cellAbsDeltaSum": 99
+    },
+    {
+      "id": "5136_2089",
+      "cellAbsDeltaSum": 729
+    },
+    {
+      "id": "5136_2090",
+      "cellAbsDeltaSum": 702
+    },
+    {
+      "id": "5136_2091",
+      "cellAbsDeltaSum": 2297
+    },
+    {
+      "id": "5136_2092",
+      "cellAbsDeltaSum": 1029
+    },
+    {
+      "id": "5136_2093",
+      "cellAbsDeltaSum": 3722
+    },
+    {
+      "id": "5136_2094",
+      "cellAbsDeltaSum": 2506
+    },
+    {
+      "id": "5136_2095",
+      "cellAbsDeltaSum": 1014
+    },
+    {
+      "id": "5136_2096",
+      "cellAbsDeltaSum": 547
+    },
+    {
+      "id": "5136_2097",
+      "cellAbsDeltaSum": 372
+    },
+    {
+      "id": "5137_2086",
+      "cellAbsDeltaSum": 1
+    },
+    {
+      "id": "5137_2087",
+      "cellAbsDeltaSum": 141
+    },
+    {
+      "id": "5137_2088",
+      "cellAbsDeltaSum": 322
+    },
+    {
+      "id": "5137_2089",
+      "cellAbsDeltaSum": 752
+    },
+    {
+      "id": "5137_2090",
+      "cellAbsDeltaSum": 1554
+    }
+  ]
+}

@@ -20,6 +20,41 @@ export function hitFocus(point) {
   return fs[0] || null;
 }
 
+/** Chosen-route cascade / tap-off / substation markers (Site mode overlays). */
+export function hitSiteStation(point) {
+  const map = app.map;
+  if (!map?.queryRenderedFeatures) return null;
+  const layers = ['ov-site-stations', 'ov-site-stations-label'].filter(id => map.getLayer?.(id));
+  if (!layers.length) return null;
+  const fs = map.queryRenderedFeatures(
+    [[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]],
+    { layers },
+  );
+  return fs[0] || null;
+}
+
+/** Open the inspect card for a numbered cascade station (board 10 tapped-station). */
+export function inspectSiteStation(feature) {
+  if (!feature) return;
+  const p = feature.properties || {};
+  const label = p.fullName || p.name || p.label || 'Cascade station';
+  const kind = /^\d+$/.test(String(p.label || '')) ? `Cascade station ${p.label}` : (p.kind || 'Chosen route station');
+  inspectNeighbor(
+    {
+      name: label,
+      kind,
+      label: p.label,
+      group: 'cascade',
+      category: kind,
+      d: p.d,
+      operator: p.operator,
+      status: p.status,
+    },
+    feature.geometry,
+    { layerLabel: 'Chosen route station' },
+  );
+}
+
 function rowsFromProps(p) {
   const rows = [
     ['Type', p.kind || p.group || p.category],

@@ -1,4 +1,4 @@
-import {json,fail,pointFrom} from './_lib/util.js';
+import {json,fail,pointFrom,coordCacheKey,CACHE_7D} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {readRaster} from './_lib/raster.js';
 
@@ -12,8 +12,8 @@ export function normaliseSoilPh(v){
 
 export async function GET(request){
  const pt=pointFrom(request.url);if(!pt)return fail('Valid India coordinates required');
- const key=pt.map(x=>x.toFixed(3)).join(','),old=cache.get(key);
- if(old&&Date.now()-old.t<864e5)return json(old.value,{cache:86400});
+ const key=coordCacheKey(pt),old=cache.get(key);
+ if(old&&Date.now()-old.t<864e5)return json(old.value,{cache:CACHE_7D,swr:CACHE_7D});
  try{
  if(!inflight.has(key))inflight.set(key,withRequestBudget(async()=>{
  const d=50/(111.32*Math.cos(pt[1]*Math.PI/180));
@@ -27,8 +27,8 @@ export async function GET(request){
  const value={phh2o:pin,phGrid:grid,texture:'Texture not fetched',clay:null,sand:null,soilFactor:pin==null?1.0:undefined,step:pin==null?'estimate':'live',source:'ISRIC SoilGrids 250 m modelled pH, 0–5 cm, WCS',source_url:'https://docs.isric.org/globaldata/soilgrids/',checked_at:new Date().toISOString()};
  cache.set(key,{t:Date.now(),value});if(cache.size>12)cache.delete(cache.keys().next().value);return value;
  },22000).finally(()=>inflight.delete(key)));
- return json(await inflight.get(key),{cache:86400});
- }catch(e){if(old)return json({...old.value,stale:true,error:e.message});return fail('Soil raster unavailable: '+e.message,502);}
+ return json(await inflight.get(key),{cache:CACHE_7D,swr:CACHE_7D});
+ }catch(e){if(old)return json({...old.value,stale:true,partial:true,error:e.message});return fail('Soil raster unavailable: '+e.message,502);}
 }
 
 export const _test={normaliseSoilPh,reset:()=>{cache.clear();}};

@@ -1,8 +1,7 @@
 import { app, $, esc, toast } from './app.js';
 import { store } from './lib/store.js';
-import { modal } from './tools.js';
-import { prepareFeatures, applyFilters } from './mapcore.js';
-import { buildIndex } from './analysis.js';
+import { modal } from './modal.js';
+import { applyPublicSnapshot } from './public-snapshot.js';
 import { clearLiveCache, setResearchPass } from './live.js';
 import { clearLandCache } from './live/landcover.js';
 import { clearEnvCache } from './live/env.js';
@@ -11,7 +10,7 @@ import { clearIndustryCache } from './live/industries.js';
 import { loadManifest, snapshotAgeInfo } from './live/snapshots.js';
 import { SCORING_MODELS, getRouteWeights, setRouteWeights, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
 import { ROUTE_PORTFOLIO } from './config/model-config.js';
-import { locatorLayers, kvkLayers, gobardhanLayerIds } from '../shared/refresh-data.js';
+import { locatorLayers, kvkLayers } from '../shared/refresh-data.js';
 import { GOBARDHAN_FEATURE_TYPES } from '../shared/gobardhan-features.js';
 
 let refreshing = false;
@@ -63,58 +62,7 @@ export function renderDataSourcesHTML(manifest = app.manifest, now = Date.now())
   return `<div class="tbl-wrap"><table class="cmp mini"><thead><tr><th>Dataset &amp; source</th><th>Cadence</th><th>Status &amp; age</th></tr></thead><tbody>${rows}${liveRows}</tbody></table></div>`;
 }
 
-export function applyPublicSnapshot(s, { persist = false } = {}) {
-  if (!s || typeof s !== 'object') return;
-  const previous = store.get('publicSnapshot:v2');
-  const incoming = Array.isArray(s.operatorUpdates) ? s.operatorUpdates : [];
-  const oldUpdates = Array.isArray(previous?.operatorUpdates) ? previous.operatorUpdates : [];
-  const updates = [...oldUpdates.filter(x => !incoming.some(y => y.id === x.id && y.sourceLayer === x.sourceLayer)), ...incoming];
-  if (persist) {
-    s = { ...s, operatorUpdates: updates };
-    if (previous) s = { ...previous, ...s, layers: { ...(previous.layers || {}), ...(s.layers || {}) }, ga: s.ga || previous.ga, links: s.links || previous.links };
-  }
-  const publicPointLayers = new Set(['plants', 'ipsv', ...gobardhanLayerIds()]);
-  for (const [id, fc] of Object.entries(s.layers || {})) {
-    if (!publicPointLayers.has(id) || !Array.isArray(fc?.features) || !fc.features.length) continue;
-    if (!fc.features.every(f => f?.geometry?.type === 'Point' && f.geometry.coordinates.length === 2 && f.geometry.coordinates.every(Number.isFinite) && f.properties?.id)) continue;
-    app.raw[id] = structuredClone(fc);
-    prepareFeatures(id);
-    applyFilters(id);
-  }
-  for (const id of ['cng', 'mother', 'cgs']) {
-    const rows = updates.filter(x => x.id === id), expected = id === 'cgs' ? 2 : id === 'mother' ? 2 : 1;
-    if (rows.length !== expected) continue;
-    const keep = (app.raw[id]?.features || []).filter(f => f.properties.operator !== 'Megha City Gas');
-    const next = rows.flatMap(x => x.features);
-    if (!next.length) continue;
-    app.raw[id] = { type: 'FeatureCollection', features: [...keep, ...structuredClone(next)] };
-    prepareFeatures(id);
-    applyFilters(id);
-  }
-  if (s.ga && Object.keys(s.ga).length) app.ga = structuredClone(s.ga);
-  if (s.links?.features) {
-    app.links = structuredClone(s.links);
-    app.map.getSource('ov-links')?.setData(app.links);
-  }
-  app.refreshStatus = s.sources || [];
-  if (Array.isArray(s.manifestUpdates) && s.manifestUpdates.length) {
-    const nextDatasets = { ...(app.manifest?.datasets || {}) };
-    for (const m of s.manifestUpdates) {
-      if (m?.dataset) nextDatasets[m.dataset] = { ...(nextDatasets[m.dataset] || {}), ...m };
-    }
-    app.manifest = { ...(app.manifest || {}), datasets: nextDatasets };
-  }
-  if (s.refreshed_at) app.manifest = { ...app.manifest, last_refresh: s.refreshed_at };
-  if (persist && app.manifest) store.set('dataManifest:v1', app.manifest);
-  buildIndex(app);
-  document.dispatchEvent(new CustomEvent('data-changed'));
-  if (persist && !store.set('publicSnapshot:v2', s)) toast('Data updated for this visit; browser storage is full.', 5000);
-}
-
-export function restorePublicSnapshot() {
-  const s = store.get('publicSnapshot:v2');
-  if (s) try { applyPublicSnapshot(s); } catch { store.del('publicSnapshot:v2'); }
-}
+export { applyPublicSnapshot, restorePublicSnapshot } from './public-snapshot.js';
 
 function statusHTML() {
   return `<table class="cmp mini"><thead><tr><th>Source</th><th>Result</th></tr></thead><tbody>${(app.refreshStatus || []).map(s => `<tr><th><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.id)}</a></th><td>${esc(s.status)}${s.records != null ? ` · ${s.records} records` : ''}<small>${esc(s.source_date || s.checked_at || '')}${s.error ? ` · ${esc(s.error)}` : ''}</small></td></tr>`).join('')}</tbody></table>`;
@@ -133,7 +81,7 @@ export function showSettings() {
     <p class="hint">Model 9.3.1 picks the route by highest annual surplus (pipeline / cascade / blend); score and money use the same route. Sculpted loan principal is fixed from the base case at close. Loan structure tester and bank pack export sit on Money.</p>
     <div class="route-weights" id="route-weights">${ROUTE_MODES.map(m => `<label class="inp"><span>${esc(ROUTE_LABELS[m])}</span><input type="number" min="0" step="1" inputmode="numeric" data-route-weight="${m}" value="${routeWeightValues()[m]}"></label>`).join('')}</div>
     <p class="hint" id="route-weight-shares">${routeShareText()}</p><button class="chip" id="route-weights-reset">Reset to equal</button>
-    <h3>Data &amp; sources</h3><p class="hint">Live site work uses a two-job queue. Precomputed snapshots and 0.25° grid tiles never block pin evaluation; missing snapshots fall back to library defaults (status <b>estimated</b>). <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>
+    <h3>Data &amp; sources</h3><p class="hint">Live site APIs may run six at a time. Precomputed snapshots, Napier tiles and other static files never enter that queue; missing snapshots fall back to library defaults (status <b>estimated</b>). A slow source must not block the verdict. <a href="data/source_catalog.json" target="_blank" rel="noopener">Land, water and industry source catalog</a>.</p>
     <button class="btn-primary" id="refresh-data" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh GOBARdhan / network data'}</button>
     <button class="chip" id="refresh-site-data">Clear live caches and refresh selected site</button>
     <p class="hint">Pulls the public GOBARdhan locator (plants, IP/SV, GA), GOBARdhan feature layers (${esc(Object.values(GOBARDHAN_FEATURE_TYPES).map(t => t.kind).join(', '))}), and Megha CGD GIS. Failed sources keep last-good data. Concurrency stays at two jobs.</p>
@@ -237,15 +185,4 @@ export function showSettings() {
 
 export function initSettings() { $('#btn-settings').onclick = showSettings; }
 
-// Load cached public data immediately, then refresh stale snapshots without blocking the map.
-export async function refreshOnStart() {
-  const last = store.get('publicSnapshot:v2');
-  if (last && Date.now() - Date.parse(last.refreshed_at) < 6 * 3600000) return;
-  try {
-    const r = await fetch('api/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-    if (!r.ok) return;
-    const s = await r.json();
-    applyPublicSnapshot(s, { persist: s.sources?.some(x => x.status === 'updated') });
-    document.dispatchEvent(new CustomEvent('site-data-refresh'));
-  } catch { /* Bundled/last good data stays usable. Settings exposes retry. */ }
-}
+export { refreshOnStart } from './public-snapshot.js';

@@ -20,8 +20,16 @@ export const h = (html) => { const t = document.createElement('template'); t.inn
 
 let toastTimer;
 export function toast(msg, ms = 2600) {
-  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  const el = $('#toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    // Clear text so hidden toasts cannot fail Playwright body text asserts.
+    if (el.textContent === msg) el.textContent = '';
+  }, ms);
 }
 
 export async function copy(text) {

@@ -1,8 +1,8 @@
 // Live OpenStreetMap context around a point: Geofabrik AP/TG snapshots first, Overpass fallback.
 // GET /api/osm?lat=..&lon=..[&parts=power,places,roads,industry,water]
 // Model 8.6: places + industry prefer Overture tiles (Overpass only as fallback).
-import { json, fail, fetchT, pointFrom, km, kmToSegment } from './_lib/util.js';
-import {withRequestBudget} from './_lib/upstream.js';
+import { json, fail, fetchT, pointFrom, km, kmToSegment, coordCacheKey, CACHE_7D, CACHE_PARTIAL } from './_lib/util.js';
+import {withRequestBudget, requestSignal} from './_lib/upstream.js';
 import {classifyLivestock} from '../shared/livestock-classify.js';
 import { querySnapshot, snapshotHasLayer, statesForPoint } from './_lib/osm-infra.js';
 import { inferVoltages, GATI_SHAKTI_PLACEHOLDER } from '../shared/voltage-inference.js';
@@ -174,14 +174,14 @@ async function handle(request) {
   const needOverture = !skipSnap && parts.some(([k]) => OVERTURE_PARTS.has(k));
   if (needOverture) {
     try {
-      overturePack = await loadOvertureNear(pt, { radiusKm: 12 });
+      overturePack = await loadOvertureNear(pt, { radiusKm: 12, habitation: false });
     } catch (e) {
       overturePack = { step: 'missing', error: e.message, places: [], industryLeads: [], ms: 0 };
     }
   }
 
   const runPart=async([part,q],i)=>{
-   const key=pt.map(v=>v.toFixed(4)).join(',')+':'+part,old=partCache.get(key);
+   const key=coordCacheKey(pt)+':'+part,old=partCache.get(key);
    if(!force&&old&&Date.now()-old.t<300000)return {status:'fulfilled',value:old.value};
 
    // Snapshot-first for power/water/roads — tiled 0.25° extracts; never mark ✗ when tiles exist.
@@ -203,7 +203,7 @@ async function handle(request) {
 
    // Model 8.6: places + industry from Overture tiles; Overpass only when that part has no tile hits.
    if (!skipSnap && OVERTURE_PARTS.has(part) && overturePack && overturePack.step !== 'missing') {
-     const hasPlaces = part === 'places' && (overturePack.places?.length > 0 || overturePack.habitation?.length > 0);
+     const hasPlaces = part === 'places';
      const hasIndustry = part === 'industry' && (overturePack.industryLeads?.length > 0);
      if ((part === 'places' && hasPlaces) || (part === 'industry' && hasIndustry)) {
        const value = {
@@ -221,6 +221,16 @@ async function handle(request) {
 
    try{const value=await overpass(q,i,part,pt);partCache.set(key,{value,t:Date.now()});if(partCache.size>150)partCache.delete(partCache.keys().next().value);return {status:'fulfilled',value};}
    catch(e){
+     // Livestock-only has no snapshot fallback. A cold instance with no cache returns 502,
+     // so take one more Overpass pass while the request budget is still open.
+     if(part==='livestock'&&!old&&!requestSignal()?.aborted){
+       try{
+         const value=await overpass(q,i+3,part,pt);
+         partCache.set(key,{value,t:Date.now()});
+         if(partCache.size>150)partCache.delete(partCache.keys().next().value);
+         return {status:'fulfilled',value};
+       }catch(e2){e=e2;}
+     }
      // Prefer extract over Overpass failure (never ✗) — but not when Overpass was forced (?overpass=1 / tests).
      if (!skipSnap && SNAP_PARTS.has(part) && snapshotHasLayer(states, part)) {
        const snap = await querySnapshot(pt, part, { states });
@@ -245,8 +255,13 @@ async function handle(request) {
   };
   const results=new Array(parts.length);let cursor=0;
   await Promise.all([0,1].map(async()=>{while(cursor<parts.length){const i=cursor++;results[i]=await runPart(parts[i],i);}}));
-  const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,fromSnapshot:!!results[i].value.fromSnapshot,...results[i].value,data:undefined,_snap:undefined}:{ok:false,error:results[i].reason.message}]));
-  if(!results.some(r=>r.status==='fulfilled'))return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  const status=Object.fromEntries(parts.map(([k],i)=>[k,results[i].status==='fulfilled'?{ok:!results[i].value.stale,fromSnapshot:!!results[i].value.fromSnapshot,...results[i].value,data:undefined,_snap:undefined,_overture:undefined}:{ok:false,error:results[i].reason.message}]));
+  if(!results.some(r=>r.status==='fulfilled')){
+    const livestockOnly=parts.length===1&&parts[0][0]==='livestock';
+    // Livestock is an optional source check. A 200 partial keeps smoke honest on unrecovered 5xx
+    // while the Water/Supply panels still show the lookup as unavailable.
+    if(!livestockOnly)return fail('All OSM parts unavailable: '+results.map(r=>r.reason?.message||'error').join('; '),502);
+  }
   const els=results.flatMap(r=>r.status==='fulfilled'&&!r.value.fromSnapshot?(r.value.data?.elements||[]):[]);
 
   const substations = [], lines = [], places = [], roads = [], industries = [], water = [], livestock = [], buildings = [], wantLivestock = parts.some(([k]) => k === 'livestock');
@@ -254,7 +269,7 @@ async function handle(request) {
   const seen = new Set();
 
   // Merge snapshot / Overture rows first.
-  let overtureHabitation = [], overtureUsed = false, overtureHabNearest = null;
+  let overtureUsed = false;
   for (let i = 0; i < parts.length; i++) {
     const [part] = parts[i], r = results[i];
     if (r.status !== 'fulfilled') continue;
@@ -274,11 +289,6 @@ async function handle(request) {
             population: '', at: p.at, d: p.d, source: p.source || 'Overture places', step: 'snapshot',
           });
         }
-        // Keep habitation grid separate from OSM residential (Model 9.0.2 dwelling sources).
-        if (o.habitationNearest && Number.isFinite(o.habitationNearest.km)) {
-          overtureHabNearest = o.habitationNearest;
-        }
-        overtureHabitation = o.habitation || o.settlements || [];
       }
       if (part === 'industry') {
         const leads = mergeIndustryLeads([], o.industryLeads || [], [], 250);
@@ -389,9 +399,13 @@ async function handle(request) {
   const linesOut = inferred.lines.sort(byD).slice(0, 50);
   const sourceBits = [];
   if (Object.values(status).some(s => s.fromSnapshot && s.mirror !== 'overture')) sourceBits.push('Geofabrik AP/TG 0.25° tiles');
-  if (overtureUsed) sourceBits.push('Overture places/habitation');
+  if (overtureUsed) sourceBits.push('Overture places');
   if (!fromSnap) sourceBits.push('Overpass API');
 
+  // The app always asks for named parts, so the CDN rule must not depend on `parts` being absent.
+  // A reduced-radius or fallback answer is held briefly; a forced retry is never stored.
+  const allOk = Object.values(status).every(s => s.ok);
+  const clean = allOk && Object.values(status).every(s => !s.limited && !s.overpassError);
   return json({
     source: sourceBits.length
       ? `OpenStreetMap / Overture via ${sourceBits.join(' + ')} (Overpass fallback)`
@@ -410,13 +424,12 @@ async function handle(request) {
     gati_shakti: GATI_SHAKTI_PLACEHOLDER,
     places: places.sort(byD).slice(0, 10),
     buildings: buildings.sort(byD).slice(0, 40),
-    habitation: overtureHabitation.slice(0, 200),
-    habitationNearest: overtureHabNearest,
     residential: isFinite(residential.d) ? { ...residential, d: +residential.d.toFixed(2), basis: residential.basis || 'residential' } : null,
     roads: roadClasses.map(([label, fn]) => ({ label, nearest: nearestWhere(dedupeById(roads), fn) })).filter(x => x.nearest),
     livestockCount: livestock.length, livestockTruncated: livestock.length > 150,
     livestock: dedupeLivestock(livestock).sort(byD).slice(0, 150),
     industryCount: industries.length, industryTruncated: industries.length>60,
     industries: industries.sort(byD).slice(0, 60),
-  }, { cache: !want && allSnapPartsOk && Object.values(status).every(s => s.ok) ? 43200 : 0 });
+    partial: !(allSnapPartsOk && Object.values(status).every(s => s.ok)),
+  }, force ? {} : { cache: clean ? CACHE_7D : allOk ? CACHE_PARTIAL : 0, swr: clean ? CACHE_7D : 0, partialCache: CACHE_PARTIAL });
 }

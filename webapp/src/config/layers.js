@@ -114,7 +114,8 @@ export const LAYERS = [
   },
   {
     id: 'plants', label: 'Registered CBG plants (GOBARdhan)', group: 'CBG plants', file: 'plants.geojson',
-    geom: 'point', render: 'icon', color: '#188038', visible: true,
+    // UI 9.4 Explore: cluster counts; Site mode hides cluster layers.
+    geom: 'point', render: 'icon', color: '#188038', visible: true, cluster: true,
     legend: Object.entries(PLANT_STATUS_COLORS).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v]),
     icon: p => ({ shape: 'hex', color: PLANT_STATUS_COLORS[p.status] || '#5f6368', glyph: 'B', size: Math.min(1.25, 0.75 + (p.tpd || 5) / 50) }),
     labelField: 'name', labelMinzoom: 11, role: 'plant', kind: 'Registered CBG plant',

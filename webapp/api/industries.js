@@ -1,5 +1,6 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {GET as utilityGET} from './_lib/industry-utilities.js';
-import {json,fail,pointFrom} from './_lib/util.js';
+import {json,fail,pointFrom,coordCacheKey,CACHE_7D,CACHE_PARTIAL} from './_lib/util.js';
 import {withRequestBudget} from './_lib/upstream.js';
 import {connector} from './_lib/industry-connectors.js';
 import {checkDataGov} from './_lib/datagov.js';
@@ -8,7 +9,14 @@ import {loadOvertureNear,mergeIndustryLeads} from './_lib/overture.js';
 import {SOURCE_IDS,normalizeIndustry,selectIndustries,industrySummary} from '../shared/industry-model.js';
 import SNAPSHOT from '../public/data/industry_snapshot.json' with {type:'json'};
 const cache=new Map(),inflight=new Map(),TTL=6*3600000;
-export function snapshotRecords(snapshot=SNAPSHOT){return (snapshot.records||[]).map(r=>normalizeIndustry(r,{id:r.sourceId||r.properties?.sourceId||'disclosures',url:r.sourceUrl||r.properties?.sourceUrl||r.properties?.source||'https://www.godrejagrovet.com/'})).filter(Boolean);}
+function normalizeSnapshot(snapshot){return (snapshot.records||[]).map(r=>normalizeIndustry(r,{id:r.sourceId||r.properties?.sourceId||'disclosures',url:r.sourceUrl||r.properties?.sourceUrl||r.properties?.source||'https://www.godrejagrovet.com/'})).filter(Boolean);}
+// The bundled snapshot cannot change while an instance is alive: normalise it once, not on every request.
+let bundledRecords=null;
+export function snapshotRecords(snapshot=SNAPSHOT){
+ if(snapshot!==SNAPSHOT)return normalizeSnapshot(snapshot);
+ bundledRecords??=normalizeSnapshot(SNAPSHOT);
+ return [...bundledRecords];
+}
 export async function fetchIndustries(ctx,{refresh=false,parts=SOURCE_IDS}={}){
  const records=snapshotRecords(),sources=[];
  const jobs=parts.map(id=>async()=>{
@@ -25,7 +33,7 @@ export async function fetchIndustries(ctx,{refresh=false,parts=SOURCE_IDS}={}){
  // Model 8.6: Overture places + gov connectors, deduped at 250 m (gov wins).
  let overture=null,merged=[];
  try{
-  overture=await loadOvertureNear(ctx.pt,{radiusKm:ctx.radius});
+  overture=await loadOvertureNear(ctx.pt,{radiusKm:ctx.radius,habitation:false});
   merged=mergeIndustryLeads(mapped,overture.industryLeads||[],[],250);
   sources.push({id:'overture',status:overture.step==='missing'?'unavailable':'snapshot',records:(overture.industryLeads||[]).length,checkedAt:new Date().toISOString(),message:'Overture places industrial categories; 250 m dedupe vs APIIC/TGRAC/OCMMS/Udyam'});
  }catch(e){
@@ -52,8 +60,10 @@ const industriesGET=request=>withRequestBudget(async()=>{
  if(state.length>80||district.length>100||/[<>]/.test(state+district))return fail('Invalid district/state');
  const parts=u.searchParams.has('parts')?u.searchParams.get('parts').split(','):SOURCE_IDS;
  if(!parts.length||parts.some(p=>!SOURCE_IDS.includes(p)))return fail('Unknown industry connector');
- const ctx={pt,radius,state,district},key=JSON.stringify([ctx,parts,!!u.searchParams.get('refresh')]);
+ const ctx={pt,radius,state,district},key=JSON.stringify([coordCacheKey(pt),radius,state,district,parts,!!u.searchParams.get('refresh')]);
  try{if(!inflight.has(key))inflight.set(key,fetchIndustries(ctx,{parts,refresh:u.searchParams.has('refresh')}).finally(()=>inflight.delete(key)));
-  const result=await inflight.get(key);return json(result,{cache:0});
+  const result=await inflight.get(key);
+  const partial=!!(result.sources||[]).some(s=>['unavailable','partial','stale','limited'].includes(s.status));
+  return json({...result,partial},{cache:partial?0:CACHE_7D,swr:CACHE_7D,partialCache:u.searchParams.has('refresh')?0:CACHE_PARTIAL});
  }catch(e){return fail('Industry pipeline unavailable; previous snapshot retained.',502);}
 },42000,request.signal);

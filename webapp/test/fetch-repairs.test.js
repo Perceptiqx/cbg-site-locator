@@ -25,6 +25,24 @@ test('one OSM part failing does not discard another successful part',async()=>{
  globalThis.fetch=async(_url,opts)=>String(opts.body).includes('power')?new Response('Busy',{status:503}):Response.json({elements:[{type:'node',id:5,lon:80.8,lat:17.8,tags:{natural:'water',name:'Tank'}}]});
  try{const r=await osm(new Request('https://local/api/osm?lat=17.8&lon=80.8&parts=power,water&refresh=1&overpass=1'));const d=await r.json();assert.equal(r.status,200);assert.equal(d.parts.power.ok,false);assert.equal(d.parts.water.ok,true);assert.equal(d.water[0].name,'Tank');}finally{globalThis.fetch=fetch;osmTest.reset();}
 });
+test('livestock-only Overpass miss retries once and returns 200 when the second pass succeeds',async()=>{
+ const fetch=globalThis.fetch;
+ osmTest.reset(); osmTest.setForceOverpass(true);
+ let n=0;
+ globalThis.fetch=async()=>{
+  n++;
+  if(n<=3)return new Response('Busy',{status:503});
+  return Response.json({elements:[{type:'node',id:44,lon:80.25,lat:16.89,tags:{amenity:'animal_shelter',name:'Goshala'}}]});
+ };
+ try{
+  const r=await osm(new Request('https://local/api/osm?lat=16.88711&lon=80.24327&parts=livestock&refresh=1&overpass=1'));
+  const d=await r.json();
+  assert.equal(r.status,200);
+  assert.equal(d.parts.livestock.ok,true);
+  assert.equal(d.livestockCount,1);
+  assert.ok(n>3,'second Overpass pass runs after the first mirror set misses');
+ }finally{globalThis.fetch=fetch;osmTest.reset();}
+});
 test('OSM refresh failure retains last-good geometry but marks it stale',async()=>{
  const fetch=globalThis.fetch;
  osmTest.reset(); osmTest.setForceOverpass(true);

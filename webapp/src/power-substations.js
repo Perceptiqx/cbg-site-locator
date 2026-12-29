@@ -15,6 +15,9 @@ export async function loadSubstations(fetchImpl = fetch) {
 
 export function setSubstationsCatalog(fc) { _catalog = fc; }
 
+/** Scripts/tests only — simulate browser boot where catalog GeoJSON is never loaded. */
+export function resetSubstationsCatalogForTests() { _catalog = null; }
+
 export function catalogFeatures(catalog = _catalog) {
   return catalog?.features || [];
 }

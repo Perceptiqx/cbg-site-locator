@@ -1,0 +1,239 @@
+{
+  "asOf": "2026-12-12",
+  "districts": [
+    {
+      "key": "ap_ananthapuramu",
+      "file": "districts/ap_ananthapuramu.json",
+      "rows": 782,
+      "bytes": 380054
+    },
+    {
+      "key": "ap_annamayya",
+      "file": "districts/ap_annamayya.json",
+      "rows": 68,
+      "bytes": 32770
+    },
+    {
+      "key": "ap_bapatla",
+      "file": "districts/ap_bapatla.json",
+      "rows": 306,
+      "bytes": 144286
+    },
+    {
+      "key": "ap_dr_br_ambedkar_konaseema",
+      "file": "districts/ap_dr_br_ambedkar_konaseema.json",
+      "rows": 68,
+      "bytes": 34813
+    },
+    {
+      "key": "ap_east_godavari",
+      "file": "districts/ap_east_godavari.json",
+      "rows": 102,
+      "bytes": 49387
+    },
+    {
+      "key": "ap_eluru",
+      "file": "districts/ap_eluru.json",
+      "rows": 578,
+      "bytes": 271035
+    },
+    {
+      "key": "ap_guntur",
+      "file": "districts/ap_guntur.json",
+      "rows": 714,
+      "bytes": 336917
+    },
+    {
+      "key": "ap_khammam",
+      "file": "districts/ap_khammam.json",
+      "rows": 68,
+      "bytes": 32571
+    },
+    {
+      "key": "ap_krishna",
+      "file": "districts/ap_krishna.json",
+      "rows": 952,
+      "bytes": 449666
+    },
+    {
+      "key": "ap_kurnool",
+      "file": "districts/ap_kurnool.json",
+      "rows": 34,
+      "bytes": 15876
+    },
+    {
+      "key": "ap_ntr",
+      "file": "districts/ap_ntr.json",
+      "rows": 544,
+      "bytes": 254439
+    },
+    {
+      "key": "ap_palnadu",
+      "file": "districts/ap_palnadu.json",
+      "rows": 306,
+      "bytes": 145295
+    },
+    {
+      "key": "ap_sri_potti_sriramulu_nellore",
+      "file": "districts/ap_sri_potti_sriramulu_nellore.json",
+      "rows": 612,
+      "bytes": 314086
+    },
+    {
+      "key": "ap_sri_sathya_sai",
+      "file": "districts/ap_sri_sathya_sai.json",
+      "rows": 510,
+      "bytes": 248373
+    },
+    {
+      "key": "ap_west_godavari",
+      "file": "districts/ap_west_godavari.json",
+      "rows": 340,
+      "bytes": 163811
+    },
+    {
+      "key": "ap_ysr_kadapa",
+      "file": "districts/ap_ysr_kadapa.json",
+      "rows": 136,
+      "bytes": 65837
+    },
+    {
+      "key": "tg_adilabad",
+      "file": "districts/tg_adilabad.json",
+      "rows": 510,
+      "bytes": 239332
+    },
+    {
+      "key": "tg_bhadradri_kothagudem",
+      "file": "districts/tg_bhadradri_kothagudem.json",
+      "rows": 238,
+      "bytes": 117834
+    },
+    {
+      "key": "tg_jagitial",
+      "file": "districts/tg_jagitial.json",
+      "rows": 442,
+      "bytes": 207051
+    },
+    {
+      "key": "tg_jangoan",
+      "file": "districts/tg_jangoan.json",
+      "rows": 102,
+      "bytes": 47952
+    },
+    {
+      "key": "tg_jayashankar_bhupalapally",
+      "file": "districts/tg_jayashankar_bhupalapally.json",
+      "rows": 34,
+      "bytes": 17026
+    },
+    {
+      "key": "tg_karimnagar",
+      "file": "districts/tg_karimnagar.json",
+      "rows": 34,
+      "bytes": 16093
+    },
+    {
+      "key": "tg_khammam",
+      "file": "districts/tg_khammam.json",
+      "rows": 646,
+      "bytes": 302924
+    },
+    {
+      "key": "tg_kumuram_bheem_asifabad",
+      "file": "districts/tg_kumuram_bheem_asifabad.json",
+      "rows": 34,
+      "bytes": 16789
+    },
+    {
+      "key": "tg_mahabubabad",
+      "file": "districts/tg_mahabubabad.json",
+      "rows": 340,
+      "bytes": 161090
+    },
+    {
+      "key": "tg_mahabubnagar",
+      "file": "districts/tg_mahabubnagar.json",
+      "rows": 34,
+      "bytes": 16137
+    },
+    {
+      "key": "tg_mancherial",
+      "file": "districts/tg_mancherial.json",
+      "rows": 34,
+      "bytes": 16057
+    },
+    {
+      "key": "tg_nalgonda",
+      "file": "districts/tg_nalgonda.json",
+      "rows": 476,
+      "bytes": 224407
+    },
+    {
+      "key": "tg_narayanpet",
+      "file": "districts/tg_narayanpet.json",
+      "rows": 68,
+      "bytes": 32127
+    },
+    {
+      "key": "tg_nirmal",
+      "file": "districts/tg_nirmal.json",
+      "rows": 238,
+      "bytes": 110636
+    },
+    {
+      "key": "tg_nizamabad",
+      "file": "districts/tg_nizamabad.json",
+      "rows": 238,
+      "bytes": 112035
+    },
+    {
+      "key": "tg_peddapalli",
+      "file": "districts/tg_peddapalli.json",
+      "rows": 34,
+      "bytes": 16122
+    },
+    {
+      "key": "tg_rajanna_sircilla",
+      "file": "districts/tg_rajanna_sircilla.json",
+      "rows": 102,
+      "bytes": 49717
+    },
+    {
+      "key": "tg_ranga_reddy",
+      "file": "districts/tg_ranga_reddy.json",
+      "rows": 34,
+      "bytes": 16358
+    },
+    {
+      "key": "tg_sangareddy",
+      "file": "districts/tg_sangareddy.json",
+      "rows": 68,
+      "bytes": 32103
+    },
+    {
+      "key": "tg_suryapet",
+      "file": "districts/tg_suryapet.json",
+      "rows": 680,
+      "bytes": 319666
+    },
+    {
+      "key": "tg_vikarabad",
+      "file": "districts/tg_vikarabad.json",
+      "rows": 510,
+      "bytes": 240315
+    },
+    {
+      "key": "tg_warangal",
+      "file": "districts/tg_warangal.json",
+      "rows": 34,
+      "bytes": 15972
+    },
+    {
+      "key": "tg_yadadri_bhuvanagiri",
+      "file": "districts/tg_yadadri_bhuvanagiri.json",
+      "rows": 204,
+      "bytes": 100062
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
-/* Model 8.8 owns the only tab row (Decision | Money | Site | To-do | Show workings). */
-#panel:has(.m88-shell) > .panel-nav { display: none; }
+/* Legacy Site checks / To-do / Show workings bar — never show.
+   Site analysis uses .m88-tabs; feature cards (substation / valve / CNG) use no tabs. */
+#panel > .panel-nav { display: none !important; }
 
 .m88-shell, .m88-screen, .m88-topbar, .m88-tabs {
   --m88-ground: #F4F5F2;
@@ -214,6 +215,22 @@
 .industry-table td small { display: block; color: var(--m88-muted, #56635B); }
 .m88-shell :focus-visible, .m88-screen :focus-visible, .m88-upload:focus-within { outline: 2px solid var(--m88-primary); outline-offset: 2px; }
 
+/* Numbered cascade stations (Route tab) — matches map labels 1..n */
+.m88-cascade-stations {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+}
+.m88-cascade-stations li {
+  display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center;
+  padding: 8px 10px; border: 1px solid #e4ece8; border-radius: 8px; background: #fff;
+}
+.m88-station-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%; background: #1a73e8; color: #fff;
+  font-size: 12px; font-weight: 700;
+}
+.m88-station-name { font-size: 13px; font-weight: 600; }
+.m88-station-meta { font-size: 12px; color: #586c76; }
+
 /* The map's dock can be narrow even on a wide monitor. */
 @container m88-screen (max-width: 719px) {
   .m88-hero-row { flex-direction: column; }
@@ -286,6 +303,11 @@
 .m88-ledger-dl > div { display: grid; grid-template-columns: minmax(100px, 140px) 1fr; gap: 8px; }
 .m88-ledger-dl dt { color: var(--m88-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .m88-ledger-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.m88-ledger-footer {
+  margin-top: 16px; padding: 12px 4px 4px;
+  border-top: 1px solid var(--m88-line, #e0e8eb);
+  font-size: 12px; color: var(--m88-muted, #586c76);
+}
 
 /* UI 9.2 PR2 — Money tornado, loan cover, Delivery */
 /* Fixed 6 cols so the 1280 workspace matches the layout contract; @container overrides to 1 col. */

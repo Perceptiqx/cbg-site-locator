@@ -1,0 +1,17 @@
+{
+  "reason": "H08 and H10 were outside AP/TG mandal polygons (state bbox still covered them). Open Buildings assessBuildingsCoverage treated the 2 km window as complete with zero required tiles checked.",
+  "seed": 42,
+  "minKmFromGoldenPins": 40,
+  "replacements": [
+    {
+      "id": "H08",
+      "old": { "lat": 18.4, "lon": 80.9 },
+      "new": { "lat": 17.208, "lon": 79.017 }
+    },
+    {
+      "id": "H10",
+      "old": { "lat": 17.0, "lon": 77.2 },
+      "new": { "lat": 14.224, "lon": 79.37 }
+    }
+  ]
+}

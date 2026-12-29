@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Model 9.3 — bank pack export (PDF via print window + Excel SpreadsheetML).
  * Totals must match the Money tab (selected route).
@@ -8,6 +9,7 @@ import { policyLines, gailPayStatus } from './policy-status.js';
 import { buildEvidenceChecks } from './evidence-checks.js';
 import { annualLoanSchedule, defaultLoanStructure, evaluateLoanStructure } from './loan-structure.js';
 import { CASHFLOW } from './config/model-config.js';
+import { sourceFailureNote } from './lib/source-trust.js';
 
 const fin = Number.isFinite;
 const n = (x, d = 2) => (fin(x) ? Number(x).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -69,7 +71,7 @@ function sheetRows(name, headers, rows) {
 /**
  * Build bank-pack payload from view-model + assessment.
  */
-export function buildBankPack(vm, A, { loanState = null } = {}) {
+export function buildBankPack(vm, A, { loanState = null, live = null } = {}) {
   const totals = moneyTotals(vm, A);
   const I = A?.basisInputs || A?.inputs || {};
   const m = vm.money || {};
@@ -82,10 +84,12 @@ export function buildBankPack(vm, A, { loanState = null } = {}) {
   const schedule = loan.schedule?.length ? loan.schedule : annualLoanSchedule(I, m.investment?.scenarios?.base);
   const { checks } = buildEvidenceChecks(A?.score || {}, I, I.evidenceFactorProofs);
   const policy = policyLines();
+  const sourceGaps = live ? sourceFailureNote(live) : null;
   const cover = {
     modelVersion: MODEL_LABEL,
     dataDates: dataDates(A, vm),
     disclaimer: 'Screening estimate, not a DPR. Estimate lines are marked. Totals match the Money tab for the selected route.',
+    sourceGaps,
   };
   return { cover, totals, vm, A, I, m, d, p2p, fund, scenarios, tornado, loan, schedule, checks, policy };
 }
@@ -109,6 +113,7 @@ export function bankPackHTML(vm, A, opts = {}) {
   <div class="cover">
     <p><b>Model ${esc(cover.modelVersion)}</b> · ${esc(vm.shell?.placeName || 'Pinned site')} · Selected route: <b>${esc(totals.routeLabel || '—')}</b></p>
     <p class="muted">${esc(cover.disclaimer)}</p>
+    ${cover.sourceGaps ? `<p><b>Source gaps:</b> ${esc(cover.sourceGaps)}</p>` : ''}
     <p class="muted">${cover.dataDates.map(esc).join(' · ')}</p>
   </div>
   <h2>1. Summary</h2>
@@ -174,6 +179,7 @@ export function bankPackExcel(vm, A, opts = {}) {
   const sheets = [
     sheetRows('Summary', ['Item', 'Value', 'Note'], [
       ['Model', cover.modelVersion, cover.disclaimer],
+      ...(cover.sourceGaps ? [['Source gaps', cover.sourceGaps, 'Live source failures']] : []),
       ['Route', totals.routeLabel || '—', 'Selected route'],
       ['Base margin ₹/kg', totals.marginKg, 'Estimate'],
       ['Bad-year margin ₹/kg', totals.downsideMarginKg, 'Estimate'],

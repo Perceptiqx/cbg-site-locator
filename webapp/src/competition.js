@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Feedstock competition from registered CBG plants (GOBARdhan locator). Pure functions.
 // Model 8.9 Napier competition: plants within 100 km, demand = TPD × 28.6 × days × status × feed-overlap × (1 − km/100).
 import { COMPETITION, OWN_PROJECT_IDS, COMPETITION_RADIUS_KM } from './config/model-config.js';

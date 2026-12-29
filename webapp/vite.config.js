@@ -56,7 +56,16 @@ export default defineConfig(({ mode }) => {
   const pkg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8'));
   return {
     plugins: [vercelApi()],
-    build: { chunkSizeWarningLimit: 1500 },
+    build: {
+      chunkSizeWarningLimit: 1500,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/maplibre-gl')) return 'maplibre';
+          },
+        },
+      },
+    },
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version || '1.0.0'),
       __GIT_SHA__: JSON.stringify(gitSha()),

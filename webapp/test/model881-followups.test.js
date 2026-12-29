@@ -38,7 +38,10 @@ function pinA() {
     ga: { code: '5.06', residual_tpd: 27, name: 'Krishna District (EAAA)' }, tapCluster: { plants: 1, tpd: 12 },
     cascadeOutlets: Array.from({ length: 4 }, (_, i) => ({ d: 10 + i * 5, type: 'cng', name: `O${i}`, absorptionKgDay: 800 })),
   };
-  const A = evaluateSite({ tpd: 15, scoringModel: '9.0', pinLandClass: 40 }, live, an, null, {});
+  const A = evaluateSite({
+    tpd: 15, scoringModel: '9.0', pinLandClass: 40,
+    habitation: { km: 2.1, basis: 'building' }, habitationKm: 2.1, habitationBasis: 'building', villageKm: 2.1,
+  }, live, an, null, {});
   return { A, live, an };
 }
 
@@ -103,7 +106,7 @@ test('8.8.1 workings factors: plain first line, grey scale second; wrap in cell'
   assert.match(css, /\.m88-build td:last-child\s*\{[^}]*overflow-wrap:\s*anywhere/);
 });
 
-test('Model 9.0: loading hides score/verdict and shows Checking sources n/N', () => {
+test('Model 9.0: loading hides score/verdict and shows Checking live sources', () => {
   const { A, live } = pinA();
   const progress = progressWithLoading(4, 0);
   progress.complete = false;
@@ -113,7 +116,9 @@ test('Model 9.0: loading hides score/verdict and shows Checking sources n/N', ()
   assert.equal(vm.decision.outcome, null);
   assert.ok(vm.shell.sourcesLoading >= 4);
   const html = decisionHTML(vm, A);
-  assert.match(html, /Checking sources/);
+  // Decision UI copy must not present source-check n/N as Evidence (proofs/11 only).
+  assert.match(html, /Checking live sources/);
+  assert.doesNotMatch(html, /data-feature="decision-gauge-evidence"/);
   assert.doesNotMatch(html, /out of 100/);
 });
 
@@ -122,7 +127,11 @@ test('Model 9.0: settled sources (including unavailable) show band verdict', () 
   const progress = progressWithLoading(0, 1);
   progress.complete = true; // settled including unavailable
   const vm = analysisViewModel(A, { place: live.place, progress });
-  assert.ok(vm.decision.score != null);
-  assert.ok(vm.decision.headline);
+  // Before (e7dbc6c, no habitationKm on evaluateSite): vmScore null, headline "Not yet verified: setback".
+  // After: pinA() passes habitationKm 2.1 (setback pass) → score 77, "Feasible with conditions".
+  assert.equal(A.score.score, 77);
+  assert.equal(vm.decision.score, 77);
+  assert.equal(vm.decision.outcome, 'Feasible with conditions');
+  assert.equal(vm.decision.headline, 'Feasible with conditions');
   assert.doesNotMatch(vm.decision.headline, /Checking sources/);
 });

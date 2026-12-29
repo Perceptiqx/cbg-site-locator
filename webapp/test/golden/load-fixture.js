@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachNapierGrid } from './load-napier-grid.js';
+import { gwFromSnapshot } from '../../src/lib/gw-wells-snapshot.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(HERE, 'fixtures');
@@ -28,6 +29,28 @@ export function loadFixture(id, opts = {}) {
   const live = { ...(fix.live || {}) };
   if (opts.attachNapier !== false) {
     attachNapierGrid(live, analysis, { radius: opts.radius || 25, napierLossPct: 10, signUpCapPct: 15, tpd: opts.tpd || 15, days: opts.days || 330 });
+  }
+  const ob = live.openBuildings || live.buildings?.nearest || live.buildings?.openBuildings;
+  if (ob?.length) {
+    live.openBuildings = ob;
+    live.buildings = { ready: true, openBuildings: ob };
+  } else if (live.err?.buildings == null) {
+    live.buildings = { ready: true, openBuildings: [] };
+    live.openBuildings = [];
+  }
+  if (!live.gwWellsSnap?.fromSnapshot) {
+    if (live.gw?.stations?.length) {
+      live.gwWellsSnap = { fromSnapshot: true, stations: live.gw.stations, asOf: fix.recordedAt?.slice(0, 10) || null };
+      live.gw = { ...live.gw, fromSnapshot: true };
+    } else {
+      const snapPath = path.join(HERE, '../../public/data/snapshots/gw_wells_ap_tg.json');
+      if (fs.existsSync(snapPath)) {
+        const pack = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+        const snap = gwFromSnapshot(analysis.pt || [fix.lon, fix.lat], pack);
+        live.gwWellsSnap = { ...snap, fromSnapshot: true, asOf: pack.asOf };
+        live.gw = { ...(live.gw || {}), stations: snap.stations, fromSnapshot: true, category: live.gw?.category || live.gwCategory };
+      }
+    }
   }
   return {
     id: fix.id,

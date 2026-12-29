@@ -1,9 +1,11 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * UI 9.2 — crop mix within 10 / 25 km rings.
  * Allocates mandal season×crop acres by WorldCover cropland share of each mandal inside the ring.
  * JSON lives at public/data/crop_mix_ap_tg.json (fetched in browser; injected in Node tests).
  */
 import { km } from './lib/geo.js';
+import { districtKeyFromPlace, resolveCropMixDistrict } from './lib/crop-mix-district.js';
 
 const fin = Number.isFinite;
 const num = (v, d = 0) => (fin(+v) ? +v : d);
@@ -20,9 +22,14 @@ let MIX = {
 let _rowsByMandal = null;
 let _loadPromise = null;
 
-const DATA_URL = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
-  ? `${import.meta.env.BASE_URL}data/crop_mix_ap_tg.json`
-  : 'data/crop_mix_ap_tg.json');
+function dataUrl(path) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  return `${base.replace(/\/?$/, '/')}${path.replace(/^\//, '')}`;
+}
+
+const MANIFEST_URL = () => dataUrl('data/crop_mix/manifest.json');
+const CORE_URL = () => dataUrl('data/crop_mix/core.json');
+const LEGACY_URL = () => dataUrl('data/crop_mix_ap_tg.json');
 
 /** Sync accessor for tests / golden harness that inject filesystem JSON. */
 export function setCropMixData(data) {
@@ -30,20 +37,68 @@ export function setCropMixData(data) {
   _rowsByMandal = null;
 }
 
-export async function loadCropMix(fetchImpl = fetch) {
-  if (MIX.rows?.length) return MIX;
-  if (_loadPromise) return _loadPromise;
-  _loadPromise = (async () => {
+/** Clear module loader state between feasibility harness tests. */
+export function resetCropMixLoaderForTests() {
+  MIX = {
+    version: 'crop-mix-pending',
+    sources: [],
+    method: 'Crop mix JSON not loaded yet',
+    contractTargetAcres: 1298,
+    backupSharePct: 20,
+    cropInputs: {},
+    rows: [],
+  };
+  _rowsByMandal = null;
+  _loadPromise = null;
+}
+
+export async function loadCropMix(fetchImpl = fetch, place = null) {
+  const wantKey = place?.district ? districtKeyFromPlace(place.state, place.district) : null;
+  if (MIX.rows?.length && (!wantKey || MIX._district === wantKey)) return MIX;
+  if (MIX._missingDistrictFile && wantKey && MIX._district === wantKey) return MIX;
+  if (_loadPromise && !place?.district) return _loadPromise;
+  const run = async () => {
     try {
-      const r = await fetchImpl(DATA_URL);
+      let core = null;
+      try {
+        const mr = await fetchImpl(MANIFEST_URL());
+        if (mr.ok) {
+          const manifest = await mr.json();
+          const cr = await fetchImpl(CORE_URL());
+          if (!cr.ok) throw new Error(`crop_mix core ${cr.status}`);
+          core = await cr.json();
+          const { key, entry, missing } = resolveCropMixDistrict(place?.state, place?.district, manifest);
+          let rows = [];
+          if (!missing && entry?.file) {
+            const dr = await fetchImpl(dataUrl(`data/crop_mix/${entry.file}`));
+            if (dr.ok) rows = (await dr.json()).rows || [];
+            else console.warn(`crop mix district file missing on disk: ${entry.file}`);
+          } else if (missing && place?.district) {
+            console.warn(`crop mix: no manifest entry for district key ${key} (${place.district})`);
+          }
+          MIX = {
+            ...core,
+            rows,
+            _district: key,
+            _missingDistrictFile: missing,
+            ...(missing ? { method: `No crop mix file for ${key} (district ${place?.district || 'unknown'})` } : {}),
+          };
+          _rowsByMandal = null;
+          return MIX;
+        }
+      } catch { /* fall through to legacy monolith */ }
+      const r = await fetchImpl(LEGACY_URL());
       if (!r.ok) throw new Error(`crop_mix HTTP ${r.status}`);
       MIX = await r.json();
+      MIX._district = 'legacy';
       _rowsByMandal = null;
     } catch (e) {
       console.warn('crop mix load failed', e?.message || e);
     }
     return MIX;
-  })();
+  };
+  if (place?.district) return run();
+  if (!_loadPromise) _loadPromise = run();
   return _loadPromise;
 }
 

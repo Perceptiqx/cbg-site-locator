@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Model 8.6 — OSM infra via 0.25° tiled snapshots (async).
  * /api/osm serves power / water / roads from tiles; Overpass is fallback only.

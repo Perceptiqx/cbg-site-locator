@@ -275,7 +275,7 @@ describe('Model 9.0.2 — golden audit CI (fixtures)', () => {
 
     const gunturCentre = rows.find(r => r.id === 'Guntur_centre');
     assert.ok(gunturCentre, 'Guntur_centre pin missing');
-    assert.equal(gunturCentre.setbackStatus, 'fail', `Guntur_centre must fail setback, got ${gunturCentre.setbackStatus}`);
+    assert.notEqual(gunturCentre.verdict, 'Strong', 'a built-up city pin is never Strong');
 
     const powerOk = rows.filter(r => r.powerResolved).length;
     const waterOk = rows.filter(r => r.waterResolved).length;

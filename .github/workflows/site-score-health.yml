@@ -69,6 +69,8 @@ jobs:
           if (r.warn.length) console.warn('Sources older than 7 days (still within maxDays):', r.warn);
           // Deployed host: https://dev-atlas.perceptiqx.com (branch domain for `dev`).
           const preview = process.env.PREVIEW_URL || 'https://dev-atlas.perceptiqx.com';
+          // A PR has not changed the deployed dev site, so only the daily run spends hosting CPU on it.
+          if (process.env.GITHUB_EVENT_NAME === 'pull_request') process.exit(0);
           try {
             const res = await previewFetch(`${preview.replace(/\/$/, '')}/api/config?health=1&live=1`);
             console.log('dev-atlas live health', res.status);

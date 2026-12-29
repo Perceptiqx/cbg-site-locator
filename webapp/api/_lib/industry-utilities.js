@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import {json,fail,pointFrom,km,kmToSegment} from './util.js';
+import {json,fail,pointFrom,km,kmToSegment,CACHE_1D,CACHE_PARTIAL} from './util.js';
 import {withRequestBudget} from './upstream.js';
 import {wfs,APIIC} from './industry-connectors.js';
 import {field,text,validPoint} from '../../shared/industry-model.js';
@@ -58,4 +58,6 @@ export async function fetchUtilities(pt,r,{refresh=false}={}){
  return {checkedAt:new Date().toISOString(),radiusKm:r,source:'APIIC public GIS',step:'live',sources,substations:inferred.substations,lines:inferred.lines,gas:records.filter(x=>x.kind==='gas'),water:records.filter(x=>x.kind==='water'),gati_shakti:GATI_SHAKTI_PLACEHOLDER,notes:['No feeder spare capacity, connection permission, pipeline acceptance or water allocation is inferred.','AP public GIS may cover only parts of a cross-border radius. Source survey dates may be unknown.','OSM substations and lines remain the Overpass cross-check.','Untagged voltages → estimate from nearest tagged neighbour; DISCOM feasibility letter required.']};
 }
 export const GET=request=>withRequestBudget(async()=>{const u=new URL(request.url),pt=pointFrom(request.url),r=Number(u.searchParams.get('r')||25);if(!pt||!Number.isFinite(r)||r<1||r>50)return fail('Valid coordinates and radius 1–50 km required');
- const key=JSON.stringify([pt,r,u.searchParams.has('refresh')]);if(!flight.has(key))flight.set(key,fetchUtilities(pt,r,{refresh:u.searchParams.has('refresh')}).finally(()=>flight.delete(key)));try{return json(await flight.get(key));}catch{return fail('Government utility lookup unavailable',502);}},40000,request.signal);
+ const key=JSON.stringify([pt,r,u.searchParams.has('refresh')]);if(!flight.has(key))flight.set(key,fetchUtilities(pt,r,{refresh:u.searchParams.has('refresh')}).finally(()=>flight.delete(key)));try{const value=await flight.get(key),live=value.step==='live';
+  // The bundled copy stands in only while the live GIS is down, so it is held briefly.
+  return json(value,u.searchParams.has('refresh')?{}:{cache:live?CACHE_1D:CACHE_PARTIAL,swr:live?CACHE_1D:0,partialCache:CACHE_PARTIAL});}catch{return fail('Government utility lookup unavailable',502);}},40000,request.signal);

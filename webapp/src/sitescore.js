@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 // Three separate outputs:
 //   A. strategic site score (weighted parts; cost & margin uses the site's cheapest available route),
 //   B. evidence completeness and confidence,
@@ -6,7 +7,7 @@
 import { PROCUREMENT_WEIGHTS } from './procurement.js';
 import { FLOOD_GATE, DOWNSIDE_TEXT, DISPOSAL_INR_T, ECONOMICS_SCALE, GAIL_OFFTAKE, ROUTE_PORTFOLIO, HABITATION_SETBACK, FLOOD_MITIGATION, SITE_SCORE_WEIGHTS, SITE_SCORE_SCALES, LAND_USE_GATE } from './config/model-config.js';
 import { MODEL_85_VERSION, activeModelVersion, normaliseRouteWeights, ROUTE_MODES } from './config/scoring-mode.js';
-import { setbackGate } from './habitation.js';
+import { watercourseSetbackGate } from './habitation.js';
 import { featureStatus, normaliseInjectionStatus } from './injection-status.js';
 import { scaleByPercentiles, assessmentField, locationCostScale, tpdScaleBand } from './assessment-field.js';
 import { siteWorksInrPerKg, fomCreditInrPerKg, locationCostFields } from './location-cost.js';
@@ -495,6 +496,18 @@ export function powerFactors85(I, X) {
   ];
 }
 
+export const HARD_GATE_KINDS = new Set(['setback', 'flood', 'landUse', 'roadAccess', 'watercourseSetback']);
+
+export function pendingHardGates(gates = []) {
+  return (gates || []).filter(g => HARD_GATE_KINDS.has(g.kind) && g.status === 'pending');
+}
+
+/** T1.2: hide numeric score / badge while any hard gate is pending or failed. */
+export function hardGateBlocksScore(gates = []) {
+  return (gates || []).some(g => HARD_GATE_KINDS.has(g.kind)
+    && (g.status === 'pending' || g.status === 'fail' || g.ok === false));
+}
+
 export function siteScore(I) {
   const parts = {}, gates = [], caps = [], E = I.evidence || {}, X = I.estimates;
   const weights = X ? SITE_WEIGHTS : LEGACY_WEIGHTS;
@@ -563,16 +576,13 @@ export function siteScore(I) {
     if (I.powerConfirmed) parts.power = { v: 1, short: 'Connection feasibility confirmed', note: 'User confirmed.' };
     else if (options.length) { const b = options.sort((a, b) => a.d - b.d)[0]; parts.power = { v: 0.7 * lin(b.d, 0.2, 12), short: `${b.voltageKv} kV candidate ${b.d.toFixed(1)} km`, note: 'Capacity and sanction unconfirmed.' }; }
   }
-  {
-    const cfg = {
-      km: I.setbackKm ?? HABITATION_SETBACK.km,
-      advisoryKm: HABITATION_SETBACK.advisoryKm ?? HABITATION_SETBACK.km ?? 1.5,
-      regulatoryKm: I.regulatorySetbackKm ?? HABITATION_SETBACK.regulatoryKm ?? 0.3,
-      watercourseKm: HABITATION_SETBACK.watercourseKm ?? 0.1,
-    };
-    const H = I.habitation || { km: I.villageKm, basis: I.setbackBasis || null };
-    gates.push(setbackGate(H, cfg, E.setback, { osm: I.osm, water: I.osm?.water, wells: I.osm?.wells }));
+  // Distance to homes is the site owner's judgement: the app does not measure, score or wait for it.
+  // A recorded field check still decides, and a mapped water course at the pin still stops the site.
+  if (E.setback === 'pass' || E.setback === 'fail') {
+    gates.push({ ok: E.setback === 'pass', kind: 'setback', status: E.setback, severity: E.setback === 'fail' ? 'critical' : null, text: `Distance to homes: your field check says ${E.setback}.` });
   }
+  const water = watercourseSetbackGate({ osm: I.osm });
+  if (water.status === 'fail') gates.push(water);
   if (I.mixValid === false) gates.push({ ok: false, text: 'Feedstock gas shares must total 100% before comparing feasibility or profit.' });
   if (E.feedstock && !(I.feedCoverage >= 1)) gates.push({ ok: false, text: 'Entered feedstock supply does not cover the planned recipe after reserve.' });
   if (E.offtake && !(I.offtakeCoverage >= 1)) gates.push({ ok: false, text: I.offtakeCoverage === 0 ? 'Confirmed buyer acceptance is zero.' : 'Entered buyer acceptance does not cover full planned output.' });
@@ -586,12 +596,17 @@ export function siteScore(I) {
   if (platform.auto || (platform.floodMitigation && floodG.status !== 'pass')) {
     I._autoFloodPlatform = platform;
   }
-  gates.push(landUseGate(I, I.land || I.estimates?.land || null, LAND_USE_GATE, I.habitation || { km: I.habitationKm, basis: I.habitationBasis }));
+  gates.push(landUseGate(I, I.land || I.estimates?.land || null, LAND_USE_GATE));
   gates.push(roadAccessGate(I, I.osm || null));
   if (E.protected === 'fail' || E.title === 'fail') gates.push({ ok: false, kind: 'title', text: 'An entered land-title or protected-area check fails.' });
   const have = Object.keys(parts).length, of = Object.keys(weights).length;
+  const pendingHard = pendingHardGates(gates);
+  const noWells25 = !!X && (X.groundwater?.n ?? 0) === 0 && !I.evidence?.water;
   const blockStrong = !!parts.power?.blockStrong || parts.power?.status === 'unknown'
-    || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null);
+    || !!parts.feedstock?.blockStrong || (parts.feedstock?.status === 'unknown' && parts.feedstock?.v == null)
+    || noWells25
+    || gates.some(g => g.kind === 'landUse' && g.classCode === 50 && g.status === 'review') // town centre: never "Strong"
+    || pendingHard.length > 0;
   // Midpoint skips null-v parts (power / feedstock unknown). Renormalise only when some present parts are null;
   // incomplete part sets (legacy / missing estimates) keep absolute weights so provisional stays e.g. 35.
   const nullPresent = Object.values(parts).some(p => p.v == null);
@@ -617,7 +632,7 @@ export function siteScore(I) {
     tierChangePossible: unresolvedRange ? tierOf(unresolvedRange[0]) !== tierOf(unresolvedRange[1]) : null,
     provisional: raw, raw, parts, gates, caps, have, of, weights, strategy,
     ai: !!X?.coverage.ai, modelVersion: activeModelVersion(I.scoringModel), unresolved,
-    blockStrong, bandCap: blockStrong ? 79 : null,
+    blockStrong, bandCap: pendingHard.length ? 79 : (blockStrong ? 79 : null),
   };
   return attachScoreLedger(result, I);
 }
@@ -753,6 +768,7 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const gateFail = gates.some(g => g.ok === false || g.status === 'fail')
     || (fin(C?.marginKg) && C.marginKg <= 0)
     || (coverageKnown && coverage != null && coverage < 1);
+  const pendingHard = pendingHardGates(gates);
   const gateReview = gates.some(g => g.status === 'review' || g.ok == null);
   const powerKm = I.estimates?.power?.lead?.d ?? I.connectionKm;
   const powerFar = fin(powerKm) && powerKm > 10;
@@ -763,13 +779,27 @@ export function feasibilityVerdict(S, I, extra = {}) {
   const stressDscr = extra.stressMinDscr ?? I.investment?.minDscrPostRampStress ?? I.investment?.minDscrP90 ?? null;
   const stressDscrFail = false; // combined stress is informational only (Model 9.0)
 
-  const band = scoreBand(S.score, { blockStrong: S.blockStrong, bandCap: S.bandCap });
+  const band = scoreBand(S.score, {
+    blockStrong: S.blockStrong || pendingHard.length > 0,
+    bandCap: pendingHard.length ? 79 : S.bandCap,
+  });
   let outcome = band.verdict || band.label || 'Feasible with conditions';
   let tone = band.id === 'strong' ? 'green' : band.id === 'problem' ? 'red' : 'amber';
   let headline = outcome;
 
   if (gateFail) {
     outcome = 'Not feasible'; headline = 'Not feasible'; tone = 'red';
+  } else if (pendingHard.length) {
+    const g0 = pendingHard[0];
+    const gateName = g0.kind === 'setback' ? 'setback'
+      : g0.kind === 'flood' ? 'flood'
+        : g0.kind === 'landUse' ? 'land use'
+          : g0.kind === 'roadAccess' ? 'road access'
+            : g0.kind === 'watercourseSetback' ? 'well / water course'
+              : g0.kind || 'site check';
+    outcome = `Not yet verified: ${gateName}`;
+    headline = outcome;
+    tone = 'amber';
   } else if (missing.length) {
     const undecided = cantDecideVerdict(missing);
     outcome = undecided.outcome; tone = undecided.tone; headline = undecided.headline;

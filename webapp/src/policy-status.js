@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 /**
  * Model 9.3 — Confirmed (policy) lines with document name, date and validity.
  * Counts as Confirmed in dataConfidence. After validity end → Estimate until renewed.

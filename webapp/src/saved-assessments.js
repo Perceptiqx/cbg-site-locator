@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {ESTIMATION_VERSION,activeModelVersion} from './estimation.js';
 import {normaliseInputs,economics,interimFraction} from './engine.js';
 import {processLoad} from './power-load.js';

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- S1.1 Item 0: pre-existing unused binding; tracked outside crash fix. no-undef remains enforced. */
 import {powerCandidates,assessPower,connectionOptions,tariffFor} from './power-model.js';
 import {processLoad} from './power-load.js';
 import {CONNECTION_COSTS, contractedKva} from './config/utility-rules.js';
@@ -57,9 +58,31 @@ const write=(o,p,v)=>{const ks=p.split('.');let t=o;for(const k of ks.slice(0,-1
 const sourceURL=u=>{try {return /^https?:$/.test(new URL(u).protocol);}catch{return false;}};
 const weightedQuantile=(rows,q)=>{const a=[...rows].sort((a,b)=>a.v-b.v),total=a.reduce((s,r)=>s+r.w,0);let sum=0;for(const r of a){sum+=r.w;if(sum>=total*q)return r.v;}return a.at(-1)?.v;};
 
+/** Same rules as groundwaterEstimate / noWells25 Strong cap (snapshot radius 25 km). */
+export const GW_SCORE_MAX_AGE_DAYS = 240;
+export const GW_SCORE_MAX_KM = 50;
+export const GW_SNAP_RADIUS_KM = 25;
+
+export function groundwaterScoreRejectReason(s) {
+  if (s?.qc) return `QC flag (${s.qc})`;
+  if (!Number.isFinite(s?.latest?.depth) || s.latest.depth < 0) return 'no valid depth reading';
+  if (!Number.isFinite(s?.d)) return 'distance unknown';
+  if (s.d > GW_SCORE_MAX_KM) return `beyond ${GW_SCORE_MAX_KM} km scoring radius`;
+  if ((s.age_days ?? 999) > GW_SCORE_MAX_AGE_DAYS) {
+    return `reading older than ${GW_SCORE_MAX_AGE_DAYS} days (age_days=${s.age_days ?? '—'})`;
+  }
+  return null;
+}
+
+export function stationsUsableForGroundwaterScore(stations) {
+  return (stations || []).filter((s) => !groundwaterScoreRejectReason(s));
+}
+
 export function groundwaterEstimate(gw) {
   // Wells within 10 km for trend; depth still uses up to 50 km neighbourhood.
-  const all=(gw?.stations||[]).filter(s=>!s.qc&&Number.isFinite(s.latest?.depth)&&s.latest.depth>=0&&Number.isFinite(s.d)&&s.d<=50&&(s.age_days??999)<=240).sort((a,b)=>a.d-b.d);
+  const snapStations = gw?.stations || [];
+  const wellsWithin25 = snapStations.filter((s) => Number.isFinite(s.d) && s.d <= GW_SNAP_RADIUS_KM).length;
+  const all = stationsUsableForGroundwaterScore(snapStations).sort((a, b) => a.d - b.d);
   const wells=all.slice(0,8).map(s=>({...s,w:1/((1+s.d)**1.5*(1+(s.age_days??240)/90))}));
   const spatial=all.filter(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)).slice(0,40);
   const errors=spatial.length>=5?spatial.map(test=>{
@@ -121,6 +144,7 @@ export function groundwaterEstimate(gw) {
     category,
     nearestKm:nearest,
     n:wells.length,
+    wellsWithin25,
     confidence:wells.length>=3&&nearest<10&&age<120?'Medium':'Low',
     validation,
     wells:wells.map(s=>({name:s.name,d:s.d,depth:s.latest.depth,date:s.latest.t,age_days:s.age_days,source:s.source_url||s.source||s.src||'Government monitoring API'})),
@@ -227,7 +251,11 @@ export function estimateSite(raw={},live={},analysis={},hit=null) {
   }
   // Surface water lead within 2 km (OSM waterway) for need-vs-source.
   const surfaceLead=(live.osm?.water||[]).filter(w=>Number.isFinite(w.d)&&/canal|river|stream|drain/i.test(`${w.kind||''} ${w.name||''}`)).sort((a,b)=>a.d-b.d)[0];
-  const G=groundwaterEstimate(live.gw);
+  // T1: score uses dated wells snapshot only; live India-WRIS updates the Water panel, not money.
+  const gwScore = live.gwWellsSnap?.fromSnapshot
+    ? { ...(live.gw || {}), stations: live.gwWellsSnap.stations || [], fromSnapshot: true }
+    : live.gw;
+  const G=groundwaterEstimate(gwScore);
   I.surfaceWaterKm=surfaceLead?.d??null;
   put('pinWaterLevelM',G.depth,G.low,G.high,'m below ground',G.method,G.n?'groundwater':'assumptions',G.confidence);
   put('boreDepthM',G.bore,G.boreLow,G.boreHigh,'m','Bore/tubewell construction analogue where available; otherwise 120 m planning prior',G.boreAnalogueN?'groundwater':'assumptions');

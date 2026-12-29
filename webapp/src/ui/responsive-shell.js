@@ -5,7 +5,8 @@
 import { store } from '../lib/store.js';
 
 const SHEET_KEY = 'm88SheetSnap';
-const SNAPS = { peek: 28, half: 60, full: 100 };
+export const SNAPS = { peek: 28, half: 60, full: 100 };
+export const SHEET_SNAP_NAMES = Object.keys(SNAPS);
 const PHONE_MQ = '(max-width: 639px)';
 const PORTRAIT_MQ = '(max-width: 1023px) and (orientation: portrait), (max-width: 639px)';
 
@@ -161,7 +162,7 @@ export function bindSheetDrag(panel = panelEl()) {
     return g;
   })();
 
-  let startY = 0, startSnap = 'half', dragging = false;
+  let startY = 0, startSnap = 'half', dragging = false, moved = false;
 
   const nearest = ratio => {
     const pct = ratio * 100;
@@ -172,14 +173,20 @@ export function bindSheetDrag(panel = panelEl()) {
   const onStart = e => {
     if (!isSheetMode() || !panel.classList.contains('open')) return;
     dragging = true;
+    moved = false;
     startY = (e.touches ? e.touches[0].clientY : e.clientY);
     startSnap = panel.dataset.sheetSnap || rememberedSnap();
     panel.classList.add('m88-sheet-dragging');
+    // Keep pointermove on the grab even when the cursor leaves it (mouse + Playwright).
+    if (e.pointerId != null && typeof grab.setPointerCapture === 'function') {
+      try { grab.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
   };
   const onMove = e => {
     if (!dragging) return;
     const y = e.touches ? e.touches[0].clientY : e.clientY;
     const dy = startY - y;
+    if (Math.abs(dy) > 6) moved = true;
     const vh = window.innerHeight || 1;
     const base = SNAPS[startSnap] / 100;
     const next = Math.min(0.96, Math.max(0.22, base + dy / vh));
@@ -192,6 +199,11 @@ export function bindSheetDrag(panel = panelEl()) {
     panel.classList.remove('m88-sheet-dragging');
     const y = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
     const dy = startY - y;
+    // Tap (no drag) on grab: peek → half so tabs are reachable without a swipe.
+    if (!moved) {
+      if ((panel.dataset.sheetSnap || startSnap) === 'peek') applySnap('half');
+      return;
+    }
     // Swipe down on handle closes to peek, never fully hides.
     if (dy < -40) {
       applySnap('peek');
@@ -208,6 +220,22 @@ export function bindSheetDrag(panel = panelEl()) {
   grab.addEventListener('touchstart', onStart, { passive: true });
   window.addEventListener('touchmove', onMove, { passive: false });
   window.addEventListener('touchend', onEnd);
+
+  // Peek strip is the expand affordance — tap opens tabs (half). Product path for phone UX.
+  const onPeekActivate = e => {
+    if (!isSheetMode() || !panel.classList.contains('open')) return;
+    if ((panel.dataset.sheetSnap || 'peek') !== 'peek') return;
+    if (!e.target.closest?.('.m88-peek')) return;
+    e.preventDefault?.();
+    applySnap('half');
+  };
+  const onPeekKey = e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.closest?.('.m88-peek')) return;
+    onPeekActivate(e);
+  };
+  panel.addEventListener('click', onPeekActivate);
+  panel.addEventListener('keydown', onPeekKey);
 
   const syncMode = () => {
     document.body.classList.toggle('m88-sheet-mode', isSheetMode());
@@ -228,19 +256,36 @@ export function bindSheetDrag(panel = panelEl()) {
 
   return () => {
     mq.removeEventListener?.('change', syncMode);
+    panel.removeEventListener('click', onPeekActivate);
+    panel.removeEventListener('keydown', onPeekKey);
   };
 }
 
-export function openSheet(panel = panelEl()) {
+/**
+ * Open the phone/tablet sheet. Prefer snap:'peek' after a search so the map stays
+ * visible with name/score/margin/bankable/evidence only.
+ */
+export function openSheet(panel = panelEl(), { snap } = {}) {
   if (!browserDom() || !panel) return;
   const sheet = isSheetMode();
   document.body.classList.toggle('m88-sheet-mode', sheet);
-  if (sheet) applySnap(panel.dataset.sheetSnap || rememberedSnap());
+  if (sheet) applySnap(snap || panel.dataset.sheetSnap || 'peek');
   else {
     panel.style.removeProperty('--sheet-snap');
     delete panel.dataset.sheetSnap;
     document.body.classList.remove('m88-sheet-above-peek');
   }
+}
+
+/** Raise peek → half/full so tab content (Ledger footer, Checks, …) is actually visible. */
+export function raiseSheetForContent(minSnap = 'half') {
+  if (!browserDom() || !isSheetMode()) return;
+  const panel = panelEl();
+  if (!panel?.classList.contains('open')) return;
+  const order = ['peek', 'half', 'full'];
+  const cur = panel.dataset.sheetSnap || 'peek';
+  const want = SNAPS[minSnap] ? minSnap : 'half';
+  if (order.indexOf(cur) < order.indexOf(want)) applySnap(want);
 }
 
 export function wireResponsiveShell(feasEl) {

@@ -1,9 +1,11 @@
 // Shared 0.25 degree tile math and grid cell indexing over AP+TG.
-import LIBRARY from '../public/data/feedstock_library.json' with { type: 'json' };
+// Values match feedstock_library.json. Importing the full library here would
+// pull it into the map boot chunk through the snapshot loader.
+import { APTG_GRID_BBOX, APTG_TILE_DEG, GRID_CELL_M } from '../src/config/boot-constants.js';
 
-export const APTG_BBOX = LIBRARY.globals.aptg_grid_bbox.value;
-export const TILE_DEG = LIBRARY.globals.aptg_tile_deg.value;
-export const GRID_CELL_M = LIBRARY.globals.grid_cell_m.value;
+export const APTG_BBOX = APTG_GRID_BBOX;
+export const TILE_DEG = APTG_TILE_DEG;
+export { GRID_CELL_M };
 
 const snap = (v, step) => Math.floor((v + 1e-9) / step) * step;
 const fmtDeg = (v, pos, neg, pad) => `${v >= 0 ? pos : neg}${String(Math.round(Math.abs(v) * 100)).padStart(pad, '0')}`;
