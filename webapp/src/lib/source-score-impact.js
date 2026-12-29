@@ -1,6 +1,5 @@
 /**
- * Per-site counterfactual: would dropping/failing this source change the settled score?
- * Used to gate Strong → "Not yet verified" without a static exempt source list.
+ * Per-site Strong gate: would a successful source (vs current partial/failed state) change the score?
  */
 import { evaluateSite } from '../assessment.js';
 import { mergeUtilities } from '../live/industries.js';
@@ -18,7 +17,6 @@ const TASK_IMPACT = {
   rain: { key: 'rain', label: 'climate' },
   soil: { key: 'soil', label: 'soil' },
   flood: { key: 'flood', label: 'flood' },
-  routes: { key: 'routes', label: 'road routes' },
   gw: { key: 'gw', label: 'groundwater' },
 };
 
@@ -34,105 +32,131 @@ function roundedScore(A) {
   return Math.round(A.score?.score ?? 0);
 }
 
-/** Remove or fail one source the way sensitivity / UI partial states do. */
-export function applySourceCounterfactual(live, sourceKey, { analysis = null, analysisBaseline = null } = {}) {
+/** @deprecated remove-only path; kept for tests that inspect failure simulation shape */
+export function applySourceCounterfactual(live, sourceKey, opts = {}) {
+  return { live: liveWithSuccessfulSource(live, null, sourceKey), analysis: opts.analysis };
+}
+
+/**
+ * Merge one source from the success-reference bag onto current live (what score would be if this source succeeded).
+ */
+export function liveWithSuccessfulSource(live, successLive, sourceKey) {
+  if (!successLive) return structuredClone(live);
   const L = structuredClone(live);
-  if (sourceKey === 'siteRefresh' && analysisBaseline) {
-    return { live: L, analysis: structuredClone(analysisBaseline) };
-  }
+  const err = { ...(L.err || {}) };
   switch (sourceKey) {
+    case 'place':
+      if (successLive.place) {
+        L.place = structuredClone(successLive.place);
+        delete err.place;
+      }
+      break;
+    case 'land':
+      if (successLive.land) L.land = structuredClone(successLive.land);
+      if (successLive.landcoverAtPin) L.landcoverAtPin = structuredClone(successLive.landcoverAtPin);
+      delete err.land;
+      break;
+    case 'osm':
+      if (successLive.osm) {
+        L.osm = structuredClone(successLive.osm);
+        delete err.osm;
+      }
+      break;
     case 'utilities':
-      delete L.utilities;
-      L.err = { ...(L.err || {}), utilities: 'counterfactual unavailable' };
-      if (L.osm) {
-        L.osm = mergeUtilities(
-          osmAroundFromApiBody({
-            roads: L.osm.roads || [],
-            lines: L.osm.lines || [],
-            substations: (L.osm.substations || []).filter(() => false),
-          }),
-          null,
-        );
+      if (successLive.utilities) {
+        L.utilities = structuredClone(successLive.utilities);
+        if (L.osm && successLive.osm) L.osm = structuredClone(successLive.osm);
+        else if (L.osm) L.osm = mergeUtilities(L.osm, L.utilities);
+        delete err.utilities;
       }
       break;
     case 'industries':
-      delete L.industries;
-      L.err = { ...(L.err || {}), industries: 'counterfactual unavailable' };
+      if (successLive.industries) {
+        L.industries = structuredClone(successLive.industries);
+        delete err.industries;
+      }
       break;
-    case 'place':
-      delete L.place;
-      L.err = { ...(L.err || {}), place: 'counterfactual unavailable' };
+    case 'rain':
+      if (successLive.rain) {
+        L.rain = structuredClone(successLive.rain);
+        L.weather = structuredClone(successLive.weather || successLive.rain);
+        delete err.rain;
+      }
       break;
-    case 'land':
-      delete L.land;
-      delete L.landcoverAtPin;
-      L.err = { ...(L.err || {}), land: 'counterfactual unavailable' };
+    case 'soil':
+      if (successLive.soil) {
+        L.soil = structuredClone(successLive.soil);
+        delete err.soil;
+      }
       break;
-    case 'osm':
-      delete L.osm;
-      L.err = { ...(L.err || {}), osm: 'counterfactual unavailable' };
+    case 'flood':
+      if (successLive.flood) {
+        L.flood = structuredClone(successLive.flood);
+        delete err.flood;
+      }
+      break;
+    case 'routes':
+      if (successLive.routes) {
+        L.routes = structuredClone(successLive.routes);
+        delete err.routes;
+      }
       break;
     case 'gw':
     case 'groundwater':
-      L.err = { ...(L.err || {}), gw: 'counterfactual timeout' };
-      L.gwWells = null;
-      if (L.gwWellsSnap?.stations?.length) {
-        L.gw = {
-          ...(L.gw || {}),
-          stations: L.gwWellsSnap.stations,
-          fromSnapshot: true,
-        };
-      } else {
-        L.gw = { ...(L.gw || {}), stations: [] };
+      if (successLive.gw) {
+        L.gw = { ...structuredClone(successLive.gw), stations: successLive.gw.stations || L.gw?.stations };
+        delete err.gw;
       }
-      break;
-    case 'gwWellsSnap':
-      L.err = { ...(L.err || {}), gwWellsSnap: 'counterfactual missing' };
-      delete L.gwWellsSnap;
-      break;
-    case 'flood':
-      delete L.flood;
-      L.err = { ...(L.err || {}), flood: 'counterfactual unavailable' };
-      break;
-    case 'soil':
-      delete L.soil;
-      L.err = { ...(L.err || {}), soil: 'counterfactual unavailable' };
-      break;
-    case 'rain':
-      delete L.rain;
-      L.err = { ...(L.err || {}), rain: 'counterfactual unavailable' };
-      break;
-    case 'routes':
-      delete L.routes;
-      L.err = { ...(L.err || {}), routes: 'counterfactual unavailable' };
       break;
     default:
       break;
   }
-  return { live: L, analysis };
+  L.err = Object.keys(err).length ? err : undefined;
+  if (L.err && !Object.keys(L.err).length) delete L.err;
+  return L;
 }
 
 /**
- * @param {object} rawInputs evaluateSite inputs
- * @returns {{ delta: number, parts: Record<string, number>, wouldBlock: boolean }}
+ * Current (degraded) score vs score if `successLive` supplied this source successfully.
  */
 export function scoreImpactCounterfactual(live, analysis, rawInputs, sourceKey, opts = {}) {
+  const successLive = opts.successLive;
   const base = evaluateSite(rawInputs, live, analysis, null, {});
-  const cfBag = applySourceCounterfactual(live, sourceKey, {
-    analysis,
-    analysisBaseline: opts.analysisBaseline,
-  });
-  const cf = evaluateSite(rawInputs, cfBag.live, cfBag.analysis ?? analysis, null, {});
+  if (!successLive) {
+    const b = roundedScore(base);
+    return { delta: 0, parts: {}, wouldBlock: false, baseScore: b, counterScore: b, noReference: true };
+  }
+  const uplifted = liveWithSuccessfulSource(live, successLive, sourceKey);
+  const uplift = evaluateSite(rawInputs, uplifted, analysis, null, {});
   const b = roundedScore(base);
-  const c = roundedScore(cf);
+  const u = roundedScore(uplift);
   const pb = parts100(base);
-  const pc = parts100(cf);
+  const pu = parts100(uplift);
   const parts = {};
-  for (const k of PARTS) parts[k] = pc[k] - pb[k];
-  const delta = c - b;
+  for (const k of PARTS) parts[k] = pu[k] - pb[k];
+  const delta = u - b;
   const partMove = PARTS.some((k) => Math.abs(parts[k]) >= 2);
   const wouldBlock = Math.abs(delta) >= 1 || partMove;
-  return { delta, parts, wouldBlock, baseScore: b, counterScore: c };
+  return { delta, parts, wouldBlock, baseScore: b, counterScore: u };
+}
+
+/** Site-data refresh: analysis index drift (failed harvest or remount after update). */
+export function scoreImpactAnalysisDrift(live, rawInputs, analysisCurrent, analysisOther) {
+  if (!analysisOther) {
+    return { delta: 0, parts: {}, wouldBlock: false, baseScore: 0, counterScore: 0, noReference: true };
+  }
+  const base = evaluateSite(rawInputs, live, analysisCurrent, null, {});
+  const other = evaluateSite(rawInputs, live, analysisOther, null, {});
+  const b = roundedScore(base);
+  const o = roundedScore(other);
+  const pb = parts100(base);
+  const po = parts100(other);
+  const parts = {};
+  for (const k of PARTS) parts[k] = po[k] - pb[k];
+  const delta = o - b;
+  const partMove = PARTS.some((k) => Math.abs(parts[k]) >= 2);
+  const wouldBlock = Math.abs(delta) >= 1 || partMove;
+  return { delta, parts, wouldBlock, baseScore: b, counterScore: o };
 }
 
 function taskNeedsImpactCheck(task, live) {
@@ -143,22 +167,21 @@ function taskNeedsImpactCheck(task, live) {
 }
 
 /**
- * Labels for sources whose partial/failure could change this pin's score (per-site, not a static list).
- * @param {{ progress?: object, siteRefreshFailed?: boolean, analysis?: object, analysisBaseline?: object }} meta
+ * @param {{ progress?: object, successLive?: object, siteRefreshFailed?: boolean, analysis?: object, analysisBaseline?: object, successAnalysis?: object }} meta
  */
 export function pendingSourceVerificationLabels(live, analysis, rawInputs, progress, meta = {}) {
   const out = [];
   const tasks = progress?.tasks || [];
+  const successLive = meta.successLive;
   for (const [id, { key, label }] of Object.entries(TASK_IMPACT)) {
     const task = tasks.find((t) => t.id === id);
     if (!taskNeedsImpactCheck(task, live)) continue;
-    const r = scoreImpactCounterfactual(live, analysis, rawInputs, key);
+    const r = scoreImpactCounterfactual(live, analysis, rawInputs, key, { successLive });
     if (r.wouldBlock) out.push(label);
   }
-  if (meta.siteRefreshFailed && meta.analysisBaseline) {
-    const r = scoreImpactCounterfactual(live, analysis, rawInputs, 'siteRefresh', {
-      analysisBaseline: meta.analysisBaseline,
-    });
+  const refreshOther = meta.successAnalysis ?? meta.analysisBaseline;
+  if ((meta.siteRefreshFailed || meta.analysisBaseline) && refreshOther) {
+    const r = scoreImpactAnalysisDrift(live, rawInputs, analysis, refreshOther);
     if (r.wouldBlock) out.push('site data refresh');
   }
   return out;
@@ -178,4 +201,52 @@ export function applySourceVerificationToAssessment(A, labels) {
   A.decision.investigate = outcome;
   A.decision.title = outcome;
   A.decision.tone = 'amber';
+}
+
+/** Update per-source success reference as live sources settle (for impact checks). */
+export function captureSourceSuccessReference(ref, live, kind) {
+  if (!ref || !live) return ref;
+  const next = ref === live ? structuredClone(live) : ref;
+  switch (kind) {
+    case 'place':
+      if (live.place) next.place = structuredClone(live.place);
+      break;
+    case 'land':
+      if (live.land) next.land = structuredClone(live.land);
+      if (live.landcoverAtPin) next.landcoverAtPin = structuredClone(live.landcoverAtPin);
+      break;
+    case 'osm':
+      if (live.osm) next.osm = structuredClone(live.osm);
+      break;
+    case 'utilities':
+      if (live.utilities) {
+        next.utilities = structuredClone(live.utilities);
+        if (live.osm) next.osm = structuredClone(live.osm);
+      }
+      break;
+    case 'industries':
+      if (live.industries) next.industries = structuredClone(live.industries);
+      break;
+    case 'rain':
+      if (live.rain) {
+        next.rain = structuredClone(live.rain);
+        next.weather = structuredClone(live.weather || live.rain);
+      }
+      break;
+    case 'soil':
+      if (live.soil) next.soil = structuredClone(live.soil);
+      break;
+    case 'flood':
+      if (live.flood) next.flood = structuredClone(live.flood);
+      break;
+    case 'routes':
+      if (live.routes) next.routes = structuredClone(live.routes);
+      break;
+    case 'gw':
+      if (live.gw) next.gw = structuredClone(live.gw);
+      break;
+    default:
+      break;
+  }
+  return next;
 }

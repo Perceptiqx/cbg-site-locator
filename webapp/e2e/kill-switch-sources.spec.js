@@ -73,7 +73,6 @@ async function readPartScore(page, partLabel) {
 
 for (const src of SOURCES) {
   test(`kill-switch ${src.errKey}`, async ({ page }) => {
-    test.setTimeout(300_000);
     const blocked = [];
     page.on('requestfailed', (req) => {
       const u = req.url();

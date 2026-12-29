@@ -17,3 +17,11 @@ test('site-data-refresh keeps last settled score visible while sources reload', 
   assert.match(block, /if \(lastA\)[\s\S]*paintHeldAssessment/);
   assert.ok(block.indexOf('paintHeldAssessment') < block.indexOf('paintChecking'));
 });
+
+test('routes deadline keeps held score instead of Early estimate checking state', () => {
+  const i = FEAS.indexOf('if(!deadlinePassed&&!routesSettled())');
+  assert.ok(i > 0, 'routes wait block present');
+  const block = FEAS.slice(i, i + 220);
+  assert.match(block, /if\(lastA\)\{paintHeldAssessment/);
+  assert.ok(block.indexOf('paintHeldAssessment') < block.indexOf('paintChecking'));
+});

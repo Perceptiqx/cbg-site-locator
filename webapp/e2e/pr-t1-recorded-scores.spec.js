@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { gotoDirectSite } from './direct-site-entry.js';
 import { installGoldenFixtureRoutes } from './helpers/golden-fixture-routes.js';
+import { waitAssessmentSettled } from './helpers/wait-assessment-settled.js';
 
 const REPLAY_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../test/golden/fixtures/api-replay');
 
@@ -73,16 +74,12 @@ for (const c of CASES) {
     const replay = await installGoldenFixtureRoutes(page, c.fixture);
     await gotoDirectSite(page, '', c.q);
 
-    let lastDump = null;
-    await expect.poll(async () => {
-      lastDump = await readDump(page);
-      if (lastDump.score == null) return null;
-      if (/Checking live sources|Confirming location/i.test(lastDump.headline || '')) return null;
-      return lastDump.score;
-    }, { timeout: 180_000, intervals: [500, 1000, 2000] }).toBe(c.score);
+    await waitAssessmentSettled(page, { timeout: 180_000, stableMs: 2500 });
 
+    const lastDump = await readDump(page);
     console.log(`${c.fixture} settled`, JSON.stringify(lastDump));
-    expect(lastDump.headline).toMatch(/Strong|Not yet verified|Not feasible/i);
+    expect(lastDump.score).toBe(c.score);
+    expect(lastDump.headline).toMatch(/^Strong\b/);
     replay.assertNoUnhandled();
   });
 }
