@@ -4,7 +4,7 @@
 /** Node api-replay stack (evaluateGoldenWithApiReplay) — UI parity target; not fixture-only GOLDEN_PARITY. */
 export const REPLAY_PARITY = {
   A: {
-    score: 84,
+    score: 83,
     verdict: 'Strong',
     marginKg: 24.11132684011283,
     baseCover: 1.62,

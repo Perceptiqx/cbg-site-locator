@@ -58,6 +58,16 @@ function findReplay(replay, method, url) {
   if (method === 'POST' && url.includes('/api/refresh')) {
     return { status: 200, body: { ok: true, skipped: true } };
   }
+  if (method === 'GET' && url.includes('/api/refresh')) {
+    return {
+      status: 200,
+      body: {
+        refreshed_at: '2020-01-01T00:00:00.000Z',
+        sources: [{ id: 'gobardhan', status: 'updated', records: 0 }],
+        layers: {},
+      },
+    };
+  }
   return null;
 }
 
