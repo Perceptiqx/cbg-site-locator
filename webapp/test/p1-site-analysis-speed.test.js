@@ -10,8 +10,8 @@ import { siteJob, siteFetch, isStaticSiteUrl, SITE_JOB_LIMIT } from '../src/lib/
 import { scoreInputsReady, moneyInputsFinal, stillLoadingLabels, provisionalLabel } from '../src/lib/verdict-ready.js';
 import { analysisViewModel } from '../src/ui/view-model.js';
 import { decisionHTML } from '../src/ui/screens.js';
-import { json, fail, coordCacheKey, roundCoord, isPartialResponse, CACHE_7D, CACHE_1D } from '../api/_lib/util.js';
-import { cacheCoordParams, round01 } from '../src/lib/cache-coords.js';
+import { json, fail, coordCacheKey, isPartialResponse, CACHE_7D, CACHE_1D } from '../api/_lib/util.js';
+import { cacheCoordParams } from '../src/lib/cache-coords.js';
 import { defaultLoanStructure, evaluateLoanStructure } from '../src/loan-structure.js';
 import { GET as placeGET } from '../api/place.js';
 import { _test as mandalTest } from '../api/_lib/mandal-lookup.js';
@@ -70,13 +70,11 @@ test('static files bypass siteJob', async () => {
   await Promise.all(blockers);
 });
 
-test('cache key rounds coordinates to 0.01°', () => {
-  assert.equal(roundCoord(16.883371), 16.88);
-  assert.equal(roundCoord(80.249547), 80.25);
-  assert.equal(coordCacheKey([80.249547, 16.883371]), '80.25,16.88');
-  assert.equal(coordCacheKey([80.254, 16.884]), coordCacheKey([80.249547, 16.883371]));
-  assert.equal(round01(16.883371), 16.88);
-  assert.deepEqual(cacheCoordParams([80.249547, 16.883371]), { lat: '16.88', lon: '80.25' });
+test('cache keys and request params keep the pin to about 1 m', () => {
+  assert.equal(coordCacheKey([80.249547, 16.883371]), '80.24955,16.88337');
+  assert.equal(coordCacheKey({ lon: 80.249547, lat: 16.883371 }), coordCacheKey([80.249547, 16.883371]));
+  assert.notEqual(coordCacheKey([80.254, 16.884]), coordCacheKey([80.249547, 16.883371]));
+  assert.deepEqual(cacheCoordParams([80.249547, 16.883371]), { lat: '16.88337', lon: '80.24955' });
 });
 
 test('json does not cache errors, timeouts or partial responses', async () => {

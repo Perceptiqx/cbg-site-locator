@@ -21,7 +21,9 @@ function loadReplay(id) {
   const data = JSON.parse(fs.readFileSync(p, 'utf8'));
   const map = new Map();
   for (const e of data.entries || []) {
-    map.set(e.k, { status: e.status ?? 200, body: e.body });
+    // Large replies that are the same for every site are recorded once and referenced by file name.
+    const body = e.bodyFile ? JSON.parse(fs.readFileSync(path.join(REPLAY_DIR, e.bodyFile), 'utf8')) : e.body;
+    map.set(e.k, { status: e.status ?? 200, body });
   }
   map.set('POST /api/routes', map.get('POST /api/routes') || { status: 200, body: { routes: [], checked_at: data.recordedAt } });
   map.set('GET /api/research-session', { status: 200, body: { unlocked: false } });

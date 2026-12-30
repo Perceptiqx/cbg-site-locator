@@ -6,7 +6,7 @@ const cache = new Map();
 const memo = (k, f) => { if (!cache.has(k)) cache.set(k, f().catch(e => { cache.delete(k); throw e; })); return cache.get(k); };
 
 export function rainfall([lon, lat],{signal}={}) {
-  return (signal?(_k,f)=>f():memo)(`rain:${lon.toFixed(2)},${lat.toFixed(2)}`, async () => {
+  return (signal?(_k,f)=>f():memo)(`rain:${lon.toFixed(5)},${lat.toFixed(5)}`, async () => {
     const q = new URLSearchParams({ kind: 'rain', ...cacheCoordParams([lon, lat]) });
     const d = await fetchWithPolicy(import.meta.env.BASE_URL + 'api/landcover?' + q, { signal }, { timeout: 50000, retries: 2 });
     if (!Number.isFinite(d.mean)) throw Error(d.error || 'Rainfall lookup failed');

@@ -5,13 +5,10 @@ export const UA = 'cbg-siting-atlas/1.0 (Harivi Agro CBG siting research)';
 export const CACHE_7D = 604800;
 export const CACHE_1D = 86400;
 
-/** CDN / memory cache key: coordinates rounded to 0.01°. Computation still uses the original point. */
-export function roundCoord(n) {
-  return Math.round(Number(n) * 100) / 100;
-}
+/** Memory cache key at five decimals (about 1 m): a coarser key hands one pin the distances measured for its neighbour. */
 export function coordCacheKey(pt) {
   const [lon, lat] = Array.isArray(pt) ? pt : [pt.lon, pt.lat];
-  return `${roundCoord(lon).toFixed(2)},${roundCoord(lat).toFixed(2)}`;
+  return `${Number(lon).toFixed(5)},${Number(lat).toFixed(5)}`;
 }
 
 export function isPartialResponse(data) {

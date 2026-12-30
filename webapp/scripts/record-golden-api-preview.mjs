@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { installSameOriginBypass } from '../e2e/preview-bypass.js';
 import { compactReplayBody, previewOriginFromEnv } from './compact-api-replay-body.mjs';
+import { cacheCoordParams } from '../src/lib/cache-coords.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(HERE, '../test/golden/fixtures');
@@ -62,8 +63,7 @@ async function recordPin(id) {
 
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await page.waitForTimeout(120_000);
-  const lat = (Math.round(fix.lat * 100) / 100).toFixed(2);
-  const lon = (Math.round(fix.lon * 100) / 100).toFixed(2);
+  const { lat, lon } = cacheCoordParams([fix.lon, fix.lat]);
   const osmQs = `lat=${lat}&lon=${lon}&parts=power,places,industry,water,roads`;
   const osmRes = await page.request.get(`${base}/api/osm?${osmQs}`);
   if (osmRes.ok()) {
