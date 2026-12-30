@@ -1,0 +1,66 @@
+name: Overture + WRIS weekly extract
+
+on:
+  schedule:
+    - cron: '15 3 * * 1' # Monday 08:45 IST
+  workflow_dispatch:
+
+jobs:
+  overture-wris:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Install DuckDB CLI
+        run: |
+          curl -fsSL -o /tmp/duckdb.zip https://github.com/duckdb/duckdb/releases/download/v1.1.3/duckdb_cli-linux-amd64.zip
+          unzip -o /tmp/duckdb.zip -d /tmp
+          echo "DUCKDB_PATH=/tmp/duckdb" >> "$GITHUB_ENV"
+      - name: Extract Overture AP+TG polygon (places filtered + habitation grid)
+        # Public S3 GeoParquet — no credentials. No overture_roads (OSM roads stay).
+        # Commits every 10 chunks so progress survives timeout/restart.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144 --expose-gc
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          DUCKDB_PATH=/tmp/duckdb node --expose-gc scripts/data/fetchers/overture_extract.mjs \
+            --chunk 1 --commit --reuse-habit
+          git push || echo 'push deferred to final step'
+      - name: Harvest India-WRIS canals into dated water tiles (retry/backoff)
+        run: node scripts/data/fetchers/tile_wris_water.mjs
+        continue-on-error: true
+      - name: Commit tile updates when changed
+        run: |
+          cd ..
+          PATHS=(
+            webapp/public/data/snapshots/overture.json
+            webapp/public/data/snapshots/overture_progress.json
+            webapp/public/data/snapshots/wris_water.json
+            webapp/public/data/snapshots/tiles/places
+            webapp/public/data/snapshots/tiles/habitation
+            webapp/public/data/snapshots/tiles/water
+            webapp/public/data/snapshots/tiles/index.json
+          )
+          if git diff --quiet -- "${PATHS[@]}" && git diff --cached --quiet -- "${PATHS[@]}"; then
+            if [ -z "$(git ls-files --others --exclude-standard -- webapp/public/data/snapshots/tiles/habitation webapp/public/data/snapshots/tiles/places)" ]; then
+              echo 'No Overture/WRIS tile changes'
+              exit 0
+            fi
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "${PATHS[@]}"
+          git rm -r --ignore-unmatch webapp/public/data/snapshots/tiles/overture_roads webapp/public/data/snapshots/tiles/settlements || true
+          git commit -m "data: weekly Overture AP+TG + WRIS water tiles" || echo 'Nothing to commit'
+          git push || echo 'Nothing to push'

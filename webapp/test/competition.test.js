@@ -1,17 +1,23 @@
-// screening-7.3b B1: feedstock competition from registered CBG plants and dairy fodder.
+// Model 8.9 feedstock competition from registered CBG plants (100 km, distance weight).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lensOverlap, feedMatch, statusWeight, competingT, autoPct, competitorPlants, feedCompetition } from '../src/competition.js';
+import { lensOverlap, feedMatch, statusWeight, competingT, autoPct, competitorPlants, feedCompetition, napierFeedOverlap, distanceWeight, plantRows } from '../src/competition.js';
 import { estimateSite } from '../src/estimation.js';
 import { procurementPlan } from '../src/procurement.js';
 import { normaliseInputs, competingPct } from '../src/engine.js';
-import { COMPETITION } from '../src/config/model-config.js';
+import { COMPETITION, COMPETITION_RADIUS_KM } from '../src/config/model-config.js';
 
 const close = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
 const wells = Array.from({ length: 8 }, (_, i) => ({ name: `W${i}`, d: i + 1, lat: 17 + i * .01, lon: 80 + i * .01, latest: { depth: 6 + i * .2, t: '2026-11-25' }, last_year: { depth: 5.5 + i * .2 }, age_days: 4 }));
 const live = { place: { state: 'Andhra Pradesh', district: 'NTR' }, land: { byRadius: Object.fromEntries([10, 15, 20, 25, 50].map(r => [r, { 40: Math.PI * r * r * .6 }])) }, gw: { stations: wells, category: { category: 'safe' } } };
 const plant = (id, d, tpd, status, feedstock) => ({ f: { properties: { id, name: id, tpd, status, feedstock }, geometry: { coordinates: [80.2, 16.9] } }, d });
-const site = plants75 => ({ pt: [80.243, 16.887], cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: 1.5 }, plants75 });
+const site = (plants75, cascadePlants) => ({
+  pt: [80.243, 16.887], cng: { d: 4 }, cgs: { d: 30 }, tapoff: { d: 1.5 }, plants75,
+  cascadePlants: cascadePlants || plants75.map(({ f, d }) => ({
+    id: f.properties.id, name: f.properties.name, tpd: f.properties.tpd, status: f.properties.status,
+    feedstock: f.properties.feedstock, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], d,
+  })),
+});
 const supply = E => E.procurement.selected.totalAvailableT;
 
 test('lens overlap: full at d = 0, zero at d ≥ R1 + R2, partial between, nested circles', () => {
@@ -24,7 +30,7 @@ test('lens overlap: full at d = 0, zero at d ≥ R1 + R2, partial between, neste
   close(lensOverlap(10, 25, 5), 1);
 });
 
-test('feed match: matching text 1, stated other feed 0, missing or generic 0.5', () => {
+test('feed match (legacy non-Napier): matching text 1, stated other feed 0, missing or generic 0.5', () => {
   assert.equal(feedMatch('Napier grass', 'napier'), 1);
   assert.equal(feedMatch('AGR RES', 'napier'), 0);
   assert.equal(feedMatch('AGR RES', 'paddy_straw'), 1);
@@ -36,20 +42,25 @@ test('feed match: matching text 1, stated other feed 0, missing or generic 0.5',
   assert.equal(feedMatch('PRESS MUD', 'press_mud'), 1);
 });
 
-test('status weights: operational 1, under construction 0.7, planned 0.3', () => {
+test('status weights: operational 1, under construction 0.7, planned 0.3, unknown 0.5', () => {
   assert.equal(statusWeight('operational'), 1);
   assert.equal(statusWeight('under construction'), 0.7);
   assert.equal(statusWeight('planned'), 0.3);
-  assert.equal(statusWeight('something new'), COMPETITION.statusWeights.unknown);
+  assert.equal(statusWeight('something new'), 0.5);
+  assert.equal(statusWeight('unknown'), COMPETITION.statusWeights.unknown);
 });
 
-test('competing tonnes = TPD × t/TPD × days × status × match × overlap', () => {
-  const I = { napierRatio: 22, days: 330 }, plants = [{ id: 'A', tpd: 15, status: 'operational', feedstock: 'Napier', d: 10 }];
-  close(competingT('napier', null, 25, plants, I), 15 * 22 * 330 * 1 * 1 * lensOverlap(25, 25, 10));
+test('8.9 Napier tonnes = TPD × t/TPD × days × status × overlap × distance', () => {
+  const I = { napierRatio: 28.6, days: 330, mix: { napier: 100 } };
+  const plants = [{ id: 'A', tpd: 15, status: 'operational', feedstock: 'Napier', d: 10 }];
+  const expected = 15 * 28.6 * 330 * 1 * 1 * distanceWeight(10);
+  close(competingT('napier', null, 25, plants, I), expected);
   const planned = competingT('napier', null, 25, [{ ...plants[0], status: 'planned' }], I);
   close(planned / competingT('napier', null, 25, plants, I), 0.3);
   assert.equal(competingT('napier', null, 25, [{ ...plants[0], feedstock: 'Cattle dung' }], I), 0, 'dung plant does not take Napier');
-  assert.equal(competingT('napier', null, 25, plants, { ...I, ownPlantId: 'A' }), 0, 'own plant excluded');
+  const own = plantRows('napier', null, 25, plants, { ...I, ownPlantId: 'A' });
+  assert.equal(own[0].tonnes, 0, 'own plant not counted');
+  assert.ok(own[0].excluded);
 });
 
 test('automatic share is capped at 60% and unquantified supply stays unresolved', () => {
@@ -59,9 +70,16 @@ test('automatic share is capped at 60% and unquantified supply stays unresolved'
   assert.equal(autoPct(0, null), 0);
 });
 
-test('own registration is excluded when selected', () => {
-  const A = { plants75: [plant('OWN', 0, 12, 'planned', 'OTHERS'), plant('B', 5, 5, 'planned', 'OTHERS')] };
-  assert.deepEqual(competitorPlants(A, 'OWN').map(p => p.id), ['B']);
+test('own registration stays listed but not counted', () => {
+  const A = { plants75: [plant('OWN', 0, 12, 'planned', 'OTHERS'), plant('B', 5, 5, 'planned', 'OTHERS')], cascadePlants: [
+    { id: 'OWN', name: 'OWN', tpd: 12, status: 'planned', feedstock: 'OTHERS', d: 0, lon: 80.2, lat: 16.9 },
+    { id: 'B', name: 'B', tpd: 5, status: 'planned', feedstock: 'OTHERS', d: 5, lon: 80.25, lat: 16.9 },
+  ] };
+  const rivals = competitorPlants(A);
+  assert.deepEqual(rivals.map(p => p.id).sort(), ['B', 'OWN']);
+  const rows = plantRows('napier', null, 25, rivals, { mix: { napier: 100 }, days: 330, napierRatio: 28.6, ownPlantId: 'OWN' });
+  assert.equal(rows.find(r => r.id === 'OWN').tonnes, 0);
+  assert.ok(rows.find(r => r.id === 'B').tonnes > 0);
 });
 
 test('an operational Napier plant at 10 km reduces Napier supply; a dung plant does not', () => {
@@ -94,10 +112,16 @@ test('per-feed allocation falls back to the global input', () => {
   assert.equal(competingPct(I, 'paddy_straw'), 12);
 });
 
-test('feedCompetition lists only overlapping plants, nearest first', () => {
-  const I = { mix: { napier: 100 }, radius: 25, days: 330, napierRatio: 22 };
-  const R = feedCompetition(I, null, [{ id: 'far', tpd: 10, status: 'operational', feedstock: 'OTHERS', d: 60 }, { id: 'near', tpd: 10, status: 'planned', feedstock: 'OTHERS', d: 20 }], { napier: 1e6 });
-  assert.deepEqual(R.plants.map(p => p.id), ['near']);
+test('feedCompetition lists plants within 100 km sorted by counted t/yr', () => {
+  const I = { mix: { napier: 100 }, radius: 25, days: 330, napierRatio: 28.6 };
+  const R = feedCompetition(I, null, [
+    { id: 'far', tpd: 10, status: 'operational', feedstock: 'Napier', d: 60 },
+    { id: 'near', tpd: 10, status: 'planned', feedstock: 'Napier', d: 20 },
+    { id: 'edge', tpd: 10, status: 'operational', feedstock: 'Napier', d: 100 },
+  ], { napier: 1e6 });
+  assert.ok(R.plants.every(p => p.d < COMPETITION_RADIUS_KM || p.d === 100));
+  assert.ok(R.plants[0].countedT >= R.plants[1].countedT);
+  assert.equal(napierFeedOverlap('AGR RES'), 0.3);
 });
 
 test('dairy density reduces Napier switching; not entered leaves it unchanged', () => {

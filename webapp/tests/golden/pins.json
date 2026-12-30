@@ -1,0 +1,234 @@
+{
+  "_about": "Model 9.0.2 audit golden set — farmland pins (class 40) + Kolleru lake + Guntur_centre setback fail. CI replays fixtures; ≥10 gate-passing pins; Spearman ≥ 0.6.",
+  "asOf": "2026-12-11",
+  "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+  "pins": [
+    {
+      "id": "A",
+      "lat": 16.875506,
+      "lon": 80.222448,
+      "townLat": 16.883371,
+      "townLon": 80.249547,
+      "townKm": 3.013,
+      "label": "MLV-7 / Pin A",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 1.35,
+        "roadKm": 1.87
+      }
+    },
+    {
+      "id": "Khammam",
+      "lat": 17.207435,
+      "lon": 80.092168,
+      "townLat": 17.2473,
+      "townLon": 80.1514,
+      "townKm": 7.696,
+      "label": "Khammam",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.568,
+        "roadKm": 0.85
+      }
+    },
+    {
+      "id": "Tiruvuru",
+      "lat": 17.119735,
+      "lon": 80.590803,
+      "townLat": 17.0956,
+      "townLon": 80.61,
+      "townKm": 3.371,
+      "label": "Tiruvuru",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.518,
+        "roadKm": 0.61
+      }
+    },
+    {
+      "id": "Suryapet",
+      "lat": 17.196635,
+      "lon": 79.608772,
+      "townLat": 17.1405,
+      "townLon": 79.62,
+      "townKm": 6.355,
+      "label": "Suryapet",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.686,
+        "roadKm": 0.43
+      }
+    },
+    {
+      "id": "Kondapalli",
+      "lat": 16.668135,
+      "lon": 80.544983,
+      "townLat": 16.62,
+      "townLon": 80.54,
+      "townKm": 5.379,
+      "label": "Kondapalli",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.502,
+        "roadKm": 1.47
+      }
+    },
+    {
+      "id": "Anantapur",
+      "lat": 14.658035,
+      "lon": 77.542317,
+      "townLat": 14.6819,
+      "townLon": 77.6006,
+      "townKm": 6.808,
+      "label": "Anantapur",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.722,
+        "roadKm": 1.65
+      }
+    },
+    {
+      "id": "Adilabad",
+      "lat": 19.680235,
+      "lon": 78.575677,
+      "townLat": 19.6641,
+      "townLon": 78.532,
+      "townKm": 4.913,
+      "label": "Adilabad",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.711,
+        "roadKm": 1.41
+      }
+    },
+    {
+      "id": "Guntur",
+      "lat": 16.346835,
+      "lon": 80.465608,
+      "townLat": 16.3067,
+      "townLon": 80.4365,
+      "townKm": 5.437,
+      "label": "Guntur",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.555,
+        "roadKm": 1.4
+      }
+    },
+    {
+      "id": "Shaligouraram",
+      "lat": 17.324535,
+      "lon": 79.43092,
+      "townLat": 17.2924,
+      "townLon": 79.4022,
+      "townKm": 4.697,
+      "label": "Shaligouraram",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 1.187,
+        "roadKm": 1.45
+      }
+    },
+    {
+      "id": "Kadiri",
+      "lat": 14.119735,
+      "lon": 78.130096,
+      "townLat": 14.1716,
+      "townLon": 78.1722,
+      "townKm": 7.34,
+      "label": "Kadiri",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.519,
+        "roadKm": 0.37
+      }
+    },
+    {
+      "id": "Korutla",
+      "lat": 18.846035,
+      "lon": 78.683964,
+      "townLat": 18.8219,
+      "townLon": 78.7119,
+      "townKm": 3.981,
+      "label": "Korutla",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.801,
+        "roadKm": 1.97
+      }
+    },
+    {
+      "id": "Madhira",
+      "lat": 16.880135,
+      "lon": 80.374899,
+      "townLat": 16.92,
+      "townLon": 80.37,
+      "townKm": 4.463,
+      "label": "Madhira",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.553,
+        "roadKm": 1.06
+      }
+    },
+    {
+      "id": "Nellore",
+      "lat": 14.434735,
+      "lon": 80.040293,
+      "townLat": 14.4426,
+      "townLon": 79.9865,
+      "townKm": 5.858,
+      "label": "Nellore",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.625,
+        "roadKm": 1.37
+      }
+    },
+    {
+      "id": "Tandur",
+      "lat": 17.233135,
+      "lon": 77.605757,
+      "townLat": 17.257,
+      "townLon": 77.577,
+      "townKm": 4.046,
+      "label": "Tandur (Shamshabad corridor)",
+      "rule": "nearest WorldCover cropland (class 40) 3–8 km from town centre, ≥500 m from buildings/residential/Open Buildings, ≤2 km paved road",
+      "pick": {
+        "dwellingBasis": "open_buildings",
+        "dwellingKm": 0.9,
+        "roadKm": 1.44
+      }
+    },
+    {
+      "id": "Kolleru",
+      "lat": 16.62,
+      "lon": 81.2,
+      "rule": "keep lake pin (land-use fail)",
+      "townLat": 16.62,
+      "townLon": 81.2
+    },
+    {
+      "id": "Guntur_centre",
+      "lat": 16.3067,
+      "lon": 80.4365,
+      "townLat": 16.3067,
+      "townLon": 80.4365,
+      "rule": "deliberate town-centre pin — must fail building setback",
+      "label": "Guntur town centre (setback fail)"
+    }
+  ]
+}

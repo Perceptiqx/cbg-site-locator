@@ -1,7 +1,16 @@
 node_modules
+scripts/data/live-instrument-*.json
+.open-buildings-counts/
+.open-buildings-counts-stream/
+.open-buildings-counts-legacy-contaminated/
 dist
 .vercel
 .DS_Store
 .env.local
 
 test/.runtime/
+playwright-report/
+test-results/
+blob-report/
+
+.pr2-shots/

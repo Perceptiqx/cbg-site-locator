@@ -1,0 +1,22 @@
+{
+ "asOf": "2026-12-09T06:02:21.383974+00:00",
+ "snapshotDate": "2026-12-09",
+ "source": "Geofabrik southern-zone OSM extract (filtered)",
+ "sourceUrl": "https://download.geofabrik.de/asia/india/southern-zone-latest.osm.pbf",
+ "step": "snapshot",
+ "path": "tiles/index.json",
+ "layers": {
+  "power": {
+   "count": 15592,
+   "tileCount": 875
+  },
+  "water": {
+   "count": 40982,
+   "tileCount": 991
+  },
+  "roads": {
+   "count": 145059,
+   "tileCount": 959
+  }
+ }
+}

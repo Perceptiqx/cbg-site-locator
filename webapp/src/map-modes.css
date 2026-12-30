@@ -1,0 +1,243 @@
+/* UI 9.4 — map modes, legend, explore rail, pin ghost/delta, responsive panel */
+
+:root {
+  --panel-w: 420px;
+}
+
+/* Keep position:absolute from style.css — relative collapses flex body to footer-only. */
+#panel {
+  --panel-w: 420px;
+  width: min(var(--panel-w), 420px);
+  max-width: min(420px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+}
+#panel.expanded {
+  width: min(60vw, calc(100vw - 32px));
+  max-width: min(60vw, calc(100vw - 32px));
+}
+
+/* Desktop resize handle (360–560, capped at 40vw) */
+.panel-resize-handle {
+  position: absolute;
+  top: 0; right: -3px; bottom: 0;
+  width: 6px; cursor: col-resize; z-index: 3;
+}
+.panel-resize-handle:hover { background: #117d6822; }
+@media (max-width: 639px) {
+  .panel-resize-handle { display: none; }
+  #panel { width: var(--panel-w); max-width: calc(100vw - 24px); }
+}
+
+/* Phone sheet: peek shows strip only; half+ shows tabs and screens */
+@media (max-width: 639px) {
+  body.m88-sheet-mode #panel.open {
+    position: absolute !important;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .panel-nav,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-topbar,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-tabs,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] [data-analysis-view],
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .panel-footer {
+    display: none !important;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .m88-peek {
+    display: flex !important;
+    flex-wrap: wrap;
+    margin: 4px 8px 8px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="peek"] .panel-topbar {
+    padding-top: 14px;
+    padding-bottom: 0;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-peek,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="full"] .m88-peek {
+    display: none !important;
+  }
+  /* Half: compact chrome so tabs + Decision gauges/tiles fit above the fold */
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-topbar-meta,
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .panel-footer {
+    display: none !important;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-topbar {
+    padding: 8px 10px; gap: 6px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-shell {
+    padding: 8px 10px 16px; gap: 10px;
+  }
+  body.m88-sheet-mode #panel.open[data-sheet-snap="half"] .m88-tabs {
+    position: sticky; top: 0; z-index: 5;
+  }
+}
+
+/* Explore plant list */
+#explore-rail {
+  position: absolute;
+  z-index: 6;
+  top: 218px;
+  left: 16px;
+  width: var(--panel-w);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 280px);
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #dde5e7;
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg, 0 12px 48px #142e3c20);
+  padding: 12px;
+}
+#explore-rail[hidden] { display: none !important; }
+body:has(#panel.open) #explore-rail { display: none !important; }
+#explore-rail > header {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 8px; font-size: 14px;
+}
+#explore-rail > header small { color: #586c76; }
+.explore-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.explore-list { display: flex; flex-direction: column; gap: 4px; }
+.explore-plant { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; width: 100%; text-align: left; border: 1px solid #e4ece8; background: #fff; border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; }
+.explore-plant .dot { width: 8px; height: 8px; border-radius: 50%; }
+.explore-plant.is-selected, .map-sel-row.is-selected { outline: 2px solid #117d68; background: #f1f8f4; }
+.explore-plant.flash-select, .map-sel-row.flash-select { animation: sel-flash .8s ease; }
+@keyframes sel-flash { from { background: #d4edda; } to { background: #f1f8f4; } }
+
+#btn-search-area {
+  position: absolute;
+  z-index: 6;
+  top: 170px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+}
+#btn-search-area[hidden] { display: none !important; }
+body:has(#panel.open) #btn-search-area { display: none !important; }
+
+.map-chip-btn {
+  border: 1px solid #c9d5cf; background: #fff; border-radius: 8px;
+  padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600;
+  color: #17201b; cursor: pointer; min-height: 36px;
+}
+.map-chip-btn.on { background: #eef6f1; border-color: #9ec9b4; color: #0b6040; }
+
+.map-mode-legend {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  bottom: 28px;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  max-width: min(420px, calc(100vw - 100px));
+  padding: 8px 10px; background: #fffffff2; border: 1px solid #dde5e7;
+  border-radius: 10px; box-shadow: var(--shadow, 0 3px 18px #132f3f12);
+  font-size: 12px;
+}
+.map-mode-legend[hidden] { display: none !important; }
+.map-mode-legend__rows { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.map-mode-legend__rows span { display: inline-flex; align-items: center; gap: 6px; }
+.map-mode-legend__rows i {
+  width: 9px; height: 9px; border-radius: 2px; background: var(--swatch, #77868c);
+}
+
+/* Ghost pin + delta */
+.drop-pin--ghost { opacity: 0.45; filter: grayscale(0.3); }
+.pin-delta-chip {
+  position: absolute; z-index: 9; top: 120px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px 12px; background: #17201b; color: #fff; border-radius: 10px;
+  box-shadow: var(--shadow-lg, 0 12px 48px #142e3c20); font-size: 13px;
+}
+.pin-delta-chip[hidden] { display: none !important; }
+.pin-delta-chip__val { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pin-delta-chip .map-chip-btn { background: #fff; color: #17201b; }
+
+/* Layers table + share */
+.layers-table-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.layers-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.layers-table th, .layers-table td { padding: 6px 8px; border-bottom: 1px solid #e4ece8; text-align: left; }
+.layers-table button.linkish { background: none; border: 0; color: #117d68; font: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
+
+/* Tablet (incl. 1024 landscape): max 50% width — overrides model884 58vw clamp */
+@media (max-width: 1279px) and (min-width: 640px) {
+  #panel,
+  #panel.open,
+  body:has(#panel.open .m88-shell) #panel.open {
+    width: min(420px, 50vw, calc(100vw - 24px)) !important;
+    max-width: min(50vw, calc(100vw - 24px)) !important;
+  }
+  #panel.expanded,
+  body:has(#panel.open .m88-shell) #panel.open.expanded {
+    width: min(50vw, calc(100vw - 24px)) !important;
+    max-width: min(50vw, calc(100vw - 24px)) !important;
+  }
+}
+@media (max-width: 1023px) and (min-width: 640px) {
+  #panel {
+    left: 12px; top: 96px; bottom: 20px;
+    max-height: none;
+    border-radius: 16px;
+  }
+}
+
+/* Below 1024: floating map legend off — lives in #panel-map-legend (collapsible). */
+@media (max-width: 1023px) {
+  .map-mode-legend { display: none !important; }
+}
+.panel-map-legend {
+  margin: 0 12px 8px;
+  border: 1px solid #dde5e7;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+.panel-map-legend[hidden] { display: none !important; }
+.panel-map-legend > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-weight: 600;
+  list-style: none;
+}
+.panel-map-legend > summary::-webkit-details-marker { display: none; }
+.panel-map-legend[open] > summary { border-bottom: 1px solid #e4ece8; }
+.panel-map-legend .map-mode-legend__rows {
+  padding: 8px 12px 10px;
+  display: flex; flex-wrap: wrap; gap: 8px 12px;
+}
+.panel-map-legend .map-chip-btn { margin: 0 12px 10px; }
+@media (min-width: 1024px) {
+  .panel-map-legend { display: none !important; }
+}
+
+/* Phone: keep 44px targets; sheet snaps owned by model884-responsive */
+@media (max-width: 639px) {
+  .map-chip-btn, .explore-plant, #btn-search-area { min-height: 44px; }
+  #explore-rail { top: 120px; left: 12px; right: 12px; width: auto; max-height: 40dvh; }
+  /* Tapped cascade station card sits in the map band above the sheet */
+  body.m88-sheet-mode #inspect-card.open {
+    left: 12px; right: 12px; width: auto;
+    bottom: calc(var(--sheet-snap, 28) * 1dvh + 12px);
+    z-index: 14;
+  }
+}
+
+/* Explore: legend docked bottom-right inside the map — never overlaps plants panel / Search */
+body.map-mode-explore .map-mode-legend {
+  left: auto;
+  right: 16px;
+  bottom: 48px;
+  max-width: min(280px, calc(100vw - 48px));
+  z-index: 5;
+}
+/* Keep customise with the legend; Search-area chip stays mid-top so boxes never intersect. */
+body.map-mode-explore #btn-search-area {
+  top: 170px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+body.map-mode-site .map-mode-legend {
+  left: auto;
+  right: 16px;
+  bottom: 48px;
+}
+
+body.map-mode-site .map-caption { opacity: 0.85; }

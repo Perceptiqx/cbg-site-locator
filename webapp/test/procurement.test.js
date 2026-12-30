@@ -13,11 +13,17 @@ const fixture=()=>({land:{byRadius:Object.fromEntries([10,15,20,25,50].map(r=>[r
 const analyse=(raw={},live=fixture())=>estimateSite(raw,live,{pt:[80.4,17],score:80,cng:{d:10},tapoff:{d:5}});
 const score=E=>siteScore({estimates:E,analysis:{score:80},needAcres:needs(E.inputs).acres,napierAble25:E.potentialAcres,waterM3Day:150,feedCoverage:null});
 test('large mapped crop acreage cannot alone give Napier a perfect score',()=>{
- const E=analyse();assert.ok(E.procurement.selected.coverage>1);assert.ok(score(E).parts.feedstock.v<=.8);assert.equal(E.procurement.zones.length,20);assert.equal(E.procurement.zones[0].geometryKind.includes('not a surveyed parcel'),true);
+ const E=analyse();assert.ok(E.procurement.selected.coverage>1);
+ // Model 8.5 feedstock drops delivered ₹/t (now in Location cost); acreage alone still cannot hit 100.
+ assert.ok(score(E).parts.feedstock.v<1);assert.equal(E.procurement.zones.length,20);assert.equal(E.procurement.zones[0].geometryKind.includes('not a surveyed parcel'),true);
 });
 test('higher lease costs increase full procurement cost and reduce affordability/score',()=>{
  const a=analyse({leaseRateAcreYr:15000,manualOverrides:{leaseRateAcreYr:true}}),b=analyse({leaseRateAcreYr:100000,manualOverrides:{leaseRateAcreYr:true}});
- assert.ok(b.procurement.selected.deliveredPerT>a.procurement.selected.deliveredPerT);assert.ok(b.procurement.selected.criteria.affordability<a.procurement.selected.criteria.affordability);assert.ok(score(b).parts.feedstock.v<score(a).parts.feedstock.v);assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
+ assert.ok(b.procurement.selected.deliveredPerT>a.procurement.selected.deliveredPerT);
+ // Under the mill-price model both cases can sit at the affordability floor after 7.3l; still require worse delivered cost, feedstock score and margin.
+ assert.ok(b.procurement.selected.criteria.affordability<=a.procurement.selected.criteria.affordability);
+ assert.ok(score(b).parts.feedstock.v<=score(a).parts.feedstock.v);
+ assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg);
 });
 test('farm groundwater is evaluated across the radius and worsens pumping costs and suitability',()=>{
  const wet=fixture(),dry=fixture();dry.gw.stations.forEach(s=>{s.latest.depth=55;s.dry_est=65;});
@@ -39,17 +45,22 @@ test('Napier surplus does not hide missing supply for another selected feedstock
 test('unobserved land has a conservative ceiling and never claims survey parcels',()=>{
  const E=analyse({},{});assert.ok(E.feedstock.value<=.5);assert.equal(E.procurement.selected.observed,false);assert.equal(E.inputs.farmParcels.length,0);
 });
-test('buyer delays reduce the base margin; sales deductions reduce only the downside',()=>{
- const a=analyse({buyerPaymentDays:7,salesDeductionPct:0}),b=analyse({buyerPaymentDays:90,salesDeductionPct:8});
- assert.ok(economics(b.inputs).financeCostKg>economics(a.inputs).financeCostKg);assert.equal(economics(b.inputs).priceKg,economics(a.inputs).priceKg,'base carries the full top-line price: no allowance deducted');assert.ok(economics(b.inputs).downsideMargin<economics(a.inputs).downsideMargin,'the sales allowance is charged in the downside only');assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg,'longer buyer payment adds financing cost to the base');
+test('buyer delays and sales deductions both reduce the base margin under Model 8.7',()=>{
+ const a=analyse({buyerPaymentDays:7,salesDeductionPct:0,manualOverrides:{buyerPaymentDays:true,salesDeductionPct:true}});
+ const b=analyse({buyerPaymentDays:90,salesDeductionPct:8,manualOverrides:{buyerPaymentDays:true,salesDeductionPct:true}});
+ assert.ok(economics(b.inputs).financeCostKg>economics(a.inputs).financeCostKg);
+ assert.ok(economics(b.inputs).priceKg<economics(a.inputs).priceKg,'sales deduction is in the base net price');
+ assert.ok(economics(b.inputs).downsideMargin<economics(a.inputs).downsideMargin);
+ assert.ok(economics(b.inputs).marginKg<economics(a.inputs).marginKg,'longer buyer payment and sales deduction lower base margin');
 });
 test('parcel import retains explicit owner/survey provenance and drops identity/contact fields',()=>{
  const [p]=parseFarmRecords({type:'Feature',geometry:{type:'Polygon',coordinates:[[[80,17],[80.001,17],[80.001,17.001],[80,17.001],[80,17]]]},properties:{survey_no:'12/A',pattadar_name:'Test owner',source_url:'https://bhubharati.telangana.gov.in/knowLandStatus',record_date:'2026-11-28',aadhaar:'private-id',phone:'private-phone'}});
  assert.ok(p.acres>1);assert.equal(p.record.survey_number,'12/A');assert.equal(p.record.owner_name,'Test owner');assert.equal(JSON.stringify(p).includes('private-'),false);assert.equal(p.areaBasis,'Approximate polygon geometry area');
  assert.throws(()=>parseFarmRecords({type:'Feature',geometry:{type:'Point',coordinates:[180,90]},properties:{acres:1}}));
 });
-test('client and server queues never exceed two active jobs; cancelled work never runs',async()=>{
- for(const run of [siteJob,upstream]){let active=0,max=0;await Promise.all(Array.from({length:12},()=>run(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,2);}
+test('client siteJob allows ten live jobs; server upstream stays at two; cancelled work never runs',async()=>{
+ {let active=0,max=0;await Promise.all(Array.from({length:12},()=>siteJob(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,10);}
+ {let active=0,max=0;await Promise.all(Array.from({length:12},()=>upstream(async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;})));assert.equal(max,2);}
  const c=new AbortController();c.abort();let ran=false;await assert.rejects(siteJob(()=>{ran=true;},c.signal));assert.equal(ran,false);
 });
 test('land histogram crosswalk respects real bins and rejects incomplete class coverage',()=>{
@@ -57,12 +68,12 @@ test('land histogram crosswalk respects real bins and rejects incomplete class c
  const a=histogramAreas({histograms:[{min:-.5,max:11.5,counts}]},pt,px,r);assert.ok(Math.abs(a[40]-Math.PI*100)<1);assert.equal(a[20],undefined);
  counts[5]=1;assert.throws(()=>histogramAreas({histograms:[{min:-.5,max:11.5,counts}]},pt,px,r));
 });
-test('annual land provider pins imagery year and fetches rings sequentially',async()=>{
+test('annual land provider pins imagery year and falls back to five ring calls, two at a time',async()=>{
  const original=globalThis.fetch;let active=0,max=0,calls=0;
  globalThis.fetch=async(url,opts)=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,1));active--;
  if(String(url).includes('/query?'))return Response.json({features:[{attributes:{Year:2025}}]});
  const b=Object.fromEntries(opts.body);assert.match(b.mosaicRule,/2025/);const geom=JSON.parse(b.geometry),center=[80.567,17.123],r=km(center,geom.rings[0][0]),px=JSON.parse(b.pixelSize).x,counts=Array(12).fill(0);counts[5]=Math.round(Math.PI*r*r/(px*Math.cos(center[1]*Math.PI/180))**2*1e6);calls++;return Response.json({histograms:[{min:-.5,max:11.5,counts}]});};
- try{const response=await landcover(new Request('https://atlas.test/api/landcover?lat=17.123&lon=80.567'));assert.equal(response.status,200);const data=await response.json();assert.equal(data.year,2025);assert.equal(Object.keys(data.byRadius).length,5);assert.equal(max,1);assert.equal(calls,6);}finally{globalThis.fetch=original;}
+ try{const response=await landcover(new Request('https://atlas.test/api/landcover?lat=17.123&lon=80.567'));assert.equal(response.status,200);const data=await response.json();assert.equal(data.year,2025);assert.equal(Object.keys(data.byRadius).length,5);assert.ok(max<=2);assert.equal(calls,5);}finally{globalThis.fetch=original;}
 });
 test('route matrix makes one provider call and validates destinations before fetching',async()=>{
  const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({code:'Ok',distances:[[14000]],durations:[[1800]],sources:[{distance:0}],destinations:[{distance:0}]});};

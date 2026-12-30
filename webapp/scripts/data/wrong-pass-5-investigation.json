@@ -1,0 +1,86 @@
+{
+  "builtAt": "2026-12-26T15:35:03.705Z",
+  "rows": [
+    {
+      "id": "S202",
+      "rawM": 125.13191336932164,
+      "building": {
+        "lon": 78.53355974,
+        "lat": 13.13275545,
+        "conf": 0.8509
+      },
+      "inMandalPolygon": true,
+      "inStatesGeojsonSimplified": false,
+      "outsideStatesButInMandal": true,
+      "s2L4Token": "3bb",
+      "s2Csv": "3bb_buildings.csv.gz",
+      "outsideAllowedStreamSet": false,
+      "hypothesisStatesDrop": "Would be dropped if stream used states.geojson instead of mandals"
+    },
+    {
+      "id": "S890",
+      "rawM": 150.11026561236076,
+      "building": {
+        "lon": 81.58431466,
+        "lat": 17.83137537,
+        "conf": 0.8425
+      },
+      "inMandalPolygon": true,
+      "inStatesGeojsonSimplified": false,
+      "outsideStatesButInMandal": true,
+      "s2L4Token": "3a3",
+      "s2Csv": "3a3_buildings.csv.gz",
+      "outsideAllowedStreamSet": false,
+      "hypothesisStatesDrop": "Would be dropped if stream used states.geojson instead of mandals"
+    },
+    {
+      "id": "S910",
+      "rawM": 213.5376873882447,
+      "building": {
+        "lon": 80.2374316,
+        "lat": 13.75549581,
+        "conf": 0.8787
+      },
+      "inMandalPolygon": true,
+      "inStatesGeojsonSimplified": false,
+      "outsideStatesButInMandal": true,
+      "s2L4Token": "3a5",
+      "s2Csv": "3a5_buildings.csv.gz",
+      "outsideAllowedStreamSet": false,
+      "hypothesisStatesDrop": "Would be dropped if stream used states.geojson instead of mandals"
+    },
+    {
+      "id": "S1002",
+      "rawM": 17.350043626847132,
+      "building": {
+        "lon": 84.3512065,
+        "lat": 18.58251468,
+        "conf": 0.7641
+      },
+      "inMandalPolygon": true,
+      "inStatesGeojsonSimplified": false,
+      "outsideStatesButInMandal": true,
+      "s2L4Token": "3a3",
+      "s2Csv": "3a3_buildings.csv.gz",
+      "outsideAllowedStreamSet": false,
+      "hypothesisStatesDrop": "Would be dropped if stream used states.geojson instead of mandals"
+    },
+    {
+      "id": "S1365",
+      "rawM": 275.8379340090252,
+      "building": {
+        "lon": 78.11977425,
+        "lat": 13.67807558,
+        "conf": 0.7974
+      },
+      "inMandalPolygon": true,
+      "inStatesGeojsonSimplified": false,
+      "outsideStatesButInMandal": true,
+      "s2L4Token": "3bb",
+      "s2Csv": "3bb_buildings.csv.gz",
+      "outsideAllowedStreamSet": false,
+      "hypothesisStatesDrop": "Would be dropped if stream used states.geojson instead of mandals"
+    }
+  ],
+  "badShard": []
+}

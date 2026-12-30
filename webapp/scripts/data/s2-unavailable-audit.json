@@ -1,0 +1,12 @@
+{
+  "requiredTiles": 9778,
+  "candidatesEastCoast": 0,
+  "unavailableL4Tokens": [
+    "3a7",
+    "3cb"
+  ],
+  "invalidListedToken3bc": "S2 level-3 id (even terminal digit on odd level) \u2014 not in L4 gzip tree; legacy list entry from buildings.mjs",
+  "landTilesNeedFailedStatus": 0,
+  "seaOrNonMandalTiles": 0,
+  "samples": []
+}

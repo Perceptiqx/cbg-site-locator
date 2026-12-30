@@ -1,0 +1,1 @@
+Workbook binary not available in this cloud environment. Spec numbers in docs/model-8.4-marga-spec.md and feedstock_library.json marga_15tpd are authoritative.

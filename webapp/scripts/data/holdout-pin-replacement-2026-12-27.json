@@ -1,0 +1,96 @@
+{
+  "checkedAt": "2026-12-26T21:28:02.618Z",
+  "seed": 42,
+  "minKmFromGoldenPins": 40,
+  "holdouts": [
+    {
+      "id": "H01",
+      "lat": 15.912,
+      "lon": 79.62,
+      "insideMandal": true,
+      "mandal": "Kurichedu",
+      "nearestGoldenKm": 97.6
+    },
+    {
+      "id": "H02",
+      "lat": 14.2,
+      "lon": 77.35,
+      "insideMandal": false,
+      "mandal": null,
+      "nearestGoldenKm": 55
+    },
+    {
+      "id": "H03",
+      "lat": 18.95,
+      "lon": 78.1,
+      "insideMandal": true,
+      "mandal": "Lokeswaram",
+      "nearestGoldenKm": 62.5
+    },
+    {
+      "id": "H04",
+      "lat": 17.55,
+      "lon": 81.2,
+      "insideMandal": true,
+      "mandal": "Velairpadu",
+      "nearestGoldenKm": 80.4
+    },
+    {
+      "id": "H05",
+      "lat": 16.1,
+      "lon": 77.9,
+      "insideMandal": true,
+      "mandal": "Itikyala",
+      "nearestGoldenKm": 129.8
+    },
+    {
+      "id": "H06",
+      "lat": 19.2,
+      "lon": 79.8,
+      "insideMandal": true,
+      "mandal": "Dahegoan",
+      "nearestGoldenKm": 123.7
+    },
+    {
+      "id": "H07",
+      "lat": 13.1,
+      "lon": 78.6,
+      "insideMandal": true,
+      "mandal": "Baireddipalle",
+      "nearestGoldenKm": 124.2
+    },
+    {
+      "id": "H08",
+      "lat": 17.208,
+      "lon": 79.017,
+      "insideMandal": true,
+      "mandal": "Chityal",
+      "nearestGoldenKm": 45.8
+    },
+    {
+      "id": "H09",
+      "lat": 15.4,
+      "lon": 80.1,
+      "insideMandal": true,
+      "mandal": "Kotha Patnam",
+      "nearestGoldenKm": 107.1
+    },
+    {
+      "id": "H10",
+      "lat": 14.224,
+      "lon": 79.37,
+      "insideMandal": true,
+      "mandal": "Chitvel",
+      "nearestGoldenKm": 75.9
+    },
+    {
+      "id": "H11",
+      "lat": 17.90395,
+      "lon": 80.132822,
+      "insideMandal": true,
+      "mandal": "Gangaram",
+      "nearestGoldenKm": 77.6
+    }
+  ],
+  "replacements": []
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source": "APIIC public GIS",
+  "sourceUrl": "https://gisviewer.apiic.in/geoserver/apiic/ows",
+  "snapshotDate": "2026-12-08",
+  "notes": [
+    "Dated snapshot used when live gisviewer.apiic.in TLS or WFS fails.",
+    "Empty feature lists are placeholders until a local Mac refresh commits live rows.",
+    "OSM substations and lines remain the cross-check in /api/osm."
+  ],
+  "layers": {},
+  "substations": [],
+  "lines": [],
+  "gas": [],
+  "water": []
+}

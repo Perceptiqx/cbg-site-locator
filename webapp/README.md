@@ -13,15 +13,19 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-## Deploy to Vercel
+## Deploy / hosting
+
+| Branch | Host | Notes |
+| --- | --- | --- |
+| `dev` | https://dev-atlas.perceptiqx.com | Auto-deploys on every push to `dev` (Vercel branch domain) |
+| `main` | https://atlas.perceptiqx.com | Production; auto-deploys on merge to `main` |
 
 ```bash
 npx vercel login     # once
-npx vercel           # preview URL
-npx vercel --prod    # production URL
+npx vercel           # ad-hoc preview URL
 ```
 
-Or push this folder to GitHub and import it at vercel.com/new, setting **Root Directory** to `webapp` if the whole research folder is the repo. `vercel.json` already sets the framework (Vite), the build command and the output directory.
+Root Directory is `webapp`. `vercel.json` sets the Vite framework, build command and output directory. Do not point daily health at production — use `https://dev-atlas.perceptiqx.com/api/config?health=1&live=1`.
 
 ## What it does
 
@@ -77,6 +81,21 @@ cd ../webapp && npm run data
 
 `npm run data` reads `../data/data.json`, `../data/states.json` and `../data/gobardhan/*_aptg.csv`. Set `RESEARCH_DIR=/other/path` to read from somewhere else.
 
+### Napier suitability tiles (Prompt A — data only)
+
+Offline H3 res-8 Napier suitability cells for AP+TG, one JSON per H3 res-5 parent in `public/data/napier/`. Editable thresholds: `src/config/napier-suitability.json`. Rebuild from the repo root:
+
+```bash
+python3 -m pip install -r scripts/requirements-napier-grid.txt
+python3 scripts/build_napier_grid.py --aoi        # AOI first (pins 30 km + Krishna/NTR/Khammam)
+python3 scripts/build_napier_grid.py              # full AP+TG (later batch)
+python3 scripts/build_napier_grid.py --spot-checks
+python3 scripts/build_napier_grid.py --ndvi-source s2  # optional; default is MODIS MOD13Q1
+python3 scripts/build_napier_grid.py --resume     # continue after interrupt
+```
+
+See `public/data/napier/BUILD_REPORT.md` for class counts and spot-checks.
+
 ## Adding a layer (plug and play)
 
 1. Put `my_layer.geojson` in `public/data/`.
@@ -121,15 +140,28 @@ The full assessment now includes local per-site scenarios, evidence, delivery co
 
 Vercel functions in Web-standard form (`export async function GET/POST(request)`). `npm run dev` serves them too, through the small plugin in `vite.config.js`, and reads `.env.local`.
 
+**Hobby plan hard-cap: at most 12 route files** directly under `api/` (excluding `_lib/`). CI fails if a 13th is added. Health is not a separate function — use `/api/config?health=1` (and `&live=1` for parallel 8 s per-source probes; `api/config.js` has `maxDuration` 60).
+
 | Endpoint | What | Source |
 | --- | --- | --- |
+| `/api/config` | Research/industry key flags; `?health=1` snapshot ages; `?health=1&live=1` live probes | Local snapshots + bounded handler probes |
 | `/api/groundwater?lat&lon&r=50` | Well depths within r km (cleaned; latest, 30-day trend, dry/wet season, same date last year, monthly medians; `dry_est` for single-reading wells), the regional seasonal swing, and the mandal's CGWB category and stage of extraction | CGWB stations from the India-WRIS Ground Water Level API (last 240 days, often months old). Telangana GWD and CGWB 6-hourly telemetry from the National Water Data Portal CKAN datastore (`nwdp.nwic.gov.in`, updated daily; one request per resource with sampled midnight readings, because robots.txt asks for a 10 s crawl delay). AP piezometers from APWRIMS (`apwrims2.0.vassarlabs.com/iot/api/groundwater/lastknown/aggregated`, the public JSON the APWRIMS dashboard uses; latest reading only). Category from the NWIC ArcGIS `GWR2025_CGWB` layer 8 (fallback 2024); if that server is down, the Esri India Living Atlas district summary (a district where every unit is safe ⇒ the mandal is safe). Each source has a 40 s deadline. Runs in Mumbai (`bom1`): WRIS times out from servers outside India |
 | `/api/place?lat&lon` | Village, mandal, district | Nominatim |
 | `/api/research` (POST) | AI field research: crops, groundwater category, power, mills, land and lease rates, each with a link | Anthropic Messages API + web search. Needs `ANTHROPIC_API_KEY` and `RESEARCH_PASSCODE` (sent as `x-research-passcode`) |
 | `/api/landcover?lat&lon` | Land-cover hectares within 5/25/50 km (Esri 10 m, 2025) | Spare; the card uses ESA WorldCover in the browser |
-| `/api/osm?lat&lon[&parts=]` | Substations, lines, villages, roads, industries; races four Overpass mirrors | Spare; the card queries Overpass from the browser |
+| `/api/osm?lat&lon[&parts=]` | Substations, lines, villages, roads, industries; snapshot-first Geofabrik AP/TG extract, Overpass fallback | `public/data/snapshots/osm_infra_{ap,tg}.geojson.gz` |
 
 Set the secrets with `npx vercel env add ANTHROPIC_API_KEY production` (and `preview`). `ANTHROPIC_MODEL` is optional. Without a key the research button shows a clear error. `vercel.json` holds the per-function time limits and regions.
+
+### Server environment variables
+
+| Variable | Required for | Notes |
+| --- | --- | --- |
+| `DATA_GOV_API_KEY` | Udyam MSME unit list (`/api/industries` → udyam) | Personal data.gov.in key, **server-side only**. Never `VITE_`-prefix it or put it in browser storage. Without it the connector returns `needs-key`, not a fake inventory. |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | AI field research | Plus `RESEARCH_PASSCODE` |
+| `FSSAI_INDUSTRY_FEED_URL` / `INDUSTRY_DISCLOSURES_FEED_URL` | Optional authorised JSON feeds | HTTPS only |
+
+APIIC WFS uses a **pinned GoDaddy certificate chain** for `gisviewer.apiic.in` only (`api/_lib/apiic-ca.js`). If live WFS still fails, the app falls back to `public/data/snapshots/apiic_utilities.json`. OCMMS often blocks Vercel — refresh locally with `node scripts/data/fetchers/ocmms_snapshot.mjs --state "Andhra Pradesh" --district "NTR"` and commit `public/data/snapshots/ocmms.json`. Local map Geofabrik extract: `node scripts/data/fetchers/local_map_geofabrik.mjs` (Overpass remains the live fallback).
 
 ## Earlier feasibility specification
 
@@ -161,5 +193,20 @@ npm test
 npm run build
 npm run refresh-data -- --locator /absolute/path/to/public-locator.json
 ```
+
+Model 8.5.1 maintenance:
+
+```bash
+# Live calibration: start the app first, or point at a deployed API.
+CALIBRATE_BASE_URL=http://localhost:5173 node ../scripts/calibrate-site-score.mjs
+
+# Explicit offline test fixture; never used automatically.
+node ../scripts/calibrate-site-score.mjs --fixture
+
+# Mac: save AP/TG IGRS agricultural result pages as <district>.html.
+node scripts/data/fetchers/land_values_snapshot.mjs --html-dir ~/Downloads/igrs
+```
+
+Live calibration stores a step for every source and rejects the run when more than 20% are estimates/errors. The land fetcher retains labelled mandal priors if a portal is blocked; it does not replace them with a flat ₹30 lakh/acre assumption.
 
 See `server-settings.example` for server-key configuration. Settings reports missing configuration; no secret keys are compiled into the browser.

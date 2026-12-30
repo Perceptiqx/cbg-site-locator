@@ -1,0 +1,34 @@
+{
+  "asOf": "2026-12-12",
+  "note": "Planning priors for Napier vs main-crop farmer economics. Net ₹/acre from CACP cost-of-cultivation style figures (status: unverified).",
+  "default": {
+    "crop": "paddy",
+    "netInrPerAcre": 28000,
+    "source": "CACP planning prior (unverified)",
+    "status": "unverified"
+  },
+  "byDistrict": {
+    "NTR": { "crop": "paddy", "netInrPerAcre": 32000, "source": "CACP / AP paddy prior", "status": "unverified" },
+    "Krishna": { "crop": "paddy", "netInrPerAcre": 32000, "source": "CACP / AP paddy prior", "status": "unverified" },
+    "Guntur": { "crop": "chilli", "netInrPerAcre": 45000, "source": "CACP / chilli prior", "status": "unverified" },
+    "Khammam": { "crop": "cotton", "netInrPerAcre": 35000, "source": "CACP / cotton prior", "status": "unverified" },
+    "Suryapet": { "crop": "cotton", "netInrPerAcre": 34000, "source": "CACP / cotton prior", "status": "unverified" },
+    "Nalgonda": { "crop": "cotton", "netInrPerAcre": 34000, "source": "CACP / cotton prior", "status": "unverified" },
+    "Anantapuramu": { "crop": "groundnut", "netInrPerAcre": 22000, "source": "CACP / groundnut prior", "status": "unverified" },
+    "Anantapur": { "crop": "groundnut", "netInrPerAcre": 22000, "source": "CACP / groundnut prior", "status": "unverified" },
+    "Sri Sathya Sai": { "crop": "groundnut", "netInrPerAcre": 22000, "source": "CACP / groundnut prior", "status": "unverified" },
+    "Adilabad": { "crop": "cotton", "netInrPerAcre": 30000, "source": "CACP / cotton prior", "status": "unverified" },
+    "Jagtial": { "crop": "paddy", "netInrPerAcre": 26000, "source": "CACP / paddy prior", "status": "unverified" },
+    "Sri Potti Sriramulu Nellore": { "crop": "paddy", "netInrPerAcre": 30000, "source": "CACP / paddy prior", "status": "unverified" },
+    "Nellore": { "crop": "paddy", "netInrPerAcre": 30000, "source": "CACP / paddy prior", "status": "unverified" },
+    "Vikarabad": { "crop": "maize", "netInrPerAcre": 25000, "source": "CACP / maize prior", "status": "unverified" },
+    "Eluru": { "crop": "paddy", "netInrPerAcre": 31000, "source": "CACP / paddy prior", "status": "unverified" }
+  },
+  "crops": {
+    "paddy": { "netInrPerAcre": 28000, "source": "CACP", "status": "unverified" },
+    "cotton": { "netInrPerAcre": 32000, "source": "CACP", "status": "unverified" },
+    "chilli": { "netInrPerAcre": 45000, "source": "CACP", "status": "unverified" },
+    "maize": { "netInrPerAcre": 25000, "source": "CACP", "status": "unverified" },
+    "groundnut": { "netInrPerAcre": 22000, "source": "CACP", "status": "unverified" }
+  }
+}

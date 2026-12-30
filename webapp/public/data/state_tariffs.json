@@ -1,0 +1,66 @@
+{
+  "_about": "HT industrial tariffs for CBG Atlas power costing (Model 8.7). energy is ₹/kVAh; demand is ₹/kVA-month. Do not invent rates — mark unverified until the cited order is checked.",
+  "_updated": "2026-12-10",
+  "powerFactorDefault": 0.95,
+  "contractedKvaPerTpd": 130,
+  "contractedKvaCap11kv": 1500,
+  "states": {
+    "Telangana": {
+      "category": "HT-I(A) Industry (General)",
+      "verified": true,
+      "order": "TGERC Retail Supply Tariff Order FY2026-27, O.P. Nos. 79 & 80 of 2025, dated 30.03.2026, clauses 4.16.3–4.16.5 and 4.29",
+      "effective": "2026-04-01 to 2027-03-31",
+      "url": "https://tgsouthernpower.org/resources/PDF/Tariffs/68tarifffile.pdf",
+      "billingDemandFloorShare": 0.25,
+      "byKv": {
+        "11": {
+          "energy": 7.65,
+          "unit": "kVAh",
+          "demand": 500,
+          "todAdjust": 0.3333333333333333,
+          "customerChargeMonth": 2000
+        },
+        "33": {
+          "energy": 7.15,
+          "unit": "kVAh",
+          "demand": 500,
+          "todAdjust": 0.3333333333333333,
+          "customerChargeMonth": 3500
+        }
+      },
+      "excluded": "FSA/FCA and electricity duty excluded from screening."
+    },
+    "Andhra Pradesh": {
+      "category": "HT-I(A) Industry (General)",
+      "verified": false,
+      "status": "unverified",
+      "order": "APERC Retail Supply Tariff Order FY2026-27 (confirm energy schedule against official PDF)",
+      "effective": "2026-04-01 to 2027-03-31",
+      "url": "https://aperc.gov.in/page/Tariff_Orders",
+      "demandVerified": true,
+      "billingDemandFloorShare": 0.8,
+      "byKv": {
+        "11": {
+          "energy": 6.3,
+          "unit": "kVAh",
+          "demand": 475,
+          "todAdjust": 0,
+          "customerChargeMonth": null,
+          "energyStatus": "unverified",
+          "energyNote": "Planning placeholder from FY2025-26 normal-hour summary; mark unverified until FY2026-27 official energy schedule is checked."
+        },
+        "33": {
+          "energy": 5.85,
+          "unit": "kVAh",
+          "demand": 475,
+          "todAdjust": 0,
+          "customerChargeMonth": null,
+          "energyStatus": "unverified",
+          "energyNote": "Planning placeholder from FY2025-26 normal-hour summary; mark unverified until FY2026-27 official energy schedule is checked."
+        }
+      },
+      "reference": "Demand ₹475/kVA-month confirmed in APERC materials. Energy rates kept as unverified planning values with source URL until the FY2026-27 schedule is checked.",
+      "excluded": "FPPCA and electricity duty excluded from screening."
+    }
+  }
+}

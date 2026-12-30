@@ -1,4 +1,5 @@
 // Public-source adapters, shared by Settings refresh and the offline rebuild command.
+export { KVKS_URL, kvkLayers, gobardhanLayerIds, classifyGobardhanFeature } from './gobardhan-features.js';
 export const LOCATOR_URL='https://gobardhan.gov.in/api/v1/public/locator';
 export const MEGHA_URL='https://mcgdplgis.com/server/rest/services/MeghaGas_Stations_for_Public_View/MapServer';
 const fc=features=>({type:'FeatureCollection',features});
